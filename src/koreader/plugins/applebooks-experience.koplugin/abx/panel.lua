@@ -28,6 +28,7 @@ local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LineWidget = require("ui/widget/linewidget")
 local Size = require("ui/size")
+local TextBoxWidget = require("ui/widget/textboxwidget")
 local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
@@ -84,7 +85,7 @@ function Swatch:init()
         text = self.theme.name,
         face = Font:getFace("xx_smallinfofont"),
         bold = self.selected,
-        max_width = self.tile_w + Size.padding.large,
+        max_width = self.tile_w, -- never wider than the tile: the row must fit the sheet
     }
     self[1] = VerticalGroup:new{
         align = "center",
@@ -127,11 +128,15 @@ local function title(text)
     }
 end
 
-local function caption(text)
-    return TextWidget:new{
+-- Wrapped to the panel width: a one-line TextWidget longer than the screen
+-- made the whole sheet wider than the screen (cut on both sides, v2.2.0).
+local function caption(text, width)
+    return TextBoxWidget:new{
         text = text,
         face = Font:getFace("xx_smallinfofont"),
         fgcolor = Blitbuffer.COLOR_DARK_GRAY,
+        width = width,
+        alignment = "center",
     }
 end
 
@@ -234,7 +239,7 @@ function Panel:init()
     end
     if not self.is_cre then
         table.insert(rows, VerticalSpan:new{ width = Size.padding.small })
-        table.insert(rows, caption("Fumetti e PDF: i temi chiari non cambiano la pagina; Notte e Nero scuriscono i menu."))
+        table.insert(rows, caption("Fumetti e PDF: i temi chiari non cambiano la pagina; Notte e Nero scuriscono i menu.", inner_w))
     end
     table.insert(rows, VerticalSpan:new{ width = Size.padding.large })
 

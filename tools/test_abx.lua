@@ -183,6 +183,7 @@ local stubs = {
     ["ui/widget/horizontalspan"] = widget(),
     ["ui/widget/verticalspan"] = widget(),
     ["ui/widget/textwidget"] = widget(),
+    ["ui/widget/textboxwidget"] = widget(),
     ["ui/widget/linewidget"] = widget(),
     ["ui/widget/buttontable"] = widget(),
     ["ui/widget/buttondialog"] = widget(),
@@ -814,6 +815,26 @@ do
         texts["Sinistra → destra  ✓"] and texts["Destra → sinistra (manga)"] and texts["Pagina intera  ✓"] and texts["Una pagina  ✓"]
         and texts["Contrasto +"] and texts["Colori pieni  ✓"] and texts["Notte: colori reali  ✓"])
     check("comic panel: no font / line spacing controls", texts["A+"] == nil and texts["Interlinea stretta"] == nil)
+    -- v2.2.1: the sheet must fit the screen (a one-line caption made it wider: cut on both sides)
+    local inner_w = pn.width - 2 * 19 - 2 * 3
+    local too_wide, cap_found, sw_found = {}, false, 0
+    local function widths(w)
+        if type(w) ~= "table" then return end
+        if w.text and type(w.text) == "string" and w.text:find("Fumetti e PDF", 1, true) then
+            cap_found = true
+            if w.width ~= inner_w then table.insert(too_wide, "caption " .. tostring(w.width)) end
+        end
+        if w.theme and w.tile_w then -- swatch: label not wider than its tile
+            sw_found = sw_found + 1
+            local label = w[1] and w[1][3]
+            if not (label and label.max_width and label.max_width <= w.tile_w) then table.insert(too_wide, "swatch " .. w.theme.id) end
+        end
+        if w.buttons and w.width and w.width > inner_w then table.insert(too_wide, "buttons " .. w.width) end
+        for _, c in ipairs(w) do widths(c) end
+    end
+    widths(pn)
+    check("comic panel fits the screen: caption wraps at the sheet width, labels within tiles", cap_found and sw_found == 8 and #too_wide == 0, table.concat(too_wide, ",") .. " cap=" .. tostring(cap_found) .. " sw=" .. sw_found)
+    check("sheet narrower than the screen", pn.width <= Screen:getWidth())
     calls = {}
     texts["Destra → sinistra (manga)"].callback()
     check("manga: right-to-left through ToggleReadingOrder", cui2.view.inverse_reading_order == true and called("event ToggleReadingOrder true"))

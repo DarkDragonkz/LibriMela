@@ -54,7 +54,7 @@ local Ribbon = lazy("abx/ribbon")
 local Sleep = lazy("abx/sleepscreen")
 local Typo = lazy("abx/typography")
 
-local VERSION = "2.2.0"
+local VERSION = "2.2.1"
 
 local AppleBooks = WidgetContainer:extend{
     name = "applebooks-experience",
