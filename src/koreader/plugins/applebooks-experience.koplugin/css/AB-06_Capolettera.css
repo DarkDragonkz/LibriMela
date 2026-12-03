@@ -1,0 +1,10 @@
+/* Apple Books Experience - Capolettera (opzionale, disattivato di default).
+   Primo carattere del primo paragrafo dopo un titolo, su tre righe. */
+h1 + p::first-letter, h2 + p::first-letter {
+    float: left;
+    font-size: 3.1em;
+    line-height: 0.9;
+    padding-right: 0.06em;
+    margin-top: 0.05em;
+    font-weight: normal;
+}

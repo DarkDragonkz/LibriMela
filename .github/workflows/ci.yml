@@ -1,0 +1,28 @@
+# Syntax check on LuaJIT 2.1 (KOReader's VM), integration tests with stubbed
+# KOReader modules, and the Kindle package build. Same commands as README.
+name: ci
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install lupa (LuaJIT 2.1 for Python)
+        run: python -m pip install --target "$RUNNER_TEMP/lupa" "lupa>=2.0"
+      - name: Lua syntax (LuaJIT 2.1)
+        run: python -I tools/luacheck_syntax.py "$RUNNER_TEMP/lupa" src
+      - name: Integration tests
+        run: python -I tools/run_tests.py "$RUNNER_TEMP/lupa" src/koreader/plugins/applebooks-experience.koplugin
+      - name: Build the Kindle package
+        run: python -I tools/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AppleBooks-KOReader
+          path: dist/*.zip

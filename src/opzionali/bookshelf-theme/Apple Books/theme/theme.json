@@ -1,0 +1,8 @@
+{
+  "name": "Apple Books",
+  "description": "Libreria chiara e pulita ispirata ad Apple Books: copertine protagoniste, testo grafite, accento arancio per l'avanzamento. Nessuno sfondo, nessuna ombra pesante (ottimizzato E-Ink).",
+  "shelf": "light",
+  "panel_shading": "solid",
+  "panel_blur": false,
+  "covers_panel": false
+}

@@ -1,0 +1,13 @@
+/* Apple Books Experience - Immagini e didascalie.
+   Le immagini non superano la pagina, sono centrate; didascalie piccole.
+   Nessun filtro di colore: le illustrazioni restano come le ha fatte l'editore. */
+img { max-width: 100% !important; height: auto; }
+div > img:only-child, p > img:only-child { display: block; margin-left: auto; margin-right: auto; }
+figure { margin: 1em 0 !important; text-align: center !important; text-indent: 0 !important; }
+figcaption, .caption, .didascalia {
+    font-size: 0.85em !important;
+    font-style: italic;
+    text-align: center !important;
+    text-indent: 0 !important;
+    margin-top: 0.4em !important;
+}

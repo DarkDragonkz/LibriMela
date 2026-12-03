@@ -1,0 +1,135 @@
+--[[
+Apple Books Experience - backup & restore.
+
+Two safety nets:
+ 1. File copies, made the first time the plugin runs (and on demand):
+      koreader/settings/applebooks_backup/<date>/settings.reader.lua
+      koreader/settings/applebooks_backup/<date>/gestures.lua (if present)
+    These are plain copies: restoring = copying them back with KOReader closed.
+ 2. Key snapshots: before the plugin writes any KOReader setting (profile as
+    default, highlight palette, status bar), the previous values are stored in
+    koreader/settings/applebooks_experience.lua and can be restored from the
+    menu "Ripristina tutto".
+
+Book data (progress, highlights, notes, bookmarks: the *.sdr folders) and
+statistics (statistics.sqlite3) are NEVER modified by this plugin.
+--]]
+local DataStorage = require("datastorage")
+local ffiutil = require("ffi/util")
+local lfs = require("libs/libkoreader-lfs")
+local util = require("util")
+local Settings = require("abx/settings")
+local logger = require("logger")
+
+local Backup = {}
+
+Backup.dir = DataStorage:getSettingsDir() .. "/applebooks_backup"
+
+-- KOReader settings the plugin may change, grouped by feature.
+Backup.KEYS = {
+    profile_default = { "copt_font_size", "copt_line_spacing", "copt_h_page_margins",
+                        "copt_t_page_margin", "copt_b_page_margin", "copt_word_spacing",
+                        "cre_font", "text_lang_fallback" },
+    highlights      = { "highlight_custom_colors", "highlight_color" },
+    footer          = { "footer", "reader_footer_mode" },
+    library         = { "filemanager_display_mode", "home_dir_display_name" },
+    screensaver     = { "screensaver_type", "screensaver_show_message",
+                        "screensaver_img_background", "screensaver_stretch_images" },
+    eink            = { "full_refresh_count", "night_full_refresh_count",
+                        "refresh_on_chapter_boundaries", "no_refresh_on_second_chapter_page",
+                        "refresh_on_pages_with_images", "swipe_animations" },
+    endofbook       = { "end_document_action" },
+    exporter        = { "exporter" },
+    wikipedia       = { "wikipedia_languages" },
+    ui_font         = { "fontmap" },
+}
+
+local function mkdirp(path)
+    if lfs.attributes(path, "mode") == "directory" then return true end
+    return util.makePath(path)
+end
+
+--- Copy KOReader's main settings files once (first run) or on demand.
+function Backup.fileBackup(force)
+    if not force and Settings.read("file_backup_done") then return true end
+    local stamp = os.date("%Y-%m-%d_%H%M%S")
+    local dest = Backup.dir .. "/" .. stamp
+    if not mkdirp(dest) then
+        logger.warn("AppleBooks: cannot create backup dir", dest)
+        return false
+    end
+    -- make sure what we copy is what KOReader has in memory
+    if G_reader_settings and G_reader_settings.flush then G_reader_settings:flush() end
+    local sources = {
+        DataStorage:getDataDir() .. "/settings.reader.lua",
+        DataStorage:getSettingsDir() .. "/gestures.lua",
+        DataStorage:getSettingsDir() .. "/profiles.lua",
+    }
+    local copied = 0
+    for _, src in ipairs(sources) do
+        if lfs.attributes(src, "mode") == "file" then
+            local name = src:match("([^/]+)$")
+            ffiutil.copyFile(src, dest .. "/" .. name)
+            copied = copied + 1
+        end
+    end
+    Settings.save("file_backup_done", stamp)
+    Settings.flush()
+    logger.info("AppleBooks: backup of", copied, "files in", dest)
+    return true, dest
+end
+
+--- Store previous values of a group of keys (first time only, so the
+--- snapshot always holds the user's ORIGINAL values).
+function Backup.snapshotGlobal(group)
+    local skey = "backup_" .. group
+    if Settings.read(skey) then return end
+    local snap = { _taken = os.date("%Y-%m-%d %H:%M:%S") }
+    for _, k in ipairs(Backup.KEYS[group] or {}) do
+        local v = G_reader_settings:readSetting(k)
+        snap[k] = type(v) == "table" and util.tableDeepCopy(v) or v
+        snap["_has_" .. k] = G_reader_settings:has(k)
+    end
+    Settings.save(skey, snap)
+    Settings.flush()
+end
+
+function Backup.getGlobal(group)
+    return Settings.read("backup_" .. group)
+end
+
+--- Put back the original values of a group (deleting keys that did not exist).
+function Backup.restoreGlobal(group)
+    local snap = Backup.getGlobal(group)
+    if not snap then return false end
+    for _, k in ipairs(Backup.KEYS[group] or {}) do
+        if snap["_has_" .. k] then
+            local v = snap[k]
+            G_reader_settings:saveSetting(k, type(v) == "table" and util.tableDeepCopy(v) or v)
+        else
+            G_reader_settings:delSetting(k)
+        end
+    end
+    G_reader_settings:flush()
+    Settings.save("backup_" .. group, nil)
+    Settings.flush()
+    return true
+end
+
+--- Restore every snapshot taken by the plugin. Returns the list of groups.
+function Backup.restoreAll()
+    local done = {}
+    for group in pairs(Backup.KEYS) do
+        if Backup.restoreGlobal(group) then table.insert(done, group) end
+    end
+    -- remove only OUR status bar preset; the backup preset stays (harmless)
+    local presets = G_reader_settings:readSetting("footer_presets")
+    if type(presets) == "table" then
+        presets["Apple Books"] = nil
+        G_reader_settings:saveSetting("footer_presets", presets)
+    end
+    G_reader_settings:flush()
+    return done
+end
+
+return Backup

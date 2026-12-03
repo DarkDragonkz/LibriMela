@@ -1,0 +1,7 @@
+/* Apple Books Experience - Testo giustificato e sillabazione automatica.
+   La lingua di sillabazione segue il libro (lang="it") oppure la lingua
+   di riserva impostata in KOReader (il profilo del plugin imposta "it"). */
+body, p, li { text-align: justify !important; }
+* { hyphens: auto !important; }
+h1, h2, h3, h4, h5, h6 { hyphens: none !important; }
+pre { -cr-only-if: txt-document; text-align: justify !important; white-space: normal; }

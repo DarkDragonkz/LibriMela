@@ -1,0 +1,131 @@
+--[[
+Apple Books Experience - settings store.
+
+All plugin state lives in ONE file: koreader/settings/applebooks_experience.lua
+Nothing is written into KOReader's own settings unless the user explicitly
+applies a profile/preset, and every such write is backed up first (abx/backup).
+Deleting this file resets the plugin to its defaults.
+--]]
+local DataStorage = require("datastorage")
+local LuaSettings = require("luasettings")
+local util = require("util")
+
+local M = {}
+
+M.file = DataStorage:getSettingsDir() .. "/applebooks_experience.lua"
+
+M.DEFAULTS = {
+    enabled = true,                 -- master switch
+
+    -- Independent features (each can be switched off on its own)
+    feature_themes = true,          -- page/text colours for EPUB/FB2/TXT/HTML (CRe)
+    feature_typography_css = true,  -- editorial CSS (paragraphs, headings, images...)
+    feature_footer = true,          -- "7 pagine alla fine del capitolo · 45 di 312" text
+    feature_selection_menu = true,  -- Apple-like order of the selection menu
+    feature_comic_guard = true,     -- comics keep their real colours in night mode (native "Invert Document")
+
+    -- Themes
+    day_theme = "sepia",
+    night_theme = "night",
+    sepia_level = 3,                -- warm light level 1..5 for "Seppia (luce calda)"
+    sepia_warm_light = true,        -- "Seppia" sets the front-light warmth
+    text_color_scope = "body",      -- "body" (respect book colours) | "all" (force everywhere)
+    protect_pdf = false,            -- also real colours for PDF/DjVu in night mode
+
+    -- Comics / manga (abx/comics): full colour refresh on each new page when
+    -- "colori pieni" (hardware dithering) is on, even if books do not flash
+    comic_color_refresh = true,
+
+    -- Editorial CSS blocks (abx/typography)
+    css_paragraphs = true,
+    css_justify = true,
+    css_headings = true,
+    css_images = true,
+    css_links = true,
+    css_dropcaps = false,
+
+    -- Running header (top margin): "book_chapter" | "book" | "chapter"
+    feature_header = true,
+    header_mode = "book_chapter",
+    header_hide_chapter_start = true, -- like Apple: no running head on a chapter opener
+
+    -- Ribbon bookmark instead of KOReader's triangular dog-ear
+    feature_ribbon = true,
+
+    -- Kaleido colour waveform (cyan/pink flash) on book pages with pictures
+    feature_calm_images = true,
+    kaleido_image_flash = false,
+
+    -- Footer
+    footer_show_time = true,
+    footer_show_page = true,
+
+    -- Highlights
+    highlight_palette = "eink",     -- "eink" | "apple"
+
+    -- Library: read by the optional user patch 2-applebooks-covers.lua
+    rounded_covers = true,
+}
+
+-- A build may ship abx/defaults_override.lua (e.g. the "minimal" test build,
+-- where only themes and the Aa panel start enabled). Saved user choices still win.
+do
+    local ok, over = pcall(require, "abx/defaults_override")
+    if ok and type(over) == "table" then
+        for k, v in pairs(over) do M.DEFAULTS[k] = v end
+    end
+end
+
+local store
+
+function M.get()
+    if not store then
+        store = LuaSettings:open(M.file)
+    end
+    return store
+end
+
+function M.read(key)
+    local v = M.get():readSetting(key)
+    if v == nil then
+        v = M.DEFAULTS[key]
+        if type(v) == "table" then
+            v = util.tableDeepCopy(v)
+        end
+    end
+    return v
+end
+
+function M.isOn(key)
+    return M.read(key) == true
+end
+
+function M.save(key, value)
+    M.get():saveSetting(key, value)
+    M.dirty = true
+end
+
+function M.toggle(key)
+    M.save(key, not M.isOn(key))
+    return M.isOn(key)
+end
+
+function M.flush()
+    if M.dirty and store then
+        store:flush()
+        M.dirty = false
+    end
+end
+
+--- Plugin enabled AND the given feature enabled.
+function M.feature(name)
+    return M.isOn("enabled") and M.isOn("feature_" .. name)
+end
+
+function M.resetAll()
+    M.get():reset({})
+    M.dirty = true
+    M.flush()
+end
+
+return M

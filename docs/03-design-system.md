@@ -1,0 +1,71 @@
+# 03 · Design system (Fase 3)
+
+Principi (dalle Human Interface Guidelines, adattati all'E-Ink): **il contenuto prima di tutto** (il testo occupa la pagina, i controlli compaiono solo su richiesta), **chiarezza** (gerarchia data da peso e dimensione, non da effetti), **coerenza** (stesse spaziature, stessi raggi, stessi nomi ovunque), **colore con parsimonia** (solo dove porta informazione: evidenziazioni, avanzamento).
+
+Regole E-Ink vincolanti: niente animazioni continue, trasparenze, sfocature, ombre; un refresh `ui` all'apertura di un pannello, **un solo flash `full`** dopo un cambio tema (evita il ghosting); nessun ridisegno periodico.
+
+## 1. Temi di lettura (v2.0.0 — sicuri per il refresh del Colorsoft)
+
+### Il vincolo, misurato sul dispositivo
+Test sul Kindle Colorsoft dell'utente (KOReader v2026.07.1 e nightly, `10-revisione-qa.md`): con la pagina **bianca** il refresh completo arriva ogni ~6 pagine; con **qualsiasi** sfondo colorato, anche la seppia più pallida, lo schermo **lampeggia a ogni cambio pagina**, qualunque modalità di aggiornamento KOReader chieda (GLR16, GLRC16; GL16 non confermato). Quindi:
+
+1. la pagina del libro usa **solo grigi neutri** (r = g = b): bianco, grigi, nero;
+2. la **Seppia** è **pagina bianca + luce frontale calda**, come sui Kindle Amazon;
+3. niente pixel colorati nella pagina: link nel colore del testo, segnalibro a nastro grigio scuro.
+
+| ID | Nome | Pagina | Testo | Note |
+|---|---|---|---|---|
+| original | Originale | #FFFFFF | #1C1C1C | |
+| **sepia** | **Seppia (luce calda)** | **#FFFFFF** | **#1C1C1C** | **predefinito**; il calore viene dalla luce frontale (livelli sotto) |
+| quiet | Quiete | #EBEBEB | #2E2E2E | grigio neutro; meno abbagliante del bianco |
+| gray | Grigio | #D6D6D6 | #222222 | grigio neutro più scuro |
+| focus | Focus | #FFFFFF | #000000 | massimo contrasto |
+| bold | Grassetto | #FFFFFF | #000000 | + peso font 0,5 |
+| night | Notte | #1C1C1C | #E6E6E6 | modalità notte HW (pagina inviata #E3E3E3/#191919) |
+| black | Nero | #000000 | #FFFFFF | modalità notte HW |
+
+Temi della 1.x che coloravano la pagina (Seppia E-Ink, Carta, Calmo, Calmo notte) vengono convertiti automaticamente: → Seppia (luce calda) / Notte.
+
+### Seppia a luce calda
+Calore della luce frontale (scala KOReader 0-100, `powerd:setWarmth`) per livello: **1** = 35 · **2** = 50 · **3 = 65 (predefinito)** · **4** = 80 · **5** = 95. «Calore −/+» nel pannello «Aa» cambia solo la luce (nessun nuovo impaginamento). Scegliendo la Seppia il calore che avevi viene salvato e **rimesso** quando passi a un altro tema; per gli altri temi colore della pagina e calore restano indipendenti. Disattivabile: Tema di lettura > Calore della Seppia > «La Seppia regola la luce calda».
+
+### Intestazione e piè di pagina
+In alto, centrato: **titolo del libro · capitolo** (Inter 14, #333), nascosto sulla prima pagina del capitolo. In basso: "N pagine alla fine del capitolo · X di Y" (Inter 14, #333), sfondo uguale alla pagina.
+
+## 2. Evidenziazioni
+
+| Nome | Slot KOReader | Apple (fedele, tenue) | E-Ink Colorsoft (predefinito) |
+|---|---|---|---|
+| Giallo | yellow | #FFE36E | #FFCC00 (v1.5.0: #FFE135 era quasi invisibile) |
+| Verde | green | #A8E6A1 | #6FD86A |
+| Blu | blue | #A8D1FF | #5AAEFF |
+| Rosa | red | #FFB3CF | #FF77AA |
+| Viola | purple | #D6BBFB | #B784FF |
+
+Arancione, oliva, ciano e grigio restano quelli di KOReader. La sottolineatura Apple corrisponde allo stile nativo "Sottolineato".
+
+## 3. Colori dell'interfaccia (accenti)
+Accento Apple Books: arancio **#FF9500** (notte #FF9F0A), usato *solo* per avanzamento e segnalibri nel theme pack Bookshelf. Testo primario #1C1C1C, secondario #8E8E93 (in E-Ink: grigio scuro KOReader), separatori #D1D1D6/#E5E5EA, superfici #F2F2F7.
+
+## 4. Tipografia di sistema
+- Testo libro: Literata 22 (profilo Classico), interlinea 115 %, rientro 1,2 em, paragrafi senza spazio, giustificato e sillabato.
+- Titoli capitolo: centrati, peso 600, h1 1,6 em, h2 1,3 em, 2,2 em sopra, 1,4 em sotto.
+- Intestazione: Inter 14, #333, nel margine superiore ("Titolo · Capitolo"); margine superiore minimo 35.
+- Barra di stato: Inter 14, #333, centrata, sfondo uguale alla pagina, contenitore alto 30 con margine inferiore 10.
+- Didascalie: 0,85 em corsivo centrato.
+
+## 5. Spaziature e forme
+Griglia base 4 px non scalati (KOReader moltiplica per ≈ 1,875 a 300 dpi): 4 · 9 · 19 (`Size.padding` small/default/large). Raggio pannello 2× `Size.radius.window`; raggio campioni tema 10; raggio copertine 6. Bordi: filo sottile (non selezionato), doppio spesso (selezionato). Margini pagina (unità KOReader): laterali Compatto 20, **Classico 40**, Arioso 55; sopra 35-50 (spazio per l'intestazione), sotto 15-25.
+
+## 6. Componenti
+| Componente | Implementazione | Note E-Ink |
+|---|---|---|
+| Pannello "Aa" (scheda inferiore) | `abx/panel.lua`: `BottomContainer` + `FrameContainer` arrotondato | refresh `ui` all'apertura |
+| Campione tema | rettangolo arrotondato con "Aa" nei colori del tema, nome sotto, bordo spesso se attivo | colori pre-invertiti in modalità notte |
+| Righe di pulsanti | `ButtonTable` nativa | stile coerente con KOReader |
+| Barra di stato | testo unico centrato, nessuna barra di progresso, nessuna icona | aggiornata solo al cambio pagina |
+| Copertine | raggio 6, filo grigio chiaro, nessuna ombra | patch opzionale |
+| Segnalibro | nastro grigio scuro #3A3A3A con coda a V (disegno originale `icons/ribbon.svg`) | neutro: nessun lampo sul Colorsoft |
+| Icone | quelle di KOReader (nessun asset Apple) | |
+
+Mockup: `docs/mockup/mockup.html`.

@@ -1,0 +1,925 @@
+--[[
+Integration test for applebooks-experience.koplugin, run on LuaJIT 2.1
+(the VM KOReader uses) with STUBBED KOReader modules.
+
+What it proves: every code path below runs without Lua errors, calls the
+KOReader APIs with the expected names/arguments, and produces the expected
+colours/CSS/menu/footer text. What it does NOT prove: rendering on the real
+device (crengine, e-ink refresh, Kaleido colours) -> see docs checklist.
+
+Usage: lua test_abx.lua <plugin_dir>
+--]]
+local PLUGIN = assert(arg and arg[1] or PLUGIN_DIR, "plugin dir required")
+package.path = PLUGIN .. "/?.lua;" .. package.path
+
+local calls = {}       -- recorded KOReader interactions
+local function rec(...) table.insert(calls, table.concat({ ... }, " ")) end
+local function called(pat)
+    for _, c in ipairs(calls) do if c:find(pat, 1, true) then return true end end
+    return false
+end
+local passed, failed = 0, 0
+local function check(name, cond, extra)
+    if cond then passed = passed + 1; print("  ok   " .. name)
+    else failed = failed + 1; print("  FAIL " .. name .. (extra and ("  -> " .. tostring(extra)) or "")) end
+end
+
+--------------------------------------------------------------------------
+-- Generic stubs
+--------------------------------------------------------------------------
+local function class(base)
+    local c = base or {}
+    c.__index = c
+    function c:extend(o) o = o or {}; o.__index = o; return setmetatable(o, self) end
+    function c:new(o)
+        o = o or {}
+        setmetatable(o, self)
+        if o.init then o:init() end
+        return o
+    end
+    function c:free() end
+    function c:getSize() return { w = 100, h = 40 } end
+    return setmetatable(c, { __index = function() return nil end })
+end
+local function widget() return class({}) end
+
+local mem_settings = {}
+local LuaSettings = {}
+LuaSettings.__index = LuaSettings
+function LuaSettings:open(path)
+    local o = mem_settings[path] or setmetatable({ data = {}, file = path, flushed = 0 }, LuaSettings)
+    mem_settings[path] = o
+    return o
+end
+function LuaSettings:readSetting(k, default)
+    if default ~= nil and self.data[k] == nil then self.data[k] = default end
+    return self.data[k]
+end
+function LuaSettings:saveSetting(k, v) self.data[k] = v; return self end
+function LuaSettings:delSetting(k) self.data[k] = nil; return self end
+function LuaSettings:has(k) return self.data[k] ~= nil end
+function LuaSettings:isTrue(k) return self.data[k] == true end
+function LuaSettings:flush() self.flushed = self.flushed + 1 end
+function LuaSettings:makeFalse(k) self.data[k] = false; return self end
+function LuaSettings:nilOrTrue(k) return self.data[k] == nil or self.data[k] == true end
+function LuaSettings:makeTrue(k) self.data[k] = true; return self end
+function LuaSettings:reset(t) self.data = t; return self end
+
+G_reader_settings = LuaSettings:open("settings.reader.lua")
+
+local function deepcopy(o, seen)
+    if type(o) ~= "table" then return o end
+    seen = seen or {}
+    if seen[o] then return seen[o] end
+    local c = {}; seen[o] = c
+    for k, v in pairs(o) do c[deepcopy(k, seen)] = deepcopy(v, seen) end
+    return c
+end
+
+local Screen = { night_mode = false }
+function Screen:scaleBySize(x) return math.floor(x * 1.875 + 0.5) end
+function Screen:getWidth() return 1264 end
+function Screen:getHeight() return 1680 end
+
+local Device = {
+    screen = Screen,
+    input = { group = { Back = { "Back" } } },
+}
+function Device:hasFrontlight() return true end
+function Device:hasNaturalLight() return true end
+function Device:hasKeys() return true end
+-- Kindle Colorsoft (device/kindle/device.lua, master): both "yes"
+function Device:hasKaleidoWfm() return true end
+function Device:canHWDither() return true end
+function Screen:isColorEnabled() return true end
+function Screen:isColorScreen() return true end
+local fake_powerd = { warmth = 20 }
+function fake_powerd:frontlightWarmth() return self.warmth end
+function fake_powerd:setWarmth(v) self.warmth = v; rec("setWarmth", tostring(v)) end
+function Device:getPowerDevice() return fake_powerd end
+
+local shown = {}
+local UIManager = {}
+function UIManager:show(w) table.insert(shown, w); rec("show", w.text or w.title or "widget") end
+function UIManager:close(w) rec("close") end
+function UIManager:setDirty(w, mode) rec("setDirty", type(mode) == "string" and mode or "func") end
+local ticks = {}
+function UIManager:nextTick(f) table.insert(ticks, f) end
+function UIManager:broadcastEvent(ev) rec("broadcast", ev.name, tostring(ev.args[1])) end
+function UIManager:askForRestart() rec("askForRestart") end
+function UIManager:setRefreshRate(d, n)
+    rec("setRefreshRate", tostring(d), tostring(n))
+    G_reader_settings:saveSetting("full_refresh_count", d)
+    G_reader_settings:saveSetting("night_full_refresh_count", n)
+end
+local function runTicks() local t = ticks; ticks = {}; for _, f in ipairs(t) do f() end end
+
+local Event = {}
+function Event:new(name, ...) return { name = name, args = { ... } } end
+
+local dispatcher_actions = {}
+local Dispatcher = { registerAction = function(_, id, def) dispatcher_actions[id] = def end }
+
+local logger = { info = function() end, warn = function(...) rec("warn", ...) end, dbg = function() end, err = function() end }
+
+local util = {
+    tableDeepCopy = deepcopy,
+    fileExists = function(p) return p:find("Inter%-Regular") ~= nil or p:find("Inter%-Bold") ~= nil or p:find("ribbon%.svg") ~= nil end,
+    makePath = function() return true end,
+    getFileNameSuffix = function(f) return f:match("%.([^%.]+)$") end,
+}
+
+local lfs = { attributes = function(p, what)
+    if what == "mode" then
+        if p:find("applebooks_backup") then return "directory" end
+        if p:find("settings.reader.lua") or p:find("gestures.lua") then return "file" end
+    end
+    return nil
+end }
+
+local copied = {}
+local ffiutil = { copyFile = function(a, b) table.insert(copied, b) end, template = function(s) return s end }
+
+-- Blitbuffer
+local Blitbuffer = {
+    COLOR_BLACK = "black", COLOR_WHITE = "white", COLOR_DARK_GRAY = "dgray", COLOR_LIGHT_GRAY = "lgray",
+    gray = function(v) return "gray" .. v end,
+    colorFromString = function(hex) assert(hex:match("^#%x%x%x%x%x%x$"), "bad hex " .. tostring(hex)); return "rgb" .. hex end,
+    HIGHLIGHT_COLORS = { red = "#FF3300", yellow = "#FFFF33", green = "#00AA66", blue = "#0066FF", purple = "#EE00FF" },
+}
+-- master-like ReaderHighlight (class field custom_colors); set to nil to emulate v2026.07.1
+local ReaderHighlightClass = { custom_colors = {} }
+
+local FontList = { fontinfo = {
+    ["./fonts/applebooks/literata/Literata-Regular.ttf"] = { { name = "Literata" } },
+    ["./fonts/applebooks/charis/CharisSIL-Regular.ttf"] = { { name = "Charis SIL" } },
+} }
+
+local stubs = {
+    ["datastorage"] = { getSettingsDir = function() return "./settings" end, getDataDir = function() return "." end },
+    ["luasettings"] = LuaSettings,
+    ["util"] = util,
+    ["logger"] = logger,
+    ["device"] = Device,
+    ["ui/event"] = Event,
+    ["ui/uimanager"] = UIManager,
+    ["dispatcher"] = Dispatcher,
+    ["ffi/util"] = ffiutil,
+    ["ffi/blitbuffer"] = Blitbuffer,
+    ["libs/libkoreader-lfs"] = lfs,
+    ["fontlist"] = FontList,
+    ["ui/font"] = { getFace = function(_, name, size) return { name = name, size = size } end },
+    ["ui/size"] = { border = { thin = 1, thick = 3, window = 3, button = 3 }, padding = { small = 4, default = 9, large = 19 },
+                    radius = { window = 13 }, line = { thin = 1 } },
+    ["ui/geometry"] = { new = function(_, o) o = o or {}; o.notIntersectWith = function() return true end; return o end },
+    ["ui/gesturerange"] = { new = function(_, o) return o end },
+    ["ui/widget/container/widgetcontainer"] = widget(),
+    ["ui/widget/container/inputcontainer"] = widget(),
+    ["ui/widget/container/framecontainer"] = widget(),
+    ["ui/widget/container/centercontainer"] = widget(),
+    ["ui/widget/container/bottomcontainer"] = widget(),
+    ["ui/widget/horizontalgroup"] = widget(),
+    ["ui/widget/verticalgroup"] = widget(),
+    ["ui/widget/horizontalspan"] = widget(),
+    ["ui/widget/verticalspan"] = widget(),
+    ["ui/widget/textwidget"] = widget(),
+    ["ui/widget/linewidget"] = widget(),
+    ["ui/widget/buttontable"] = widget(),
+    ["ui/widget/buttondialog"] = widget(),
+    ["ui/widget/infomessage"] = widget(),
+    ["ui/widget/confirmbox"] = widget(),
+    ["ui/widget/notification"] = widget(),
+    ["ui/widget/iconwidget"] = widget(),
+    ["apps/reader/modules/readerhighlight"] = ReaderHighlightClass,
+    ["apps/reader/modules/readerstyletweak"] = { getCssText = function(this) return this.css_text end },
+    ["ui/elements/reader_menu_order"] = { typeset = { "document_settings" } },
+    ["ui/elements/filemanager_menu_order"] = { setting = { "filemanager_settings" } },
+    ["readhistory"] = { hist = { { file = "/mnt/us/books/Ultimo libro.epub" } } },
+    ["apps/reader/readerui"] = { showReader = function(_, f) rec("showReader", f) end },
+}
+util.fileExists_orig = util.fileExists
+util.fileExists = function(p)
+    if p == "/mnt/us/books/Ultimo libro.epub" then return true end
+    return util.fileExists_orig(p)
+end
+for name, mod in pairs(stubs) do package.preload[name] = function() return mod end end
+
+--------------------------------------------------------------------------
+-- Fake ReaderUI / FileManager
+--------------------------------------------------------------------------
+local function makeHighlight()
+    local hl = { _highlight_buttons = {} }
+    for _, k in ipairs({ "01_select", "02_highlight", "03_copy", "04_add_note", "05_wikipedia",
+                         "06_dictionary", "07_translate", "12_search", "08_share_text", "09_view_html",
+                         "10_user_dict", "11_follow_link", "12_generate_qr_code" }) do
+        hl._highlight_buttons[k] = function() return { text = k } end
+    end
+    return hl
+end
+
+local function makeReader(file, provider)
+    local ui
+    local doc = {
+        file = file, provider = provider,
+        configurable = { line_spacing = 115, h_page_margins = { 30, 30 }, font_base_weight = 0 },
+        setBackgroundColor = function(_, v) rec("setBackgroundColor", string.format("%06X", v)) end,
+        resetCallCache = function() rec("resetCallCache") end,
+        getPageCount = function() return 312 end,
+        getTotalPagesLeft = function(_, p) return 312 - p end,
+    }
+    if provider ~= "crengine" then
+        -- KoptOptions defaults (koptoptions.lua): nightmode_document 0, contrast 1.0, hw_dithering 0
+        doc.configurable = { nightmode_document = 0, contrast = 1.0, hw_dithering = 0, page_scroll = 0 }
+        doc.hw_dithering = false
+    end
+    local footer_funcs = {}
+    local presets_loaded = {}
+    ui = {
+        document = doc,
+        paging = provider ~= "crengine" and {} or nil,
+        link = { location_stack = {} },
+        doc_settings = LuaSettings:open(file .. ".sdr"),
+        menu = { registerToMainMenu = function(_, p) rec("registerToMainMenu") end },
+        styletweak = provider == "crengine" and {
+            css_text = "/* user tweaks */",
+            global_tweaks = {}, doc_tweaks = {},
+            isTweakEnabled = function(self, id) return self.global_tweaks[id] == true end,
+            updateCssText = function(self, apply) rec("updateCssText", tostring(apply)) end,
+        } or nil,
+        font = { font_face = "Literata", configurable = doc.configurable },
+        highlight = makeHighlight(),
+        exporter = {
+            targets = { markdown = { enabled = false,
+                isEnabled = function(self) return self.enabled end,
+                toggleEnabled = function(self) self.enabled = not self.enabled end } },
+            default_clipping_dir = "/mnt/us/koreader/clipboard",
+            onExportCurrentNotes = function() rec("exportCurrentNotes") end,
+        },
+        annotation = { hasAnnotations = function() return true end },
+        toc = { getChapterPagesLeft = function(_, p) return 7 end,
+                isChapterStart = function(_, p) return p == 1 end,
+                getTocTitleByPage = function(_, p) return "Keeping It in Gear" end },
+        statistics = { settings = { is_enabled = true }, avg_time = 60 },
+        doc_props = { display_title = "The Steps" },
+        typeset = { unscaled_margins = { 40, 45, 40, 20 } },
+        view = {
+            view_mode = "page",
+            zoom_mode = "page", inverse_reading_order = false, page_scroll = false,
+            state = { page = 45, drawn = false },
+            dialog = {},
+            paintTo = function(self) self.state.drawn = true; rec("core paintTo") end,
+            view_modules = {},
+            registerViewModule = function(self, name, w) w.view = self; self.view_modules[name] = w end,
+            dogear = (function()
+                local d = { dogear_size = 40 }
+                d.icon = { name = "dogear.alpha", free = function() end }
+                d.vgroup = { "top_pad", d.icon, resetLayout = function() end }
+                d.setupDogear = function(self) end
+                return d
+            end)(),
+            footer = {
+                ui = nil, pageno = 45, pages = 312,
+                addAdditionalFooterContent = function(_, f) table.insert(footer_funcs, f) end,
+                removeAdditionalFooterContent = function(_, f)
+                    for i, v in ipairs(footer_funcs) do if v == f then table.remove(footer_funcs, i) end end
+                end,
+                buildPreset = function() return { footer = { page_progress = true, time = true }, reader_footer_mode = 1 } end,
+                loadPreset = function(_, p) table.insert(presets_loaded, p) end,
+                refreshFooter = function() rec("refreshFooter") end,
+                footer_text = {},
+                footer_content = { background = "white" },
+                updateFooterContainer = function(self) self.footer_content = { background = "white" } end,
+            },
+        },
+        gestures = { data = { gesture_reader = {} }, settings = { flush = function() rec("gestures.flush") end } },
+        handleEvent = function(self, ev)
+            rec("event", ev.name, tostring(ev.args[1]))
+            if ev.name == "SetNightMode" then
+                local want = ev.args[1]
+                if want ~= G_reader_settings:isTrue("night_mode") then
+                    Screen.night_mode = want
+                    G_reader_settings:saveSetting("night_mode", want)
+                end
+            -- core modules, as in koreader master
+            elseif ev.name == "ConfigChange" then          -- ReaderKoptListener
+                self.document.configurable[ev.args[1]] = ev.args[2]
+            elseif ev.name == "ToggleReadingOrder" then    -- ReaderView
+                self.view.inverse_reading_order = ev.args[1]
+            elseif ev.name == "SetZoomMode" then           -- ReaderZooming
+                self.view.zoom_mode = ev.args[1]
+            elseif ev.name == "SetScrollMode" then         -- ReaderView
+                self.view.page_scroll = ev.args[1]
+            elseif ev.name == "HWDitheringUpdate" then     -- ReaderView
+                self.document.hw_dithering = ev.args[1]
+            end
+            -- deliver to the plugin, as ReaderUI does for its children
+            local h = self._plugin and self._plugin["on" .. ev.name]
+            if h then h(self._plugin, table.unpack and table.unpack(ev.args) or unpack(ev.args)) end
+        end,
+    }
+    ui.view.footer.ui = ui
+    ui._footer_funcs = footer_funcs
+    ui._presets_loaded = presets_loaded
+    return ui
+end
+
+local function newPlugin(ui)
+    package.loaded["main"] = nil
+    local AB = dofile(PLUGIN .. "/main.lua")
+    AB.path = PLUGIN
+    local p = AB:new{ ui = ui, path = PLUGIN }
+    ui._plugin = p
+    return p
+end
+
+--------------------------------------------------------------------------
+print("== Lazy loading (library start)")
+do
+    local fm0 = { menu = { registerToMainMenu = function() end } }
+    newPlugin(fm0)
+    local loaded = {}
+    for _, m in ipairs({ "panel", "comics", "library", "typography", "footer", "header", "ribbon", "highlights", "sleepscreen", "extras" }) do
+        if package.loaded["abx/" .. m] then table.insert(loaded, m) end
+    end
+    check("library start loads only settings, themes and backup", #loaded == 0, table.concat(loaded, ","))
+    check("abx_open is a general action (library and reader)", dispatcher_actions.abx_open and dispatcher_actions.abx_open.general == true)
+    ticks = {} -- welcome / SimpleUI icon: tested later
+end
+
+print("== Settings")
+local Settings = require("abx/settings")
+check("default day theme is Seppia (luce calda)", Settings.read("day_theme") == "sepia")
+check("feature themes on by default", Settings.feature("themes"))
+
+print("== Themes")
+local Themes = require("abx/themes")
+Screen.night_mode = false
+local t = Themes.current()
+check("current theme day = Seppia", t.id == "sepia")
+local bg, fg = Themes.documentColors(t)
+check("Seppia keeps a white page (warmth from the light)", bg == "#FFFFFF" and fg == "#1C1C1C", bg .. " " .. fg)
+Screen.night_mode = true
+local tn = Themes.current()
+local nbg, nfg = Themes.documentColors(tn)
+check("night colours pre-inverted (#1C1C1C -> #E3E3E3)", nbg == "#E3E3E3" and nfg == "#191919", nbg .. " " .. nfg)
+Screen.night_mode = false
+check("css carries bg and fg", Themes.css():find("#FFFFFF", 1, true) and Themes.css():find("#1C1C1C", 1, true))
+check("links in the text colour, no underline (no coloured pixels)", Themes.css():find("a, a * { color: #1C1C1C !important; text-decoration: none !important; }", 1, true) ~= nil)
+check("every theme page is neutral grey (refresh-safe on Colorsoft)", (function()
+    for _, th in ipairs(Themes.LIST) do
+        if not (Themes.isNeutral(th.bg) and Themes.isNeutral(th.fg)) then return false end
+    end
+    return true end)())
+Settings.save("day_theme", "sepia_eink")
+check("v1 theme id (removed in 2.2) falls back to the slot default", Themes.byId("sepia_eink") == nil and Themes.current().id == "sepia")
+Settings.save("day_theme", nil)
+check("invertHex", Themes.invertHex("#000000") == "#FFFFFF")
+check("all panel themes exist", (function() for _, id in ipairs(Themes.PANEL_ORDER) do if not Themes.byId(id) then return false end end return true end)())
+for _, th in ipairs(Themes.LIST) do
+    for _, h in ipairs({ th.bg, th.fg }) do assert(h:match("^#%x%x%x%x%x%x$"), th.id) end
+end
+check("all theme colours are valid #RRGGBB", true)
+
+print("== Reader (EPUB) init")
+calls = {}
+local ui = makeReader("/mnt/us/books/Il nome della rosa.epub", "crengine")
+local plugin = newPlugin(ui)
+check("menu registered", called("registerToMainMenu"))
+check("dispatcher actions registered", dispatcher_actions.abx_panel and dispatcher_actions.abx_set_theme and dispatcher_actions.abx_cycle_theme)
+check("set_theme args match themes", #dispatcher_actions.abx_set_theme.args == #Themes.LIST)
+check("background pushed before first render", called("setBackgroundColor FFFFFF"))
+check("first-run backup copied settings", #copied >= 1, #copied)
+check("menu order: entry inserted in typeset tab", require("ui/elements/reader_menu_order").typeset[1] == "applebooks_experience")
+check("footer content installed", #ui._footer_funcs == 1)
+
+local css = ui.styletweak:getCssText()
+check("css hook keeps user tweaks", css:find("/* user tweaks */", 1, true) ~= nil)
+check("css hook adds editorial paragraphs", css:find("text-indent: 1.2em", 1, true) ~= nil)
+check("css hook adds theme colours last", css:find("color: #1C1C1C", 1, true) and css:find("color: #1C1C1C", 1, true) > css:find("text-indent", 1, true))
+ui.styletweak.global_tweaks["AB-01_Paragrafi_editoriali.css"] = true
+check("native-enabled tweak not injected twice", ui.styletweak:getCssText():find("text-indent: 1.2em", 1, true) == nil)
+ui.styletweak.global_tweaks["AB-01_Paragrafi_editoriali.css"] = nil
+
+print("== Running header")
+local hdr = ui.view.view_modules.abx_header
+check("header registered as view module", hdr ~= nil)
+check("header text = book · chapter", require("abx/header").text(ui) == "The Steps  \u{00B7}  Keeping It in Gear", require("abx/header").text(ui))
+Settings.save("header_mode", "chapter")
+check("header mode chapter", require("abx/header").text(ui) == "Keeping It in Gear")
+Settings.save("header_mode", nil)
+local painted = false
+local fakebb = {}
+local TW = require("ui/widget/textwidget")
+TW.getSize = function() return { w = 300, h = 24 } end
+TW.paintTo = function() painted = true end
+hdr:paintTo(fakebb, 0, 0)
+check("header painted in top margin (84 px > 24 px)", painted)
+painted = false; ui.view.view_mode = "scroll"; hdr:paintTo(fakebb, 0, 0); ui.view.view_mode = "page"
+check("header not painted in scroll mode", not painted)
+
+print("== Footer colours")
+Settings.save("day_theme", "quiet")
+Footer = require("abx/footer"); Footer.applyColors(ui)
+check("footer strip takes the page colour (no white band)", ui.view.footer.footer_content.background == "rgb#EBEBEB", ui.view.footer.footer_content.background)
+ui.view.footer:updateFooterContainer()
+check("footer strip recoloured after KOReader rebuilds it", ui.view.footer.footer_content.background == "rgb#EBEBEB")
+Settings.save("day_theme", "sepia")
+check("footer text darker", ui.view.footer.footer_text.fgcolor == "gray0.8")
+print("== Header room")
+calls = {}
+ui.document.configurable.t_page_margin = 15
+ui.document.configurable.b_page_margin = 15
+require("abx/header").ensureRoom(plugin)
+check("header: small top margin raised to 35, bottom kept", called("event SetPageTopAndBottomMargin") and ui.document.configurable.t_page_margin == 35 and ui.document.configurable.b_page_margin == 15)
+calls = {}
+require("abx/header").ensureRoom(plugin)
+check("header: no change when room is enough", not called("SetPageTopAndBottomMargin"))
+
+print("== No Kaleido colour flash in books")
+do
+    local v = ui.view
+    v.dialog = {}
+    v.paintTo = v.paintTo or nil
+    -- emulate ReaderView:paintTo setting the hint on a page with pictures
+    local plug_extras = require("abx/extras")
+    local fakeView = { dialog = {}, paintTo = function(self) self.dialog.dithered = true end }
+    local saved = ui.view
+    ui.view = fakeView
+    plug_extras.installCalmImages(plugin)
+    fakeView:paintTo({}, 0, 0)
+    check("book page with pictures: colour-waveform hint cleared", fakeView.dialog.dithered == nil)
+    Settings.save("kaleido_image_flash", true)
+    fakeView:paintTo({}, 0, 0)
+    check("option on: hint kept (full colour waveform)", fakeView.dialog.dithered == true)
+    Settings.save("kaleido_image_flash", nil)
+    ui.view = saved
+end
+
+print("== Ribbon bookmark")
+local dg = ui.view.dogear
+check("dog-ear replaced by the ribbon icon", dg.icon._abx_ribbon == true and dg.vgroup[2] == dg.icon and dg.icon.file:find("ribbon.svg", 1, true) ~= nil)
+
+print("== Header on chapter opener")
+do
+    local painted2 = false
+    local TW = require("ui/widget/textwidget")
+    TW.getSize = function() return { w = 300, h = 24 } end
+    TW.paintTo = function() painted2 = true end
+    ui.view.state.page = 1
+    hdr:paintTo({}, 0, 0)
+    check("header hidden on the first page of a chapter", not painted2)
+    ui.view.state.page = 45
+    hdr:paintTo({}, 0, 0)
+    check("header shown on the other pages", painted2)
+end
+
+print("== Footer text")
+local txt = ui._footer_funcs[1]()
+check("footer: pages to the end of the chapter + page (no minutes)", txt == "7 pagine alla fine del capitolo  \u{00B7}  45 di 312", txt)
+ui.statistics = nil
+txt = ui._footer_funcs[1]()
+check("footer: same text without reading statistics", txt == "7 pagine alla fine del capitolo  \u{00B7}  45 di 312", txt)
+ui.toc.getChapterPagesLeft = function() return 0 end
+check("footer: last page of the chapter", ui._footer_funcs[1]():find("Ultima pagina del capitolo", 1, true) == 1)
+ui.toc.getChapterPagesLeft = function() return 7 end
+ui.statistics = { settings = { is_enabled = true }, avg_time = 60 }
+
+print("== Selection menu")
+plugin:onReaderReady()
+local b = ui.highlight._highlight_buttons
+local keys = {}
+for k, v in pairs(b) do assert(type(v) == "function", "non-function in buttons: " .. k); table.insert(keys, k) end
+table.sort(keys)
+check("Apple order starts Copy, Dictionary, Translate, Highlight, Note",
+    keys[1] == "01_copy" and keys[2] == "02_dictionary" and keys[3] == "03_translate" and keys[4] == "04_highlight" and keys[5] == "05_add_note",
+    table.concat(keys, ","))
+check("third-party buttons untouched", b["12_generate_qr_code"] ~= nil)
+check("same number of buttons (13)", #keys == 13, #keys)
+plugin:onReaderReady()
+local n2 = 0; for _ in pairs(b) do n2 = n2 + 1 end
+check("reorder is idempotent", n2 == 13)
+
+print("== Theme selection")
+calls = {}
+plugin:onABXSetTheme("night")
+check("night theme turns on night mode", G_reader_settings:isTrue("night_mode") and Screen.night_mode)
+check("night theme stored in night slot", Settings.read("night_theme") == "night" and Settings.read("day_theme") == "sepia")
+check("theme change re-renders once (updateCssText)", called("updateCssText true"))
+check("pre-inverted background sent", called("setBackgroundColor E3E3E3"))
+check("full refresh after theme change", called("setDirty full"))
+calls = {}
+plugin:onABXSetTheme("quiet")
+check("day theme turns night mode off", not Screen.night_mode)
+check("Quiete: neutral light grey page", called("setBackgroundColor EBEBEB"))
+calls = {}
+plugin:onABXSetTheme("bold")
+check("Grassetto adds font weight", called("event SetFontBaseWeight 0.5"))
+calls = {}
+plugin:onABXSetTheme("original")
+check("leaving Grassetto removes the weight", called("event SetFontBaseWeight -0.5") or called("event SetFontBaseWeight 0"))
+calls = {}
+plugin:onABXCycleTheme()
+check("cycle theme moves to next panel theme", Settings.read("day_theme") == "sepia", Settings.read("day_theme"))
+-- Seppia = warm front light, user's warmth saved and given back
+fake_powerd.warmth = 20
+Settings.save("warmth_before_sepia", nil)
+plugin:onABXSetTheme("original")
+calls = {}
+plugin:onABXSetTheme("sepia")
+check("Seppia sets the warm light (level 3 = 65), page stays white", fake_powerd.warmth == 65 and called("setBackgroundColor FFFFFF"))
+require("abx/themes").setSepiaLevel(plugin, 5)
+check("Calore + : level 5 = warmth 95, no re-render", fake_powerd.warmth == 95)
+plugin:onABXSetTheme("original")
+check("leaving Seppia gives the previous warmth back", fake_powerd.warmth == 20 and Settings.read("warmth_before_sepia") == nil)
+require("abx/themes").setSepiaLevel(plugin, 3)
+plugin:onABXSetTheme("sepia")
+
+print("== Manual night toggle follows")
+calls = {}
+plugin:onToggleNightMode()
+runTicks()
+check("manual toggle schedules a refresh", called("updateCssText true"))
+
+print("== Panel")
+local Panel = require("abx/panel")
+local ok, perr = pcall(function() return Panel:new{ plugin = plugin } end)
+check("panel builds in day mode", ok, perr)
+Screen.night_mode = true
+ok, perr = pcall(function() return Panel:new{ plugin = plugin } end)
+check("panel builds in night mode", ok, perr)
+Screen.night_mode = false
+local panel = Panel:new{ plugin = plugin }
+calls = {}
+ok, perr = pcall(function() panel:selectTheme("quiet"); runTicks() end)
+check("panel theme tap works and rebuilds", ok and Settings.read("day_theme") == "quiet", perr)
+ok, perr = pcall(function() panel:lineSpace(Panel.LINE[3]); panel:margins(Panel.MARGIN[3]); panel:fontSize(1) end)
+check("panel controls send native events", ok and called("event SetLineSpace 130") and called("event ChangeSize 1"), perr)
+check("margins stored in configurable (saved with the book)", ui.document.configurable.h_page_margins[1] == 55)
+check("panel values match the reading profiles", Panel.LINE[2] == 120 and Panel.MARGIN[2] == 40)
+check("panel has no Giustifica / Scorrimento buttons any more", Panel.toggleJustify == nil and Panel.viewMode == nil)
+ok, perr = pcall(function() panel:chooseFont() end)
+check("font chooser opens", ok, perr)
+Settings.save("css_justify", true)
+
+print("== Menus")
+ok, perr = pcall(function()
+    local items = {}
+    plugin:addToMainMenu(items)
+    local menu = items.applebooks_experience.sub_item_table_func()
+    local function walk(list)
+        for _, it in ipairs(list) do
+            if it.sub_item_table_func then walk(it.sub_item_table_func()) end
+            if it.sub_item_table then walk(it.sub_item_table) end
+            if it.checked_func then it.checked_func() end
+            if it.enabled_func then it.enabled_func() end
+        end
+    end
+    walk(menu)
+    return #menu
+end)
+check("reader menu tree builds", ok, perr)
+
+print("== Profiles / footer preset / palette / gesture")
+calls = {}
+local Typo = require("abx/typography")
+Typo.applyProfile(plugin, Typo.profileById("classic"), true)
+check("profile sends font + sizes", called("event SetFont Literata") and called("event SetFontSize 22") and called("event SetLineSpace 120"))
+check("profile margins: one top+bottom event, configurable updated", called("event SetPageTopAndBottomMargin") and ui.document.configurable.t_page_margin == 45 and ui.document.configurable.b_page_margin == 20)
+check("profile as default writes copt_* and Italian fallback", G_reader_settings:readSetting("copt_font_size") == 22 and G_reader_settings:readSetting("text_lang_fallback") == "it")
+check("defaults snapshot taken before writing", Settings.read("backup_profile_default") ~= nil)
+local Footer = require("abx/footer")
+Footer.applyPreset(plugin)
+local presets = G_reader_settings:readSetting("footer_presets")
+check("status bar: backup preset saved", presets["Prima di Apple Books"] ~= nil)
+check("status bar: Apple preset only additional content", presets["Apple Books"].footer.additional_content == true and presets["Apple Books"].footer.page_progress == false and presets["Apple Books"].footer.disable_progress_bar == true)
+check("status bar: Inter font used when present", presets["Apple Books"].footer.text_font_face:find("Inter") ~= nil)
+check("status bar: taller container + bottom margin (no clipping)", presets["Apple Books"].footer.container_height == 30 and presets["Apple Books"].footer.container_bottom_padding == 10)
+check("status bar: preset loaded", #ui._presets_loaded == 1)
+local HL = require("abx/highlights")
+HL.applyPalette("eink")
+check("palette (master): yellow renamed + recoloured", G_reader_settings:readSetting("highlight_custom_colors").yellow.code == "#FFCC00")
+ReaderHighlightClass.custom_colors = nil -- emulate KOReader v2026.07.1
+HL.applyPalette("apple")
+check("palette (v2026.07.1): in-memory Blitbuffer colours", Blitbuffer.HIGHLIGHT_COLORS.yellow == "#FFE36E" and Settings.read("runtime_palette") == "apple")
+HL.restorePalette()
+check("palette (v2026.07.1): original colours back", Blitbuffer.HIGHLIGHT_COLORS.yellow == "#FFFF33" and Settings.read("runtime_palette") == nil)
+ReaderHighlightClass.custom_colors = {}
+plugin:assignGesture()
+check("gesture: bottom-right corner -> panel", ui.gestures.data.gesture_reader.tap_right_bottom_corner.abx_panel == true and called("gestures.flush"))
+ui.gestures.data.gesture_reader.tap_top_left_corner = { toggle_page_flipping = true }
+calls = {}
+plugin:assignGestures({ "panel", "toc" }, true)
+check("gestures: top-left corner -> Indice (native toc action)", ui.gestures.data.gesture_reader.tap_top_left_corner.toc == true and ui.gestures.data.gesture_reader.tap_top_left_corner.toggle_page_flipping == nil)
+do
+    local P = require("abx/panel")
+    local pn = P:new{ plugin = plugin }
+    calls = {}
+    -- first ButtonTable row of the panel = Indice / Segnalibri e note
+    local found
+    local function scan(w) if type(w) ~= "table" then return end
+        if w.buttons and w.buttons[1] and w.buttons[1][1] and w.buttons[1][1].text == "☰  Indice" then found = w end
+        for _, c in ipairs(w) do scan(c) end end
+    scan(pn)
+    check("panel has Indice and Segnalibri buttons", found ~= nil and found.buttons[1][2].text == "Segnalibri e note")
+    found.buttons[1][1].callback()
+    check("Indice button opens KOReader's table of contents", called("event ShowToc"))
+end
+
+print("== Sleep screen")
+do
+    local Sleep = require("abx/sleepscreen")
+    G_reader_settings:saveSetting("screensaver_type", "disable")
+    G_reader_settings:saveSetting("screensaver_show_message", true)
+    Sleep.applyCover("black")
+    check("sleep screen: book cover, no message", G_reader_settings:readSetting("screensaver_type") == "cover" and G_reader_settings:readSetting("screensaver_show_message") == false and Sleep.isCover())
+    Sleep.restore()
+    check("sleep screen: previous values restored", G_reader_settings:readSetting("screensaver_type") == "disable" and G_reader_settings:readSetting("screensaver_show_message") == true)
+end
+print("== Accortezze")
+do
+    local X = require("abx/extras")
+    calls = {}
+    X.applyEinkProfile()
+    check("default screen profile = balanced 8/6, flash only on chapter's 1st page", called("setRefreshRate 8 6") and G_reader_settings:isTrue("refresh_on_chapter_boundaries") and G_reader_settings:isTrue("no_refresh_on_second_chapter_page") and G_reader_settings:readSetting("swipe_animations") == false and X.currentScreenProfile() == "balanced")
+    check("balanced profile switches the image-page flash off", G_reader_settings:readSetting("refresh_on_pages_with_images") == false)
+    X.applyScreenProfile("minimal")
+    check("minimal profile: 12/8, no chapter flash", called("setRefreshRate 12 8") and not G_reader_settings:isTrue("refresh_on_chapter_boundaries") and X.currentScreenProfile() == "minimal")
+    X.applyScreenProfile("clean")
+    check("clean profile: 4/3, flash on 1st and 2nd chapter page", called("setRefreshRate 4 3") and G_reader_settings:isTrue("refresh_on_chapter_boundaries") and not G_reader_settings:isTrue("no_refresh_on_second_chapter_page") and X.currentScreenProfile() == "clean")
+    X.applyBookStatusAtEnd()
+    check("end of book: book status", G_reader_settings:readSetting("end_document_action") == "book_status")
+    X.applyInterUi(false)
+    local fm = G_reader_settings:readSetting("fontmap")
+    check("menus in Inter (native fontmap), mono fonts untouched", fm.cfont == "applebooks/inter/Inter-Regular.ttf" and fm.tfont == "applebooks/inter/Inter-Bold.ttf" and fm.infont == nil)
+    calls = {}
+    X.exportHighlights(ui)
+    check("export: markdown target enabled and current notes exported", ui.exporter.targets.markdown.enabled and called("exportCurrentNotes"))
+    local items = X.dictionaryMenu(ui)
+    items[#items].callback()
+    check("Wikipedia languages it, en", G_reader_settings:readSetting("wikipedia_languages")[1] == "it")
+    local an = X.autoNightMenu(ui)
+    check("auto night menu falls back to instructions without the plugin", #an == 1)
+    ui.autowarmth = { addToMainMenu = function(_, t) t.autowarmth = { sub_item_table = { { text = "native" } } } end }
+    an = X.autoNightMenu(ui)
+    check("auto night menu embeds the native AutoWarmth menu", #an == 2 and an[2].text == "native")
+    -- restore
+    local Backup = require("abx/backup")
+    for _, g in ipairs({ "eink", "endofbook", "exporter", "wikipedia", "ui_font" }) do Backup.restoreGlobal(g) end
+    check("accortezze restored", G_reader_settings:readSetting("fontmap") == nil and G_reader_settings:readSetting("end_document_action") == nil and G_reader_settings:readSetting("wikipedia_languages") == nil)
+    -- auto night from AutoWarmth: refresh only when the state really changed
+    calls = {}
+    Screen.night_mode = not Screen.night_mode
+    plugin:onAutoNightModeActivated(); runTicks()
+    check("AutoWarmth night switch re-applies the theme", called("updateCssText true"))
+    calls = {}
+    plugin:onAutoNightModeActivated(); runTicks()
+    check("AutoWarmth broadcast without change: no re-render", not called("updateCssText"))
+    Screen.night_mode = not Screen.night_mode
+    Themes.refresh(ui)
+end
+
+print("== Restore keeps user's own original highlight colours")
+do
+    -- fresh state: user had a custom colour before installing
+    Settings.save("backup_highlights", nil)
+    local custom = G_reader_settings:readSetting("highlight_custom_colors", {})
+    for k in pairs(custom) do custom[k] = nil end
+    custom.orange = { name = "Mio arancio", code = "#FF6600" }
+    HL.applyPalette("eink")
+    plugin:restoreEverything()
+    -- the ConfirmBox stub: run its ok_callback
+    local box = shown[#shown]; box.ok_callback()
+    local c = G_reader_settings:readSetting("highlight_custom_colors")
+    check("user's custom colour survives 'Ripristina tutto'", c.orange and c.orange.code == "#FF6600" and c.yellow == nil)
+    Settings.save("enabled", true)
+end
+print("== Disable themes now")
+calls = {}
+Settings.save("feature_themes", false)
+Themes.disableNow(ui)
+check("themes off: white page + CSS rebuilt", called("setBackgroundColor FFFFFF") and called("updateCssText true"))
+check("themes off: no theme colours in CSS", not ui.styletweak:getCssText():find("background-color: #", 1, true))
+Settings.save("feature_themes", true)
+print("== Restore everything")
+-- (the previous block already ran "Ripristina tutto": verify its effect)
+local Backup = require("abx/backup")
+local groups = Backup.restoreAll()
+check("restore puts back missing keys as absent", G_reader_settings:readSetting("copt_font_size") == nil and G_reader_settings:readSetting("text_lang_fallback") == nil)
+check("restore removes our footer preset", G_reader_settings:readSetting("footer_presets")["Apple Books"] == nil)
+HL.restorePalette()
+check("palette restored (was empty)", next(G_reader_settings:readSetting("highlight_custom_colors")) == nil)
+
+print("== Comics in night mode (native Invert Document)")
+Settings.save("enabled", true)
+plugin:onABXSetTheme("night")
+check("night on before comic", Screen.night_mode)
+calls = {}
+local cui = makeReader("/mnt/us/Tascabile/One Piece/Capitolo 180.cbz", "mupdf")
+local cplugin = newPlugin(cui)
+cplugin:onReaderReady()
+check("comic: night mode stays on (no flip, no flash)", Screen.night_mode and not called("event SetNightMode"))
+check("comic: real colours via nightmode_document = 1", cui.document.configurable.nightmode_document == 1)
+check("comic: no 'Tema notte sospeso' notification", not called("show Tema notte sospeso"))
+check("comic: no recolouring of fixed-layout doc", not called("setBackgroundColor"))
+check("comic: no header / calm-images hooks on paged documents", cui.view.view_modules.abx_header == nil and rawget(cui.view, "_abx_calm") == nil)
+check("comic: footer content installed (pages left = pages left in the chapter file)", #cui._footer_funcs == 1)
+calls = {}
+cplugin:onABXSetTheme("black")
+check("comic: a night theme applies right away", Screen.night_mode and Settings.read("night_theme") == "black")
+plugin:onABXSetTheme("night")
+-- Tascabile: next chapter through ReaderUI:switchDocument (close + new ReaderUI)
+calls = {}
+if cplugin.onCloseDocument then cplugin:onCloseDocument() end
+local cui2 = makeReader("/mnt/us/Tascabile/One Piece/Capitolo 181.cbz", "mupdf")
+local cplugin2 = newPlugin(cui2)
+cplugin2:onReaderReady()
+runTicks()
+check("Tascabile chapter switch: no night-mode flip at all", not called("event SetNightMode") and Screen.night_mode)
+check("Tascabile chapter switch: next chapter also in real colours", cui2.document.configurable.nightmode_document == 1)
+-- the user's own choice for a book wins
+local cui3 = makeReader("/mnt/us/comics/Invertito.cbz", "mupdf")
+cui3.doc_settings:saveSetting("kopt_nightmode_document", 0)
+cui3.document.configurable.nightmode_document = 0
+newPlugin(cui3):onReaderReady()
+check("comic: user's per-book choice (inverted) respected", cui3.document.configurable.nightmode_document == 0)
+G_reader_settings:saveSetting("kopt_nightmode_document", 0)
+local cui4 = makeReader("/mnt/us/comics/Default.cbz", "mupdf")
+newPlugin(cui4):onReaderReady()
+check("comic: user's default from the bottom menu respected", cui4.document.configurable.nightmode_document == 0)
+G_reader_settings:delSetting("kopt_nightmode_document")
+local pui = makeReader("/mnt/us/docs/manuale.pdf", "mupdf")
+newPlugin(pui):onReaderReady()
+check("PDF: inverted in night mode by default (protect_pdf off)", pui.document.configurable.nightmode_document == 0)
+Settings.save("protect_pdf", true)
+local pui2 = makeReader("/mnt/us/docs/rivista.pdf", "mupdf")
+newPlugin(pui2):onReaderReady()
+check("PDF: real colours with protect_pdf", pui2.document.configurable.nightmode_document == 1)
+Settings.save("protect_pdf", nil)
+
+print("== Legacy night pause (v2.1) resumed once")
+Screen.night_mode = false; G_reader_settings:saveSetting("night_mode", false)
+Settings.save("night_suspended", true)
+calls = {}
+local lui = makeReader("/mnt/us/books/Dopo.epub", "crengine")
+newPlugin(lui)
+check("night mode given back and flag cleared", Screen.night_mode and Settings.read("night_suspended") == nil)
+
+print("== Comics: colour refresh (Kaleido)")
+do
+    local v = cui2.view
+    G_reader_settings:makeFalse("refresh_on_pages_with_images") -- books: Bilanciato profile
+    calls = {}
+    v.state.drawn = false
+    v:paintTo({}, 0, 0)
+    check("normal colours: no extra flash", not called("setDirty full"))
+    require("abx/comics").setFullColor(cui2, true)
+    check("'Colori pieni' = native hw_dithering config + event", cui2.document.configurable.hw_dithering == 1 and cui2.document.hw_dithering == true and called("event HWDitheringUpdate true"))
+    calls = {}
+    v.state.drawn = false
+    v:paintTo({}, 0, 0)
+    check("full colour: one full refresh on a new page", called("core paintTo") and called("setDirty full"))
+    calls = {}
+    v:paintTo({}, 0, 0)
+    check("same page repainted: no extra flash", not called("setDirty full"))
+    G_reader_settings:delSetting("refresh_on_pages_with_images")
+    calls = {}
+    v.state.drawn = false
+    v:paintTo({}, 0, 0)
+    check("KOReader already refreshes (setting on): no duplicate", not called("setDirty full"))
+    G_reader_settings:makeFalse("refresh_on_pages_with_images")
+    Settings.save("comic_color_refresh", false)
+    calls = {}
+    v.state.drawn = false
+    v:paintTo({}, 0, 0)
+    check("option off: no extra flash", not called("setDirty full"))
+    Settings.save("comic_color_refresh", nil)
+    G_reader_settings:delSetting("refresh_on_pages_with_images")
+end
+
+print("== Comics: Aa panel")
+do
+    local P = require("abx/panel")
+    local C = require("abx/comics")
+    local ok2, perr2 = pcall(function() return P:new{ plugin = cplugin2 } end)
+    check("comic panel builds (night mode)", ok2, perr2)
+    local pn = P:new{ plugin = cplugin2 }
+    local texts = {}
+    local function scan(w)
+        if type(w) ~= "table" then return end
+        if w.buttons then for _, row in ipairs(w.buttons) do for _, b in ipairs(row) do texts[b.text] = b end end end
+        for _, c in ipairs(w) do scan(c) end
+    end
+    scan(pn)
+    check("comic panel: reading direction, zoom, view, contrast, colour, night rows",
+        texts["Sinistra → destra  ✓"] and texts["Destra → sinistra (manga)"] and texts["Pagina intera  ✓"] and texts["Una pagina  ✓"]
+        and texts["Contrasto +"] and texts["Colori pieni  ✓"] and texts["Notte: colori reali  ✓"])
+    check("comic panel: no font / line spacing controls", texts["A+"] == nil and texts["Interlinea stretta"] == nil)
+    calls = {}
+    texts["Destra → sinistra (manga)"].callback()
+    check("manga: right-to-left through ToggleReadingOrder", cui2.view.inverse_reading_order == true and called("event ToggleReadingOrder true"))
+    texts["Larghezza"].callback()
+    check("zoom: page width through SetZoomMode", cui2.view.zoom_mode == "pagewidth")
+    texts["Scorrimento continuo"].callback()
+    check("view: continuous through page_scroll + SetScrollMode", cui2.document.configurable.page_scroll == 1 and cui2.view.page_scroll == true)
+    texts["Contrasto +"].callback()
+    check("contrast + : 1.0 -> 1.5 (config + GammaUpdate)", cui2.document.configurable.contrast == 1.5 and called("event GammaUpdate 1.5"))
+    cui2.document.configurable.contrast = 6.0
+    check("contrast set higher in the bottom menu: + does not lower it", C.stepContrast(cui2, 1) == 6.0 and cui2.document.configurable.contrast == 6.0)
+    cui2.document.configurable.contrast = 1.0
+    texts["Notte: invertito"].callback()
+    check("night: inverted through native nightmode_document", cui2.document.configurable.nightmode_document == 0)
+    C.setNightColorsReal(cui2, true)
+    check("comic panel: 'Indietro' disabled with an empty location stack", texts["↶  Indietro"] and texts["↶  Indietro"].enabled == false)
+    check("comic panel: no Tascabile row outside Tascabile", texts["◀  Capitolo precedente"] == nil)
+    -- Tascabile installed and this file is one of its chapters
+    cui2.tascabile = { tracking = function() return { key = "one-piece", chapter = 181 } end }
+    cui2.link.location_stack = { { page = 3 } }
+    texts = {}
+    scan(P:new{ plugin = cplugin2 })
+    check("comic panel: Tascabile previous/next chapter row", texts["◀  Capitolo precedente"] ~= nil and texts["Capitolo successivo  ▶"] ~= nil)
+    calls = {}
+    texts["Capitolo successivo  ▶"].callback()
+    check("next chapter = Tascabile's own event", called("event TascabileNextChapter"))
+    check("'Indietro' enabled with a saved location", texts["↶  Indietro"].enabled == true)
+    calls = {}
+    texts["↶  Indietro"].callback()
+    check("'Indietro' = native previous_location (GoBackLink true)", called("event GoBackLink true"))
+    cui2.tascabile = { tracking = function() return nil end }
+    check("Tascabile installed but other file: no chapter row", C.tascabile(cui2) == nil)
+end
+
+print("== Footer and Tascabile")
+do
+    -- Tascabile hides the bar in its chapters with footer:applyFooterMode(off)
+    local footer = cui2.view.footer
+    footer.mode_list = { off = 0 }
+    local applied = {}
+    footer.applyFooterMode = function(_, m) table.insert(applied, m) end
+    cplugin2:onReaderReady(); runTicks()
+    check("we never change the footer mode (Tascabile's choice stays)", #applied == 0)
+end
+
+print("== SimpleUI and Continua a leggere")
+do
+    calls = {}
+    local fm1 = { menu = { registerToMainMenu = function() end }, simpleui = {} }
+    local p1 = newPlugin(fm1)
+    p1:open()
+    check("library: open() reopens the last book", called("showReader /mnt/us/books/Ultimo libro.epub"))
+    copied = {}
+    runTicks()
+    check("SimpleUI installed: icon offered in sui_icons", (function()
+        for _, d in ipairs(copied) do if d:find("simpleui/sui_icons/applebooks.svg", 1, true) then return true end end
+        return false end)())
+    shown = {}
+    cplugin2:open()
+    check("reader: open() shows the Aa panel", shown[#shown] and shown[#shown].plugin == cplugin2)
+end
+
+print("== Highlights: native colours after updating to nightly")
+do
+    Settings.save("runtime_palette", "eink")
+    local custom = G_reader_settings:readSetting("highlight_custom_colors", {})
+    for k in pairs(custom) do custom[k] = nil end
+    newPlugin(makeReader("/mnt/us/books/Nightly.epub", "crengine"))
+    check("in-memory palette moved once to highlight_custom_colors", G_reader_settings:readSetting("highlight_custom_colors").yellow.code == "#FFCC00" and Settings.read("runtime_palette") == nil)
+end
+
+print("== Menu layout")
+do
+    local items = {}
+    plugin:addToMainMenu(items)
+    local menu = items.applebooks_experience.sub_item_table_func()
+    local names = {}
+    for _, it in ipairs(menu) do names[it.text] = true end
+    check("reader menu: 12 grouped entries", #menu == 12, #menu)
+    check("reader menu groups", names["Fumetti e manga"] and names["Schermo e refresh"] and names["Salvaschermo e libreria"] and names["Avanzate"] and names["Barra di stato e intestazione"])
+    local citems = {}
+    cplugin2:addToMainMenu(citems)
+    local cmenu = citems.applebooks_experience.sub_item_table_func()
+    local cnames = {}
+    for _, it in ipairs(cmenu) do cnames[it.text] = true end
+    check("comic menu: no typography or status-bar groups", not cnames["Tipografia"] and not cnames["Barra di stato e intestazione"] and cnames["Fumetti e manga"])
+end
+
+print("== File manager")
+calls = {}
+local fm = { menu = { registerToMainMenu = function() rec("registerToMainMenu") end }, coverbrowser = { path = "plugins/coverbrowser.koplugin" } }
+local fplugin = newPlugin(fm)
+ok, perr = pcall(function()
+    local items = {}
+    fplugin:addToMainMenu(items)
+    return items.applebooks_experience.sub_item_table_func()
+end)
+check("file manager menu builds", ok, perr)
+local Library = require("abx/library")
+local d = Library.detect(fm)
+check("library: native coverbrowser detected", d.coverbrowser and not d.projecttitle)
+fm.coverbrowser = { path = "plugins/ProjectTitle" }
+d = Library.detect(fm)
+check("library: ProjectTitle impersonation detected", d.projecttitle and not d.coverbrowser)
+fm.bookshelf = {}
+check("library: conflict warning text", Library.describe(fm):find("non possono funzionare insieme", 1, true) ~= nil)
+
+print(string.format("\n%d passati, %d falliti", passed, failed))
+if failed > 0 then error("test falliti: " .. failed) end

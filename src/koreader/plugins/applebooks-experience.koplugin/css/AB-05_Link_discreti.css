@@ -1,0 +1,5 @@
+/* Apple Books Experience - Link in stile Apple Books.
+   Nessuna sottolineatura (molti EPUB rendono link i titoli dei capitoli:
+   sottolinearli li rovinava). Il COLORE dei link viene dal tema attivo;
+   usando questo file senza il plugin restano del colore dell'editore. */
+a, a * { text-decoration: none !important; }

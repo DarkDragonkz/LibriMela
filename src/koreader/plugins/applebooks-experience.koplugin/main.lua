@@ -1,0 +1,912 @@
+--[[
+Apple Books Experience for KOReader
+Target: Amazon Kindle Colorsoft (KOReader model "KindleColorSoft"), works on
+any KOReader device with v2025.08 or newer; tuned for the nightly builds.
+
+Architecture (see docs/05-architettura-tecnica.md):
+  abx/settings     single settings file (koreader/settings/applebooks_experience.lua)
+  abx/themes       page/text colours (reflowable books only)
+  abx/typography   editorial CSS + reading profiles
+  abx/panel        "Aa" bottom sheet (Temi e impostazioni), books AND comics
+  abx/comics       comics/manga/PDF: native per-document options, night colours
+  abx/footer       status bar text + native preset
+  abx/header       running header "Titolo · Capitolo"
+  abx/highlights   highlight palette + Apple-ordered selection menu
+  abx/library      Cover Browser / Bookshelf / ProjectTitle integration
+  abx/backup       file backup + key snapshots, full restore
+  abx/extras       screen profiles and small native settings ("Accortezze")
+
+Modules other than settings/themes are loaded on first use (lazy), so the
+file browser and comics only pay for what they use.
+
+Nothing here modifies KOReader's code, the Kindle firmware, KUAL or the
+jailbreak. Disabling the plugin (Tools > Plugin management) or deleting its
+folder returns KOReader to its standard behaviour; "Ripristina tutto" also
+puts back the few KOReader settings the plugin may have changed.
+
+License: GPL-3.0-or-later (see LICENSE in the package).
+--]]
+local ConfirmBox = require("ui/widget/confirmbox")
+local Dispatcher = require("dispatcher")
+local Event = require("ui/event")
+local InfoMessage = require("ui/widget/infomessage")
+local Notification = require("ui/widget/notification")
+local UIManager = require("ui/uimanager")
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+local logger = require("logger")
+local util = require("util")
+
+local Settings = require("abx/settings")
+local Themes = require("abx/themes")
+
+--- Module proxy: the real module is required on the first field access.
+local function lazy(name)
+    return setmetatable({}, { __index = function(_, k) return require(name)[k] end })
+end
+local Backup = lazy("abx/backup")
+local Comics = lazy("abx/comics")
+local Extras = lazy("abx/extras")
+local Footer = lazy("abx/footer")
+local Header = lazy("abx/header")
+local HL = lazy("abx/highlights")
+local Library = lazy("abx/library")
+local Ribbon = lazy("abx/ribbon")
+local Sleep = lazy("abx/sleepscreen")
+local Typo = lazy("abx/typography")
+
+local VERSION = "2.2.0"
+
+local AppleBooks = WidgetContainer:extend{
+    name = "applebooks-experience",
+    is_doc_only = false,
+}
+
+local COMIC_EXT = { cbz = true, cbr = true, cb7 = true, cbt = true,
+                    jpg = true, jpeg = true, png = true, gif = true, webp = true, svg = true }
+local FIXED_EXT = { pdf = true, djvu = true, xps = true, oxps = true }
+
+local function notify(text) UIManager:show(Notification:new{ text = text }) end
+local function nextBook() notify("Valido dal prossimo libro aperto.") end
+
+--------------------------------------------------------------------------
+-- Life cycle
+--------------------------------------------------------------------------
+
+-- Put our menu entry at the top of the "Typeset" tab (reader) and of the
+-- "Settings" tab (file browser) instead of the generic "More tools".
+local function placeInMenuOrder()
+    local function insertOnce(order_module, tab)
+        local ok, order = pcall(require, order_module)
+        if not ok or type(order) ~= "table" or type(order[tab]) ~= "table" then return end
+        for _, id in ipairs(order[tab]) do
+            if id == "applebooks_experience" then return end
+        end
+        table.insert(order[tab], 1, "applebooks_experience")
+        table.insert(order[tab], 2, "----------------------------")
+    end
+    insertOnce("ui/elements/reader_menu_order", "typeset")
+    insertOnce("ui/elements/filemanager_menu_order", "setting")
+end
+
+--- v2.1 and older paused night mode while a comic was open; a flag left
+-- behind (KOReader closed on a comic) gives night mode back once.
+function AppleBooks:resumeLegacyNight()
+    if not Settings.read("night_suspended") then return end
+    Settings.save("night_suspended", nil)
+    Settings.flush()
+    self._abx_switching = true -- no extra re-render: the first render is still to come
+    Themes.ensureNightMode(self.ui, true)
+    self._abx_switching = nil
+end
+
+function AppleBooks:init()
+    placeInMenuOrder()
+    self:onDispatcherRegisterActions()
+    self.ui.menu:registerToMainMenu(self)
+
+    if not Settings.isOn("enabled") then return end
+
+    -- one-time safety copy of KOReader's settings files
+    if not Settings.read("file_backup_done") then
+        local ok, err = pcall(Backup.fileBackup)
+        if not ok then logger.warn("AppleBooks: backup failed", err) end
+    end
+
+    -- real Inter Bold for bold UI text when the menus use Inter
+    local fm = G_reader_settings:readSetting("fontmap")
+    if type(fm) == "table" and type(fm.cfont) == "string" and fm.cfont:find("applebooks/inter/", 1, true) then
+        Extras.registerInterBold()
+    end
+
+    -- palette applied in memory (stable) or moved to native colours (nightly)
+    local rp = Settings.read("runtime_palette")
+    if rp then HL.syncRuntime(rp) end
+
+    self:resumeLegacyNight()
+
+    if self.ui.document then
+        self:initReader()
+    else
+        self:initFileManager()
+    end
+end
+
+function AppleBooks:initReader()
+    local ui = self.ui
+    -- Each part is hooked only where it applies and only if its feature is on
+    -- when the document opens: elsewhere KOReader's code stays untouched.
+    if Themes.isCre(ui) then
+        self:installCssHook()
+        -- background before the first render (ReadSettings comes after plugin init)
+        if Settings.feature("themes") then Themes.applyBackground(ui) end
+        if Settings.feature("header") then Header.install(self) end
+        if Settings.feature("calm_images") then Extras.installCalmImages(self) end
+    else
+        Comics.installRefresh(self)
+    end
+    if Settings.feature("footer") then Footer.install(self) end
+    if Settings.feature("ribbon") then Ribbon.install(self) end
+end
+
+function AppleBooks:initFileManager()
+    UIManager:nextTick(function()
+        if not Settings.read("welcome_shown") then self:showWelcome() end
+        self:installSimpleUIIcon()
+    end)
+end
+
+--- SimpleUI (if installed) looks for custom tab icons in
+-- settings/simpleui/sui_icons/: offer ours there (copied once, never overwritten).
+function AppleBooks:installSimpleUIIcon()
+    if not self.ui.simpleui or not self.path then return end
+    local DataStorage = require("datastorage")
+    local dir = DataStorage:getSettingsDir() .. "/simpleui/sui_icons"
+    local dest = dir .. "/applebooks.svg"
+    if util.fileExists(dest) then return end
+    pcall(function()
+        util.makePath(dir)
+        require("ffi/util").copyFile(self.path .. "/icons/applebooks.svg", dest)
+    end)
+end
+
+--- Wrap ReaderStyleTweak:getCssText() for THIS reader instance only.
+-- The class function is looked up at call time, so other plugins that patch
+-- the class (e.g. Appearance) keep working; our CSS is appended last, so for
+-- equal specificity our rules win.
+function AppleBooks:installCssHook()
+    local st = self.ui.styletweak
+    if not st or rawget(st, "_abx_hooked") then return end
+    local plugin = self
+    local ReaderStyleTweak = require("apps/reader/modules/readerstyletweak")
+    st.getCssText = function(this)
+        local base = ReaderStyleTweak.getCssText(this)
+        if not Settings.isOn("enabled") then return base end
+        local extra = {}
+        local ok, typo = pcall(Typo.css, plugin)
+        if ok and typo and typo ~= "" then table.insert(extra, typo) end
+        if Settings.feature("themes") then
+            -- re-assert our page colour (another plugin may have set its own)
+            pcall(Themes.applyBackground, plugin.ui)
+            table.insert(extra, Themes.css())
+        end
+        if #extra == 0 then return base end
+        local our = "/* Apple Books Experience */\n" .. table.concat(extra, "\n")
+        if base and base ~= "" then
+            return base .. "\n" .. our
+        end
+        return our
+    end
+    st._abx_hooked = true
+end
+
+function AppleBooks:onReaderReady()
+    if not Settings.isOn("enabled") then return end
+    if Themes.isCre(self.ui) then
+        if Settings.feature("themes") then
+            Themes.syncWeight(self.ui) -- "Grassetto" is a global theme, weight is per book
+        end
+        Header.ensureRoom(self)
+    else
+        -- before the first paint: real colours for comics in night mode
+        Comics.applyNightProtection(self)
+    end
+    if Settings.feature("selection_menu") then
+        HL.reorderSelectionMenu(self.ui)
+    end
+end
+
+--- Does the open document keep its real colours in night mode?
+function AppleBooks:isProtectedDocument()
+    if not (self.ui.document and Settings.feature("comic_guard")) then return false end
+    if Themes.isCre(self.ui) then return false end
+    local ext = (util.getFileNameSuffix(self.ui.document.file or "") or ""):lower()
+    return COMIC_EXT[ext] or (FIXED_EXT[ext] and Settings.isOn("protect_pdf")) or false
+end
+
+-- NOTE: our footer content is NOT removed on close: ReaderFooter:removeAdditionalFooterContent()
+-- clears settings.additional_content in the persisted "footer" table, which would hide the
+-- "Apple Books" status bar on the next book. The footer dies with this ReaderUI anyway.
+-- Nothing else needs undoing on close since v2.2 (no night-mode flip for comics), so
+-- Tascabile can chain chapters with switchDocument() without any flash from us.
+
+-- Night mode toggled from KOReader (gesture, menu, dispatcher): the day/night
+-- theme slots follow it. Re-apply after DeviceListener flipped the screen.
+-- Appearance (if installed) already re-applies the CSS synchronously in its
+-- UIManager:ToggleNightMode wrapper (appearance book/book.lua): our hook runs
+-- inside that re-render, so a second one would only cost time and a flash.
+local function skipNightRefresh(plugin)
+    return plugin._abx_switching or not Themes.isCre(plugin.ui) or plugin.ui.appearance ~= nil
+end
+
+function AppleBooks:onToggleNightMode()
+    if skipNightRefresh(self) then return end
+    UIManager:nextTick(function() Themes.refresh(self.ui) end)
+end
+
+function AppleBooks:onSetNightMode()
+    if skipNightRefresh(self) then return end
+    UIManager:nextTick(function() Themes.refresh(self.ui) end)
+end
+
+-- The core "Auto warmth and night mode" plugin switches night mode by calling
+-- DeviceListener:onSetNightMode() directly (no SetNightMode event reaches us),
+-- then broadcasts AutoNightModeActivated - at every warmth step, so we only
+-- re-render when the night state really differs from the one we painted.
+function AppleBooks:onAutoNightModeActivated()
+    if not Themes.isCre(self.ui) or self.ui.appearance ~= nil then return end
+    UIManager:nextTick(function()
+        local Screen = require("device").screen
+        if (Screen.night_mode and true or false) ~= (self.ui._abx_night and true or false) then
+            Themes.refresh(self.ui)
+        end
+    end)
+end
+
+function AppleBooks:onFlushSettings()
+    Settings.flush()
+end
+
+--------------------------------------------------------------------------
+-- Dispatcher (gestures, profiles, hotkeys, SimpleUI)
+--------------------------------------------------------------------------
+
+function AppleBooks:onDispatcherRegisterActions()
+    Dispatcher:registerAction("abx_open", {
+        category = "none", event = "ABXOpen",
+        title = "Apple Books: continua a leggere / pannello Aa",
+        general = true,
+    })
+    Dispatcher:registerAction("abx_panel", {
+        category = "none", event = "ABXShowPanel",
+        title = "Apple Books: pannello Temi e impostazioni (Aa)",
+        reader = true,
+    })
+    local ids, names = {}, {}
+    for _, t in ipairs(Themes.LIST) do
+        table.insert(ids, t.id)
+        table.insert(names, t.name)
+    end
+    Dispatcher:registerAction("abx_set_theme", {
+        category = "string", event = "ABXSetTheme",
+        title = "Apple Books: tema di lettura",
+        args = ids, toggle = names,
+        reader = true,
+    })
+    Dispatcher:registerAction("abx_cycle_theme", {
+        category = "none", event = "ABXCycleTheme",
+        title = "Apple Books: tema successivo",
+        reader = true, separator = true,
+    })
+end
+
+--- One entry point for SimpleUI ("Plugin" quick action finds `open`) and the
+-- "abx_open" gesture: in a book -> the "Aa" panel; in the library -> reopen
+-- the last book read (Apple Books' "Continua a leggere").
+function AppleBooks:open()
+    if self.ui.document then
+        return self:onABXShowPanel()
+    end
+    local ok, ReadHistory = pcall(require, "readhistory")
+    local last = ok and type(ReadHistory.hist) == "table" and ReadHistory.hist[1] and ReadHistory.hist[1].file
+    if last and util.fileExists(last) then
+        require("apps/reader/readerui"):showReader(last)
+    else
+        UIManager:show(InfoMessage:new{ text = "Nessun libro recente da riaprire.", timeout = 3 })
+    end
+    return true
+end
+
+function AppleBooks:onABXOpen()
+    return self:open()
+end
+
+function AppleBooks:onABXShowPanel()
+    if not Settings.isOn("enabled") then
+        notify("Apple Books Experience è disattivato.")
+        return true
+    end
+    if not self.ui.document then return true end
+    local Panel = require("abx/panel")
+    UIManager:show(Panel:new{ plugin = self })
+    return true
+end
+
+function AppleBooks:onABXSetTheme(id)
+    Themes.select(self, id)
+    return true
+end
+
+function AppleBooks:onABXCycleTheme()
+    local cur = Themes.current()
+    local order = Themes.PANEL_ORDER
+    local idx = 1
+    for i, id in ipairs(order) do
+        if id == cur.id then idx = i break end
+    end
+    local next_id = order[idx % #order + 1]
+    Themes.select(self, next_id)
+    notify("Tema: " .. Themes.byId(next_id).name)
+    return true
+end
+
+--------------------------------------------------------------------------
+-- Helpers used by the menu and the panel
+--------------------------------------------------------------------------
+
+function AppleBooks:showProfiles()
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local dialog
+    local buttons = {}
+    for _, p in ipairs(Typo.PROFILES) do
+        table.insert(buttons, {
+            {
+                text = p.name .. " · " .. p.font .. " " .. p.font_size,
+                callback = function()
+                    UIManager:close(dialog)
+                    Typo.applyProfile(self, p, false)
+                end,
+                hold_callback = function()
+                    UIManager:close(dialog)
+                    self:confirmProfileDefault(p)
+                end,
+            },
+        })
+    end
+    table.insert(buttons, {{
+        text = "Tieni premuto un profilo per usarlo come predefinito",
+        enabled = false,
+    }})
+    dialog = ButtonDialog:new{
+        title = "Profili tipografici",
+        title_align = "center",
+        buttons = buttons,
+    }
+    UIManager:show(dialog)
+end
+
+function AppleBooks:confirmProfileDefault(p)
+    UIManager:show(ConfirmBox:new{
+        text = "Usare «" .. p.name .. "» come impostazione predefinita per tutti i libri nuovi?\n\n"
+            .. "I valori attuali vengono salvati e si possono ripristinare da Apple Books > Avanzate > Backup e ripristino.",
+        ok_text = "Imposta",
+        ok_callback = function() Typo.applyProfile(self, p, true) end,
+    })
+end
+
+-- Gesture presets (Dispatcher action ids: ours + KOReader's native "toc").
+AppleBooks.GESTURES = {
+    panel = { zone = "tap_right_bottom_corner", action = "abx_panel", where = "in basso a destra", what = "pannello «Aa»" },
+    toc   = { zone = "tap_top_left_corner",     action = "toc",       where = "in alto a sinistra", what = "Indice" },
+}
+
+--- Assign one or more gesture presets. `confirmed` skips the "replace?" box
+--- (used by the recommended setup, where the user already accepted the list).
+function AppleBooks:assignGestures(keys, confirmed)
+    local g = self.ui.gestures
+    if not (g and g.data and g.data.gesture_reader) then
+        UIManager:show(InfoMessage:new{ text = "Plugin Gesti non disponibile. Assegna le azioni «Apple Books: pannello…» e «Indice» da Impostazioni > Tocchi e gesti." })
+        return
+    end
+    local list, busy = {}, {}
+    for _, k in ipairs(keys) do
+        local p = AppleBooks.GESTURES[k]
+        table.insert(list, p)
+        local cur = g.data.gesture_reader[p.zone]
+        if type(cur) == "table" and next(cur) ~= nil and not cur[p.action] then
+            table.insert(busy, "l'angolo " .. p.where)
+        end
+    end
+    local function doAssign()
+        Backup.fileBackup(true) -- fresh copy of gestures.lua first
+        local done = {}
+        for _, p in ipairs(list) do
+            g.data.gesture_reader[p.zone] = { [p.action] = true }
+            table.insert(done, "angolo " .. p.where .. " = " .. p.what)
+        end
+        g.updated = true
+        if g.settings and g.settings.flush then g.settings:flush() end
+        UIManager:show(ConfirmBox:new{
+            text = "Gesti assegnati:\n• " .. table.concat(done, "\n• ") .. "\nRiavviare KOReader per attivarli?",
+            ok_text = "Riavvia",
+            cancel_text = "Più tardi",
+            ok_callback = function() UIManager:askForRestart() end,
+        })
+    end
+    if #busy > 0 and not confirmed then
+        UIManager:show(ConfirmBox:new{
+            text = "Hanno già un'azione: " .. table.concat(busy, ", ") .. ". Sostituirla?\n(Il file gestures.lua viene salvato prima.)",
+            ok_text = "Sostituisci",
+            ok_callback = doAssign,
+        })
+    else
+        doAssign()
+    end
+end
+
+function AppleBooks:assignGesture()
+    self:assignGestures({ "panel" })
+end
+
+function AppleBooks:showWelcome()
+    Settings.save("welcome_shown", true)
+    Settings.flush()
+    UIManager:show(InfoMessage:new{
+        text = "Apple Books Experience " .. VERSION .. " installato.\n\n"
+            .. "1. Apri un libro EPUB.\n"
+            .. "2. Menu in alto > scheda «Tipografia» (icona documento) > Apple Books.\n"
+            .. "3. Usa «Configurazione consigliata» per attivare in un colpo Seppia con luce calda, barra di stato, colori delle evidenziazioni e il gesto «Aa».\n\n"
+            .. "Una copia delle tue impostazioni è stata salvata in koreader/settings/applebooks_backup/.",
+    })
+end
+
+--- One tap setup (reader only): status bar + palette + gesture + theme.
+function AppleBooks:recommendedSetup()
+    UIManager:show(ConfirmBox:new{
+        text = "Configurazione consigliata:\n• tema Seppia (pagina bianca, luce calda)\n• barra di stato «Apple Books»\n• colori delle evidenziazioni per E-Ink\n• profilo tipografico Classico per questo libro\n• gesti: angolo in basso a destra = pannello «Aa», angolo in alto a sinistra = Indice (al posto di «sfoglia pagine»)\n• salvaschermo: copertina del libro, senza scritta\n• profilo schermo Bilanciato e scheda di fine libro\n• menu in font Inter\n\nTutto è reversibile da Avanzate > Backup e ripristino.",
+        ok_text = "Applica",
+        ok_callback = function()
+            Themes.select(self, "sepia")
+            Footer.applyPreset(self)
+            HL.applyPalette("eink")
+            local p = Typo.profileById("classic")
+            if p then Typo.applyProfile(self, p, false) end
+            Sleep.applyCover("black")
+            Extras.applyEinkProfile()
+            Extras.applyBookStatusAtEnd()
+            Extras.applyInterUi(false) -- the gesture step below asks for the restart
+            self:assignGestures({ "panel", "toc" }, true)
+        end,
+    })
+end
+
+function AppleBooks:restoreEverything()
+    UIManager:show(ConfirmBox:new{
+        text = "Ripristinare le impostazioni originali di KOReader modificate dal plugin (profilo predefinito, evidenziazioni, barra di stato, griglia) e disattivare il plugin?\n\n"
+            .. "Libri, avanzamento, note, segnalibri e statistiche non vengono toccati.",
+        ok_text = "Ripristina",
+        ok_callback = function()
+            if self.ui.view and self.ui.view.footer then Footer.restorePreset(self) end
+            -- palette first: it reads the highlights snapshot that restoreAll() then consumes
+            HL.restorePalette()
+            pcall(Themes.applyWarmth, {}) -- give back the warmth saved by "Seppia"
+            local groups = Backup.restoreAll()
+            pcall(Library.restoreCoverGrid, self)
+            Settings.save("enabled", false)
+            Settings.flush()
+            UIManager:show(ConfirmBox:new{
+                text = "Ripristino completato (" .. #groups .. " gruppi di impostazioni).\nIl plugin è ora disattivato. Riavviare KOReader?",
+                ok_text = "Riavvia",
+                cancel_text = "Più tardi",
+                ok_callback = function() UIManager:askForRestart() end,
+            })
+        end,
+    })
+end
+
+--------------------------------------------------------------------------
+-- Menu
+--   reader:  Indice · Pannello Aa · Configurazione consigliata
+--            Tema · Tipografia · Barra di stato e intestazione · Evidenziazioni
+--            Fumetti e manga · Schermo · Salvaschermo e libreria · Accortezze · Avanzate
+--   library: Tema · Fumetti e manga · Schermo · Salvaschermo e libreria · Accortezze · Avanzate
+--------------------------------------------------------------------------
+
+function AppleBooks:addToMainMenu(menu_items)
+    menu_items.applebooks_experience = {
+        text = "Apple Books",
+        -- fallback placement if the menu order could not be extended
+        sorting_hint = self.ui.document and "typeset" or "setting",
+        sub_item_table_func = function() return self:buildMenu() end,
+    }
+end
+
+local function featureToggle(label, key, after, help)
+    return {
+        text = label,
+        help_text = help,
+        checked_func = function() return Settings.isOn(key) end,
+        callback = function()
+            Settings.toggle(key)
+            Settings.flush()
+            if after then after() end
+        end,
+    }
+end
+
+function AppleBooks:themeMenu()
+    local items = {}
+    for _, t in ipairs(Themes.LIST) do
+        table.insert(items, {
+            text = t.name .. (t.night and "  (notte)" or ""),
+            radio = true,
+            checked_func = function()
+                return Settings.read(t.night and "night_theme" or "day_theme") == t.id
+            end,
+            callback = function() Themes.select(self, t.id) end,
+            separator = (t.id == "bold"),
+        })
+    end
+    local levels = {}
+    for i = 1, 5 do
+        table.insert(levels, {
+            text = ({ "1 · appena calda", "2 · leggera", "3 · consigliata", "4 · calda", "5 · molto calda" })[i]
+                .. "  (calore " .. Themes.WARMTH_LEVELS[i] .. ")",
+            radio = true,
+            checked_func = function() return (tonumber(Settings.read("sepia_level")) or 3) == i end,
+            callback = function() Themes.setSepiaLevel(self, i) end,
+        })
+    end
+    table.insert(levels, {
+        text = "La Seppia regola la luce calda",
+        checked_func = function() return Settings.isOn("sepia_warm_light") end,
+        callback = function() Settings.toggle("sepia_warm_light"); Settings.flush() end,
+        help_text = "Su Kindle Colorsoft una pagina colorata lampeggia a ogni cambio pagina: la Seppia tiene la pagina bianca e usa la luce frontale calda. Scegliendo un altro tema torna il calore che avevi prima.",
+        separator = true,
+    })
+    table.insert(items, { text = "Calore della Seppia (luce frontale)", sub_item_table = levels })
+    local function scope(label, value)
+        return {
+            text = label,
+            radio = true,
+            checked_func = function() return (Settings.read("text_color_scope") == "all") == (value == "all") end,
+            callback = function() Settings.save("text_color_scope", value); Settings.flush(); Themes.refresh(self.ui) end,
+        }
+    end
+    table.insert(items, {
+        text = "Colore del testo",
+        sub_item_table = {
+            scope("Solo testo principale (rispetta i colori del libro)", "body"),
+            scope("Ovunque (come Apple Books)", "all"),
+        },
+    })
+    return items
+end
+
+function AppleBooks:typographyMenu()
+    local blocks = {}
+    for _, b in ipairs(Typo.BLOCKS) do
+        table.insert(blocks, featureToggle(b.name, b.key, function()
+            if self.ui.styletweak then self.ui.styletweak:updateCssText(true) end
+        end))
+    end
+    return {
+        { text = "Profili tipografici…", callback = function() self:showProfiles() end },
+        { text = "Blocchi CSS editoriali", sub_item_table = blocks },
+        { text = "Sillabazione italiana per questo libro", callback = function() Typo.setItalianHyphenation(self) end },
+    }
+end
+
+function AppleBooks:barsMenu()
+    return {
+        { text = "Attiva barra di stato «Apple Books»", callback = function() Footer.applyPreset(self) end },
+        featureToggle("Mostra pagine alla fine del capitolo", "footer_show_time", function() self:refreshFooter() end),
+        featureToggle("Mostra «pagina X di Y»", "footer_show_page", function() self:refreshFooter() end),
+        { text = "Ripristina barra di stato precedente", callback = function() Footer.restorePreset(self) end, separator = true },
+        featureToggle("Intestazione in alto (come Apple Books)", "feature_header", function()
+            Header.ensureRoom(self)
+            self:repaint()
+        end),
+        self:headerModeItem("Titolo del libro · Capitolo", "book_chapter"),
+        self:headerModeItem("Solo titolo del libro", "book"),
+        self:headerModeItem("Solo capitolo", "chapter"),
+        featureToggle("Nascondi sulla prima pagina del capitolo", "header_hide_chapter_start", function() self:repaint() end),
+    }
+end
+
+function AppleBooks:highlightsMenu()
+    return {
+        { text = "Colori ottimizzati E-Ink (Colorsoft)", callback = function() HL.applyPalette("eink") end },
+        { text = "Colori fedeli ad Apple Books (tenui)", callback = function() HL.applyPalette("apple") end },
+        { text = "Ripristina colori originali KOReader", callback = function() HL.restorePalette() end, separator = true },
+        featureToggle("Ordine del menu di selezione come Apple Books", "feature_selection_menu", nextBook),
+    }
+end
+
+function AppleBooks:comicsMenu()
+    local in_comic = self.ui.document ~= nil and Comics.isPaging(self.ui)
+    return {
+        {
+            text = "Opzioni di questo fumetto (pannello «Aa»)",
+            enabled_func = function() return in_comic end,
+            callback = function() self:onABXShowPanel() end,
+            separator = true,
+        },
+        featureToggle("Colori reali in modalità notte", "feature_comic_guard", nextBook,
+            "Con un tema notte, fumetti, manga e immagini non vengono invertiti: restano a colori reali mentre i menu restano scuri. Usa l'opzione nativa di KOReader «Inverti documento», che puoi cambiare per ogni fumetto dal menu in basso (o dal pannello «Aa»)."),
+        featureToggle("Colori reali anche per PDF e DjVu", "protect_pdf", nextBook),
+        featureToggle("Colori pieni: refresh completo a ogni pagina", "comic_color_refresh", nil,
+            "Solo con «Colori pieni» attivo nel fumetto (dithering hardware) su Kindle Colorsoft: ogni pagina nuova viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, anche se i libri usano un profilo schermo senza lampi sulle immagini. Manga in bianco e nero: lascia «Colori normali» e non lampeggia."),
+    }
+end
+
+function AppleBooks:screenMenu()
+    local t = {}
+    for _, p in ipairs(Extras.SCREEN_PROFILES) do
+        table.insert(t, {
+            text = p.name .. (p.id == Extras.DEFAULT_SCREEN_PROFILE and "  (consigliato)" or ""),
+            radio = true,
+            checked_func = function() return Extras.currentScreenProfile() == p.id end,
+            callback = function() Extras.applyScreenProfile(p.id) end,
+        })
+    end
+    t[#t].separator = true
+    table.insert(t, featureToggle("Libri: lampo a colori sulle pagine con immagini", "kaleido_image_flash", nil,
+        "Spento (consigliato): nei libri le pagine con immagini si aggiornano come le altre, senza il lampo azzurro/rosa del pannello Kaleido. Acceso: colori delle immagini più saturi, con lampo colorato. Per fumetti e manga vedi «Fumetti e manga»."))
+    t[#t].separator = true
+    table.insert(t, {
+        text = "Perché lo schermo diventa nero?",
+        keep_menu_open = true,
+        callback = function()
+            UIManager:show(InfoMessage:new{ text = "È il refresh completo dell'E-Ink: lo schermo si inverte un istante per cancellare i residui della pagina precedente (ghosting). KOReader lo fa ogni N pagine, ai cambi di capitolo e sulle pagine con immagini grandi. Più lampi = pagine più pulite; meno lampi = più residui grigi.\n\nSul Colorsoft le pagine con immagini possono usare il waveform a colori, il cui lampo passa per azzurro e rosa: è spento di default nei libri.\n\nResidui grigi? Scorri in diagonale sullo schermo per un refresh completo manuale." })
+        end,
+    })
+    return t
+end
+
+function AppleBooks:sleepLibraryMenu()
+    local in_reader = self.ui.document ~= nil
+    local function cover(label, bg)
+        return {
+            text = label,
+            radio = true,
+            checked_func = function()
+                return Sleep.isCover() and G_reader_settings:readSetting("screensaver_img_background") == bg
+            end,
+            callback = function() Sleep.applyCover(bg) end,
+        }
+    end
+    local sleep_rows = {
+        cover("Salvaschermo: copertina, sfondo nero", "black"),
+        cover("Salvaschermo: copertina, sfondo bianco", "white"),
+        { text = "Ripristina salvaschermo precedente", callback = function() Sleep.restore() end, separator = true },
+    }
+    local items = sleep_rows
+    table.insert(items, { text = "Stato dei plugin libreria", keep_menu_open = true, callback = function()
+        UIManager:show(InfoMessage:new{ text = Library.describe(self.ui) })
+    end })
+    table.insert(items, { text = "Griglia «Apple Books» (Cover Browser)", enabled_func = function() return not in_reader end,
+        callback = function() Library.applyCoverGrid(self) end })
+    table.insert(items, { text = "Ripristina griglia precedente", enabled_func = function() return not in_reader end,
+        callback = function() Library.restoreCoverGrid(self) end })
+    table.insert(items, featureToggle("Copertine arrotondate (richiede la patch opzionale)", "rounded_covers", function()
+        notify("Valido dal prossimo riavvio di KOReader.")
+    end))
+    return items
+end
+
+function AppleBooks:extrasMenu()
+    local ui = self.ui
+    return {
+        {
+            text = "Fine del libro: scheda di stato (letto, voto, nota)",
+            checked_func = function() return Extras.isBookStatusAtEnd() end,
+            callback = function() Extras.applyBookStatusAtEnd() end,
+        },
+        {
+            text = "Tema notte automatico (tramonto/alba)",
+            sub_item_table_func = function() return Extras.autoNightMenu(ui) end,
+        },
+        {
+            text = "Esporta evidenziazioni e note (Markdown)",
+            enabled_func = function() return ui.document ~= nil end,
+            callback = function() Extras.exportHighlights(ui) end,
+        },
+        {
+            text = "Dizionario e Wikipedia in italiano",
+            sub_item_table_func = function() return Extras.dictionaryMenu(ui) end,
+        },
+        {
+            text = "Menu in font Inter (stile iOS)",
+            checked_func = function() return Extras.isInterUi() end,
+            callback = function()
+                if Extras.isInterUi() then Extras.restoreInterUi() else Extras.applyInterUi() end
+            end,
+            separator = true,
+        },
+        {
+            text = "Ripristina le accortezze",
+            callback = function()
+                local n = 0
+                for _, g in ipairs({ "eink", "endofbook", "exporter", "wikipedia", "ui_font" }) do
+                    if Backup.restoreGlobal(g) then n = n + 1 end
+                end
+                if UIManager.setRefreshRate then
+                    UIManager:setRefreshRate(G_reader_settings:readSetting("full_refresh_count") or 6,
+                        G_reader_settings:readSetting("night_full_refresh_count") or G_reader_settings:readSetting("full_refresh_count") or 6)
+                end
+                UIManager:show(InfoMessage:new{ text = n .. " gruppi di impostazioni ripristinati. Il font dei menu torna originale al prossimo riavvio." })
+            end,
+        },
+    }
+end
+
+function AppleBooks:featuresMenu()
+    return {
+        featureToggle("Apple Books Experience attivo", "enabled", function()
+            if not Settings.isOn("enabled") then Themes.disableNow(self.ui) end
+            notify("Riapri il libro per applicare tutto.")
+        end),
+        featureToggle("Temi di lettura", "feature_themes", function()
+            if Settings.feature("themes") then Themes.refresh(self.ui) else Themes.disableNow(self.ui) end
+        end),
+        featureToggle("CSS editoriale", "feature_typography_css", function()
+            if self.ui.styletweak then self.ui.styletweak:updateCssText(true) end
+        end),
+        featureToggle("Barra di stato Apple Books", "feature_footer", nextBook),
+        featureToggle("Intestazione in alto (titolo · capitolo)", "feature_header", nextBook),
+        featureToggle("Menu di selezione Apple Books", "feature_selection_menu", nextBook),
+        featureToggle("Segnalibro a nastro", "feature_ribbon", nextBook),
+        featureToggle("Niente lampo a colori sulle immagini (libri)", "feature_calm_images", nextBook),
+        featureToggle("Fumetti a colori reali in modalità notte", "feature_comic_guard", nextBook),
+    }
+end
+
+function AppleBooks:advancedMenu()
+    local items = {}
+    if self.ui.document then
+        table.insert(items, { text = "Gesto: angolo in basso a destra = «Aa»", callback = function() self:assignGestures({ "panel" }) end })
+        table.insert(items, { text = "Gesto: angolo in alto a sinistra = Indice", callback = function() self:assignGestures({ "toc" }) end, separator = true })
+    end
+    table.insert(items, { text = "Funzioni attive", sub_item_table_func = function() return self:featuresMenu() end })
+    table.insert(items, {
+        text = "Backup e ripristino",
+        sub_item_table = {
+            { text = "Crea ora una copia delle impostazioni", callback = function()
+                local ok, dest = Backup.fileBackup(true)
+                UIManager:show(InfoMessage:new{ text = ok and ("Copia salvata in:\n" .. tostring(dest)) or "Copia non riuscita." })
+            end },
+            { text = "Ripristina tutto e disattiva il plugin…", callback = function() self:restoreEverything() end },
+        },
+        separator = true,
+    })
+    table.insert(items, { text = "Diagnostica schermo e colori", keep_menu_open = true, callback = function() self:showDiagnostics() end })
+    table.insert(items, {
+        text = "Informazioni",
+        keep_menu_open = true,
+        callback = function()
+            UIManager:show(InfoMessage:new{
+                text = "Apple Books Experience " .. VERSION .. "\n"
+                    .. "Ispirato ad Apple Books, non affiliato ad Apple Inc.\n"
+                    .. "Nessun font o asset proprietario incluso.\n\n"
+                    .. "Impostazioni: koreader/settings/applebooks_experience.lua\n"
+                    .. "Backup: koreader/settings/applebooks_backup/\n"
+                    .. "Licenza: GPL-3.0-or-later",
+            })
+        end,
+    })
+    return items
+end
+
+function AppleBooks:buildMenu()
+    local in_reader = self.ui.document ~= nil
+    local is_cre = Themes.isCre(self.ui)
+    local enabled = function() return Settings.isOn("enabled") end
+    local menu = {}
+    local function add(item) table.insert(menu, item) end
+
+    if in_reader then
+        add({ text = "Indice", enabled_func = function() return self.ui.toc ~= nil end,
+              callback = function() self.ui:handleEvent(Event:new("ShowToc")) end })
+        add({ text = "Pannello Temi e impostazioni (Aa)", enabled_func = enabled,
+              callback = function() self:onABXShowPanel() end, separator = not is_cre })
+        if is_cre then
+            add({ text = "Configurazione consigliata…", enabled_func = enabled,
+                  callback = function() self:recommendedSetup() end, separator = true })
+        end
+    end
+    add({ text = "Tema di lettura", sub_item_table_func = function() return self:themeMenu() end })
+    if is_cre then
+        add({ text = "Tipografia", sub_item_table_func = function() return self:typographyMenu() end })
+        add({ text = "Barra di stato e intestazione", sub_item_table_func = function() return self:barsMenu() end })
+    end
+    if in_reader then
+        add({ text = "Evidenziazioni e selezione", sub_item_table_func = function() return self:highlightsMenu() end })
+    end
+    add({ text = "Fumetti e manga", sub_item_table_func = function() return self:comicsMenu() end })
+    add({ text = "Schermo e refresh", sub_item_table_func = function() return self:screenMenu() end })
+    add({ text = "Salvaschermo e libreria", sub_item_table_func = function() return self:sleepLibraryMenu() end })
+    add({ text = "Accortezze", sub_item_table_func = function() return self:extrasMenu() end, separator = true })
+    add({ text = "Avanzate", sub_item_table_func = function() return self:advancedMenu() end })
+    return menu
+end
+
+function AppleBooks:headerModeItem(label, mode)
+    return {
+        text = label,
+        radio = true,
+        checked_func = function() return Settings.read("header_mode") == mode end,
+        callback = function()
+            Settings.save("header_mode", mode)
+            Settings.flush()
+            self:repaint()
+        end,
+    }
+end
+
+function AppleBooks:repaint()
+    if self.ui.view then UIManager:setDirty(self.ui.view.dialog or "all", "ui") end
+end
+
+--- What the device really does with refresh and colours (to read photos and
+-- device reports correctly).
+function AppleBooks:showDiagnostics()
+    local Device = require("device")
+    local Screen = Device.screen
+    local doc = self.ui.document
+    local t = Themes.current()
+    local bg, fg, link = Themes.documentColors(t)
+    local vbg, vfg = Themes.visibleColors(t)
+    local function yn(v) return v and "sì" or "no" end
+    local function has(m) return Device[m] ~= nil and Device[m](Device) end
+    local version = "?"
+    pcall(function() version = require("version"):getCurrentRevision() end)
+    local profile
+    for _, p in ipairs(Extras.SCREEN_PROFILES) do
+        if p.id == Extras.currentScreenProfile() then profile = p.name:match("^[^:]+") end
+    end
+    local lines = {
+        "KOReader: " .. tostring(version),
+        "Modello: " .. tostring(Device.model),
+        "Schermo a colori: " .. yn(Screen.isColorScreen and Screen:isColorScreen())
+            .. " · rendering a colori: " .. yn(Screen.isColorEnabled and Screen:isColorEnabled()),
+        "Waveform a colori Kaleido: " .. yn(has("hasKaleidoWfm")) .. " · dithering hardware: " .. yn(has("canHWDither")),
+        "Modalità notte: " .. yn(Screen.night_mode),
+        "",
+        "Profilo schermo: " .. (profile or "personalizzato")
+            .. " (refresh ogni " .. tostring(G_reader_settings:readSetting("full_refresh_count") or "?")
+            .. ", notte " .. tostring(G_reader_settings:readSetting("night_full_refresh_count") or "?") .. ")",
+        "Refresh sulle pagine con immagini (KOReader): " .. yn(G_reader_settings:nilOrTrue("refresh_on_pages_with_images")),
+        "Libri: lampo a colori sulle immagini: " .. yn(Settings.isOn("kaleido_image_flash") or not Settings.feature("calm_images")),
+        "Fumetti con colori pieni: refresh completo: " .. yn(Settings.isOn("comic_color_refresh")),
+        "Colori delle evidenziazioni: " .. (HL.mode() == "native" and "nativi di KOReader (modificabili da KOReader)" or "in memoria (KOReader stabile)"),
+        "",
+    }
+    if doc and Comics.isPaging(self.ui) then
+        table.insert(lines, "Documento a pagine (fumetto/PDF):")
+        table.insert(lines, "  colori pieni (dithering): " .. yn(Comics.isFullColor(self.ui))
+            .. " · colori reali in notte: " .. yn(Comics.nightColorsReal(self.ui)))
+        table.insert(lines, "  lettura: " .. (Comics.isRtl(self.ui) and "destra → sinistra" or "sinistra → destra")
+            .. " · contrasto " .. tostring(Comics.contrast(self.ui)))
+    else
+        table.insert(lines, "Pagina del libro a colori: " .. (doc and yn(doc.render_color) or "nessun libro aperto"))
+        table.insert(lines, "Pagina neutra (sicura per il refresh): " .. yn(Themes.isNeutral(vbg)))
+        table.insert(lines, "Tema: " .. t.name .. (t.warm and (" (calore livello " .. tostring(Settings.read("sepia_level")) .. ")") or ""))
+        table.insert(lines, "Colori visibili: sfondo " .. vbg .. ", testo " .. vfg)
+        table.insert(lines, "Inviati al libro: sfondo " .. bg .. ", testo " .. fg .. (link and (", link " .. link) or ""))
+    end
+    table.insert(lines, "Calore della luce frontale: " .. tostring(has("hasNaturalLight") and Device:getPowerDevice():frontlightWarmth() or "n/d"))
+    if doc and doc.render_color == false then
+        table.insert(lines, "")
+        table.insert(lines, "La pagina è in scala di grigi: attiva Impostazioni > Schermo > Rendering a colori e riapri il documento.")
+    end
+    UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n") })
+end
+
+function AppleBooks:refreshFooter()
+    local footer = self.ui.view and self.ui.view.footer
+    if footer and footer.refreshFooter then
+        footer:refreshFooter(true, true)
+    end
+end
+
+return AppleBooks
