@@ -160,6 +160,72 @@ function C.stepContrast(ui, dir)
 end
 
 --------------------------------------------------------------------------
+-- Status bar in comics (v2.2.2)
+-- KOReader has ONE status bar for books and comics (G_reader_settings
+-- "footer", "reader_footer_mode"): shown for books, it comes back in comics,
+-- where ReaderZooming fits the page into "screen height - bar height"
+-- (readerzooming.lua) - a smaller manga page. Comics get their own choice,
+-- applied to THIS reader only (applyFooterMode() does not save
+-- reader_footer_mode, so books keep theirs), then onUpdateFooter(true) lets the
+-- footer send ReaderFooterVisibilityChange: ReaderView recomputes the layout
+-- (SetDimensions) and the page uses the whole screen. Same calls as
+-- Tascabile's hide_footer().
+--------------------------------------------------------------------------
+C.COMIC_EXT = { cbz = true, cbr = true, cb7 = true, cbt = true,
+                jpg = true, jpeg = true, png = true, gif = true, webp = true, svg = true }
+
+function C.isComicFile(ui)
+    local file = ui and ui.document and ui.document.file or ""
+    local ext = (file:match("%.([^%./\\]+)$") or ""):lower()
+    return C.COMIC_EXT[ext] == true
+end
+
+function C.footerHidden()
+    return Settings.read("comic_footer") ~= "show"
+end
+
+--- Show/hide the status bar in this comic; true if something changed.
+function C.applyFooter(ui, hide)
+    local view = ui.view
+    local footer = view and view.footer
+    if not (footer and footer.mode_list and type(footer.applyFooterMode) == "function") then return false end
+    local visible = view.footer_visible and true or false
+    if hide == not visible then return false end
+    if hide then
+        footer:applyFooterMode(footer.mode_list.off)
+    else
+        local mode = G_reader_settings:readSetting("reader_footer_mode")
+        if not mode or mode == footer.mode_list.off then mode = footer.mode_list.page_progress or 1 end
+        footer:applyFooterMode(mode)
+    end
+    if type(footer.onUpdateFooter) == "function" then footer:onUpdateFooter(true) end
+    return true
+end
+
+--- At ReaderReady: after the other modules (a tick later, like Tascabile),
+-- and one more tick for "show" so an explicit choice made here wins over a
+-- plugin that hides the bar in its own chapters.
+function C.scheduleFooter(plugin)
+    local ui = plugin.ui
+    if not C.isComicFile(ui) then return end
+    local hide = C.footerHidden()
+    local function apply()
+        if ui.document then C.applyFooter(ui, hide) end
+    end
+    if hide then
+        UIManager:nextTick(apply)
+    else
+        UIManager:nextTick(function() UIManager:nextTick(apply) end)
+    end
+end
+
+function C.setFooterHidden(ui, hide)
+    Settings.save("comic_footer", hide and "hide" or "show")
+    Settings.flush()
+    C.applyFooter(ui, hide)
+end
+
+--------------------------------------------------------------------------
 -- Tascabile
 --------------------------------------------------------------------------
 --- The Tascabile plugin instance if THIS file is one of its chapters.

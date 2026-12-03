@@ -23,7 +23,7 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "2.2.1"
+VERSION = "2.2.2"
 MINIMAL = "--minimal" in sys.argv
 NAME = f"AppleBooks-KOReader-v{VERSION}" + ("-minimal" if MINIMAL else "")
 

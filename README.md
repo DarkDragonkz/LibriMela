@@ -28,6 +28,10 @@ Esperienza di lettura ispirata ad Apple Books per **KOReader su Kindle Colorsoft
 13. [Passare a KOReader nightly (Colorsoft e Seppia)](docs/13-nightly-colorsoft.md)
 - [Mockup delle schermate](docs/mockup/mockup.html)
 
+## Novità 2.2.2
+- **Manga a tutto schermo**: nei fumetti la barra di stato ha un'impostazione sua, separata dai libri (pannello «Aa»: «Senza barra (pagina intera)» / «Con barra di stato»; anche in Fumetti e manga). Nascosta, la tavola usa tutta l'altezza; nei libri la barra resta com'è.
+- 2.2.1: il pannello «Aa» dei fumetti non è più tagliato ai lati (la didascalia va a capo).
+
 ## Novità 2.2.0 — più nativo, fumetti e Tascabile
 - **Fumetti e manga di notte senza lampi**: invece di spegnere la modalità notte, il plugin usa l'opzione nativa di KOReader «Inverti documento»: menu scuri, fumetto a colori reali. Con Tascabile non ci sono più due lampi e la notifica a ogni capitolo.
 - **Refresh a colori per i fumetti**: con «Colori pieni» ogni pagina nuova usa il waveform a colori Kaleido anche se i libri usano un profilo senza lampi sulle immagini (Fumetti e manga > «Colori pieni: refresh completo a ogni pagina»).

@@ -54,15 +54,13 @@ local Ribbon = lazy("abx/ribbon")
 local Sleep = lazy("abx/sleepscreen")
 local Typo = lazy("abx/typography")
 
-local VERSION = "2.2.1"
+local VERSION = "2.2.2"
 
 local AppleBooks = WidgetContainer:extend{
     name = "applebooks-experience",
     is_doc_only = false,
 }
 
-local COMIC_EXT = { cbz = true, cbr = true, cb7 = true, cbt = true,
-                    jpg = true, jpeg = true, png = true, gif = true, webp = true, svg = true }
 local FIXED_EXT = { pdf = true, djvu = true, xps = true, oxps = true }
 
 local function notify(text) UIManager:show(Notification:new{ text = text }) end
@@ -209,6 +207,8 @@ function AppleBooks:onReaderReady()
     else
         -- before the first paint: real colours for comics in night mode
         Comics.applyNightProtection(self)
+        -- comics: status bar hidden (whole-screen page) or shown, books untouched
+        Comics.scheduleFooter(self)
     end
     if Settings.feature("selection_menu") then
         HL.reorderSelectionMenu(self.ui)
@@ -220,7 +220,7 @@ function AppleBooks:isProtectedDocument()
     if not (self.ui.document and Settings.feature("comic_guard")) then return false end
     if Themes.isCre(self.ui) then return false end
     local ext = (util.getFileNameSuffix(self.ui.document.file or "") or ""):lower()
-    return COMIC_EXT[ext] or (FIXED_EXT[ext] and Settings.isOn("protect_pdf")) or false
+    return Comics.COMIC_EXT[ext] or (FIXED_EXT[ext] and Settings.isOn("protect_pdf")) or false
 end
 
 -- NOTE: our footer content is NOT removed on close: ReaderFooter:removeAdditionalFooterContent()
@@ -634,6 +634,20 @@ function AppleBooks:comicsMenu()
         featureToggle("Colori reali in modalità notte", "feature_comic_guard", nextBook,
             "Con un tema notte, fumetti, manga e immagini non vengono invertiti: restano a colori reali mentre i menu restano scuri. Usa l'opzione nativa di KOReader «Inverti documento», che puoi cambiare per ogni fumetto dal menu in basso (o dal pannello «Aa»)."),
         featureToggle("Colori reali anche per PDF e DjVu", "protect_pdf", nextBook),
+        {
+            text = "Nascondi la barra di stato (manga a tutto schermo)",
+            help_text = "Solo per fumetti e manga (CBZ, CBR, immagini): la tavola usa tutta l'altezza dello schermo. Nei libri la barra di stato resta come l'hai impostata. Si cambia anche dal pannello «Aa» del fumetto.",
+            checked_func = function() return Comics.footerHidden() end,
+            callback = function()
+                local hide = not Comics.footerHidden()
+                if in_comic and Comics.isComicFile(self.ui) then
+                    Comics.setFooterHidden(self.ui, hide)
+                else
+                    Settings.save("comic_footer", hide and "hide" or "show")
+                    Settings.flush()
+                end
+            end,
+        },
         featureToggle("Colori pieni: refresh completo a ogni pagina", "comic_color_refresh", nil,
             "Solo con «Colori pieni» attivo nel fumetto (dithering hardware) su Kindle Colorsoft: ogni pagina nuova viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, anche se i libri usano un profilo schermo senza lampi sulle immagini. Manga in bianco e nero: lascia «Colori normali» e non lampeggia."),
     }

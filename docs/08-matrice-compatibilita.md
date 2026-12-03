@@ -35,7 +35,7 @@ Legenda: ✅ verificato nel codice/test · 🟡 previsto, da provare sul disposi
 | Cover Browser (core) | ✅ | Griglia Apple Books opzionale |
 | Statistiche (core) | ✅ | Fonte del tempo rimanente |
 | Gesti, Profili (core) | ✅ | Azioni Dispatcher `abx_open` (anche dalla libreria), `abx_panel`, `abx_set_theme`, `abx_cycle_theme` usabili in gesti e profili |
-| Tascabile E-Ink 0.8 | ✅ codice | Apre i capitoli CBZ nel lettore di KOReader e passa al successivo con `switchDocument`: con la v2.2 nessun lampo di notte tra un capitolo e l'altro. Tascabile nasconde la barra di stato nei suoi capitoli (`applyFooterMode`): non la tocchiamo. Pannello «Aa»: capitolo precedente/successivo con gli eventi di Tascabile |
+| Tascabile E-Ink 0.8 | ✅ codice | Apre i capitoli CBZ nel lettore di KOReader e passa al successivo con `switchDocument`: con la v2.2 nessun lampo di notte tra un capitolo e l'altro. Barra di stato nei fumetti: scelta separata dai libri (Fumetti e manga > «Nascondi la barra di stato», o pannello «Aa»), applicata come fa Tascabile (`applyFooterMode` senza salvare + `onUpdateFooter(true)`), quindi la tavola usa tutto lo schermo; se Tascabile l'ha già nascosta non facciamo nulla, se scegli «Con barra di stato» la tua scelta prevale. Pannello «Aa»: capitolo precedente/successivo con gli eventi di Tascabile |
 | Bookshelf 6.6.1 | ✅ | Theme pack "Apple Books" incluso |
 | ProjectTitle | ⚠️ | Compatibile con il plugin, **❌ con Bookshelf**; griglia/patch copertine non applicabili |
 | Appearance 1.10.0 | ⚠️ | Funziona; i colori libro sono quelli di Apple Books Experience (CSS dopo). Spegnere "Apply to reader pages". AB-05 "Link discreti" prevale sul colore link di Appearance: spegnilo se vuoi quello di Appearance |

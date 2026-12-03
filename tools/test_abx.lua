@@ -869,15 +869,68 @@ do
     check("Tascabile installed but other file: no chapter row", C.tascabile(cui2) == nil)
 end
 
-print("== Footer and Tascabile")
+print("== Status bar in comics (whole-screen manga)")
 do
-    -- Tascabile hides the bar in its chapters with footer:applyFooterMode(off)
-    local footer = cui2.view.footer
-    footer.mode_list = { off = 0 }
-    local applied = {}
-    footer.applyFooterMode = function(_, m) table.insert(applied, m) end
-    cplugin2:onReaderReady(); runTicks()
-    check("we never change the footer mode (Tascabile's choice stays)", #applied == 0)
+    -- ReaderFooter as in koreader master: applyFooterMode() sets view.footer_visible,
+    -- onUpdateFooter(true) is what sends ReaderFooterVisibilityChange (relayout)
+    local function fakeFooter(ui)
+        local footer = ui.view.footer
+        footer.mode_list = { off = 0, page_progress = 1 }
+        footer._log = {}
+        footer.applyFooterMode = function(self, m) table.insert(self._log, "mode " .. m); ui.view.footer_visible = (m ~= 0) end
+        footer.onUpdateFooter = function(self, force) table.insert(self._log, "update " .. tostring(force)) end
+        return footer
+    end
+    G_reader_settings:saveSetting("reader_footer_mode", 1) -- bar shown for books
+    local mui = makeReader("/mnt/us/Tascabile/Berserk/Capitolo 1.cbz", "mupdf")
+    local footer = fakeFooter(mui)
+    mui.view.footer_visible = true
+    local mp = newPlugin(mui)
+    mp:onReaderReady(); runTicks()
+    check("comic (default): bar hidden for this reader + relayout (whole screen)",
+        footer._log[1] == "mode 0" and footer._log[2] == "update true" and mui.view.footer_visible == false, table.concat(footer._log, ","))
+    check("books keep their bar (reader_footer_mode not saved)", G_reader_settings:readSetting("reader_footer_mode") == 1)
+    -- Tascabile already hid it: nothing more to do (no extra relayout/refresh)
+    local tui = makeReader("/mnt/us/Tascabile/Berserk/Capitolo 2.cbz", "mupdf")
+    local tfooter = fakeFooter(tui)
+    tui.view.footer_visible = false
+    newPlugin(tui):onReaderReady(); runTicks()
+    check("bar already hidden (e.g. by Tascabile): no extra relayout", #tfooter._log == 0)
+    -- panel: "Con barra di stato" shows it again, saved for comics only
+    local P = require("abx/panel")
+    local texts = {}
+    local function scan(w)
+        if type(w) ~= "table" then return end
+        if w.buttons then for _, row in ipairs(w.buttons) do for _, b in ipairs(row) do texts[b.text] = b end end end
+        for _, c in ipairs(w) do scan(c) end
+    end
+    scan(P:new{ plugin = mp })
+    check("Aa panel (comic): status bar row, hidden ticked", texts["Senza barra (pagina intera)  ✓"] ~= nil and texts["Con barra di stato"] ~= nil)
+    footer._log = {}
+    texts["Con barra di stato"].callback()
+    check("'Con barra di stato': bar back with the books' mode + relayout, choice saved",
+        footer._log[1] == "mode 1" and footer._log[2] == "update true" and Settings.read("comic_footer") == "show", table.concat(footer._log, ","))
+    -- with "show", an explicit choice wins over a plugin hiding it in its chapters (applied a tick later)
+    local sui2 = makeReader("/mnt/us/Tascabile/Berserk/Capitolo 3.cbz", "mupdf")
+    local sfooter = fakeFooter(sui2)
+    sui2.view.footer_visible = true
+    newPlugin(sui2):onReaderReady()
+    UIManager:nextTick(function() sfooter:applyFooterMode(0) end) -- another plugin hides it
+    runTicks(); runTicks()
+    check("'show' applied after the other plugin's tick", sui2.view.footer_visible == true)
+    Settings.save("comic_footer", nil)
+    -- PDF and books: never touched
+    local pdf = makeReader("/mnt/us/docs/manuale2.pdf", "mupdf")
+    local pfooter = fakeFooter(pdf)
+    pdf.view.footer_visible = true
+    newPlugin(pdf):onReaderReady(); runTicks()
+    check("PDF: status bar untouched", #pfooter._log == 0)
+    local eb = makeReader("/mnt/us/books/Barra.epub", "crengine")
+    local efooter = fakeFooter(eb)
+    eb.view.footer_visible = true
+    newPlugin(eb):onReaderReady(); runTicks()
+    check("EPUB: status bar untouched", #efooter._log == 0)
+    G_reader_settings:delSetting("reader_footer_mode")
 end
 
 print("== SimpleUI and Continua a leggere")

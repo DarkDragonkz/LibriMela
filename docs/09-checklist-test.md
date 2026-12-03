@@ -46,7 +46,7 @@ Fumetti e manga (v2.2)
 - ☐ Capitolo di Tascabile: compaiono «◀ Capitolo precedente / Capitolo successivo ▶» e funzionano
 - ☐ «Colori pieni» con profilo Bilanciato: un breve lampo a colori a ogni pagina nuova, colori più puliti; «Colori normali»: nessun lampo
 - ☐ Manga in bianco e nero con «Colori normali»: nessun lampo a ogni pagina
-- ☐ La barra di stato resta nascosta nei capitoli di Tascabile (scelta di Tascabile)
+- ☐ Manga con «Senza barra (pagina intera)»: la tavola occupa tutta l'altezza, anche se nei libri la barra è visibile; «Con barra di stato» la rimette subito e il manga si rimpicciolisce di quanto serve
 
 SimpleUI (se installato)
 - ☐ Azione rapida «Plugin» → Apple Books: dalla libreria riapre l'ultimo libro; l'icona «applebooks» è tra quelle personali

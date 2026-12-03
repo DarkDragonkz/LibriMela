@@ -35,6 +35,7 @@ M.DEFAULTS = {
     -- Comics / manga (abx/comics): full colour refresh on each new page when
     -- "colori pieni" (hardware dithering) is on, even if books do not flash
     comic_color_refresh = true,
+    comic_footer = "hide",          -- "hide" (manga on the whole screen) | "show"; books unaffected
 
     -- Editorial CSS blocks (abx/typography)
     css_paragraphs = true,

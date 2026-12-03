@@ -389,6 +389,18 @@ function Panel:addComicRows(rows, inner_w)
             { text = mark(not real, "Notte: invertito"), callback = function() Comics.setNightColorsReal(ui, false); self:rebuild() end },
         })
     end
+    if Comics.isComicFile(ui) then
+        -- comics only: hidden bar = the page uses the whole screen (books keep their bar)
+        local hidden = Comics.footerHidden()
+        table.insert(buttons, {
+            { text = mark(hidden, "Senza barra (pagina intera)"), callback = function()
+                Comics.setFooterHidden(ui, true); self:rebuild()
+            end },
+            { text = mark(not hidden, "Con barra di stato"), callback = function()
+                Comics.setFooterHidden(ui, false); self:rebuild()
+            end },
+        })
+    end
     table.insert(buttons, {
         { text = "Tutte le impostazioni…", callback = function()
             self:close()
