@@ -81,6 +81,21 @@ Typo.FONTS = {
     { face = "Inter",             label = "Inter",             similar_to = "San Francisco" },
 }
 
+--- File of an installed font family (regular style preferred), for drawing
+-- UI text in that font (theme tiles, Personalizza preview). nil if absent.
+function Typo.fontFile(face)
+    if not face then return nil end
+    local best
+    for path, fontinfos in pairs(FontList.fontinfo or {}) do
+        for _, fi in ipairs(fontinfos) do
+            if fi.name == face and not fi.bold and not fi.italic then
+                if not best or path:find("Regular", 1, true) then best = path end
+            end
+        end
+    end
+    return best
+end
+
 function Typo.fontAvailable(face)
     for _, fontinfos in pairs(FontList.fontinfo or {}) do
         for _, fi in ipairs(fontinfos) do

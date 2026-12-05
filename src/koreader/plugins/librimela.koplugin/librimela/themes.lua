@@ -1,63 +1,86 @@
 --[[
-LibriMela - reading themes (v2.0.0, refresh-safe on Colorsoft).
+LibriMela - reading themes (v3.2: the six themes of Apple Books, iOS 26).
 
-Device findings (Kindle Colorsoft, KOReader v2026.07.1 and nightly, tests
-A-J, docs/10-revisione-qa.md): a white page refreshes normally (full flash
-every N pages), while ANY tinted page background - even the palest sepia -
-made the panel flash on EVERY page turn, whatever waveform KOReader asked for
-(GLR16, GLRC16). So from v2.0.0:
+Originale · Scuro · Stampato · Nitido · Rilassante · Focalizzato, each with a
+DAY and a NIGHT look (the moon button = KOReader's hardware night mode, menus
+dark too), as in the "Temi e impostazioni" sheet of iOS 26 (user screenshots,
+05/12/2026; theme names confirmed by the iPhone User Guide for iOS 26).
 
-  * the book page is always NEUTRAL (r = g = b): white, neutral greys, black;
-  * "Seppia" = white page + WARM FRONT LIGHT (the way Kindle does it): the
-    5 intensity levels are front-light warmth values, and leaving the theme
-    puts the user's previous warmth back;
-  * no coloured links in the page (links take the text colour).
+Kindle Colorsoft rule, measured on the user's device (v2.0.0, tests A-J): any
+TINTED page background flashes on EVERY page turn. So the PAGE is always a
+neutral grey (r = g = b); a theme's character comes from its font, weight,
+contrast and the WARM FRONT LIGHT (Rilassante). Only the tiles of the panel
+(UI, never the page) show Apple's tones.
 
-How colours reach the page (KOReader source):
-  * page background: CreDocument:setBackgroundColor(0xRRGGBB) -> crengine
-    LVDocView::setBackgroundColor (base/cre.cpp). Covers the margins too.
-  * text colour: CSS appended to the style-tweak CSS (readertypeset.lua).
-Only reflowable documents (crengine) are themed; PDF/DjVu/CBZ never are.
+Per-theme customisation ("Personalizza tema", librimela/personalize.lua),
+stored in Settings "theme_custom"[id]:
+  font = face name | "publisher" | nil (theme default), bold = bool,
+  custom = bool (layout options on), line (100-200, % = KOReader line_spacing),
+  chars (-5..20 %, CSS letter-spacing), words (-50..100 %, KOReader word
+  spacing scale), margins (-50..100 % of 40 px), columns (nil | 1 | 2),
+  justify = bool.
 
-Night themes use KOReader's hardware night mode (menus dark too); the colours
-sent to the document are pre-inverted so the page shows the theme colours.
+How things reach the book (KOReader source, master dec. 2026):
+  * background: CreDocument:setBackgroundColor(0xRRGGBB) (covers the margins);
+  * text colour, letter spacing, justification: CSS appended to the style
+    tweaks (main.lua installCssHook);
+  * font: events SetFont + ToggleEmbeddedFonts (ReaderFont); weight:
+    SetFontBaseWeight; line spacing: SetLineSpace; word spacing:
+    SetWordSpacing {scale %, reduction %}; columns: SetVisiblePages;
+    margins: librimela/typography setMargins.
 --]]
 local Device = require("device")
 local Event = require("ui/event")
 local UIManager = require("ui/uimanager")
 local Settings = require("librimela/settings")
 local logger = require("logger")
+local util = require("util")
 local Screen = Device.screen
 
 local Themes = {}
 
--- All page colours are neutral greys. `swatch` = colour of the tile in the
--- "Aa" panel only (UI, never the page). `warm` = uses the warm front light.
+-- page = neutral greys only; tile = the panel tile (UI); font = nil -> the
+-- book's own font is left alone; "publisher" -> embedded fonts on.
 Themes.LIST = {
-    { id = "original", name = "Originale",          bg = "#FFFFFF", fg = "#1C1C1C" },
-    { id = "sepia",    name = "Seppia (luce calda)", bg = "#FFFFFF", fg = "#1C1C1C", warm = true, swatch = "#F6E2BE" },
-    { id = "quiet",    name = "Quiete",             bg = "#EBEBEB", fg = "#2E2E2E" },
-    { id = "gray",     name = "Grigio",             bg = "#D6D6D6", fg = "#222222" },
-    { id = "focus",    name = "Focus",              bg = "#FFFFFF", fg = "#000000" },
-    { id = "bold",     name = "Grassetto",          bg = "#FFFFFF", fg = "#000000", weight = 0.5 },
-    { id = "night",    name = "Notte",              bg = "#1C1C1C", fg = "#E6E6E6", night = true },
-    { id = "black",    name = "Nero",               bg = "#000000", fg = "#FFFFFF", night = true },
+    { id = "originale", name = "Originale",
+      day = { bg = "#FFFFFF", fg = "#1C1C1C" }, night = { bg = "#1C1C1C", fg = "#E6E6E6" },
+      tile = { bg = "#FFFFFF", fg = "#1C1C1C", sans = true } },
+    { id = "scuro", name = "Scuro",
+      day = { bg = "#3A3A3A", fg = "#D8D8D8" }, night = { bg = "#000000", fg = "#C8C8C8" },
+      tile = { bg = "#4A4A4A", fg = "#C8C8C8" } },
+    { id = "stampato", name = "Stampato", font = "Source Serif 4",
+      day = { bg = "#EBEBEB", fg = "#1C1C1C" }, night = { bg = "#232323", fg = "#E0E0E0" },
+      tile = { bg = "#EBEBEB", fg = "#1C1C1C" } },
+    { id = "nitido", name = "Nitido", bold = true,
+      day = { bg = "#FFFFFF", fg = "#000000" }, night = { bg = "#000000", fg = "#FFFFFF" },
+      tile = { bg = "#FFFFFF", fg = "#000000", sans = true, bold = true } },
+    { id = "rilassante", name = "Rilassante", font = "Literata", warm = true,
+      day = { bg = "#FFFFFF", fg = "#1C1C1C" }, night = { bg = "#1C1C1C", fg = "#E6E6E6" },
+      tile = { bg = "#EFE6D6", fg = "#2B2B2B" } },
+    { id = "focalizzato", name = "Focalizzato",
+      day = { bg = "#FFFFFF", fg = "#111111" }, night = { bg = "#111111", fg = "#F0F0F0" },
+      tile = { bg = "#FAFAFA", fg = "#111111", sans = true } },
 }
+Themes.PANEL_ORDER = { "originale", "scuro", "stampato", "nitido", "rilassante", "focalizzato" }
+Themes.DEFAULT = "rilassante"
 
--- "Seppia (luce calda)": front-light warmth (KOReader scale 0-100) per level.
+-- v2.x ids (settings, gestures) -> v3 themes; night/black = the night look.
+Themes.LEGACY = {
+    original = "originale", sepia = "rilassante", quiet = "stampato", gray = "stampato",
+    focus = "focalizzato", bold = "nitido",
+    sepia_eink = "rilassante", paper = "rilassante", calm = "rilassante",
+}
+Themes.LEGACY_NIGHT = { night = true, black = true, calm_night = true }
+
+-- Rilassante: front-light warmth (KOReader scale 0-100) per level.
 Themes.WARMTH_LEVELS = { 35, 50, 65, 80, 95 }
-Themes.SEPIA_LEVELS = Themes.WARMTH_LEVELS -- kept name for menus/tests
-
--- Shown in the "Aa" panel, in this order (2 rows of 4).
-Themes.PANEL_ORDER = { "original", "sepia", "quiet", "gray", "focus", "bold", "night", "black" }
+Themes.SEPIA_LEVELS = Themes.WARMTH_LEVELS
 
 local by_id = {}
 for _, t in ipairs(Themes.LIST) do by_id[t.id] = t end
 
---- nil for unknown ids (e.g. a v1.x theme): Themes.current() then falls
--- back to the slot default (Seppia by day, Notte by night).
 function Themes.byId(id)
-    return by_id[id]
+    return by_id[id] or by_id[Themes.LEGACY[id] or ""]
 end
 
 local function invertHex(hex)
@@ -67,7 +90,6 @@ local function invertHex(hex)
 end
 Themes.invertHex = invertHex
 
---- true if r = g = b (no colour for the Kaleido colour filter to process).
 function Themes.isNeutral(hex)
     local r, g, b = hex:match("^#(%x%x)(%x%x)(%x%x)$")
     return r ~= nil and r == g and g == b
@@ -77,17 +99,64 @@ local function hexToInt(hex)
     return tonumber((hex:gsub("#", "")), 16)
 end
 
---- The theme the user sees right now (day or night slot, following night mode).
-function Themes.current()
-    local night = Screen.night_mode and true or false
-    local t = Themes.byId(Settings.read(night and "night_theme" or "day_theme"))
-    if not t then
-        t = by_id[night and "night" or "sepia"]
-    end
-    return t, night
+--------------------------------------------------------------------------
+-- Current theme and its customisation
+--------------------------------------------------------------------------
+
+--- Id of the selected theme (v2 settings converted on the fly).
+function Themes.currentId()
+    local id = Settings.read("theme")
+    if id and by_id[id] then return id end
+    local old = Settings.read("day_theme")
+    local t = Themes.byId(old)
+    return t and t.id or Themes.DEFAULT
 end
 
---- Final on-screen page colours of a theme.
+function Themes.custom(id)
+    local all = Settings.read("theme_custom")
+    local c = type(all) == "table" and all[id or Themes.currentId()]
+    return type(c) == "table" and c or {}
+end
+
+function Themes.setCustom(id, c)
+    local all = Settings.read("theme_custom")
+    if type(all) ~= "table" then all = {} end
+    all[id] = (c and next(c)) and util.tableDeepCopy(c) or nil
+    Settings.save("theme_custom", all)
+    Settings.flush()
+end
+
+function Themes.isCustomized(id)
+    return next(Themes.custom(id)) ~= nil
+end
+
+--- Theme + customisation, for the current appearance (day/night).
+function Themes.resolve(t, night)
+    local c = Themes.custom(t.id)
+    local look = night and t.night or t.day
+    local r = {
+        id = t.id, name = t.name, night = night and true or false,
+        bg = look.bg, fg = look.fg,
+        warm = t.warm and true or false,
+        font = c.font or t.font,
+        bold = (c.bold ~= nil) and c.bold or (t.bold and true or false),
+        tile = t.tile,
+    }
+    if c.custom then
+        r.layout = {
+            line = c.line, chars = c.chars, words = c.words, margins = c.margins,
+            columns = c.columns, justify = c.justify,
+        }
+    end
+    return r
+end
+
+--- The theme the user sees right now (follows night mode).
+function Themes.current()
+    local night = Screen.night_mode and true or false
+    return Themes.resolve(by_id[Themes.currentId()], night), night
+end
+
 function Themes.visibleColors(t)
     return t.bg, t.fg
 end
@@ -105,17 +174,25 @@ end
 local TEXT_SELECTORS = "p, div, span, li, dd, dt, blockquote, h1, h2, h3, h4, h5, h6, "
     .. "td, th, em, i, b, strong, small, cite, q, sub, sup, section, article, aside, figcaption"
 
---- CSS fragment carrying the theme colours.
+--- CSS fragment: colours, and the CSS parts of "Personalizza".
 function Themes.css()
     local t = Themes.current()
     local bg, fg = Themes.documentColors(t)
     local css = {
         "body { background-color: " .. bg .. " !important; color: " .. fg .. " !important; }",
-        -- links (often the chapter titles) in the text colour, not underlined
         "a, a * { color: " .. fg .. " !important; text-decoration: none !important; }",
     }
     if Settings.read("text_color_scope") == "all" then
         table.insert(css, TEXT_SELECTORS .. " { color: " .. fg .. " !important; }")
+    end
+    local l = t.layout
+    if l then
+        if tonumber(l.chars) and l.chars ~= 0 then
+            table.insert(css, string.format("body { letter-spacing: %.3fem !important; }", l.chars / 100))
+        end
+        if l.justify == false then
+            table.insert(css, "p, li, blockquote { text-align: left !important; }")
+        end
     end
     return table.concat(css, "\n")
 end
@@ -133,36 +210,29 @@ function Themes.applyBackground(ui)
     ui.document:setBackgroundColor(hexToInt(bg))
 end
 
---- Re-apply colours to the open book (re-render: ~1-3 s on long books).
+--- Re-apply colours/CSS to the open book (re-render: ~1-3 s on long books).
 function Themes.refresh(ui)
     if not isCre(ui) or not Settings.feature("themes") then return end
     Themes.applyBackground(ui)
-    if ui.document.resetCallCache then
-        ui.document:resetCallCache()
-    end
-    if ui.styletweak then
-        ui.styletweak:updateCssText(true) -- -> ApplyStyleSheet -> re-render
-    end
-    require("librimela/footer").applyColors(ui) -- footer strip = page colour
+    if ui.document.resetCallCache then ui.document:resetCallCache() end
+    if ui.styletweak then ui.styletweak:updateCssText(true) end
+    require("librimela/footer").applyColors(ui)
     UIManager:setDirty(nil, "full") -- one clean flash: no ghosting after a theme change
 end
 
---- Make KOReader's night mode match the theme (only if it differs).
+--- Make KOReader's night mode match (only if it differs).
 local function ensureNightMode(ui, want_night)
     local is_night = G_reader_settings:isTrue("night_mode")
     if want_night ~= is_night then
-        -- DeviceListener:onSetNightMode (device/devicelistener.lua)
         ui:handleEvent(Event:new("SetNightMode", want_night))
     end
 end
 Themes.ensureNightMode = ensureNightMode
 
 --------------------------------------------------------------------------
--- Warm front light for "Seppia (luce calda)"
--- powerd:frontlightWarmth() / powerd:setWarmth(v), KOReader scale 0-100
--- (device/generic/powerd.lua). The user's own warmth is saved first and put
--- back when another theme is chosen, so colour and warmth stay independent
--- for every other theme.
+-- Warm front light (Rilassante). powerd:frontlightWarmth()/setWarmth(v),
+-- KOReader 0-100. The user's own warmth is saved first and given back when
+-- another theme is chosen.
 --------------------------------------------------------------------------
 local function powerd()
     if not (Device.hasNaturalLight and Device:hasNaturalLight()) then return nil end
@@ -185,7 +255,8 @@ local function applyWarmth(t)
         if Settings.read("warmth_before_sepia") == nil then
             Settings.save("warmth_before_sepia", pd:frontlightWarmth() or 0)
         end
-        pd:setWarmth(Themes.warmthForLevel(Settings.read("sepia_level")))
+        -- the warmth slider of the panel stores its exact value; else the level
+        pd:setWarmth(tonumber(Settings.read("warm_value")) or Themes.warmthForLevel(Settings.read("sepia_level")))
     else
         local before = Settings.read("warmth_before_sepia")
         if before ~= nil then
@@ -197,15 +268,19 @@ local function applyWarmth(t)
 end
 Themes.applyWarmth = applyWarmth
 
---- Remember which font weight the "Grassetto" theme added, to undo it later.
-local function applyWeight(ui, t)
+--------------------------------------------------------------------------
+-- Typography that belongs to a theme
+--------------------------------------------------------------------------
+
+--- Font weight (Nitido / "Testo grassetto"); what we added is remembered per book.
+local function applyWeight(ui, bold)
     if not isCre(ui) or not ui.font then return end
     local added = ui.doc_settings and ui.doc_settings:readSetting("abx_weight_added")
-    if t.weight then
+    if bold then
         if not added then
             local cur = (ui.font.configurable and ui.font.configurable.font_base_weight) or 0
-            ui:handleEvent(Event:new("SetFontBaseWeight", cur + t.weight))
-            ui.doc_settings:saveSetting("abx_weight_added", t.weight)
+            ui:handleEvent(Event:new("SetFontBaseWeight", cur + 0.5))
+            ui.doc_settings:saveSetting("abx_weight_added", 0.5)
         end
     elseif added then
         local cur = (ui.font.configurable and ui.font.configurable.font_base_weight) or 0
@@ -213,33 +288,83 @@ local function applyWeight(ui, t)
         ui.doc_settings:delSetting("abx_weight_added")
     end
 end
+Themes.applyWeight = applyWeight
 
---- At book open: make this book's weight match the current theme.
+--- At book open: this book's weight follows the current theme.
 function Themes.syncWeight(ui)
-    if Settings.feature("themes") then applyWeight(ui, Themes.current()) end
+    if Settings.feature("themes") then applyWeight(ui, Themes.current().bold) end
 end
 
---- User picked a theme (panel, menu or gesture).
+--- Font + layout of a resolved theme, sent to the open book.
+function Themes.applyTypography(ui, t)
+    if not isCre(ui) then return end
+    if t.font == "publisher" then
+        ui:handleEvent(Event:new("ToggleEmbeddedFonts", true))
+    elseif t.font then
+        local ok, Typo = pcall(require, "librimela/typography")
+        if not ok or Typo.fontAvailable(t.font) then
+            ui:handleEvent(Event:new("SetFont", t.font))
+            ui:handleEvent(Event:new("ToggleEmbeddedFonts", false))
+        end
+    end
+    applyWeight(ui, t.bold)
+    local l = t.layout
+    if l then
+        if tonumber(l.line) then ui:handleEvent(Event:new("SetLineSpace", l.line)) end
+        if tonumber(l.margins) then
+            local m = math.floor(40 * (1 + l.margins / 100) + 0.5)
+            require("librimela/typography").setMargins(ui, { m, m })
+        end
+        if tonumber(l.words) then
+            local cur = ui.document.configurable and ui.document.configurable.word_spacing
+            local reduction = type(cur) == "table" and cur[2] or 75
+            ui:handleEvent(Event:new("SetWordSpacing", { math.floor(100 * (1 + l.words / 100) + 0.5), reduction }))
+        end
+        if l.columns == 1 or l.columns == 2 then
+            ui:handleEvent(Event:new("SetVisiblePages", l.columns))
+        end
+    end
+end
+
+--------------------------------------------------------------------------
+-- User actions
+--------------------------------------------------------------------------
+
+--- Giorno / Notte (the moon button).
+function Themes.setAppearance(plugin, night)
+    plugin._abx_switching = true
+    ensureNightMode(plugin.ui, night and true or false)
+    plugin._abx_switching = nil
+    Themes.refresh(plugin.ui)
+end
+
+--- User picked a theme (panel, menu or gesture). v2 ids are accepted.
 function Themes.select(plugin, id)
     local ui = plugin.ui
-    local t = Themes.byId(id)
-    if not t then
-        logger.warn("AppleBooks: unknown theme", id)
+    if Themes.LEGACY_NIGHT[id] then
+        return Themes.setAppearance(plugin, true)
+    end
+    local base = Themes.byId(id)
+    if not base then
+        logger.warn("LibriMela: unknown theme", id)
         return
     end
-    id = t.id
-    Settings.save(t.night and "night_theme" or "day_theme", id)
+    Settings.save("theme", base.id)
     Settings.flush()
-    -- (v2.2) comics no longer pause night mode: they keep their real colours
-    -- through KOReader's "Invert Document" (librimela/comics.lua), so night themes
-    -- apply everywhere, comics included.
-    plugin._abx_switching = true
-    ensureNightMode(ui, t.night and true or false)
-    plugin._abx_switching = nil
-    applyWeight(ui, t)
-    -- night themes leave the front light to the user / Auto warmth
-    if not t.night then applyWarmth(t) end
+    local t = Themes.current()
+    Themes.applyTypography(ui, t)
+    applyWarmth(t)
     Themes.refresh(ui)
+end
+
+--- "Personalizza tema" confirmed (or reset): store and apply.
+function Themes.saveCustom(plugin, id, c)
+    Themes.setCustom(id, c)
+    if id == Themes.currentId() then
+        local t = Themes.current()
+        Themes.applyTypography(plugin.ui, t)
+        Themes.refresh(plugin.ui)
+    end
 end
 
 --- Feature switched off: white page and no theme CSS, right now.
@@ -252,9 +377,10 @@ function Themes.disableNow(ui)
     UIManager:setDirty(nil, "full")
 end
 
---- "Seppia −/+": warmth level of the warm light (page colour never changes).
+--- Rilassante: warmth level of the warm light (page colour never changes).
 function Themes.setSepiaLevel(plugin, lvl)
     Settings.save("sepia_level", math.max(1, math.min(5, lvl)))
+    Settings.save("warm_value", nil) -- a level chosen from the menu wins over the slider
     Settings.flush()
     local t = Themes.current()
     if t.warm then applyWarmth(t) end

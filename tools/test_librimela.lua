@@ -100,6 +100,9 @@ function Screen:isColorScreen() return true end
 local fake_powerd = { warmth = 20 }
 function fake_powerd:frontlightWarmth() return self.warmth end
 function fake_powerd:setWarmth(v) self.warmth = v; rec("setWarmth", tostring(v)) end
+fake_powerd.fl_min, fake_powerd.fl_max, fake_powerd.intensity = 0, 24, 12
+function fake_powerd:frontlightIntensity() return self.intensity end
+function fake_powerd:setIntensity(v) self.intensity = v; rec("setIntensity", tostring(v)) end
 function Device:getPowerDevice() return fake_powerd end
 
 local shown = {}
@@ -361,37 +364,49 @@ end
 
 print("== Settings")
 local Settings = require("librimela/settings")
-check("default day theme is Seppia (luce calda)", Settings.read("day_theme") == "sepia")
+check("default theme is Rilassante (2.x Seppia, warm light)", require("librimela/themes").currentId() == "rilassante")
 check("feature themes on by default", Settings.feature("themes"))
 
-print("== Themes")
+print("== Themes (the six of iOS 26, day and night)")
 local Themes = require("librimela/themes")
+check("six themes in panel order", #Themes.PANEL_ORDER == 6 and Themes.PANEL_ORDER[1] == "originale" and Themes.PANEL_ORDER[6] == "focalizzato")
 Screen.night_mode = false
 local t = Themes.current()
-check("current theme day = Seppia", t.id == "sepia")
+check("current theme = Rilassante", t.id == "rilassante" and t.warm == true)
 local bg, fg = Themes.documentColors(t)
-check("Seppia keeps a white page (warmth from the light)", bg == "#FFFFFF" and fg == "#1C1C1C", bg .. " " .. fg)
+check("Rilassante keeps a white page (warmth from the light)", bg == "#FFFFFF" and fg == "#1C1C1C", bg .. " " .. fg)
 Screen.night_mode = true
 local tn = Themes.current()
 local nbg, nfg = Themes.documentColors(tn)
-check("night colours pre-inverted (#1C1C1C -> #E3E3E3)", nbg == "#E3E3E3" and nfg == "#191919", nbg .. " " .. nfg)
+check("night look pre-inverted (#1C1C1C -> #E3E3E3)", tn.night and nbg == "#E3E3E3" and nfg == "#191919", nbg .. " " .. nfg)
 Screen.night_mode = false
 check("css carries bg and fg", Themes.css():find("#FFFFFF", 1, true) and Themes.css():find("#1C1C1C", 1, true))
 check("links in the text colour, no underline (no coloured pixels)", Themes.css():find("a, a * { color: #1C1C1C !important; text-decoration: none !important; }", 1, true) ~= nil)
-check("every theme page is neutral grey (refresh-safe on Colorsoft)", (function()
+check("every page, day and night, is neutral grey (refresh-safe on Colorsoft)", (function()
     for _, th in ipairs(Themes.LIST) do
-        if not (Themes.isNeutral(th.bg) and Themes.isNeutral(th.fg)) then return false end
+        for _, look in ipairs({ th.day, th.night }) do
+            if not (Themes.isNeutral(look.bg) and Themes.isNeutral(look.fg)) then return false end
+            assert(look.bg:match("^#%x%x%x%x%x%x$") and look.fg:match("^#%x%x%x%x%x%x$"), th.id)
+        end
     end
     return true end)())
-Settings.save("day_theme", "sepia_eink")
-check("v1 theme id (removed in 2.2) falls back to the slot default", Themes.byId("sepia_eink") == nil and Themes.current().id == "sepia")
+check("2.x ids map to the new themes", Themes.byId("sepia").id == "rilassante" and Themes.byId("quiet").id == "stampato"
+    and Themes.byId("bold").id == "nitido" and Themes.byId("focus").id == "focalizzato" and Themes.byId("original").id == "originale")
+Settings.save("day_theme", "quiet")
+check("2.x setting day_theme=quiet read as Stampato", Themes.currentId() == "stampato")
 Settings.save("day_theme", nil)
 check("invertHex", Themes.invertHex("#000000") == "#FFFFFF")
-check("all panel themes exist", (function() for _, id in ipairs(Themes.PANEL_ORDER) do if not Themes.byId(id) then return false end end return true end)())
-for _, th in ipairs(Themes.LIST) do
-    for _, h in ipairs({ th.bg, th.fg }) do assert(h:match("^#%x%x%x%x%x%x$"), th.id) end
+check("Nitido is bold, Stampato and Rilassante bring their font", Themes.byId("nitido").bold and Themes.byId("stampato").font == "Source Serif 4" and Themes.byId("rilassante").font == "Literata")
+do
+    Themes.setCustom("stampato", { chars = 5, custom = true, justify = false, line = 150 })
+    Settings.save("theme", "stampato")
+    local css = Themes.css()
+    check("Personalizza: letter spacing and left alignment in the CSS", css:find("letter-spacing: 0.050em", 1, true) and css:find("text-align: left", 1, true), css)
+    check("customised theme is marked", Themes.isCustomized("stampato") and not Themes.isCustomized("nitido"))
+    Themes.setCustom("stampato", nil)
+    Settings.save("theme", nil)
+    check("customisation removed", not Themes.isCustomized("stampato") and not Themes.css():find("letter-spacing", 1, true))
 end
-check("all theme colours are valid #RRGGBB", true)
 
 print("== Reader (EPUB) init")
 calls = {}
@@ -512,40 +527,58 @@ plugin:onReaderReady()
 local n2 = 0; for _ in pairs(b) do n2 = n2 + 1 end
 check("reorder is idempotent", n2 == 13)
 
+-- find a tappable piece of a widget tree by its name
+local function findTap(w, name, seen)
+    if type(w) ~= "table" then return nil end
+    seen = seen or {}
+    if seen[w] then return nil end
+    seen[w] = true
+    if w.name == name and w.callback then return w end
+    for _, c in ipairs(w) do local r = findTap(c, name, seen) if r then return r end end
+    for _, k in ipairs({ "top", "bottom", "menu", "frame" }) do
+        if rawget(w, k) then local r = findTap(w[k], name, seen) if r then return r end end
+    end
+    return nil
+end
+
 print("== Theme selection")
 calls = {}
-plugin:onABXSetTheme("night")
-check("night theme turns on night mode", G_reader_settings:isTrue("night_mode") and Screen.night_mode)
-check("night theme stored in night slot", Settings.read("night_theme") == "night" and Settings.read("day_theme") == "sepia")
+plugin:onABXSetTheme("night") -- 2.x id (gestures): the night look
+check("2.x 'night' = night look, theme kept", G_reader_settings:isTrue("night_mode") and Screen.night_mode and Themes.currentId() == "rilassante")
 check("theme change re-renders once (updateCssText)", called("updateCssText true"))
 check("pre-inverted background sent", called("setBackgroundColor E3E3E3"))
 check("full refresh after theme change", called("setDirty full"))
 calls = {}
-plugin:onABXSetTheme("quiet")
-check("day theme turns night mode off", not Screen.night_mode)
-check("Quiete: neutral light grey page", called("setBackgroundColor EBEBEB"))
+plugin:onABXSetTheme("stampato")
+check("picking a theme at night keeps the night look", Screen.night_mode and Themes.currentId() == "stampato" and called("setBackgroundColor DCDCDC"))
 calls = {}
-plugin:onABXSetTheme("bold")
-check("Grassetto adds font weight", called("event SetFontBaseWeight 0.5"))
+Themes.setAppearance(plugin, false)
+check("☀: night mode off, Stampato day page", not Screen.night_mode and called("setBackgroundColor EBEBEB"))
+check("a theme font not installed is not forced", not called("event SetFont Source Serif 4"))
 calls = {}
-plugin:onABXSetTheme("original")
-check("leaving Grassetto removes the weight", called("event SetFontBaseWeight -0.5") or called("event SetFontBaseWeight 0"))
+plugin:onABXSetTheme("nitido")
+check("Nitido adds font weight", called("event SetFontBaseWeight 0.5"))
+calls = {}
+plugin:onABXSetTheme("originale")
+check("leaving Nitido removes the weight", called("event SetFontBaseWeight -0.5") or called("event SetFontBaseWeight 0"))
 calls = {}
 plugin:onABXCycleTheme()
-check("cycle theme moves to next panel theme", Settings.read("day_theme") == "sepia", Settings.read("day_theme"))
--- Seppia = warm front light, user's warmth saved and given back
+check("cycle theme moves to the next panel theme", Themes.currentId() == "scuro", Themes.currentId())
+check("Scuro by day: dark neutral page without night mode", not Screen.night_mode and called("setBackgroundColor 3A3A3A"))
+-- Rilassante = warm front light + Literata; the user's warmth is saved and given back
 fake_powerd.warmth = 20
 Settings.save("warmth_before_sepia", nil)
-plugin:onABXSetTheme("original")
+plugin:onABXSetTheme("originale")
 calls = {}
-plugin:onABXSetTheme("sepia")
-check("Seppia sets the warm light (level 3 = 65), page stays white", fake_powerd.warmth == 65 and called("setBackgroundColor FFFFFF"))
+plugin:onABXSetTheme("rilassante")
+check("Rilassante: warm light (level 3 = 65), white page, Literata", fake_powerd.warmth == 65 and called("setBackgroundColor FFFFFF")
+    and called("event SetFont Literata") and called("event ToggleEmbeddedFonts false"))
 require("librimela/themes").setSepiaLevel(plugin, 5)
-check("Calore + : level 5 = warmth 95, no re-render", fake_powerd.warmth == 95)
-plugin:onABXSetTheme("original")
-check("leaving Seppia gives the previous warmth back", fake_powerd.warmth == 20 and Settings.read("warmth_before_sepia") == nil)
+check("warmth level 5 = 95, no re-render", fake_powerd.warmth == 95)
+plugin:onABXSetTheme("originale")
+check("leaving Rilassante gives the previous warmth back", fake_powerd.warmth == 20 and Settings.read("warmth_before_sepia") == nil)
 require("librimela/themes").setSepiaLevel(plugin, 3)
-plugin:onABXSetTheme("sepia")
+plugin:onABXSetTheme("rilassante")
 
 print("== Manual night toggle follows")
 calls = {}
@@ -553,8 +586,9 @@ plugin:onToggleNightMode()
 runTicks()
 check("manual toggle schedules a refresh", called("updateCssText true"))
 
-print("== Panel")
+print("== Temi e impostazioni (iOS 26 sheet)")
 local Panel = require("librimela/panel")
+require("librimela/ui").path = PLUGIN
 local ok, perr = pcall(function() return Panel:new{ plugin = plugin } end)
 check("panel builds in day mode", ok, perr)
 Screen.night_mode = true
@@ -562,17 +596,73 @@ ok, perr = pcall(function() return Panel:new{ plugin = plugin } end)
 check("panel builds in night mode", ok, perr)
 Screen.night_mode = false
 local panel = Panel:new{ plugin = plugin }
+local missing = {}
+for _, n in ipairs({ "close", "size_down", "size_up", "day", "night", "brightness", "warmth", "personalize",
+                     "theme_originale", "theme_scuro", "theme_stampato", "theme_nitido", "theme_rilassante", "theme_focalizzato" }) do
+    if not findTap(panel, n) then table.insert(missing, n) end
+end
+check("sheet: ✕, A|A, ☀|☾, light, warmth, 6 themes, Personalizza", #missing == 0, table.concat(missing, ","))
 calls = {}
-ok, perr = pcall(function() panel:selectTheme("quiet"); runTicks() end)
-check("panel theme tap works and rebuilds", ok and Settings.read("day_theme") == "quiet", perr)
-ok, perr = pcall(function() panel:lineSpace(Panel.LINE[3]); panel:margins(Panel.MARGIN[3]); panel:fontSize(1) end)
-check("panel controls send native events", ok and called("event SetLineSpace 130") and called("event ChangeSize 1"), perr)
-check("margins stored in configurable (saved with the book)", ui.document.configurable.h_page_margins[1] == 55)
-check("panel values match the reading profiles", Panel.LINE[2] == 120 and Panel.MARGIN[2] == 40)
-check("panel has no Giustifica / Scorrimento buttons any more", Panel.toggleJustify == nil and Panel.viewMode == nil)
-ok, perr = pcall(function() panel:chooseFont() end)
-check("font chooser opens", ok, perr)
-Settings.save("css_justify", true)
+findTap(panel, "size_up").callback()
+check("A (big) -> ChangeSize +1", called("event ChangeSize 1"))
+findTap(panel, "theme_nitido").callback(); runTicks()
+check("theme tile selects the theme and rebuilds", Themes.currentId() == "nitido")
+findTap(panel, "night").callback(); runTicks()
+check("☾ -> night look", Screen.night_mode)
+findTap(panel, "day").callback(); runTicks()
+check("☀ -> day look", not Screen.night_mode)
+calls = {}
+findTap(panel, "brightness_more").callback()
+check("light + -> powerd:setIntensity (native frontlight)", called("setIntensity 13"))
+findTap(panel, "theme_rilassante").callback(); runTicks()
+calls = {}
+findTap(panel, "warmth_more").callback()
+check("warmth + -> setWarmth, remembered for Rilassante", called("setWarmth") and Settings.read("warm_value") ~= nil)
+Settings.save("warm_value", nil)
+shown = {}
+findTap(panel, "personalize").callback()
+check("Personalizza opens the customisation page", shown[#shown] and shown[#shown].theme_id == "rilassante")
+
+print("== Personalizza tema")
+do
+    local P = require("librimela/personalize")
+    local pz = shown[#shown]
+    check("starts from the book's line spacing, theme not bold", pz.s.line == 115 and pz.s.bold == false and pz.s.custom == false)
+    check("sliders hidden until 'Personalizza' is on", findTap(pz, "slider_line_more") == nil)
+    findTap(pz, "custom").callback()
+    pz = pz -- rebuilt in place
+    check("'Personalizza' on: four sliders", findTap(pz, "slider_line_more") and findTap(pz, "slider_chars_more") and findTap(pz, "slider_words_more") and findTap(pz, "slider_margins_more"))
+    findTap(pz, "slider_line_more").callback()
+    findTap(pz, "slider_chars_more").callback()
+    findTap(pz, "slider_words_more").callback()
+    findTap(pz, "slider_margins_more").callback()
+    findTap(pz, "bold").callback()
+    findTap(pz, "columns").callback()
+    findTap(pz, "justify").callback()
+    check("values follow the controls", pz.s.line == 120 and pz.s.chars == 5 and pz.s.words == 10 and pz.s.margins == 10
+        and pz.s.bold == true and pz.s.columns == 1 and pz.s.justify == false)
+    findTap(pz, "font").callback()
+    local sheet = pz.font_sheet
+    findTap(sheet, "font_Charis SIL").callback()
+    check("Font › lists installed fonts; pick Charis SIL", pz.s.font == "Charis SIL")
+    calls = {}
+    findTap(pz, "done").callback()
+    local c = Themes.custom("rilassante")
+    check("✓ saves for this theme only", c.custom and c.line == 120 and c.font == "Charis SIL" and c.bold == true and not Themes.isCustomized("stampato"))
+    check("✓ applies once: font, weight, line, margins, word spacing, columns, CSS", called("event SetFont Charis SIL") and called("event SetFontBaseWeight")
+        and called("event SetLineSpace 120") and called("event SetPageHorizMargins") and called("event SetWordSpacing") and called("event SetVisiblePages 1")
+        and called("updateCssText true"))
+    check("margins +10 % of 40 = 44", ui.document.configurable.h_page_margins[1] == 44)
+    check("CSS: letter spacing 5 % and left aligned text", Themes.css():find("letter-spacing: 0.050em", 1, true) and Themes.css():find("text-align: left", 1, true))
+    check("tile marked with *", Themes.isCustomized("rilassante"))
+    check("nothing changed = nothing stored", next(P.diff("nitido", P.state(ui, "nitido"))) == nil)
+    shown = {}
+    plugin:onABXShowPanel()
+    findTap(shown[#shown], "personalize").callback()
+    findTap(shown[#shown], "reset").callback()
+    check("Ripristina tema clears the customisation", not Themes.isCustomized("rilassante"))
+    Themes.setCustom("rilassante", nil)
+end
 
 print("== Menus")
 ok, perr = pcall(function()
@@ -623,20 +713,7 @@ ui.gestures.data.gesture_reader.tap_top_left_corner = { toggle_page_flipping = t
 calls = {}
 plugin:assignGestures({ "panel", "toc" }, true)
 check("gestures: top-left corner -> Indice (native toc action)", ui.gestures.data.gesture_reader.tap_top_left_corner.toc == true and ui.gestures.data.gesture_reader.tap_top_left_corner.toggle_page_flipping == nil)
-do
-    local P = require("librimela/panel")
-    local pn = P:new{ plugin = plugin }
-    calls = {}
-    -- first ButtonTable row of the panel = Indice / Segnalibri e note
-    local found
-    local function scan(w) if type(w) ~= "table" then return end
-        if w.buttons and w.buttons[1] and w.buttons[1][1] and w.buttons[1][1].text == "☰  Indice" then found = w end
-        for _, c in ipairs(w) do scan(c) end end
-    scan(pn)
-    check("panel has Indice and Segnalibri buttons", found ~= nil and found.buttons[1][2].text == "Segnalibri e note")
-    found.buttons[1][1].callback()
-    check("Indice button opens KOReader's table of contents", called("event ShowToc"))
-end
+-- (3.1+) Indice and Segnalibri live in the reading menu ☰: see "Reading controls"
 
 print("== Sleep screen")
 do
@@ -738,7 +815,7 @@ check("comic: no header / calm-images hooks on paged documents", cui.view.view_m
 check("comic: footer content installed (pages left = pages left in the chapter file)", #cui._footer_funcs == 1)
 calls = {}
 cplugin:onABXSetTheme("black")
-check("comic: a night theme applies right away", Screen.night_mode and Settings.read("night_theme") == "black")
+check("comic: a night theme applies right away", Screen.night_mode)
 plugin:onABXSetTheme("night")
 -- Tascabile: next chapter through ReaderUI:switchDocument (close + new ReaderUI)
 calls = {}
@@ -816,69 +893,41 @@ do
     local ok2, perr2 = pcall(function() return P:new{ plugin = cplugin2 } end)
     check("comic panel builds (night mode)", ok2, perr2)
     local pn = P:new{ plugin = cplugin2 }
-    local texts = {}
-    local function scan(w)
-        if type(w) ~= "table" then return end
-        if w.buttons then for _, row in ipairs(w.buttons) do for _, b in ipairs(row) do texts[b.text] = b end end end
-        for _, c in ipairs(w) do scan(c) end
+    local miss = {}
+    for _, n in ipairs({ "day", "night", "theme_originale", "rtl_off", "rtl_on", "zoom_page", "zoom_pagewidth", "zoom_pageheight",
+                         "view_page", "view_scroll", "contrast_less", "contrast_more", "color_normal", "color_full",
+                         "night_real", "night_invert", "footer_hide", "footer_show", "all_settings" }) do
+        if not findTap(pn, n) then table.insert(miss, n) end
     end
-    scan(pn)
-    check("comic panel: reading direction, zoom, view, contrast, colour, night rows",
-        texts["Sinistra → destra  ✓"] and texts["Destra → sinistra (manga)"] and texts["Pagina intera  ✓"] and texts["Una pagina  ✓"]
-        and texts["Contrasto +"] and texts["Colori pieni  ✓"] and texts["Notte: colori reali  ✓"])
-    check("comic panel: no font / line spacing controls", texts["A+"] == nil and texts["Interlinea stretta"] == nil)
-    -- v2.2.1: the sheet must fit the screen (a one-line caption made it wider: cut on both sides)
-    local inner_w = pn.width - 2 * 19 - 2 * 3
-    local too_wide, cap_found, sw_found = {}, false, 0
-    local function widths(w)
-        if type(w) ~= "table" then return end
-        if w.text and type(w.text) == "string" and w.text:find("Fumetti e PDF", 1, true) then
-            cap_found = true
-            if w.width ~= inner_w then table.insert(too_wide, "caption " .. tostring(w.width)) end
-        end
-        if w.theme and w.tile_w then -- swatch: label not wider than its tile
-            sw_found = sw_found + 1
-            local label = w[1] and w[1][3]
-            if not (label and label.max_width and label.max_width <= w.tile_w) then table.insert(too_wide, "swatch " .. w.theme.id) end
-        end
-        if w.buttons and w.width and w.width > inner_w then table.insert(too_wide, "buttons " .. w.width) end
-        for _, c in ipairs(w) do widths(c) end
-    end
-    widths(pn)
-    check("comic panel fits the screen: caption wraps at the sheet width, labels within tiles", cap_found and sw_found == 8 and #too_wide == 0, table.concat(too_wide, ",") .. " cap=" .. tostring(cap_found) .. " sw=" .. sw_found)
-    check("sheet narrower than the screen", pn.width <= Screen:getWidth())
+    check("comic panel: day/night, themes, direction, zoom, view, contrast, colour, night colours, status bar", #miss == 0, table.concat(miss, ","))
+    check("comic panel: no text size / Personalizza", findTap(pn, "size_up") == nil and findTap(pn, "personalize") == nil)
     calls = {}
-    texts["Destra → sinistra (manga)"].callback()
+    findTap(pn, "rtl_on").callback()
     check("manga: right-to-left through ToggleReadingOrder", cui2.view.inverse_reading_order == true and called("event ToggleReadingOrder true"))
-    texts["Larghezza"].callback()
+    findTap(pn, "zoom_pagewidth").callback()
     check("zoom: page width through SetZoomMode", cui2.view.zoom_mode == "pagewidth")
-    texts["Scorrimento continuo"].callback()
+    findTap(pn, "view_scroll").callback()
     check("view: continuous through page_scroll + SetScrollMode", cui2.document.configurable.page_scroll == 1 and cui2.view.page_scroll == true)
-    texts["Contrasto +"].callback()
+    cui2.document.configurable.contrast = 1.0
+    findTap(pn, "contrast_more").callback()
     check("contrast + : 1.0 -> 1.5 (config + GammaUpdate)", cui2.document.configurable.contrast == 1.5 and called("event GammaUpdate 1.5"))
     cui2.document.configurable.contrast = 6.0
     check("contrast set higher in the bottom menu: + does not lower it", C.stepContrast(cui2, 1) == 6.0 and cui2.document.configurable.contrast == 6.0)
     cui2.document.configurable.contrast = 1.0
-    texts["Notte: invertito"].callback()
+    findTap(pn, "night_invert").callback()
     check("night: inverted through native nightmode_document", cui2.document.configurable.nightmode_document == 0)
     C.setNightColorsReal(cui2, true)
-    check("comic panel: 'Indietro' disabled with an empty location stack", texts["↶  Indietro"] and texts["↶  Indietro"].enabled == false)
-    check("comic panel: no Tascabile row outside Tascabile", texts["◀  Capitolo precedente"] == nil)
-    -- Tascabile installed and this file is one of its chapters
+    check("comic panel: no Tascabile row outside Tascabile", findTap(pn, "chapter_prev") == nil)
     cui2.tascabile = { tracking = function() return { key = "one-piece", chapter = 181 } end }
-    cui2.link.location_stack = { { page = 3 } }
-    texts = {}
-    scan(P:new{ plugin = cplugin2 })
-    check("comic panel: Tascabile previous/next chapter row", texts["◀  Capitolo precedente"] ~= nil and texts["Capitolo successivo  ▶"] ~= nil)
+    local pt = P:new{ plugin = cplugin2 }
+    check("comic panel: Tascabile previous/next chapter row", findTap(pt, "chapter_prev") ~= nil and findTap(pt, "chapter_next") ~= nil)
     calls = {}
-    texts["Capitolo successivo  ▶"].callback()
+    findTap(pt, "chapter_next").callback()
     check("next chapter = Tascabile's own event", called("event TascabileNextChapter"))
-    check("'Indietro' enabled with a saved location", texts["↶  Indietro"].enabled == true)
-    calls = {}
-    texts["↶  Indietro"].callback()
-    check("'Indietro' = native previous_location (GoBackLink true)", called("event GoBackLink true"))
     cui2.tascabile = { tracking = function() return nil end }
     check("Tascabile installed but other file: no chapter row", C.tascabile(cui2) == nil)
+    -- the sheet fits the screen (2.2.1 bug: a one-line caption made it wider)
+    check("sheet narrower than the screen", pn.width <= Screen:getWidth())
 end
 
 print("== Status bar in comics (whole-screen manga)")
@@ -910,16 +959,10 @@ do
     check("bar already hidden (e.g. by Tascabile): no extra relayout", #tfooter._log == 0)
     -- panel: "Con barra di stato" shows it again, saved for comics only
     local P = require("librimela/panel")
-    local texts = {}
-    local function scan(w)
-        if type(w) ~= "table" then return end
-        if w.buttons then for _, row in ipairs(w.buttons) do for _, b in ipairs(row) do texts[b.text] = b end end end
-        for _, c in ipairs(w) do scan(c) end
-    end
-    scan(P:new{ plugin = mp })
-    check("Aa panel (comic): status bar row, hidden ticked", texts["Senza barra (pagina intera)  ✓"] ~= nil and texts["Con barra di stato"] ~= nil)
+    local cp = P:new{ plugin = mp }
+    check("Aa panel (comic): status bar row", findTap(cp, "footer_hide") ~= nil and findTap(cp, "footer_show") ~= nil)
     footer._log = {}
-    texts["Con barra di stato"].callback()
+    findTap(cp, "footer_show").callback()
     check("'Con barra di stato': bar back with the books' mode + relayout, choice saved",
         footer._log[1] == "mode 1" and footer._log[2] == "update true" and Settings.read("comic_footer") == "show", table.concat(footer._log, ","))
     -- with "show", an explicit choice wins over a plugin hiding it in its chapters (applied a tick later)
@@ -1256,6 +1299,13 @@ do
     calls = {}
     find(ctl, "close").callback()
     check("✕ closes the book (Home)", called("event Home"))
+    check("no back arrow without a previous position", findTap(ctl, "back") == nil)
+    rui.link.location_stack = { { page = 3 } }
+    ctl:rebuild()
+    calls = {}
+    findTap(ctl, "back").callback()
+    check("back arrow top-left -> previous position (GoBackLink, iOS 26)", called("event GoBackLink true"))
+    rui.link.location_stack = nil
     calls = {}
     ctl:onTapClose()
     check("tap elsewhere closes the controls", called("close"))

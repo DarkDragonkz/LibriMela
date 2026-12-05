@@ -94,8 +94,8 @@ function Tap:init()
     }
 end
 
-function Tap:onTapSelect()
-    if self.callback then self.callback() end
+function Tap:onTapSelect(_, ges)
+    if self.callback then self.callback(ges, self) end
     return true
 end
 
@@ -189,6 +189,12 @@ function UI.band(o)
             UI.text(o.text or "", 15, { color = UI.COLOR.text2, max_width = w - 2 * (UI.px(UI.SIZE.round) + pad) }),
         },
     }
+    if o.left_button then
+        table.insert(group, LeftContainer:new{
+            dimen = Geom:new{ w = w, h = h },
+            HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, o.left_button },
+        })
+    end
     if o.button then
         table.insert(group, RightContainer:new{
             dimen = Geom:new{ w = w - pad, h = h },
@@ -234,6 +240,189 @@ function UI.actionCard(o)
         color = hex("#9C9C9C"),
         background = hex(UI.COLOR.card),
         group,
+    }
+end
+
+--------------------------------------------------------------------------
+-- Controls of "Temi e impostazioni" and "Personalizza tema"
+--------------------------------------------------------------------------
+local OverlapGroup = require("ui/widget/overlapgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
+
+local function capsule(w, h, bg, border, child)
+    return FrameContainer:new{
+        width = w, height = h, padding = 0, margin = 0,
+        radius = math.floor(h / 2),
+        bordersize = border and Screen:scaleBySize(1) or 0,
+        color = border and hex(border) or nil,
+        background = bg and hex(bg) or nil,
+        child,
+    }
+end
+
+--- Horizontal slider: tap anywhere on the track (or on − / +) to set the
+-- value; no dragging, so E-Ink redraws once per change.
+function UI.slider(o)
+    local w = o.width
+    local h = UI.px(44)
+    local side = UI.px(36)
+    local gap = UI.px(8)
+    local tw = w - 2 * (side + gap)
+    local th = UI.px(8)
+    local min, max, step = o.min or 0, o.max or 100, o.step or 1
+    local v = math.max(min, math.min(max, o.value or min))
+    local frac = (max > min) and (v - min) / (max - min) or 0
+    local fill_w = math.max(th, math.floor(tw * frac))
+    local knob_w, knob_h = UI.px(34), UI.px(26)
+    local track = OverlapGroup:new{
+        dimen = Geom:new{ w = tw, h = h },
+        capsule(tw, th, "#D2D2D2", nil, VerticalSpan:new{ width = 0 }),
+        capsule(fill_w, th, o.fill or UI.COLOR.ink, nil, VerticalSpan:new{ width = 0 }),
+        capsule(knob_w, knob_h, UI.COLOR.card, "#9C9C9C", VerticalSpan:new{ width = 0 }),
+    }
+    -- vertical centring and knob position
+    track[1].overlap_offset = { 0, math.floor((h - th) / 2) }
+    track[2].overlap_offset = { 0, math.floor((h - th) / 2) }
+    track[3].overlap_offset = { math.max(0, math.min(tw - knob_w, math.floor(tw * frac - knob_w / 2))), math.floor((h - knob_h) / 2) }
+    local function set(nv)
+        nv = math.floor((nv - min) / step + 0.5) * step + min
+        nv = math.max(min, math.min(max, nv))
+        if nv ~= v and o.on_change then o.on_change(nv) end
+    end
+    local track_tap = Tap:new{ name = o.name, callback = function(ges, tap)
+        local x = ges and ges.pos and tap.dimen and (ges.pos.x - tap.dimen.x) or tw / 2
+        set(min + (max - min) * math.max(0, math.min(1, x / tw)))
+    end, track }
+    local function sideButton(content, delta, name)
+        return Tap:new{ name = name, callback = function() set(v + delta) end,
+            CenterContainer:new{ dimen = Geom:new{ w = side, h = h }, content } }
+    end
+    return HorizontalGroup:new{
+        align = "center",
+        sideButton(o.left_icon and UI.icon(o.left_icon, 18) or UI.text("−", 20), -step, o.name and (o.name .. "_less")),
+        HorizontalSpan:new{ width = gap },
+        track_tap,
+        HorizontalSpan:new{ width = gap },
+        sideButton(o.right_icon and UI.icon(o.right_icon, 24) or UI.text("+", 20), step, o.name and (o.name .. "_more")),
+    }
+end
+
+--- Segmented capsule: { {text= | icon=, selected=, callback=, name=}, ... }.
+function UI.segmented(o)
+    local w, h = o.width, UI.px(o.height or 50)
+    local pad = UI.px(4)
+    local n = #o.items
+    local iw = math.floor((w - 2 * pad - (n - 1) * pad) / n)
+    local ih = h - 2 * pad
+    local row = HorizontalGroup:new{ align = "center" }
+    for i, it in ipairs(o.items) do
+        local content = it.icon and UI.icon(it.icon, it.icon_size or 22)
+            or UI.text(it.text, it.size or 18, { bold = true })
+        table.insert(row, Tap:new{ name = it.name, callback = it.callback,
+            capsule(iw, ih, it.selected and UI.COLOR.card or nil, nil,
+                CenterContainer:new{ dimen = Geom:new{ w = iw, h = ih }, content }) })
+        if i < n then table.insert(row, HorizontalSpan:new{ width = pad }) end
+    end
+    return FrameContainer:new{
+        width = w, height = h, padding = pad, margin = 0,
+        radius = math.floor(h / 2), bordersize = 0,
+        background = hex("#E2E2E2"),
+        row,
+    }
+end
+
+--- iOS switch.
+function UI.switch(on)
+    local w, h = UI.px(50), UI.px(30)
+    local k = UI.px(24)
+    local g = OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h },
+        capsule(w, h, on and UI.COLOR.ink or "#D6D6D6", nil, VerticalSpan:new{ width = 0 }),
+        capsule(k, k, UI.COLOR.card, on and nil or "#A8A8A8", VerticalSpan:new{ width = 0 }),
+    }
+    g[2].overlap_offset = { on and (w - k - UI.px(3)) or UI.px(3), math.floor((h - k) / 2) }
+    return g
+end
+
+--- Theme tile: "Aa" and the name in the theme's font and colours.
+function UI.themeTile(o)
+    local w, h = o.width, o.height
+    local bs = o.selected and UI.px(3) or Screen:scaleBySize(1)
+    local fg = o.fg or UI.COLOR.ink
+    local face_aa = Font:getFace(o.face or "cfont", 26)
+    local face_name = Font:getFace(o.face or "cfont", 13)
+    local content = VerticalGroup:new{
+        align = "center",
+        TextWidget:new{ text = "Aa", face = face_aa, bold = o.bold, fgcolor = hex(fg), padding = 0 },
+        TextWidget:new{ text = o.name, face = face_name, bold = o.bold, fgcolor = hex(fg), padding = 0, max_width = w - 2 * bs - UI.px(8) },
+    }
+    local inner = OverlapGroup:new{
+        dimen = Geom:new{ w = w - 2 * bs, h = h - 2 * bs },
+        CenterContainer:new{ dimen = Geom:new{ w = w - 2 * bs, h = h - 2 * bs }, content },
+    }
+    if o.custom then
+        local star = UI.text("*", 18, { color = fg })
+        star.overlap_offset = { w - 2 * bs - UI.px(18), UI.px(2) }
+        table.insert(inner, star)
+    end
+    local frame = FrameContainer:new{
+        width = w, height = h, padding = 0, margin = 0,
+        radius = UI.px(18), bordersize = bs,
+        color = hex(o.selected and UI.COLOR.ink or UI.COLOR.border),
+        background = hex(o.bg or UI.COLOR.card),
+        inner,
+    }
+    return Tap:new{ name = o.name_id, callback = o.callback, frame }
+end
+
+--- Row of a grouped list: label, optional left glyph, right value / switch.
+function UI.row(o)
+    local w, h = o.width, UI.px(o.height or 52)
+    local pad = UI.px(16)
+    local left = HorizontalGroup:new{ align = "center" }
+    if o.glyph then
+        table.insert(left, CenterContainer:new{ dimen = Geom:new{ w = UI.px(30), h = h }, UI.text(o.glyph, 18, { bold = true }) })
+        table.insert(left, HorizontalSpan:new{ width = UI.px(10) })
+    end
+    table.insert(left, UI.text(o.label, 17, { color = o.color, max_width = math.floor(w * 0.6) }))
+    local right
+    if o.switch ~= nil then
+        right = UI.switch(o.switch)
+    elseif o.value then
+        right = UI.text(o.value .. (o.chevron and "  ›" or ""), 17, { color = UI.COLOR.text2, max_width = math.floor(w * 0.45) })
+    end
+    local row = OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, left } },
+    }
+    if right then
+        table.insert(row, RightContainer:new{ dimen = Geom:new{ w = w - pad, h = h }, right })
+    end
+    if o.center then
+        row = CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, UI.text(o.label, 17, { color = o.color }) }
+    end
+    if o.callback then
+        return Tap:new{ name = o.name, callback = o.callback, row }
+    end
+    return row
+end
+
+--- White rounded card holding rows (thin rules between them).
+function UI.group(o)
+    local w = o.width
+    local bs = Screen:scaleBySize(1)
+    local v = VerticalGroup:new{ align = "left" }
+    for i, r in ipairs(o.rows) do
+        table.insert(v, r)
+        if i < #o.rows then
+            table.insert(v, LineWidget:new{ background = hex(UI.COLOR.rule), dimen = Geom:new{ w = w - 2 * bs, h = bs } })
+        end
+    end
+    return FrameContainer:new{
+        width = w, padding = 0, margin = 0,
+        radius = UI.px(18), bordersize = bs,
+        color = hex("#D4D4D4"), background = hex(UI.COLOR.card),
+        v,
     }
 end
 

@@ -56,12 +56,12 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "3.1.0"
+local VERSION = "3.2.0"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
-                  "panel", "ribbon", "sleepscreen", "themes", "typography", "ui", "updater" }
+                  "panel", "personalize", "ribbon", "sleepscreen", "themes", "typography", "ui", "updater" }
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -649,10 +649,10 @@ end
 --- One tap setup (reader only): status bar + palette + gesture + theme.
 function LibriMela:recommendedSetup()
     UIManager:show(ConfirmBox:new{
-        text = "Configurazione consigliata:\n• tema Seppia (pagina bianca, luce calda)\n• barra di stato «LibriMela»\n• colori delle evidenziazioni per E-Ink\n• profilo tipografico Classico per questo libro\n• gesti: angolo in basso a destra = pannello «Aa», angolo in alto a sinistra = Indice (al posto di «sfoglia pagine»)\n• salvaschermo: copertina del libro, senza scritta\n• profilo schermo Bilanciato e scheda di fine libro\n• menu in font Inter\n\nTutto è reversibile da Avanzate > Backup e ripristino.",
+        text = "Configurazione consigliata:\n• tema Rilassante (pagina bianca, luce calda)\n• barra di stato «LibriMela»\n• colori delle evidenziazioni per E-Ink\n• profilo tipografico Classico per questo libro\n• gesti: angolo in basso a destra = pannello «Aa», angolo in alto a sinistra = Indice (al posto di «sfoglia pagine»)\n• salvaschermo: copertina del libro, senza scritta\n• profilo schermo Bilanciato e scheda di fine libro\n• menu in font Inter\n\nTutto è reversibile da Avanzate > Backup e ripristino.",
         ok_text = "Applica",
         ok_callback = function()
-            Themes.select(self, "sepia")
+            Themes.select(self, "rilassante")
             Footer.applyPreset(self)
             HL.applyPalette("eink")
             local p = Typo.profileById("classic")
@@ -724,15 +724,30 @@ function LibriMela:themeMenu()
     local items = {}
     for _, t in ipairs(Themes.LIST) do
         table.insert(items, {
-            text = t.name .. (t.night and "  (notte)" or ""),
+            text_func = function() return t.name .. (Themes.isCustomized(t.id) and "  *" or "") end,
             radio = true,
-            checked_func = function()
-                return Settings.read(t.night and "night_theme" or "day_theme") == t.id
-            end,
+            checked_func = function() return Themes.currentId() == t.id end,
             callback = function() Themes.select(self, t.id) end,
-            separator = (t.id == "bold"),
+            separator = (t.id == "focalizzato"),
         })
     end
+    local Screen = Device.screen
+    table.insert(items, {
+        text = "Aspetto: notte (☾)",
+        checked_func = function() return Screen.night_mode and true or false end,
+        callback = function() Themes.setAppearance(self, not Screen.night_mode) end,
+        help_text = "Ogni tema ha un aspetto di giorno e uno di notte, come su iPhone. Di notte anche menu e finestre diventano scuri.",
+    })
+    table.insert(items, {
+        text = "Personalizza tema…",
+        enabled_func = function() return Themes.isCre(self.ui) end,
+        callback = function()
+            require("librimela/ui").path = self.path
+            local Personalize = require("librimela/personalize")
+            UIManager:show(Personalize:new{ plugin = self, theme_id = Themes.currentId() })
+        end,
+        separator = true,
+    })
     local levels = {}
     for i = 1, 5 do
         table.insert(levels, {
@@ -744,13 +759,13 @@ function LibriMela:themeMenu()
         })
     end
     table.insert(levels, {
-        text = "La Seppia regola la luce calda",
+        text = "Rilassante regola la luce calda",
         checked_func = function() return Settings.isOn("sepia_warm_light") end,
         callback = function() Settings.toggle("sepia_warm_light"); Settings.flush() end,
-        help_text = "Su Kindle Colorsoft una pagina colorata lampeggia a ogni cambio pagina: la Seppia tiene la pagina bianca e usa la luce frontale calda. Scegliendo un altro tema torna il calore che avevi prima.",
+        help_text = "Su Kindle Colorsoft una pagina colorata lampeggia a ogni cambio pagina: Rilassante tiene la pagina bianca e usa la luce frontale calda. Scegliendo un altro tema torna il calore che avevi prima.",
         separator = true,
     })
-    table.insert(items, { text = "Calore della Seppia (luce frontale)", sub_item_table = levels })
+    table.insert(items, { text = "Calore di Rilassante (luce frontale)", sub_item_table = levels })
     local function scope(label, value)
         return {
             text = label,

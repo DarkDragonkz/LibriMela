@@ -2,6 +2,21 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 3.2.0 — 05/12/2026
+- **I sei temi di Apple Books (iOS 26)**: Originale, Scuro, Stampato, Nitido, Rilassante, Focalizzato.
+  - Ognuno ha un aspetto di giorno e uno di notte (☾).
+  - La pagina resta neutra (niente lampi sul Colorsoft); il carattere viene da font, grassetto, contrasto e luce calda.
+  - I vecchi temi si convertono da soli: Seppia diventa Rilassante, Quiete e Grigio diventano Stampato, Grassetto diventa Nitido, Focus diventa Focalizzato.
+- **Nuovo pannello «Temi e impostazioni»**: A|A, ☀|☾, cursori di luminosità e calore, i 6 temi in griglia (asterisco se personalizzato), Personalizza.
+- **Personalizza tema**, come su iPhone:
+  - anteprima con il testo della pagina;
+  - Font, Testo grassetto;
+  - spaziatura righe, caratteri e parole, margini;
+  - Colonne, Giustifica il testo, Ripristina tema.
+  - Le scelte valgono per quel tema e si applicano con ✓.
+- **Freccia in alto a sinistra** nei controlli: torna alla posizione precedente dopo un link, l'indice o una ricerca.
+- Fumetti e manga: stessi comandi di prima, con il nuovo stile.
+
 ## 3.1.0 — 05/12/2026
 - **Tocco al centro come su iPhone**:
   - in alto le pagine rimanenti nel capitolo con ✕ per chiudere il libro;

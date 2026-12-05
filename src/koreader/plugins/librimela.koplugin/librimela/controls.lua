@@ -125,8 +125,13 @@ function Controls:init()
     local bg = Controls.pageColor(ui)
     local chrome = self.mode == "chrome"
 
+    -- iOS 26: round arrow top-left = back to the previous position (after a
+    -- link, the index, a search): KOReader's location stack, GoBackLink
+    local stack = ui.link and ui.link.location_stack
+    local can_go_back = chrome and type(stack) == "table" and #stack > 0
     self.top = UI.band{
         width = sw, text = info.left_text, bg = bg,
+        left_button = can_go_back and UI.round{ icon = "back", name = "back", callback = function() self:run("GoBackLink", true) end } or nil,
         button = chrome and UI.round{ icon = "close", name = "close", callback = function() self:closeBook() end } or nil,
     }
     self.bottom = UI.band{
