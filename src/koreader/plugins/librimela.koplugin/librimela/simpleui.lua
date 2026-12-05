@@ -1,0 +1,390 @@
+--[[
+LibriMela - Home in the style of Apple Books, inside SimpleUI (phase 4).
+
+Decision (05/12/2026): the SimpleUI Home stays, with Apple Books' look. No
+SimpleUI file is modified; everything goes through its public interfaces
+(SimpleUI 3.1.1, source read on 05/12/2026):
+  * external modules: require("modules/moduleregistry").register(module)
+    (the documented "external module contract" of sui_moduleregistry.lua);
+    LibriMela adds two:
+      librimela_header    "Home" in a large serif, daily goal ring, streak
+      librimela_continue  "Continua a leggere": cards with cover, title,
+                          author, "Libro · 40 %", progress line
+  * settings: require("infra/sui_store") (SimpleUI's own store, the file
+    settings/simpleui/sui_settings.lua): simpleui_layout, the module enabled
+    flags (simpleui_hs_<enabled_key>), simpleui_hs_module_order, the bar
+    tabs simpleui_bar_tabs (Home · Libreria · ... · Cerca · ⏻ "power",
+    SimpleUI's own power tab);
+  * data from the screen engine ctx: current_fp, recent_fps, prefetched,
+    stats.today_secs / stats.streak, open_fn, hold_fn, on_goal_tap; books
+    through modules/sui_module_books_shared (getBookData, getBookCover);
+    the ring through infra/sui_aa_paint ringMask (as SimpleUI's goals);
+  * refresh: require("screens/sui_homescreen").refreshNow().
+Before applying, the keys it changes are saved in LibriMela's settings
+("backup_simpleui") and "Ripristina la Home di prima" puts them back.
+--]]
+local Blitbuffer = require("ffi/blitbuffer")
+local Device = require("device")
+local Font = require("ui/font")
+local Geom = require("ui/geometry")
+local Settings = require("librimela/settings")
+local logger = require("logger")
+local util = require("util")
+local Screen = Device.screen
+
+local SUI = {}
+
+SUI.HEADER = "librimela_header"
+SUI.CONTINUE = "librimela_continue"
+SUI.PFX = "simpleui_hs_"
+-- the Home page of the preset: our two modules, then SimpleUI's "Da leggere"
+SUI.LAYOUT = { pages = { { id = 1, modules = { SUI.HEADER, SUI.CONTINUE, "tbr" } } } }
+SUI.TABS_FIRST = { "homescreen", "home" }       -- Home · Libreria
+SUI.TABS_LAST = { "search_library", "power" }   -- Cerca · ⏻
+SUI.MAX_TABS = 6                                -- SimpleUI's limit
+
+local function req(name)
+    local ok, m = pcall(require, name)
+    if ok and type(m) == "table" then return m end
+    return nil
+end
+
+function SUI.registry() return req("modules/moduleregistry") end
+function SUI.store() return req("infra/sui_store") end
+
+--- SimpleUI is installed and exposes what we need.
+function SUI.available()
+    local r, s = SUI.registry(), SUI.store()
+    return r ~= nil and type(r.register) == "function" and s ~= nil and type(s.get) == "function"
+end
+
+local function hex(c) return Blitbuffer.colorFromString(c) end
+
+local function serifFace(size, bold)
+    local Typo = req("librimela/typography")
+    local file = Typo and (Typo.fontFile("Source Serif 4", bold and "bold") or Typo.fontFile("Literata", bold and "bold"))
+    return Font:getFace(file or "cfont", size)
+end
+
+local function kind(fp)
+    local ext = (tostring(fp):match("%.([^%./]+)$") or ""):lower()
+    if ext == "cbz" or ext == "cbr" or ext == "cb7" or ext == "cbt" then return "Fumetto" end
+    if ext == "pdf" or ext == "djvu" then return "PDF" end
+    return "Libro"
+end
+
+--------------------------------------------------------------------------
+-- Module 1: "Home" + daily goal ring + streak
+--------------------------------------------------------------------------
+local function ringWidget(d, frac)
+    local Widget = require("ui/widget/widget")
+    local AA = req("infra/sui_aa_paint")
+    local w = Widget:extend{ dimen = Geom:new{ w = d, h = d } }
+    function w:getSize() return self.dimen end
+    function w:paintTo(bb, x, y)
+        self.dimen.x, self.dimen.y = x, y
+        local t = math.max(2, math.floor(d * 0.11))
+        if AA and AA.ringMask and bb.colorblitFromRGB32 then
+            bb:colorblitFromRGB32(AA.ringMask(d, t, 0, 1), x, y, 0, 0, d, d, hex("#D6D6D6"))
+            if frac > 0 then
+                bb:colorblitFromRGB32(AA.ringMask(d, t, frac, 0), x, y, 0, 0, d, d, hex("#1C1C1C"))
+            end
+        else -- no SimpleUI painter: a plain circle outline
+            bb:paintCircle(x + d / 2, y + d / 2, d / 2, hex("#1C1C1C"), t)
+        end
+    end
+    return w:new{}
+end
+
+function SUI.goalInfo(ctx)
+    local store = SUI.store()
+    local goal = store and tonumber(store:get("simpleui_daily_reading_goal_secs")) or 0
+    local stats = type(ctx) == "table" and type(ctx.stats) == "table" and ctx.stats or {}
+    local today = tonumber(stats.today_secs) or 0
+    local streak = tonumber(stats.streak) or 0
+    local frac = goal > 0 and math.min(1, today / goal) or 0
+    return { today_min = math.floor(today / 60), goal_min = math.floor(goal / 60), frac = frac, streak = streak }
+end
+
+local Header = {
+    id = SUI.HEADER,
+    name = "LibriMela: Home e obiettivo del giorno",
+    category = "stats",
+    enabled_key = SUI.HEADER .. "_enabled",
+    default_on = false,
+    needs = { stats = true },
+}
+
+function Header.getHeight() return Screen:scaleBySize(86) end
+
+function Header.build(w, ctx)
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local OverlapGroup = require("ui/widget/overlapgroup")
+    local RightContainer = require("ui/widget/container/rightcontainer")
+    local TextWidget = require("ui/widget/textwidget")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local UI = require("librimela/ui")
+    local h = Header.getHeight()
+    local g = SUI.goalInfo(ctx)
+    local d = Screen:scaleBySize(60)
+    local ring = OverlapGroup:new{
+        dimen = Geom:new{ w = d, h = d },
+        ringWidget(d, g.frac),
+        CenterContainer:new{ dimen = Geom:new{ w = d, h = d },
+            VerticalGroup:new{ align = "center",
+                TextWidget:new{ text = tostring(g.today_min), face = UI.face(16), bold = true, padding = 0 },
+                TextWidget:new{ text = g.goal_min > 0 and ("/" .. g.goal_min .. " min") or "min", face = UI.face(9),
+                    fgcolor = hex("#555555"), padding = 0 } } },
+    }
+    local right = HorizontalGroup:new{
+        align = "center",
+        UI.Tap:new{ name = "goal", callback = function() if ctx and ctx.on_goal_tap then ctx.on_goal_tap() end end, ring },
+        HorizontalSpan:new{ width = Screen:scaleBySize(10) },
+        VerticalGroup:new{ align = "left",
+            TextWidget:new{ text = tostring(g.streak), face = UI.face(20), bold = true, padding = 0 },
+            TextWidget:new{ text = g.streak == 1 and "giorno di fila" or "giorni di fila", face = UI.face(12),
+                fgcolor = hex("#555555"), padding = 0 } },
+    }
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
+            TextWidget:new{ text = "Home", face = serifFace(40, true), bold = true, padding = 0 } },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = h }, right },
+    }
+end
+
+--------------------------------------------------------------------------
+-- Module 2: "Continua a leggere" cards
+--------------------------------------------------------------------------
+local Continue = {
+    id = SUI.CONTINUE,
+    name = "LibriMela: Continua a leggere",
+    category = "books",
+    enabled_key = SUI.CONTINUE .. "_enabled",
+    default_on = false,
+    has_covers = true,
+    is_book_mod = true,
+    needs = { recent = 3 },
+}
+
+function Continue.books(ctx)
+    local list, seen = {}, {}
+    local function add(fp)
+        if fp and not seen[fp] and #list < 2 then
+            seen[fp] = true
+            table.insert(list, fp)
+        end
+    end
+    if type(ctx) == "table" then
+        add(ctx.current_fp)
+        for _, fp in ipairs(type(ctx.recent_fps) == "table" and ctx.recent_fps or {}) do add(fp) end
+    end
+    return list
+end
+
+function Continue.getHeight()
+    return Screen:scaleBySize(46) + Screen:scaleBySize(150)
+end
+
+function Continue.card(fp, cw, chh, ctx)
+    local FrameContainer = require("ui/widget/container/framecontainer")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local LineWidget = require("ui/widget/linewidget")
+    local TextWidget = require("ui/widget/textwidget")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local VerticalSpan = require("ui/widget/verticalspan")
+    local UI = require("librimela/ui")
+    local SH = req("modules/sui_module_books_shared")
+    local pad = Screen:scaleBySize(12)
+    local cover_h = chh - 2 * pad
+    local cover_w = math.floor(cover_h * 2 / 3)
+    local bd = {}
+    if SH and SH.getBookData then
+        local ok, data = pcall(SH.getBookData, fp, ctx and ctx.prefetched and ctx.prefetched[fp])
+        if ok and type(data) == "table" then bd = data end
+    end
+    local title = bd.title or (fp:match("([^/]+)%.[^%.]+$") or fp)
+    local pct = math.floor((tonumber(bd.percent) or 0) * 100 + 0.5)
+    local cover
+    if SH and SH.getBookCover then
+        local ok, c = pcall(SH.getBookCover, fp, cover_w, cover_h)
+        if ok then cover = c end
+    end
+    cover = cover or FrameContainer:new{ width = cover_w, height = cover_h, padding = 0, bordersize = Screen:scaleBySize(1),
+        color = hex("#A8A8A8"), background = hex("#E0E0E0"), VerticalSpan:new{ width = 0 } }
+    local text_w = cw - cover_w - 3 * pad - 2
+    local bar_w = math.max(1, math.floor(text_w * pct / 100))
+    local info = VerticalGroup:new{
+        align = "left",
+        TextWidget:new{ text = title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 },
+        VerticalSpan:new{ width = Screen:scaleBySize(3) },
+        TextWidget:new{ text = bd.authors ~= "" and bd.authors or " ", face = UI.face(15), max_width = text_w,
+            fgcolor = hex("#3C3C3C"), padding = 0 },
+        VerticalSpan:new{ width = Screen:scaleBySize(3) },
+        TextWidget:new{ text = kind(fp) .. " · " .. pct .. "%", face = UI.face(14), fgcolor = hex("#555555"), padding = 0 },
+        VerticalSpan:new{ width = Screen:scaleBySize(8) },
+        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = Screen:scaleBySize(4) },
+            LineWidget:new{ background = hex("#1C1C1C"), dimen = Geom:new{ w = bar_w, h = Screen:scaleBySize(4) } } },
+    }
+    local frame = FrameContainer:new{
+        width = cw, height = chh, padding = pad, margin = 0,
+        radius = Screen:scaleBySize(20), bordersize = Screen:scaleBySize(1),
+        color = hex("#CFCFCF"), background = hex("#F2F2F2"),
+        HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = pad }, info },
+    }
+    return UI.Tap:new{
+        name = "book:" .. fp,
+        callback = function() if ctx and ctx.open_fn then ctx.open_fn(fp) end end,
+        hold_callback = function() if ctx and ctx.hold_fn then ctx.hold_fn(fp, SUI.CONTINUE) end end,
+        frame,
+    }
+end
+
+function Continue.build(w, ctx)
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local TextWidget = require("ui/widget/textwidget")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local books = Continue.books(ctx)
+    if #books == 0 then return nil end
+    local gap = Screen:scaleBySize(14)
+    local chh = Screen:scaleBySize(150)
+    local cw = math.floor((w - gap) / 2)
+    local row = HorizontalGroup:new{ align = "top" }
+    for i, fp in ipairs(books) do
+        table.insert(row, Continue.card(fp, cw, chh, ctx))
+        if i < #books then table.insert(row, HorizontalSpan:new{ width = gap }) end
+    end
+    return VerticalGroup:new{
+        align = "left",
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = Screen:scaleBySize(46) },
+            TextWidget:new{ text = "Continua a leggere", face = serifFace(26, true), bold = true, padding = 0 } },
+        row,
+    }
+end
+
+SUI.Header, SUI.Continue = Header, Continue
+
+--------------------------------------------------------------------------
+-- Registration (every start: the registry lives in memory)
+--------------------------------------------------------------------------
+function SUI.register()
+    local r = SUI.registry()
+    if not (r and type(r.register) == "function") then return false end
+    local ok, err = pcall(function()
+        r.register(Header)
+        r.register(Continue)
+    end)
+    if not ok then logger.warn("LibriMela: SimpleUI module registration failed", err) end
+    return ok
+end
+
+--------------------------------------------------------------------------
+-- Apply / restore the LibriMela Home
+--------------------------------------------------------------------------
+local function snapshotKeys(store)
+    local snap = {}
+    if type(store.iterateKeys) == "function" then
+        for k, v in store:iterateKeys() do
+            if type(k) == "string" and (k:sub(1, #SUI.PFX) == SUI.PFX or k == "simpleui_layout" or k == "simpleui_bar_tabs") then
+                snap[k] = util.tableDeepCopy(v)
+            end
+        end
+    end
+    -- keys never set yet are remembered as absent
+    snap.simpleui_layout = snap.simpleui_layout or false
+    snap.simpleui_bar_tabs = snap.simpleui_bar_tabs or false
+    return snap
+end
+
+--- Bar tabs: Home · Libreria · (the user's own tabs, kept) · Cerca · ⏻, at most 6.
+function SUI.tabs(current)
+    local fixed = {}
+    for _, t in ipairs(SUI.TABS_FIRST) do fixed[t] = true end
+    for _, t in ipairs(SUI.TABS_LAST) do fixed[t] = true end
+    local middle = {}
+    for _, t in ipairs(type(current) == "table" and current or {}) do
+        if not fixed[t] and t ~= "sui_settings" and t ~= "history" then table.insert(middle, t) end
+    end
+    local room = SUI.MAX_TABS - #SUI.TABS_FIRST - #SUI.TABS_LAST
+    local out = {}
+    for _, t in ipairs(SUI.TABS_FIRST) do table.insert(out, t) end
+    for i = 1, math.min(room, #middle) do table.insert(out, middle[i]) end
+    for _, t in ipairs(SUI.TABS_LAST) do table.insert(out, t) end
+    return out
+end
+
+function SUI.isApplied()
+    return Settings.read("backup_simpleui") ~= nil
+end
+
+--- Returns true, or nil, message.
+function SUI.apply()
+    if not SUI.available() then return nil, "SimpleUI non è installato o non è aggiornato." end
+    local store, registry = SUI.store(), SUI.registry()
+    SUI.register()
+    if not SUI.isApplied() then
+        Settings.save("backup_simpleui", snapshotKeys(store))
+        Settings.flush()
+    end
+    store:setNoFlush("simpleui_layout", util.tableDeepCopy(SUI.LAYOUT))
+    local active, order = {}, {}
+    for _, id in ipairs(SUI.LAYOUT.pages[1].modules) do active[id] = true; table.insert(order, id) end
+    if type(registry.invalidate) == "function" then registry.invalidate() end
+    for _, mod in ipairs(type(registry.list) == "function" and registry.list() or {}) do
+        if not active[mod.id] then table.insert(order, mod.id) end
+        local on = active[mod.id] == true
+        if type(mod.setEnabled) == "function" then
+            mod.setEnabled(SUI.PFX, on)
+        elseif mod.enabled_key then
+            store:setNoFlush(SUI.PFX .. mod.enabled_key, on)
+        end
+    end
+    store:setNoFlush(SUI.PFX .. "module_order", order)
+    store:setNoFlush("simpleui_bar_tabs", SUI.tabs(store:get("simpleui_bar_tabs")))
+    store:flush()
+    SUI.refresh()
+    return true
+end
+
+--- Put back what apply() changed. Returns true, or nil, message.
+function SUI.restore()
+    local snap = Settings.read("backup_simpleui")
+    if type(snap) ~= "table" then return nil, "Nessuna Home precedente salvata." end
+    local store = SUI.store()
+    if not store then return nil, "SimpleUI non è disponibile." end
+    local current = {}
+    if type(store.iterateKeys) == "function" then
+        for k in store:iterateKeys() do current[#current + 1] = k end
+    end
+    for _, k in ipairs(current) do
+        if (k:sub(1, #SUI.PFX) == SUI.PFX) and snap[k] == nil then store:delNoFlush(k) end
+    end
+    for k, v in pairs(snap) do
+        if v == false and (k == "simpleui_layout" or k == "simpleui_bar_tabs") then
+            store:delNoFlush(k)
+        else
+            store:setNoFlush(k, util.tableDeepCopy(v))
+        end
+    end
+    store:flush()
+    local registry = SUI.registry()
+    if registry and type(registry.invalidate) == "function" then registry.invalidate() end
+    Settings.save("backup_simpleui", nil)
+    Settings.flush()
+    SUI.refresh()
+    return true
+end
+
+function SUI.refresh()
+    local hs = req("screens/sui_homescreen")
+    if hs and type(hs.refreshNow) == "function" then pcall(hs.refreshNow) end
+end
+
+return SUI

@@ -81,15 +81,18 @@ Typo.FONTS = {
     { face = "Inter",             label = "Inter",             similar_to = "San Francisco" },
 }
 
---- File of an installed font family (regular style preferred), for drawing
--- UI text in that font (theme tiles, Personalizza preview). nil if absent.
-function Typo.fontFile(face)
+--- File of an installed font family, for drawing UI text in that font
+-- (theme tiles, Personalizza preview, Home titles). style = nil | "bold".
+-- nil if the family is not installed.
+function Typo.fontFile(face, style)
     if not face then return nil end
+    local want_bold = style == "bold"
     local best
     for path, fontinfos in pairs(FontList.fontinfo or {}) do
         for _, fi in ipairs(fontinfos) do
-            if fi.name == face and not fi.bold and not fi.italic then
-                if not best or path:find("Regular", 1, true) then best = path end
+            local is_bold = fi.bold and true or (path:find("Bold", 1, true) ~= nil and not path:find("Italic", 1, true) and not path:find("It%.") )
+            if fi.name == face and not fi.italic and (want_bold == (is_bold and true or false)) then
+                if not best or path:find(want_bold and "Bold" or "Regular", 1, true) then best = path end
             end
         end
     end

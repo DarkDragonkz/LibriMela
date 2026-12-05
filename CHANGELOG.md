@@ -2,6 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 3.3.0 — 05/12/2026
+- **Home di SimpleUI in stile Apple Books**: alla prima apertura della libreria LibriMela chiede se applicarla. Dopo si trova in Salvaschermo e libreria > «Home in stile Apple Books (SimpleUI)».
+  - In alto «Home» in serif grande, con l'anello dei minuti letti oggi rispetto all'obiettivo giornaliero e i giorni di fila.
+  - «Continua a leggere»: schede con copertina, titolo, autore, «Libro · 40%» e barra di avanzamento. Tocco per aprire, pressione lunga per le azioni di SimpleUI.
+  - «Da leggere» di SimpleUI.
+  - Barra in basso: Home · Libreria · le tue schede (per esempio Tascabile) · Cerca · ⏻.
+- La Home di prima viene salvata e si rimette togliendo la spunta. SimpleUI non viene modificato: LibriMela usa la sua interfaccia ufficiale per i moduli esterni.
+- L'obiettivo giornaliero è quello di SimpleUI (Impostazioni di SimpleUI > Obiettivi).
+
 ## 3.2.0 — 05/12/2026
 - **I sei temi di Apple Books (iOS 26)**: Originale, Scuro, Stampato, Nitido, Rilassante, Focalizzato.
   - Ognuno ha un aspetto di giorno e uno di notte (☾).

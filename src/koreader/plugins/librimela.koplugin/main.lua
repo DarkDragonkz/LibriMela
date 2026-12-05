@@ -56,12 +56,12 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "3.2.0"
+local VERSION = "3.3.0"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
-                  "panel", "personalize", "ribbon", "sleepscreen", "themes", "typography", "ui", "updater" }
+                  "panel", "personalize", "ribbon", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater" }
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -222,11 +222,47 @@ function LibriMela:onLibriMelaMenu() return self:showControls("menu") end
 function LibriMela:onLibriMelaPower() return self:showPowerSheet() end
 
 function LibriMela:initFileManager()
+    -- Home LibriMela modules inside SimpleUI (registry kept in memory: every start)
+    pcall(function() require("librimela/simpleui").register() end)
     UIManager:nextTick(function()
         if not Settings.read("welcome_shown") then self:showWelcome() end
         self:installSimpleUIIcon()
+        pcall(self.offerSimpleUIHome, self)
         pcall(self.autoCheckUpdates, self)
     end)
+end
+
+--------------------------------------------------------------------------
+-- Home in Apple Books style inside SimpleUI (librimela/simpleui.lua)
+--------------------------------------------------------------------------
+
+--- Asked once, the first time the library opens with SimpleUI installed.
+function LibriMela:offerSimpleUIHome()
+    local SUI = require("librimela/simpleui")
+    if Settings.read("simpleui_home_offered") or SUI.isApplied() or not SUI.available() then return end
+    Settings.save("simpleui_home_offered", true)
+    Settings.flush()
+    UIManager:show(ConfirmBox:new{
+        text = "Home di SimpleUI in stile Apple Books?\n\n"
+            .. "• «Home» con l'obiettivo del giorno e i giorni di fila\n"
+            .. "• «Continua a leggere» con copertina e avanzamento\n"
+            .. "• «Da leggere»\n"
+            .. "• barra: Home · Libreria · le tue schede · Cerca · ⏻\n\n"
+            .. "La Home attuale viene salvata: LibriMela > Salvaschermo e libreria > «Ripristina la Home di prima».",
+        ok_text = "Applica",
+        cancel_text = "Più tardi",
+        ok_callback = function() self:applySimpleUIHome() end,
+    })
+end
+
+function LibriMela:applySimpleUIHome()
+    local ok, err = require("librimela/simpleui").apply()
+    notify(ok and "Home LibriMela applicata." or ("Home non applicata: " .. tostring(err)))
+end
+
+function LibriMela:restoreSimpleUIHome()
+    local ok, err = require("librimela/simpleui").restore()
+    notify(ok and "Home di prima ripristinata." or tostring(err))
 end
 
 --------------------------------------------------------------------------
@@ -897,6 +933,16 @@ function LibriMela:sleepLibraryMenu()
         { text = "Ripristina salvaschermo precedente", callback = function() Sleep.restore() end, separator = true },
     }
     local items = sleep_rows
+    table.insert(items, {
+        text = "Home in stile Apple Books (SimpleUI)",
+        checked_func = function() return require("librimela/simpleui").isApplied() end,
+        enabled_func = function() return require("librimela/simpleui").available() end,
+        callback = function()
+            if require("librimela/simpleui").isApplied() then self:restoreSimpleUIHome() else self:applySimpleUIHome() end
+        end,
+        help_text = "Home di SimpleUI con «Home», obiettivo del giorno, «Continua a leggere», «Da leggere» e la barra Home · Libreria · Cerca · ⏻. Spegnendo l'opzione torna la Home di prima.",
+        separator = true,
+    })
     table.insert(items, { text = "Stato dei plugin libreria", keep_menu_open = true, callback = function()
         UIManager:show(InfoMessage:new{ text = Library.describe(self.ui) })
     end })

@@ -193,6 +193,7 @@ local stubs = {
     ["ui/widget/textwidget"] = widget(),
     ["ui/widget/textboxwidget"] = widget(),
     ["ui/widget/overlapgroup"] = widget(),
+    ["ui/widget/widget"] = widget(),
     ["ui/widget/container/leftcontainer"] = widget(),
     ["ui/widget/container/rightcontainer"] = widget(),
     ["ui/widget/linewidget"] = widget(),
@@ -1334,6 +1335,95 @@ do
     calls = {}
     find(sheet, "exit").callback()
     check("library: Esci da KOReader -> Exit", called("sendEvent Exit"))
+end
+
+print("== Home LibriMela in SimpleUI (fake SimpleUI 3.1.1)")
+do
+    -- fake SimpleUI: store, module registry, books helper, homescreen
+    local sui_data = {
+        simpleui_bar_tabs = { "home", "sui_settings", "homescreen", "history", "power", "cqa_tascabile" },
+        simpleui_layout = { pages = { { id = 1, modules = { "currently", "reading_goals" } } } },
+        simpleui_hs_currently_enabled = true,
+        simpleui_daily_reading_goal_secs = 1800,
+    }
+    local store = { flushed = 0 }
+    function store:get(k) return sui_data[k] end
+    function store:set(k, v) sui_data[k] = v end
+    function store:setNoFlush(k, v) sui_data[k] = v end
+    function store:delNoFlush(k) sui_data[k] = nil end
+    function store:flush() self.flushed = self.flushed + 1 end
+    function store:iterateKeys() return next, sui_data, nil end
+    local registered = {}
+    local registry = { invalidated = 0 }
+    function registry.register(m) registered[m.id] = m end
+    function registry.invalidate() registry.invalidated = registry.invalidated + 1 end
+    function registry.list()
+        local l = {
+            { id = "currently", enabled_key = "currently_enabled" },
+            { id = "reading_goals", enabled_key = "reading_goals_enabled" },
+            { id = "tbr", enabled_key = "tbr_enabled" },
+        }
+        for _, m in pairs(registered) do table.insert(l, m) end
+        return l
+    end
+    local refreshed = 0
+    package.loaded["infra/sui_store"] = store
+    package.loaded["modules/moduleregistry"] = registry
+    package.loaded["screens/sui_homescreen"] = { refreshNow = function() refreshed = refreshed + 1 end }
+    package.loaded["modules/sui_module_books_shared"] = {
+        getBookData = function(fp) return { title = fp:match("([^/]+)%.epub$") or "?", authors = "Autore", percent = 0.4 } end,
+        getBookCover = function(fp, w, h) return { cover = fp, w = w, h = h, getSize = function() return { w = w, h = h } end } end,
+    }
+    package.loaded["infra/sui_aa_paint"] = { ringMask = function() return {} end }
+    package.loaded["librimela/simpleui"] = nil
+    local S = require("librimela/simpleui")
+    check("SimpleUI detected", S.available())
+    S.register()
+    check("two external modules registered (Home + Continua a leggere)", registered.librimela_header and registered.librimela_continue)
+    local opened
+    local ctx = { current_fp = "/mnt/us/Books/The Steps.epub",
+                  recent_fps = { "/mnt/us/Books/Dune.epub", "/mnt/us/Books/The Steps.epub", "/mnt/us/Books/I baffi.epub" },
+                  stats = { today_secs = 720, streak = 2 }, open_fn = function(fp) opened = fp end, prefetched = {} }
+    local g = S.goalInfo(ctx)
+    check("goal ring: 12 of 30 min, 2 days streak", g.today_min == 12 and g.goal_min == 30 and math.abs(g.frac - 0.4) < 1e-6 and g.streak == 2)
+    local ok1, hw = pcall(S.Header.build, 600, ctx)
+    check("Home header builds", ok1 and hw ~= nil, hw)
+    local books = S.Continue.books(ctx)
+    check("Continua a leggere: current book first, no duplicates, 2 cards", #books == 2 and books[1]:find("The Steps", 1, true) and books[2]:find("Dune", 1, true))
+    local ok2, cw = pcall(S.Continue.build, 600, ctx)
+    check("Continua a leggere builds", ok2 and cw ~= nil, cw)
+    local card = ok2 and findTap(cw, "book:/mnt/us/Books/Dune.epub")
+    if card then card.callback() end
+    check("tap on a card opens the book (SimpleUI open_fn)", opened == "/mnt/us/Books/Dune.epub")
+    check("no books yet: nothing drawn", S.Continue.build(600, { recent_fps = {} }) == nil)
+    local ok3, err3 = S.apply()
+    check("apply: done", ok3, err3)
+    local mods = sui_data.simpleui_layout.pages[1].modules
+    check("layout: Home, Continua a leggere, Da leggere", mods[1] == "librimela_header" and mods[2] == "librimela_continue" and mods[3] == "tbr")
+    check("modules on/off through their enabled keys", sui_data.simpleui_hs_librimela_header_enabled == true and sui_data.simpleui_hs_tbr_enabled == true
+        and sui_data.simpleui_hs_currently_enabled == false and sui_data.simpleui_hs_reading_goals_enabled == false)
+    check("module order starts with ours", sui_data.simpleui_hs_module_order[1] == "librimela_header")
+    local tabs = table.concat(sui_data.simpleui_bar_tabs, ",")
+    check("bar: Home · Libreria · own tabs kept · Cerca · ⏻ (max 6)", tabs == "homescreen,home,cqa_tascabile,search_library,power", tabs)
+    check("saved and Home refreshed", store.flushed > 0 and refreshed > 0 and S.isApplied())
+    local ok4 = S.restore()
+    check("restore: previous Home, modules and tabs back", ok4 and sui_data.simpleui_layout.pages[1].modules[1] == "currently"
+        and sui_data.simpleui_hs_currently_enabled == true and sui_data.simpleui_hs_librimela_header_enabled == nil
+        and sui_data.simpleui_bar_tabs[1] == "home" and #sui_data.simpleui_bar_tabs == 6 and not S.isApplied())
+    Settings.save("simpleui_home_offered", nil)
+    local fmh = newPlugin({ menu = { registerToMainMenu = function() end } })
+    shown = {}
+    fmh:offerSimpleUIHome()
+    local box = shown[#shown]
+    check("library start: asked once to apply the Home", box and box.ok_text == "Applica")
+    shown = {}
+    fmh:offerSimpleUIHome()
+    check("not asked again", #shown == 0)
+    if box then box.ok_callback() end
+    check("'Applica' applies it", S.isApplied())
+    S.restore()
+    package.loaded["infra/sui_store"], package.loaded["modules/moduleregistry"] = nil, nil
+    check("without SimpleUI: unavailable, nothing applied", not S.available() and S.apply() == nil)
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))
