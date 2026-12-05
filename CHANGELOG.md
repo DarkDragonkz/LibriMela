@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 3.4.0 — 05/12/2026
+- **Menu di selezione nell'ordine di iOS 26**: Evidenzia, Nota, Traduci, Dizionario, Copia, Cerca, Condividi, Seleziona. I pulsanti aggiunti da altri plugin restano dove sono.
+- **Barra di stato «solo numero di pagina»**, come su iPhone a controlli chiusi: LibriMela > «Barra di stato e intestazione» > «Stile iOS: solo il numero di pagina». Le pagine al capitolo e «X di Y» compaiono toccando al centro. L'altro stile resta il predefinito.
+- Il messaggio di benvenuto spiega il tocco al centro; i testi rimasti con i nomi dei vecchi temi (Seppia, Calmo) sono aggiornati.
+
 ## 3.3.0 — 05/12/2026
 - **Home di SimpleUI in stile Apple Books**: alla prima apertura della libreria LibriMela chiede se applicarla. Dopo si trova in Salvaschermo e libreria > «Home in stile Apple Books (SimpleUI)».
   - In alto «Home» in serif grande, con l'anello dei minuti letti oggi rispetto all'obiettivo giornaliero e i giorni di fila.

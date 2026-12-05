@@ -512,6 +512,11 @@ ui.toc.getChapterPagesLeft = function() return 0 end
 check("footer: last page of the chapter", ui._footer_funcs[1]():find("Ultima pagina del capitolo", 1, true) == 1)
 ui.toc.getChapterPagesLeft = function() return 7 end
 ui.statistics = { settings = { is_enabled = true }, avg_time = 60 }
+Settings.save("footer_style", "page")
+txt = ui._footer_funcs[1]()
+check("footer style iOS: only the page number", txt == "45", txt)
+Settings.save("footer_style", nil)
+check("footer style back to the full line", ui._footer_funcs[1]():find("45 di 312", 1, true) ~= nil)
 
 print("== Selection menu")
 plugin:onReaderReady()
@@ -519,8 +524,8 @@ local b = ui.highlight._highlight_buttons
 local keys = {}
 for k, v in pairs(b) do assert(type(v) == "function", "non-function in buttons: " .. k); table.insert(keys, k) end
 table.sort(keys)
-check("Apple order starts Copy, Dictionary, Translate, Highlight, Note",
-    keys[1] == "01_copy" and keys[2] == "02_dictionary" and keys[3] == "03_translate" and keys[4] == "04_highlight" and keys[5] == "05_add_note",
+check("iOS 26 order: Evidenzia, Nota, Traduci, Dizionario (Cerca), Copia",
+    keys[1] == "01_highlight" and keys[2] == "02_add_note" and keys[3] == "03_translate" and keys[4] == "04_dictionary" and keys[5] == "05_copy",
     table.concat(keys, ","))
 check("third-party buttons untouched", b["12_generate_qr_code"] ~= nil)
 check("same number of buttons (13)", #keys == 13, #keys)

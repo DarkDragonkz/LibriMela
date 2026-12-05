@@ -65,6 +65,16 @@ function Footer.makeContentFunc(plugin)
         if not Settings.feature("footer") then return nil end
         local footer = plugin.ui.view and plugin.ui.view.footer
         if not footer then return nil end
+        -- "page": as iOS with the controls hidden, only the page number (the
+        -- pages left and "X di Y" appear with a tap in the middle)
+        if Settings.read("footer_style") == "page" then
+            local ui = footer.ui
+            if ui and ui.pagemap and ui.pagemap.wantsPageLabels and ui.pagemap:wantsPageLabels() then
+                local label = ui.pagemap:getCurrentPageLabel(true)
+                if label then return tostring(label) end
+            end
+            return footer.pageno and tostring(footer.pageno) or nil
+        end
         local parts = {}
         if Settings.isOn("footer_show_time") then
             local s = chapterPagesLeft(footer)

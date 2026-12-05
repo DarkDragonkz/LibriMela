@@ -188,7 +188,7 @@ end
 
 function X.autoNightHelp()
     info("Tema notte automatico\n\n"
-        .. "Il plugin di sistema «Calore automatico e modalità notte» accende la modalità notte al tramonto e la spegne all'alba; i temi Apple Books seguono da soli: di giorno il tema giorno (es. Seppia E-Ink), di notte il tema notte (es. Calmo notte).\n\n"
+        .. "Il plugin di sistema «Calore automatico e modalità notte» accende la modalità notte al tramonto e la spegne all'alba; i temi LibriMela seguono da soli: ogni tema passa al suo aspetto notte (☾) e torna al giorno all'alba.\n\n"
         .. "1. Imposta la posizione (la tua città): la predefinita è in Islanda.\n"
         .. "2. Scegli «Usa la posizione del sole».\n"
         .. "3. Attiva il controllo della modalità notte.\n\n"

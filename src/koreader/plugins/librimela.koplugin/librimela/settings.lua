@@ -26,10 +26,10 @@ M.DEFAULTS = {
     feature_center_controls = true, -- tap in the middle: reading controls as on iPhone (librimela/controls)
 
     -- Themes
-    day_theme = "sepia",
-    night_theme = "night",
-    sepia_level = 3,                -- warm light level 1..5 for "Seppia (luce calda)"
-    sepia_warm_light = true,        -- "Seppia" sets the front-light warmth
+    day_theme = "sepia",            -- v2.x slot, read once and converted (librimela/themes currentId)
+    night_theme = "night",          -- v2.x, unused since 3.2 (each theme has its night look)
+    sepia_level = 3,                -- warm light level 1..5 for Rilassante
+    sepia_warm_light = true,        -- Rilassante sets the front-light warmth
     text_color_scope = "body",      -- "body" (respect book colours) | "all" (force everywhere)
     protect_pdf = false,            -- also real colours for PDF/DjVu in night mode
 

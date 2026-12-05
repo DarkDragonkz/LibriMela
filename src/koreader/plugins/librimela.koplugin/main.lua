@@ -56,7 +56,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "3.3.0"
+local VERSION = "3.4.0"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
@@ -408,7 +408,7 @@ function LibriMela:onReaderReady()
     if not Settings.isOn("enabled") then return end
     if Themes.isCre(self.ui) then
         if Settings.feature("themes") then
-            Themes.syncWeight(self.ui) -- "Grassetto" is a global theme, weight is per book
+            Themes.syncWeight(self.ui) -- bold (Nitido or "Testo grassetto") is per theme, the weight is per book
         end
         Header.ensureRoom(self)
     else
@@ -677,7 +677,8 @@ function LibriMela:showWelcome()
         text = "LibriMela " .. VERSION .. " installato.\n\n"
             .. "1. Apri un libro EPUB.\n"
             .. "2. Menu in alto > scheda «Tipografia» (icona documento) > LibriMela.\n"
-            .. "3. Usa «Configurazione consigliata» per attivare in un colpo Seppia con luce calda, barra di stato, colori delle evidenziazioni e il gesto «Aa».\n\n"
+            .. "3. Usa «Configurazione consigliata» per attivare in un colpo il tema Rilassante (luce calda), la barra di stato, i colori delle evidenziazioni e i gesti.\n"
+            .. "4. Tocca al centro della pagina: compaiono i controlli come su iPhone (☰ per menu, temi e ⏻).\n\n"
             .. "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/.",
     })
 end
@@ -711,7 +712,7 @@ function LibriMela:restoreEverything()
             if self.ui.view and self.ui.view.footer then Footer.restorePreset(self) end
             -- palette first: it reads the highlights snapshot that restoreAll() then consumes
             HL.restorePalette()
-            pcall(Themes.applyWarmth, {}) -- give back the warmth saved by "Seppia"
+            pcall(Themes.applyWarmth, {}) -- give back the warmth saved by Rilassante
             local groups = Backup.restoreAll()
             pcall(Library.restoreCoverGrid, self)
             Settings.save("enabled", false)
@@ -837,6 +838,20 @@ end
 function LibriMela:barsMenu()
     return {
         { text = "Attiva barra di stato «LibriMela»", callback = function() Footer.applyPreset(self) end },
+        {
+            text = "Stile: pagine alla fine del capitolo · X di Y",
+            radio = true,
+            checked_func = function() return Settings.read("footer_style") ~= "page" end,
+            callback = function() Settings.save("footer_style", nil); Settings.flush(); self:refreshFooter() end,
+        },
+        {
+            text = "Stile iOS: solo il numero di pagina",
+            radio = true,
+            checked_func = function() return Settings.read("footer_style") == "page" end,
+            callback = function() Settings.save("footer_style", "page"); Settings.flush(); self:refreshFooter() end,
+            help_text = "Come Apple Books a controlli nascosti: in basso solo il numero di pagina. Le pagine rimanenti nel capitolo e «X di Y» compaiono con un tocco al centro.",
+            separator = true,
+        },
         featureToggle("Mostra pagine alla fine del capitolo", "footer_show_time", function() self:refreshFooter() end),
         featureToggle("Mostra «pagina X di Y»", "footer_show_page", function() self:refreshFooter() end),
         { text = "Ripristina barra di stato precedente", callback = function() Footer.restorePreset(self) end, separator = true },

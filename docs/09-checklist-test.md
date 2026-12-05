@@ -85,6 +85,11 @@ Libreria
 - ☐ Cover Browser: griglia 3×3 con avanzamento; con la patch, angoli arrotondati senza bordo nero
 - ☐ Con Bookshelf + ProjectTitle installati, "Stato dei plugin libreria" mostra l'avviso
 
+LibriMela 3.4 (rifiniture)
+- ☐ Selezionando del testo il menu è nell'ordine Evidenzia, Nota, Traduci, Dizionario, Copia, Cerca, Condividi, Seleziona
+- ☐ «Stile iOS: solo il numero di pagina»: in basso c'è solo il numero; con il tocco al centro compaiono pagine al capitolo e «X di Y»
+- ☐ Tornando allo stile predefinito la barra mostra di nuovo «7 pagine alla fine del capitolo · 45 di 312»
+
 Sicurezza
 - ☐ "Ripristina tutto" → dopo il riavvio KOReader identico a prima (font predefinito, barra, colori)
 - ☐ Avanzamento, note, segnalibri, statistiche invariati dopo installazione, uso e disinstallazione
@@ -110,4 +115,4 @@ Libro: `opzionali/Calibrazione Apple Books.epub`. Condizioni: luce frontale fiss
 
 **Esito della prima calibrazione (v1.5.0):** livelli Seppia indistinguibili e grigiastri → scala ricalcolata con croma doppia; Calmo notte grigio → croma alzata; giallo quasi invisibile → #FFCC00; ghosting della scala di grigi dopo un cambio pagina → refresh 4/3; Libre Baskerville in corsivo → file corsivo rimosso; altri font, scala di grigi, intestazione e verde/blu/rosa/viola corretti.
 
-Se i colori vanno corretti, inviami le foto con i valori di luce/calore: i codici sono in `abx/themes.lua` (`SEPIA_LEVELS`, `LIST`) e `abx/highlights.lua` (`PALETTE`).
+Se i colori vanno corretti, inviami le foto con i valori di luce/calore: i codici sono in `librimela/themes.lua` (`LIST`) e `librimela/highlights.lua` (`PALETTE`).

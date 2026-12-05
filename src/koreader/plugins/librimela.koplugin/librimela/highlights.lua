@@ -16,8 +16,8 @@ LibriMela - highlights and selection menu.
   shade; nothing in the book's annotations is rewritten.
 * Selection menu: ReaderHighlight builds its popup from _highlight_buttons,
   ordered by key (ffiUtil.orderedPairs). We only re-key the core buttons to
-  get Apple's order: Copia, Dizionario, Traduci, Evidenzia, Nota, Cerca,
-  Condividi. Buttons added by other plugins are left untouched.
+  get the iOS 26 order: Evidenzia, Nota, Traduci, Dizionario, Copia, Cerca,
+  Condividi, Seleziona. Buttons added by other plugins are left untouched.
 --]]
 local Blitbuffer = require("ffi/blitbuffer")
 local Settings = require("librimela/settings")
@@ -127,13 +127,16 @@ function HL.restorePalette()
     UIManager:show(Notification:new{ text = "Colori originali delle evidenziazioni ripristinati." })
 end
 
--- core key -> Apple-ordered key (01..09); unknown keys are not touched
+-- core key -> key in the order of Apple Books on iOS 26 (iPhone User Guide,
+-- "Annotare i libri": Evidenzia, Aggiungi nota, Traduci, then Cerca, Copia,
+-- Condividi). KOReader's Dizionario is Apple's "Cerca" (look up); its
+-- in-book search follows. Unknown keys (other plugins) are not touched.
 HL.REKEY = {
-    ["03_copy"]       = "01_copy",
-    ["06_dictionary"] = "02_dictionary",
+    ["02_highlight"]  = "01_highlight",
+    ["04_add_note"]   = "02_add_note",
     ["07_translate"]  = "03_translate",
-    ["02_highlight"]  = "04_highlight",
-    ["04_add_note"]   = "05_add_note",
+    ["06_dictionary"] = "04_dictionary",
+    ["03_copy"]       = "05_copy",
     ["12_search"]     = "06_search",
     ["08_share_text"] = "07_share_text",
     ["01_select"]     = "08_select",

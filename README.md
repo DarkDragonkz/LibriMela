@@ -7,7 +7,7 @@ Esperienza di lettura ispirata ad Apple Books per **KOReader su Kindle Colorsoft
 ## Cosa contiene
 | Componente | Dove | Funzione |
 |---|---|---|
-| `librimela.koplugin` | `koreader/plugins/` | 8 temi neutri (con **Seppia a luce calda**), pannello **«Aa»** per libri e fumetti, profili tipografici, CSS editoriale, barra di stato "7 pagine alla fine del capitolo · 45 di 312", intestazione, palette evidenziazioni, menu di selezione in ordine Apple, fumetti a colori reali di notte, backup e ripristino |
+| `librimela.koplugin` | `koreader/plugins/` | tocco al centro con i controlli di Apple Books, i **6 temi di iOS 26** giorno/notte, «Temi e impostazioni» e «Personalizza tema», barra di stato "7 pagine alla fine del capitolo · 45 di 312" (o solo il numero), Home di SimpleUI in stile Apple Books, menu di selezione in ordine iOS 26, fumetti a colori reali di notte, aggiornamenti da GitHub, backup e ripristino |
 | Style tweak `AB-01…06` | `koreader/styletweaks/AppleBooks/` | Gli stessi CSS, usabili anche senza plugin |
 | 7 famiglie di font OFL | `koreader/fonts/applebooks/` | Literata, Charis SIL, Source Serif 4, Gelasio, EB Garamond, Libre Baskerville, Inter |
 | Patch copertine | `opzionali/patches/` | Angoli arrotondati discreti per Cover Browser |
@@ -38,6 +38,16 @@ Le novità di ogni versione sono in [CHANGELOG.md](CHANGELOG.md); per pubblicarn
 12. [Test passo passo con la versione minimal](docs/12-test-minimal.md)
 13. [Passare a KOReader nightly (Colorsoft e Seppia)](docs/13-nightly-colorsoft.md)
 - [Mockup delle schermate](docs/mockup/mockup.html)
+
+## Novità 3.x
+LibriMela 3 rifà l'interfaccia sul modello di Apple Books per iOS 26 (piano in [docs/LIBRIMELA-PIANO.md](docs/LIBRIMELA-PIANO.md)):
+- 3.0: nuovo nome e aggiornamenti dalle release di GitHub;
+- 3.1: tocco al centro, menu a pillole, ⏻ per spegnere o sospendere;
+- 3.2: sei temi giorno/notte, «Temi e impostazioni», «Personalizza tema»;
+- 3.3: Home di SimpleUI in stile Apple Books;
+- 3.4: rifiniture (menu di selezione, barra con solo il numero di pagina).
+
+I dettagli sono in [CHANGELOG.md](CHANGELOG.md).
 
 ## Novità 2.2.2
 - **Manga a tutto schermo**: nei fumetti la barra di stato ha un'impostazione sua, separata dai libri (pannello «Aa»: «Senza barra (pagina intera)» / «Con barra di stato»; anche in Fumetti e manga). Nascosta, la tavola usa tutta l'altezza; nei libri la barra resta com'è.

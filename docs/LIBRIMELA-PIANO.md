@@ -8,7 +8,7 @@ Stato: **approvato il 05/12/2026**, con queste decisioni:
 - temi come in §3;
 - aggiornamenti automatici con conferma.
 
-Mockup della fase 0: canvas «LibriMela — mockup Kindle» su claude.ai, in attesa di commenti. Nessun codice scritto per la 3.0.
+Mockup della fase 0: canvas «LibriMela — mockup Kindle» su claude.ai, approvato. Fasi 1–4 rilasciate e provate sul Kindle (3.0.0–3.3.0); fase 5 nella 3.4.0.
 
 ## 1. Fonti
 
@@ -168,14 +168,14 @@ Dopo **un'ultima installazione via USB** (la faccio io), il Kindle si aggiorna d
 
 Ogni fase è una release che arriva sul Kindle da sola, a partire dalla fase 1.
 
-| Fase | Contenuto | Come la verifichi |
-|---|---|---|
-| 0 | Mockup HTML a grandezza Kindle degli schermi A–F, da approvare prima di scrivere codice | li guardi e chiedi modifiche |
-| 1 | Rinomina in LibriMela, migrazione, **aggiornamenti da GitHub**, workflow di release | installazione via USB per l'ultima volta, poi «Controlla aggiornamenti» |
-| 2 | Pagina di lettura A + controlli B + menu C | tocco al centro come su iPhone |
-| 3 | Temi e impostazioni D + Personalizza E + 6 temi giorno/notte | foto Kindle accanto all'iPhone, stesso libro |
-| 4 | Home, Libreria, obiettivi F, integrazione con SimpleUI | uso quotidiano |
-| 5 | Rifiniture G: selezione, fine libro, ricerca, indice con posizione corrente | checklist completa |
+| Fase | Contenuto | Come la verifichi | Stato |
+|---|---|---|---|
+| 0 | Mockup HTML a grandezza Kindle degli schermi A–F, da approvare prima di scrivere codice | li guardi e chiedi modifiche | approvata |
+| 1 | Rinomina in LibriMela, migrazione, **aggiornamenti da GitHub**, workflow di release | installazione via USB per l'ultima volta, poi «Controlla aggiornamenti» | 3.0.0, provata |
+| 2 | Pagina di lettura A + controlli B + menu C | tocco al centro come su iPhone | 3.1.0, provata |
+| 3 | Temi e impostazioni D + Personalizza E + 6 temi giorno/notte | foto Kindle accanto all'iPhone, stesso libro | 3.2.0, provata |
+| 4 | Home, Libreria, obiettivi F, integrazione con SimpleUI | uso quotidiano | 3.3.0, provata |
+| 5 | Rifiniture G: selezione, fine libro, ricerca, indice con posizione corrente | checklist completa | 3.4.0: menu di selezione e barra «solo numero»; fine libro, ricerca e indice restano quelli di KOReader |
 
 ## 8. Decisioni e materiale ancora da te
 
