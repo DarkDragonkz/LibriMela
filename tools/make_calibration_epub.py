@@ -66,7 +66,7 @@ def chapters():
     ch = []
     ch.append(("Come usare questo libro", f"""
 <h1>Come usare questo libro</h1>
-<p class="noindent">Questo EPUB serve a calibrare <b>Apple Books Experience</b> sul Kindle Colorsoft.
+<p class="noindent">Questo EPUB serve a calibrare <b>LibriMela</b> sul Kindle Colorsoft.
 Fotografa ogni pagina con luce frontale a un valore fisso (annotalo), alla stessa distanza,
 senza flash, e confronta le foto con i valori nella checklist.</p>
 <p>Capitolo 2: campioni dei temi. Capitolo 3: Seppia a luce calda. Capitolo 4: font.
@@ -137,7 +137,7 @@ def build(out):
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="bookid">{book_id}</dc:identifier>
 <dc:title>Calibrazione Apple Books</dc:title>
-<dc:creator>Apple Books Experience for KOReader</dc:creator>
+<dc:creator>LibriMela for KOReader</dc:creator>
 <dc:language>it</dc:language>
 <meta property="dcterms:modified">{now}</meta>
 </metadata>

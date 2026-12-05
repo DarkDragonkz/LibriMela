@@ -1,5 +1,5 @@
 --[[
-Apple Books Experience - library / home screen.
+LibriMela - library / home screen.
 
 This plugin does NOT build a second library: it reuses KOReader's metadata
 (BookInfoManager cache, history, collections, statistics) through the
@@ -18,7 +18,7 @@ Modes:
   "coverbrowser" -> lightweight: native mosaic grid + our rounded-covers patch.
   "projecttitle" -> alternative file browser (needs coverbrowser disabled).
 --]]
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local UIManager = require("ui/uimanager")
 local InfoMessage = require("ui/widget/infomessage")
 local ConfirmBox = require("ui/widget/confirmbox")
@@ -60,7 +60,7 @@ function Library.describe(ui)
     elseif d.projecttitle then
         table.insert(lines, "ProjectTitle attivo: la griglia di copertine è gestita da ProjectTitle.")
     elseif d.coverbrowser then
-        table.insert(lines, "Puoi applicare la «Griglia Apple Books» (copertine 3×3 con avanzamento). Per gli angoli arrotondati copia opzionali/patches/2-applebooks-covers.lua in koreader/patches/.")
+        table.insert(lines, "Puoi applicare la «Griglia LibriMela» (copertine 3×3 con avanzamento). Per gli angoli arrotondati copia opzionali/patches/2-applebooks-covers.lua in koreader/patches/.")
     end
     return table.concat(lines, "\n")
 end
@@ -104,7 +104,7 @@ function Library.applyCoverGrid(plugin)
     BIM:saveSetting("collection_display_mode", "mosaic_image")
     BIM:saveSetting("filemanager_display_mode", "mosaic_image")
     UIManager:show(ConfirmBox:new{
-        text = "Griglia «Apple Books» salvata.\nRiavviare KOReader ora per applicarla?",
+        text = "Griglia «LibriMela» salvata.\nRiavviare KOReader ora per applicarla?",
         ok_text = "Riavvia",
         cancel_text = "Più tardi",
         ok_callback = function()

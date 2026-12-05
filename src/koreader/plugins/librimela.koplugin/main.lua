@@ -1,20 +1,20 @@
 --[[
-Apple Books Experience for KOReader
+LibriMela for KOReader
 Target: Amazon Kindle Colorsoft (KOReader model "KindleColorSoft"), works on
 any KOReader device with v2025.08 or newer; tuned for the nightly builds.
 
 Architecture (see docs/05-architettura-tecnica.md):
-  abx/settings     single settings file (koreader/settings/applebooks_experience.lua)
-  abx/themes       page/text colours (reflowable books only)
-  abx/typography   editorial CSS + reading profiles
-  abx/panel        "Aa" bottom sheet (Temi e impostazioni), books AND comics
-  abx/comics       comics/manga/PDF: native per-document options, night colours
-  abx/footer       status bar text + native preset
-  abx/header       running header "Titolo · Capitolo"
-  abx/highlights   highlight palette + Apple-ordered selection menu
-  abx/library      Cover Browser / Bookshelf / ProjectTitle integration
-  abx/backup       file backup + key snapshots, full restore
-  abx/extras       screen profiles and small native settings ("Accortezze")
+  librimela/settings     single settings file (koreader/settings/librimela.lua)
+  librimela/themes       page/text colours (reflowable books only)
+  librimela/typography   editorial CSS + reading profiles
+  librimela/panel        "Aa" bottom sheet (Temi e impostazioni), books AND comics
+  librimela/comics       comics/manga/PDF: native per-document options, night colours
+  librimela/footer       status bar text + native preset
+  librimela/header       running header "Titolo · Capitolo"
+  librimela/highlights   highlight palette + Apple-ordered selection menu
+  librimela/library      Cover Browser / Bookshelf / ProjectTitle integration
+  librimela/backup       file backup + key snapshots, full restore
+  librimela/extras       screen profiles and small native settings ("Accortezze")
 
 Modules other than settings/themes are loaded on first use (lazy), so the
 file browser and comics only pay for what they use.
@@ -36,28 +36,34 @@ local WidgetContainer = require("ui/widget/container/widgetcontainer")
 local logger = require("logger")
 local util = require("util")
 
-local Settings = require("abx/settings")
-local Themes = require("abx/themes")
+local Settings = require("librimela/settings")
+local Themes = require("librimela/themes")
 
 --- Module proxy: the real module is required on the first field access.
 local function lazy(name)
     return setmetatable({}, { __index = function(_, k) return require(name)[k] end })
 end
-local Backup = lazy("abx/backup")
-local Comics = lazy("abx/comics")
-local Extras = lazy("abx/extras")
-local Footer = lazy("abx/footer")
-local Header = lazy("abx/header")
-local HL = lazy("abx/highlights")
-local Library = lazy("abx/library")
-local Ribbon = lazy("abx/ribbon")
-local Sleep = lazy("abx/sleepscreen")
-local Typo = lazy("abx/typography")
+local Backup = lazy("librimela/backup")
+local Comics = lazy("librimela/comics")
+local Extras = lazy("librimela/extras")
+local Footer = lazy("librimela/footer")
+local Header = lazy("librimela/header")
+local HL = lazy("librimela/highlights")
+local Library = lazy("librimela/library")
+local Ribbon = lazy("librimela/ribbon")
+local Sleep = lazy("librimela/sleepscreen")
+local Typo = lazy("librimela/typography")
+local Updater = lazy("librimela/updater")
 
-local VERSION = "2.2.2"
+local VERSION = "3.0.0"
 
-local AppleBooks = WidgetContainer:extend{
-    name = "applebooks-experience",
+-- Every module, loaded before an update swaps the plugin folder so that this
+-- session keeps running the version it started with until the restart.
+local MODULES = { "backup", "comics", "extras", "footer", "header", "highlights", "library",
+                  "panel", "ribbon", "sleepscreen", "themes", "typography", "updater" }
+
+local LibriMela = WidgetContainer:extend{
+    name = "librimela",
     is_doc_only = false,
 }
 
@@ -77,9 +83,9 @@ local function placeInMenuOrder()
         local ok, order = pcall(require, order_module)
         if not ok or type(order) ~= "table" or type(order[tab]) ~= "table" then return end
         for _, id in ipairs(order[tab]) do
-            if id == "applebooks_experience" then return end
+            if id == "librimela" then return end
         end
-        table.insert(order[tab], 1, "applebooks_experience")
+        table.insert(order[tab], 1, "librimela")
         table.insert(order[tab], 2, "----------------------------")
     end
     insertOnce("ui/elements/reader_menu_order", "typeset")
@@ -88,7 +94,7 @@ end
 
 --- v2.1 and older paused night mode while a comic was open; a flag left
 -- behind (KOReader closed on a comic) gives night mode back once.
-function AppleBooks:resumeLegacyNight()
+function LibriMela:resumeLegacyNight()
     if not Settings.read("night_suspended") then return end
     Settings.save("night_suspended", nil)
     Settings.flush()
@@ -97,7 +103,7 @@ function AppleBooks:resumeLegacyNight()
     self._abx_switching = nil
 end
 
-function AppleBooks:init()
+function LibriMela:init()
     placeInMenuOrder()
     self:onDispatcherRegisterActions()
     self.ui.menu:registerToMainMenu(self)
@@ -107,7 +113,7 @@ function AppleBooks:init()
     -- one-time safety copy of KOReader's settings files
     if not Settings.read("file_backup_done") then
         local ok, err = pcall(Backup.fileBackup)
-        if not ok then logger.warn("AppleBooks: backup failed", err) end
+        if not ok then logger.warn("LibriMela: backup failed", err) end
     end
 
     -- real Inter Bold for bold UI text when the menus use Inter
@@ -122,6 +128,14 @@ function AppleBooks:init()
 
     self:resumeLegacyNight()
 
+    -- v3.0: first run after Apple Books Experience 2.x (settings already copied
+    -- by librimela/settings): rename its status-bar presets once
+    if not Settings.read("migrated_v3") then
+        pcall(Footer.migratePresetNames)
+        Settings.save("migrated_v3", true)
+        Settings.flush()
+    end
+
     if self.ui.document then
         self:initReader()
     else
@@ -129,7 +143,7 @@ function AppleBooks:init()
     end
 end
 
-function AppleBooks:initReader()
+function LibriMela:initReader()
     local ui = self.ui
     -- Each part is hooked only where it applies and only if its feature is on
     -- when the document opens: elsewhere KOReader's code stays untouched.
@@ -146,16 +160,112 @@ function AppleBooks:initReader()
     if Settings.feature("ribbon") then Ribbon.install(self) end
 end
 
-function AppleBooks:initFileManager()
+function LibriMela:initFileManager()
     UIManager:nextTick(function()
         if not Settings.read("welcome_shown") then self:showWelcome() end
         self:installSimpleUIIcon()
+        pcall(self.autoCheckUpdates, self)
     end)
+end
+
+--------------------------------------------------------------------------
+-- Updates from GitHub Releases (librimela/updater.lua)
+--------------------------------------------------------------------------
+
+--- Library start: at most once a day, only if Wi-Fi is ALREADY connected.
+function LibriMela:autoCheckUpdates()
+    if not Settings.isOn("auto_update_check") then return end
+    local now = os.time()
+    if now - (tonumber(Settings.read("last_update_check")) or 0) < Updater.CHECK_INTERVAL then return end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if not ok or type(NetworkMgr.isConnected) ~= "function" or not NetworkMgr:isConnected() then return end
+    Settings.save("last_update_check", now)
+    Settings.flush()
+    local rel = Updater.check(self:updaterEnv(), VERSION)
+    if rel and Settings.read("update_skipped") ~= rel.version then
+        self:offerUpdate(rel, true)
+    end
+end
+
+function LibriMela:updaterEnv()
+    return self._updater_env or Updater.defaultEnv()
+end
+
+--- Menu: check now (asks to switch Wi-Fi on if needed, KOReader's own dialog).
+function LibriMela:checkUpdatesNow()
+    local run = function()
+        local msg = InfoMessage:new{ text = "Controllo degli aggiornamenti…" }
+        UIManager:show(msg)
+        if UIManager.forceRePaint then UIManager:forceRePaint() end
+        local rel, info = Updater.check(self:updaterEnv(), VERSION)
+        UIManager:close(msg)
+        Settings.save("last_update_check", os.time())
+        Settings.flush()
+        if rel then
+            self:offerUpdate(rel, false)
+        elseif rel == false then
+            UIManager:show(InfoMessage:new{ text = "LibriMela è aggiornato: versione " .. VERSION .. "." })
+        else
+            UIManager:show(InfoMessage:new{ text = "Controllo non riuscito.\n" .. tostring(info) })
+        end
+    end
+    local ok, NetworkMgr = pcall(require, "ui/network/manager")
+    if ok and type(NetworkMgr.runWhenOnline) == "function" then
+        NetworkMgr:runWhenOnline(run)
+    else
+        run()
+    end
+end
+
+function LibriMela:offerUpdate(rel, automatic)
+    local notes = Updater.excerpt(rel.notes)
+    UIManager:show(ConfirmBox:new{
+        text = "LibriMela " .. rel.version .. " è disponibile (hai la " .. VERSION .. ").\n\n"
+            .. (notes ~= "" and (notes .. "\n\n") or "")
+            .. "Scaricare e installare ora? Impostazioni, libri, note e avanzamento non vengono toccati.",
+        ok_text = "Aggiorna",
+        cancel_text = automatic and "Non ora" or "Annulla",
+        ok_callback = function() self:installUpdate(rel) end,
+        cancel_callback = function()
+            if automatic then -- not offered again automatically; "Controlla ora" still finds it
+                Settings.save("update_skipped", rel.version)
+                Settings.flush()
+            end
+        end,
+    })
+end
+
+function LibriMela:installUpdate(rel)
+    local msg = InfoMessage:new{ text = "Download di LibriMela " .. rel.version .. "…" }
+    UIManager:show(msg)
+    if UIManager.forceRePaint then UIManager:forceRePaint() end
+    for _, m in ipairs(MODULES) do pcall(require, "librimela/" .. m) end
+    local env = self:updaterEnv()
+    local ok, err
+    local zip
+    zip, err = Updater.download(env, rel)
+    if zip then ok, err = Updater.install(env, zip, rel, self.path) end
+    UIManager:close(msg)
+    if not ok then
+        UIManager:show(InfoMessage:new{ text = "Aggiornamento non installato.\n" .. tostring(err) })
+        return false
+    end
+    Settings.save("update_skipped", nil)
+    Settings.flush()
+    UIManager:show(ConfirmBox:new{
+        text = "LibriMela aggiornato alla versione " .. rel.version .. " (SHA-256 verificato).\nRiavviare KOReader ora per usarla?",
+        ok_text = "Riavvia",
+        cancel_text = "Più tardi",
+        ok_callback = function()
+            if type(UIManager.restartKOReader) == "function" then UIManager:restartKOReader() else UIManager:askForRestart() end
+        end,
+    })
+    return true
 end
 
 --- SimpleUI (if installed) looks for custom tab icons in
 -- settings/simpleui/sui_icons/: offer ours there (copied once, never overwritten).
-function AppleBooks:installSimpleUIIcon()
+function LibriMela:installSimpleUIIcon()
     if not self.ui.simpleui or not self.path then return end
     local DataStorage = require("datastorage")
     local dir = DataStorage:getSettingsDir() .. "/simpleui/sui_icons"
@@ -171,7 +281,7 @@ end
 -- The class function is looked up at call time, so other plugins that patch
 -- the class (e.g. Appearance) keep working; our CSS is appended last, so for
 -- equal specificity our rules win.
-function AppleBooks:installCssHook()
+function LibriMela:installCssHook()
     local st = self.ui.styletweak
     if not st or rawget(st, "_abx_hooked") then return end
     local plugin = self
@@ -188,7 +298,7 @@ function AppleBooks:installCssHook()
             table.insert(extra, Themes.css())
         end
         if #extra == 0 then return base end
-        local our = "/* Apple Books Experience */\n" .. table.concat(extra, "\n")
+        local our = "/* LibriMela */\n" .. table.concat(extra, "\n")
         if base and base ~= "" then
             return base .. "\n" .. our
         end
@@ -197,7 +307,7 @@ function AppleBooks:installCssHook()
     st._abx_hooked = true
 end
 
-function AppleBooks:onReaderReady()
+function LibriMela:onReaderReady()
     if not Settings.isOn("enabled") then return end
     if Themes.isCre(self.ui) then
         if Settings.feature("themes") then
@@ -216,7 +326,7 @@ function AppleBooks:onReaderReady()
 end
 
 --- Does the open document keep its real colours in night mode?
-function AppleBooks:isProtectedDocument()
+function LibriMela:isProtectedDocument()
     if not (self.ui.document and Settings.feature("comic_guard")) then return false end
     if Themes.isCre(self.ui) then return false end
     local ext = (util.getFileNameSuffix(self.ui.document.file or "") or ""):lower()
@@ -238,12 +348,12 @@ local function skipNightRefresh(plugin)
     return plugin._abx_switching or not Themes.isCre(plugin.ui) or plugin.ui.appearance ~= nil
 end
 
-function AppleBooks:onToggleNightMode()
+function LibriMela:onToggleNightMode()
     if skipNightRefresh(self) then return end
     UIManager:nextTick(function() Themes.refresh(self.ui) end)
 end
 
-function AppleBooks:onSetNightMode()
+function LibriMela:onSetNightMode()
     if skipNightRefresh(self) then return end
     UIManager:nextTick(function() Themes.refresh(self.ui) end)
 end
@@ -252,7 +362,7 @@ end
 -- DeviceListener:onSetNightMode() directly (no SetNightMode event reaches us),
 -- then broadcasts AutoNightModeActivated - at every warmth step, so we only
 -- re-render when the night state really differs from the one we painted.
-function AppleBooks:onAutoNightModeActivated()
+function LibriMela:onAutoNightModeActivated()
     if not Themes.isCre(self.ui) or self.ui.appearance ~= nil then return end
     UIManager:nextTick(function()
         local Screen = require("device").screen
@@ -262,7 +372,7 @@ function AppleBooks:onAutoNightModeActivated()
     end)
 end
 
-function AppleBooks:onFlushSettings()
+function LibriMela:onFlushSettings()
     Settings.flush()
 end
 
@@ -270,15 +380,15 @@ end
 -- Dispatcher (gestures, profiles, hotkeys, SimpleUI)
 --------------------------------------------------------------------------
 
-function AppleBooks:onDispatcherRegisterActions()
+function LibriMela:onDispatcherRegisterActions()
     Dispatcher:registerAction("abx_open", {
         category = "none", event = "ABXOpen",
-        title = "Apple Books: continua a leggere / pannello Aa",
+        title = "LibriMela: continua a leggere / pannello Aa",
         general = true,
     })
     Dispatcher:registerAction("abx_panel", {
         category = "none", event = "ABXShowPanel",
-        title = "Apple Books: pannello Temi e impostazioni (Aa)",
+        title = "LibriMela: pannello Temi e impostazioni (Aa)",
         reader = true,
     })
     local ids, names = {}, {}
@@ -288,13 +398,13 @@ function AppleBooks:onDispatcherRegisterActions()
     end
     Dispatcher:registerAction("abx_set_theme", {
         category = "string", event = "ABXSetTheme",
-        title = "Apple Books: tema di lettura",
+        title = "LibriMela: tema di lettura",
         args = ids, toggle = names,
         reader = true,
     })
     Dispatcher:registerAction("abx_cycle_theme", {
         category = "none", event = "ABXCycleTheme",
-        title = "Apple Books: tema successivo",
+        title = "LibriMela: tema successivo",
         reader = true, separator = true,
     })
 end
@@ -302,7 +412,7 @@ end
 --- One entry point for SimpleUI ("Plugin" quick action finds `open`) and the
 -- "abx_open" gesture: in a book -> the "Aa" panel; in the library -> reopen
 -- the last book read (Apple Books' "Continua a leggere").
-function AppleBooks:open()
+function LibriMela:open()
     if self.ui.document then
         return self:onABXShowPanel()
     end
@@ -316,27 +426,27 @@ function AppleBooks:open()
     return true
 end
 
-function AppleBooks:onABXOpen()
+function LibriMela:onABXOpen()
     return self:open()
 end
 
-function AppleBooks:onABXShowPanel()
+function LibriMela:onABXShowPanel()
     if not Settings.isOn("enabled") then
-        notify("Apple Books Experience è disattivato.")
+        notify("LibriMela è disattivato.")
         return true
     end
     if not self.ui.document then return true end
-    local Panel = require("abx/panel")
+    local Panel = require("librimela/panel")
     UIManager:show(Panel:new{ plugin = self })
     return true
 end
 
-function AppleBooks:onABXSetTheme(id)
+function LibriMela:onABXSetTheme(id)
     Themes.select(self, id)
     return true
 end
 
-function AppleBooks:onABXCycleTheme()
+function LibriMela:onABXCycleTheme()
     local cur = Themes.current()
     local order = Themes.PANEL_ORDER
     local idx = 1
@@ -353,7 +463,7 @@ end
 -- Helpers used by the menu and the panel
 --------------------------------------------------------------------------
 
-function AppleBooks:showProfiles()
+function LibriMela:showProfiles()
     local ButtonDialog = require("ui/widget/buttondialog")
     local dialog
     local buttons = {}
@@ -384,32 +494,32 @@ function AppleBooks:showProfiles()
     UIManager:show(dialog)
 end
 
-function AppleBooks:confirmProfileDefault(p)
+function LibriMela:confirmProfileDefault(p)
     UIManager:show(ConfirmBox:new{
         text = "Usare «" .. p.name .. "» come impostazione predefinita per tutti i libri nuovi?\n\n"
-            .. "I valori attuali vengono salvati e si possono ripristinare da Apple Books > Avanzate > Backup e ripristino.",
+            .. "I valori attuali vengono salvati e si possono ripristinare da LibriMela > Avanzate > Backup e ripristino.",
         ok_text = "Imposta",
         ok_callback = function() Typo.applyProfile(self, p, true) end,
     })
 end
 
 -- Gesture presets (Dispatcher action ids: ours + KOReader's native "toc").
-AppleBooks.GESTURES = {
+LibriMela.GESTURES = {
     panel = { zone = "tap_right_bottom_corner", action = "abx_panel", where = "in basso a destra", what = "pannello «Aa»" },
     toc   = { zone = "tap_top_left_corner",     action = "toc",       where = "in alto a sinistra", what = "Indice" },
 }
 
 --- Assign one or more gesture presets. `confirmed` skips the "replace?" box
 --- (used by the recommended setup, where the user already accepted the list).
-function AppleBooks:assignGestures(keys, confirmed)
+function LibriMela:assignGestures(keys, confirmed)
     local g = self.ui.gestures
     if not (g and g.data and g.data.gesture_reader) then
-        UIManager:show(InfoMessage:new{ text = "Plugin Gesti non disponibile. Assegna le azioni «Apple Books: pannello…» e «Indice» da Impostazioni > Tocchi e gesti." })
+        UIManager:show(InfoMessage:new{ text = "Plugin Gesti non disponibile. Assegna le azioni «LibriMela: pannello…» e «Indice» da Impostazioni > Tocchi e gesti." })
         return
     end
     local list, busy = {}, {}
     for _, k in ipairs(keys) do
-        local p = AppleBooks.GESTURES[k]
+        local p = LibriMela.GESTURES[k]
         table.insert(list, p)
         local cur = g.data.gesture_reader[p.zone]
         if type(cur) == "table" and next(cur) ~= nil and not cur[p.action] then
@@ -443,26 +553,26 @@ function AppleBooks:assignGestures(keys, confirmed)
     end
 end
 
-function AppleBooks:assignGesture()
+function LibriMela:assignGesture()
     self:assignGestures({ "panel" })
 end
 
-function AppleBooks:showWelcome()
+function LibriMela:showWelcome()
     Settings.save("welcome_shown", true)
     Settings.flush()
     UIManager:show(InfoMessage:new{
-        text = "Apple Books Experience " .. VERSION .. " installato.\n\n"
+        text = "LibriMela " .. VERSION .. " installato.\n\n"
             .. "1. Apri un libro EPUB.\n"
-            .. "2. Menu in alto > scheda «Tipografia» (icona documento) > Apple Books.\n"
+            .. "2. Menu in alto > scheda «Tipografia» (icona documento) > LibriMela.\n"
             .. "3. Usa «Configurazione consigliata» per attivare in un colpo Seppia con luce calda, barra di stato, colori delle evidenziazioni e il gesto «Aa».\n\n"
-            .. "Una copia delle tue impostazioni è stata salvata in koreader/settings/applebooks_backup/.",
+            .. "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/.",
     })
 end
 
 --- One tap setup (reader only): status bar + palette + gesture + theme.
-function AppleBooks:recommendedSetup()
+function LibriMela:recommendedSetup()
     UIManager:show(ConfirmBox:new{
-        text = "Configurazione consigliata:\n• tema Seppia (pagina bianca, luce calda)\n• barra di stato «Apple Books»\n• colori delle evidenziazioni per E-Ink\n• profilo tipografico Classico per questo libro\n• gesti: angolo in basso a destra = pannello «Aa», angolo in alto a sinistra = Indice (al posto di «sfoglia pagine»)\n• salvaschermo: copertina del libro, senza scritta\n• profilo schermo Bilanciato e scheda di fine libro\n• menu in font Inter\n\nTutto è reversibile da Avanzate > Backup e ripristino.",
+        text = "Configurazione consigliata:\n• tema Seppia (pagina bianca, luce calda)\n• barra di stato «LibriMela»\n• colori delle evidenziazioni per E-Ink\n• profilo tipografico Classico per questo libro\n• gesti: angolo in basso a destra = pannello «Aa», angolo in alto a sinistra = Indice (al posto di «sfoglia pagine»)\n• salvaschermo: copertina del libro, senza scritta\n• profilo schermo Bilanciato e scheda di fine libro\n• menu in font Inter\n\nTutto è reversibile da Avanzate > Backup e ripristino.",
         ok_text = "Applica",
         ok_callback = function()
             Themes.select(self, "sepia")
@@ -479,7 +589,7 @@ function AppleBooks:recommendedSetup()
     })
 end
 
-function AppleBooks:restoreEverything()
+function LibriMela:restoreEverything()
     UIManager:show(ConfirmBox:new{
         text = "Ripristinare le impostazioni originali di KOReader modificate dal plugin (profilo predefinito, evidenziazioni, barra di stato, griglia) e disattivare il plugin?\n\n"
             .. "Libri, avanzamento, note, segnalibri e statistiche non vengono toccati.",
@@ -511,9 +621,9 @@ end
 --   library: Tema · Fumetti e manga · Schermo · Salvaschermo e libreria · Accortezze · Avanzate
 --------------------------------------------------------------------------
 
-function AppleBooks:addToMainMenu(menu_items)
-    menu_items.applebooks_experience = {
-        text = "Apple Books",
+function LibriMela:addToMainMenu(menu_items)
+    menu_items.librimela = {
+        text = "LibriMela",
         -- fallback placement if the menu order could not be extended
         sorting_hint = self.ui.document and "typeset" or "setting",
         sub_item_table_func = function() return self:buildMenu() end,
@@ -533,7 +643,7 @@ local function featureToggle(label, key, after, help)
     }
 end
 
-function AppleBooks:themeMenu()
+function LibriMela:themeMenu()
     local items = {}
     for _, t in ipairs(Themes.LIST) do
         table.insert(items, {
@@ -582,7 +692,7 @@ function AppleBooks:themeMenu()
     return items
 end
 
-function AppleBooks:typographyMenu()
+function LibriMela:typographyMenu()
     local blocks = {}
     for _, b in ipairs(Typo.BLOCKS) do
         table.insert(blocks, featureToggle(b.name, b.key, function()
@@ -596,9 +706,9 @@ function AppleBooks:typographyMenu()
     }
 end
 
-function AppleBooks:barsMenu()
+function LibriMela:barsMenu()
     return {
-        { text = "Attiva barra di stato «Apple Books»", callback = function() Footer.applyPreset(self) end },
+        { text = "Attiva barra di stato «LibriMela»", callback = function() Footer.applyPreset(self) end },
         featureToggle("Mostra pagine alla fine del capitolo", "footer_show_time", function() self:refreshFooter() end),
         featureToggle("Mostra «pagina X di Y»", "footer_show_page", function() self:refreshFooter() end),
         { text = "Ripristina barra di stato precedente", callback = function() Footer.restorePreset(self) end, separator = true },
@@ -613,7 +723,7 @@ function AppleBooks:barsMenu()
     }
 end
 
-function AppleBooks:highlightsMenu()
+function LibriMela:highlightsMenu()
     return {
         { text = "Colori ottimizzati E-Ink (Colorsoft)", callback = function() HL.applyPalette("eink") end },
         { text = "Colori fedeli ad Apple Books (tenui)", callback = function() HL.applyPalette("apple") end },
@@ -622,7 +732,7 @@ function AppleBooks:highlightsMenu()
     }
 end
 
-function AppleBooks:comicsMenu()
+function LibriMela:comicsMenu()
     local in_comic = self.ui.document ~= nil and Comics.isPaging(self.ui)
     return {
         {
@@ -653,7 +763,7 @@ function AppleBooks:comicsMenu()
     }
 end
 
-function AppleBooks:screenMenu()
+function LibriMela:screenMenu()
     local t = {}
     for _, p in ipairs(Extras.SCREEN_PROFILES) do
         table.insert(t, {
@@ -677,7 +787,7 @@ function AppleBooks:screenMenu()
     return t
 end
 
-function AppleBooks:sleepLibraryMenu()
+function LibriMela:sleepLibraryMenu()
     local in_reader = self.ui.document ~= nil
     local function cover(label, bg)
         return {
@@ -698,7 +808,7 @@ function AppleBooks:sleepLibraryMenu()
     table.insert(items, { text = "Stato dei plugin libreria", keep_menu_open = true, callback = function()
         UIManager:show(InfoMessage:new{ text = Library.describe(self.ui) })
     end })
-    table.insert(items, { text = "Griglia «Apple Books» (Cover Browser)", enabled_func = function() return not in_reader end,
+    table.insert(items, { text = "Griglia «LibriMela» (Cover Browser)", enabled_func = function() return not in_reader end,
         callback = function() Library.applyCoverGrid(self) end })
     table.insert(items, { text = "Ripristina griglia precedente", enabled_func = function() return not in_reader end,
         callback = function() Library.restoreCoverGrid(self) end })
@@ -708,7 +818,7 @@ function AppleBooks:sleepLibraryMenu()
     return items
 end
 
-function AppleBooks:extrasMenu()
+function LibriMela:extrasMenu()
     local ui = self.ui
     return {
         {
@@ -754,9 +864,9 @@ function AppleBooks:extrasMenu()
     }
 end
 
-function AppleBooks:featuresMenu()
+function LibriMela:featuresMenu()
     return {
-        featureToggle("Apple Books Experience attivo", "enabled", function()
+        featureToggle("LibriMela attivo", "enabled", function()
             if not Settings.isOn("enabled") then Themes.disableNow(self.ui) end
             notify("Riapri il libro per applicare tutto.")
         end),
@@ -766,21 +876,29 @@ function AppleBooks:featuresMenu()
         featureToggle("CSS editoriale", "feature_typography_css", function()
             if self.ui.styletweak then self.ui.styletweak:updateCssText(true) end
         end),
-        featureToggle("Barra di stato Apple Books", "feature_footer", nextBook),
+        featureToggle("Barra di stato LibriMela", "feature_footer", nextBook),
         featureToggle("Intestazione in alto (titolo · capitolo)", "feature_header", nextBook),
-        featureToggle("Menu di selezione Apple Books", "feature_selection_menu", nextBook),
+        featureToggle("Menu di selezione come Apple Books", "feature_selection_menu", nextBook),
         featureToggle("Segnalibro a nastro", "feature_ribbon", nextBook),
         featureToggle("Niente lampo a colori sulle immagini (libri)", "feature_calm_images", nextBook),
         featureToggle("Fumetti a colori reali in modalità notte", "feature_comic_guard", nextBook),
     }
 end
 
-function AppleBooks:advancedMenu()
+function LibriMela:advancedMenu()
     local items = {}
     if self.ui.document then
         table.insert(items, { text = "Gesto: angolo in basso a destra = «Aa»", callback = function() self:assignGestures({ "panel" }) end })
         table.insert(items, { text = "Gesto: angolo in alto a sinistra = Indice", callback = function() self:assignGestures({ "toc" }) end, separator = true })
     end
+    table.insert(items, {
+        text = "Aggiornamenti",
+        sub_item_table = {
+            { text = "Controlla ora (installata: " .. VERSION .. ")", keep_menu_open = true, callback = function() self:checkUpdatesNow() end },
+            featureToggle("Controlla da solo una volta al giorno (solo con Wi-Fi acceso)", "auto_update_check", nil,
+                "Le nuove versioni arrivano dalle release di GitHub (DarkDragonkz/LibriMela). Il controllo non accende mai il Wi-Fi e l'installazione chiede sempre conferma. Il pacchetto viene verificato (SHA-256) e, se qualcosa va storto, resta la versione di prima."),
+        },
+    })
     table.insert(items, { text = "Funzioni attive", sub_item_table_func = function() return self:featuresMenu() end })
     table.insert(items, {
         text = "Backup e ripristino",
@@ -799,11 +917,11 @@ function AppleBooks:advancedMenu()
         keep_menu_open = true,
         callback = function()
             UIManager:show(InfoMessage:new{
-                text = "Apple Books Experience " .. VERSION .. "\n"
+                text = "LibriMela " .. VERSION .. "\n"
                     .. "Ispirato ad Apple Books, non affiliato ad Apple Inc.\n"
                     .. "Nessun font o asset proprietario incluso.\n\n"
-                    .. "Impostazioni: koreader/settings/applebooks_experience.lua\n"
-                    .. "Backup: koreader/settings/applebooks_backup/\n"
+                    .. "Impostazioni: koreader/settings/librimela.lua\n"
+                    .. "Backup: koreader/settings/librimela_backup/\n"
                     .. "Licenza: GPL-3.0-or-later",
             })
         end,
@@ -811,7 +929,7 @@ function AppleBooks:advancedMenu()
     return items
 end
 
-function AppleBooks:buildMenu()
+function LibriMela:buildMenu()
     local in_reader = self.ui.document ~= nil
     local is_cre = Themes.isCre(self.ui)
     local enabled = function() return Settings.isOn("enabled") end
@@ -844,7 +962,7 @@ function AppleBooks:buildMenu()
     return menu
 end
 
-function AppleBooks:headerModeItem(label, mode)
+function LibriMela:headerModeItem(label, mode)
     return {
         text = label,
         radio = true,
@@ -857,13 +975,13 @@ function AppleBooks:headerModeItem(label, mode)
     }
 end
 
-function AppleBooks:repaint()
+function LibriMela:repaint()
     if self.ui.view then UIManager:setDirty(self.ui.view.dialog or "all", "ui") end
 end
 
 --- What the device really does with refresh and colours (to read photos and
 -- device reports correctly).
-function AppleBooks:showDiagnostics()
+function LibriMela:showDiagnostics()
     local Device = require("device")
     local Screen = Device.screen
     local doc = self.ui.document
@@ -916,11 +1034,11 @@ function AppleBooks:showDiagnostics()
     UIManager:show(InfoMessage:new{ text = table.concat(lines, "\n") })
 end
 
-function AppleBooks:refreshFooter()
+function LibriMela:refreshFooter()
     local footer = self.ui.view and self.ui.view.footer
     if footer and footer.refreshFooter then
         footer:refreshFooter(true, true)
     end
 end
 
-return AppleBooks
+return LibriMela

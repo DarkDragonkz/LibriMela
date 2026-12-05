@@ -1,5 +1,5 @@
 --[[
-Apple Books Experience - ribbon bookmark.
+LibriMela - ribbon bookmark.
 
 KOReader marks bookmarked pages with a triangular "dog-ear" (ReaderDogear,
 owned by ReaderView as view.dogear). Its setupDogear() builds an IconWidget
@@ -11,7 +11,7 @@ IconWidget with `file` set behaves as a plain ImageWidget (iconwidget.lua),
 which renders SVG files (imagewidget.lua) and keeps the original colours in
 night mode (ImageWidget.original_in_nightmode defaults to true).
 --]]
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local util = require("util")
 
 local Ribbon = {}

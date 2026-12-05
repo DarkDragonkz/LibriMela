@@ -1,14 +1,14 @@
 --[[
-Apple Books Experience - backup & restore.
+LibriMela - backup & restore.
 
 Two safety nets:
  1. File copies, made the first time the plugin runs (and on demand):
-      koreader/settings/applebooks_backup/<date>/settings.reader.lua
-      koreader/settings/applebooks_backup/<date>/gestures.lua (if present)
+      koreader/settings/librimela_backup/<date>/settings.reader.lua
+      koreader/settings/librimela_backup/<date>/gestures.lua (if present)
     These are plain copies: restoring = copying them back with KOReader closed.
  2. Key snapshots: before the plugin writes any KOReader setting (profile as
     default, highlight palette, status bar), the previous values are stored in
-    koreader/settings/applebooks_experience.lua and can be restored from the
+    koreader/settings/librimela.lua and can be restored from the
     menu "Ripristina tutto".
 
 Book data (progress, highlights, notes, bookmarks: the *.sdr folders) and
@@ -18,12 +18,12 @@ local DataStorage = require("datastorage")
 local ffiutil = require("ffi/util")
 local lfs = require("libs/libkoreader-lfs")
 local util = require("util")
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local logger = require("logger")
 
 local Backup = {}
 
-Backup.dir = DataStorage:getSettingsDir() .. "/applebooks_backup"
+Backup.dir = DataStorage:getSettingsDir() .. "/librimela_backup"
 
 -- KOReader settings the plugin may change, grouped by feature.
 Backup.KEYS = {
@@ -125,7 +125,8 @@ function Backup.restoreAll()
     -- remove only OUR status bar preset; the backup preset stays (harmless)
     local presets = G_reader_settings:readSetting("footer_presets")
     if type(presets) == "table" then
-        presets["Apple Books"] = nil
+        presets["LibriMela"] = nil
+        presets["Apple Books"] = nil -- v2.x name
         G_reader_settings:saveSetting("footer_presets", presets)
     end
     G_reader_settings:flush()

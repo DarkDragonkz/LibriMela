@@ -4,6 +4,7 @@ name: ci
 
 on:
   push:
+    branches: ["**"]
   pull_request:
 
 jobs:
@@ -19,10 +20,10 @@ jobs:
       - name: Lua syntax (LuaJIT 2.1)
         run: python -I tools/luacheck_syntax.py "$RUNNER_TEMP/lupa" src
       - name: Integration tests
-        run: python -I tools/run_tests.py "$RUNNER_TEMP/lupa" src/koreader/plugins/applebooks-experience.koplugin
+        run: python -I tools/run_tests.py "$RUNNER_TEMP/lupa" src/koreader/plugins/librimela.koplugin
       - name: Build the Kindle package
         run: python -I tools/build.py
       - uses: actions/upload-artifact@v4
         with:
-          name: AppleBooks-KOReader
+          name: LibriMela
           path: dist/*.zip

@@ -1,5 +1,5 @@
 --[[
-Integration test for applebooks-experience.koplugin, run on LuaJIT 2.1
+Integration test for librimela.koplugin, run on LuaJIT 2.1
 (the VM KOReader uses) with STUBBED KOReader modules.
 
 What it proves: every code path below runs without Lua errors, calls the
@@ -7,7 +7,7 @@ KOReader APIs with the expected names/arguments, and produces the expected
 colours/CSS/menu/footer text. What it does NOT prove: rendering on the real
 device (crengine, e-ink refresh, Kaleido colours) -> see docs checklist.
 
-Usage: lua test_abx.lua <plugin_dir>
+Usage: lua test_librimela.lua <plugin_dir>
 --]]
 local PLUGIN = assert(arg and arg[1] or PLUGIN_DIR, "plugin dir required")
 package.path = PLUGIN .. "/?.lua;" .. package.path
@@ -131,7 +131,7 @@ local util = {
 
 local lfs = { attributes = function(p, what)
     if what == "mode" then
-        if p:find("applebooks_backup") then return "directory" end
+        if p:find("librimela_backup") then return "directory" end
         if p:find("settings.reader.lua") or p:find("gestures.lua") then return "file" end
     end
     return nil
@@ -195,6 +195,9 @@ local stubs = {
     ["apps/reader/modules/readerstyletweak"] = { getCssText = function(this) return this.css_text end },
     ["ui/elements/reader_menu_order"] = { typeset = { "document_settings" } },
     ["ui/elements/filemanager_menu_order"] = { setting = { "filemanager_settings" } },
+    ["ui/network/manager"] = { connected = true,
+        isConnected = function(self) return self.connected end,
+        runWhenOnline = function(self, cb) rec("runWhenOnline"); cb() end },
     ["readhistory"] = { hist = { { file = "/mnt/us/books/Ultimo libro.epub" } } },
     ["apps/reader/readerui"] = { showReader = function(_, f) rec("showReader", f) end },
 }
@@ -337,10 +340,11 @@ end
 print("== Lazy loading (library start)")
 do
     local fm0 = { menu = { registerToMainMenu = function() end } }
+    require("librimela/settings").save("migrated_v3", true) -- v2.x migration has its own test
     newPlugin(fm0)
     local loaded = {}
-    for _, m in ipairs({ "panel", "comics", "library", "typography", "footer", "header", "ribbon", "highlights", "sleepscreen", "extras" }) do
-        if package.loaded["abx/" .. m] then table.insert(loaded, m) end
+    for _, m in ipairs({ "panel", "comics", "library", "typography", "footer", "header", "ribbon", "highlights", "sleepscreen", "extras", "updater" }) do
+        if package.loaded["librimela/" .. m] then table.insert(loaded, m) end
     end
     check("library start loads only settings, themes and backup", #loaded == 0, table.concat(loaded, ","))
     check("abx_open is a general action (library and reader)", dispatcher_actions.abx_open and dispatcher_actions.abx_open.general == true)
@@ -348,12 +352,12 @@ do
 end
 
 print("== Settings")
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 check("default day theme is Seppia (luce calda)", Settings.read("day_theme") == "sepia")
 check("feature themes on by default", Settings.feature("themes"))
 
 print("== Themes")
-local Themes = require("abx/themes")
+local Themes = require("librimela/themes")
 Screen.night_mode = false
 local t = Themes.current()
 check("current theme day = Seppia", t.id == "sepia")
@@ -390,7 +394,7 @@ check("dispatcher actions registered", dispatcher_actions.abx_panel and dispatch
 check("set_theme args match themes", #dispatcher_actions.abx_set_theme.args == #Themes.LIST)
 check("background pushed before first render", called("setBackgroundColor FFFFFF"))
 check("first-run backup copied settings", #copied >= 1, #copied)
-check("menu order: entry inserted in typeset tab", require("ui/elements/reader_menu_order").typeset[1] == "applebooks_experience")
+check("menu order: entry inserted in typeset tab", require("ui/elements/reader_menu_order").typeset[1] == "librimela")
 check("footer content installed", #ui._footer_funcs == 1)
 
 local css = ui.styletweak:getCssText()
@@ -404,9 +408,9 @@ ui.styletweak.global_tweaks["AB-01_Paragrafi_editoriali.css"] = nil
 print("== Running header")
 local hdr = ui.view.view_modules.abx_header
 check("header registered as view module", hdr ~= nil)
-check("header text = book · chapter", require("abx/header").text(ui) == "The Steps  \u{00B7}  Keeping It in Gear", require("abx/header").text(ui))
+check("header text = book · chapter", require("librimela/header").text(ui) == "The Steps  \u{00B7}  Keeping It in Gear", require("librimela/header").text(ui))
 Settings.save("header_mode", "chapter")
-check("header mode chapter", require("abx/header").text(ui) == "Keeping It in Gear")
+check("header mode chapter", require("librimela/header").text(ui) == "Keeping It in Gear")
 Settings.save("header_mode", nil)
 local painted = false
 local fakebb = {}
@@ -420,7 +424,7 @@ check("header not painted in scroll mode", not painted)
 
 print("== Footer colours")
 Settings.save("day_theme", "quiet")
-Footer = require("abx/footer"); Footer.applyColors(ui)
+Footer = require("librimela/footer"); Footer.applyColors(ui)
 check("footer strip takes the page colour (no white band)", ui.view.footer.footer_content.background == "rgb#EBEBEB", ui.view.footer.footer_content.background)
 ui.view.footer:updateFooterContainer()
 check("footer strip recoloured after KOReader rebuilds it", ui.view.footer.footer_content.background == "rgb#EBEBEB")
@@ -430,10 +434,10 @@ print("== Header room")
 calls = {}
 ui.document.configurable.t_page_margin = 15
 ui.document.configurable.b_page_margin = 15
-require("abx/header").ensureRoom(plugin)
+require("librimela/header").ensureRoom(plugin)
 check("header: small top margin raised to 35, bottom kept", called("event SetPageTopAndBottomMargin") and ui.document.configurable.t_page_margin == 35 and ui.document.configurable.b_page_margin == 15)
 calls = {}
-require("abx/header").ensureRoom(plugin)
+require("librimela/header").ensureRoom(plugin)
 check("header: no change when room is enough", not called("SetPageTopAndBottomMargin"))
 
 print("== No Kaleido colour flash in books")
@@ -442,7 +446,7 @@ do
     v.dialog = {}
     v.paintTo = v.paintTo or nil
     -- emulate ReaderView:paintTo setting the hint on a page with pictures
-    local plug_extras = require("abx/extras")
+    local plug_extras = require("librimela/extras")
     local fakeView = { dialog = {}, paintTo = function(self) self.dialog.dithered = true end }
     local saved = ui.view
     ui.view = fakeView
@@ -528,11 +532,11 @@ plugin:onABXSetTheme("original")
 calls = {}
 plugin:onABXSetTheme("sepia")
 check("Seppia sets the warm light (level 3 = 65), page stays white", fake_powerd.warmth == 65 and called("setBackgroundColor FFFFFF"))
-require("abx/themes").setSepiaLevel(plugin, 5)
+require("librimela/themes").setSepiaLevel(plugin, 5)
 check("Calore + : level 5 = warmth 95, no re-render", fake_powerd.warmth == 95)
 plugin:onABXSetTheme("original")
 check("leaving Seppia gives the previous warmth back", fake_powerd.warmth == 20 and Settings.read("warmth_before_sepia") == nil)
-require("abx/themes").setSepiaLevel(plugin, 3)
+require("librimela/themes").setSepiaLevel(plugin, 3)
 plugin:onABXSetTheme("sepia")
 
 print("== Manual night toggle follows")
@@ -542,7 +546,7 @@ runTicks()
 check("manual toggle schedules a refresh", called("updateCssText true"))
 
 print("== Panel")
-local Panel = require("abx/panel")
+local Panel = require("librimela/panel")
 local ok, perr = pcall(function() return Panel:new{ plugin = plugin } end)
 check("panel builds in day mode", ok, perr)
 Screen.night_mode = true
@@ -566,7 +570,7 @@ print("== Menus")
 ok, perr = pcall(function()
     local items = {}
     plugin:addToMainMenu(items)
-    local menu = items.applebooks_experience.sub_item_table_func()
+    local menu = items.librimela.sub_item_table_func()
     local function walk(list)
         for _, it in ipairs(list) do
             if it.sub_item_table_func then walk(it.sub_item_table_func()) end
@@ -582,21 +586,21 @@ check("reader menu tree builds", ok, perr)
 
 print("== Profiles / footer preset / palette / gesture")
 calls = {}
-local Typo = require("abx/typography")
+local Typo = require("librimela/typography")
 Typo.applyProfile(plugin, Typo.profileById("classic"), true)
 check("profile sends font + sizes", called("event SetFont Literata") and called("event SetFontSize 22") and called("event SetLineSpace 120"))
 check("profile margins: one top+bottom event, configurable updated", called("event SetPageTopAndBottomMargin") and ui.document.configurable.t_page_margin == 45 and ui.document.configurable.b_page_margin == 20)
 check("profile as default writes copt_* and Italian fallback", G_reader_settings:readSetting("copt_font_size") == 22 and G_reader_settings:readSetting("text_lang_fallback") == "it")
 check("defaults snapshot taken before writing", Settings.read("backup_profile_default") ~= nil)
-local Footer = require("abx/footer")
+local Footer = require("librimela/footer")
 Footer.applyPreset(plugin)
 local presets = G_reader_settings:readSetting("footer_presets")
-check("status bar: backup preset saved", presets["Prima di Apple Books"] ~= nil)
-check("status bar: Apple preset only additional content", presets["Apple Books"].footer.additional_content == true and presets["Apple Books"].footer.page_progress == false and presets["Apple Books"].footer.disable_progress_bar == true)
-check("status bar: Inter font used when present", presets["Apple Books"].footer.text_font_face:find("Inter") ~= nil)
-check("status bar: taller container + bottom margin (no clipping)", presets["Apple Books"].footer.container_height == 30 and presets["Apple Books"].footer.container_bottom_padding == 10)
+check("status bar: backup preset saved", presets["Prima di LibriMela"] ~= nil)
+check("status bar: LibriMela preset only additional content", presets["LibriMela"].footer.additional_content == true and presets["LibriMela"].footer.page_progress == false and presets["LibriMela"].footer.disable_progress_bar == true)
+check("status bar: Inter font used when present", presets["LibriMela"].footer.text_font_face:find("Inter") ~= nil)
+check("status bar: taller container + bottom margin (no clipping)", presets["LibriMela"].footer.container_height == 30 and presets["LibriMela"].footer.container_bottom_padding == 10)
 check("status bar: preset loaded", #ui._presets_loaded == 1)
-local HL = require("abx/highlights")
+local HL = require("librimela/highlights")
 HL.applyPalette("eink")
 check("palette (master): yellow renamed + recoloured", G_reader_settings:readSetting("highlight_custom_colors").yellow.code == "#FFCC00")
 ReaderHighlightClass.custom_colors = nil -- emulate KOReader v2026.07.1
@@ -612,7 +616,7 @@ calls = {}
 plugin:assignGestures({ "panel", "toc" }, true)
 check("gestures: top-left corner -> Indice (native toc action)", ui.gestures.data.gesture_reader.tap_top_left_corner.toc == true and ui.gestures.data.gesture_reader.tap_top_left_corner.toggle_page_flipping == nil)
 do
-    local P = require("abx/panel")
+    local P = require("librimela/panel")
     local pn = P:new{ plugin = plugin }
     calls = {}
     -- first ButtonTable row of the panel = Indice / Segnalibri e note
@@ -628,7 +632,7 @@ end
 
 print("== Sleep screen")
 do
-    local Sleep = require("abx/sleepscreen")
+    local Sleep = require("librimela/sleepscreen")
     G_reader_settings:saveSetting("screensaver_type", "disable")
     G_reader_settings:saveSetting("screensaver_show_message", true)
     Sleep.applyCover("black")
@@ -638,7 +642,7 @@ do
 end
 print("== Accortezze")
 do
-    local X = require("abx/extras")
+    local X = require("librimela/extras")
     calls = {}
     X.applyEinkProfile()
     check("default screen profile = balanced 8/6, flash only on chapter's 1st page", called("setRefreshRate 8 6") and G_reader_settings:isTrue("refresh_on_chapter_boundaries") and G_reader_settings:isTrue("no_refresh_on_second_chapter_page") and G_reader_settings:readSetting("swipe_animations") == false and X.currentScreenProfile() == "balanced")
@@ -664,7 +668,7 @@ do
     an = X.autoNightMenu(ui)
     check("auto night menu embeds the native AutoWarmth menu", #an == 2 and an[2].text == "native")
     -- restore
-    local Backup = require("abx/backup")
+    local Backup = require("librimela/backup")
     for _, g in ipairs({ "eink", "endofbook", "exporter", "wikipedia", "ui_font" }) do Backup.restoreGlobal(g) end
     check("accortezze restored", G_reader_settings:readSetting("fontmap") == nil and G_reader_settings:readSetting("end_document_action") == nil and G_reader_settings:readSetting("wikipedia_languages") == nil)
     -- auto night from AutoWarmth: refresh only when the state really changed
@@ -703,7 +707,7 @@ check("themes off: no theme colours in CSS", not ui.styletweak:getCssText():find
 Settings.save("feature_themes", true)
 print("== Restore everything")
 -- (the previous block already ran "Ripristina tutto": verify its effect)
-local Backup = require("abx/backup")
+local Backup = require("librimela/backup")
 local groups = Backup.restoreAll()
 check("restore puts back missing keys as absent", G_reader_settings:readSetting("copt_font_size") == nil and G_reader_settings:readSetting("text_lang_fallback") == nil)
 check("restore removes our footer preset", G_reader_settings:readSetting("footer_presets")["Apple Books"] == nil)
@@ -773,7 +777,7 @@ do
     v.state.drawn = false
     v:paintTo({}, 0, 0)
     check("normal colours: no extra flash", not called("setDirty full"))
-    require("abx/comics").setFullColor(cui2, true)
+    require("librimela/comics").setFullColor(cui2, true)
     check("'Colori pieni' = native hw_dithering config + event", cui2.document.configurable.hw_dithering == 1 and cui2.document.hw_dithering == true and called("event HWDitheringUpdate true"))
     calls = {}
     v.state.drawn = false
@@ -799,8 +803,8 @@ end
 
 print("== Comics: Aa panel")
 do
-    local P = require("abx/panel")
-    local C = require("abx/comics")
+    local P = require("librimela/panel")
+    local C = require("librimela/comics")
     local ok2, perr2 = pcall(function() return P:new{ plugin = cplugin2 } end)
     check("comic panel builds (night mode)", ok2, perr2)
     local pn = P:new{ plugin = cplugin2 }
@@ -897,7 +901,7 @@ do
     newPlugin(tui):onReaderReady(); runTicks()
     check("bar already hidden (e.g. by Tascabile): no extra relayout", #tfooter._log == 0)
     -- panel: "Con barra di stato" shows it again, saved for comics only
-    local P = require("abx/panel")
+    local P = require("librimela/panel")
     local texts = {}
     local function scan(w)
         if type(w) ~= "table" then return end
@@ -963,14 +967,14 @@ print("== Menu layout")
 do
     local items = {}
     plugin:addToMainMenu(items)
-    local menu = items.applebooks_experience.sub_item_table_func()
+    local menu = items.librimela.sub_item_table_func()
     local names = {}
     for _, it in ipairs(menu) do names[it.text] = true end
     check("reader menu: 12 grouped entries", #menu == 12, #menu)
     check("reader menu groups", names["Fumetti e manga"] and names["Schermo e refresh"] and names["Salvaschermo e libreria"] and names["Avanzate"] and names["Barra di stato e intestazione"])
     local citems = {}
     cplugin2:addToMainMenu(citems)
-    local cmenu = citems.applebooks_experience.sub_item_table_func()
+    local cmenu = citems.librimela.sub_item_table_func()
     local cnames = {}
     for _, it in ipairs(cmenu) do cnames[it.text] = true end
     check("comic menu: no typography or status-bar groups", not cnames["Tipografia"] and not cnames["Barra di stato e intestazione"] and cnames["Fumetti e manga"])
@@ -983,10 +987,10 @@ local fplugin = newPlugin(fm)
 ok, perr = pcall(function()
     local items = {}
     fplugin:addToMainMenu(items)
-    return items.applebooks_experience.sub_item_table_func()
+    return items.librimela.sub_item_table_func()
 end)
 check("file manager menu builds", ok, perr)
-local Library = require("abx/library")
+local Library = require("librimela/library")
 local d = Library.detect(fm)
 check("library: native coverbrowser detected", d.coverbrowser and not d.projecttitle)
 fm.coverbrowser = { path = "plugins/ProjectTitle" }
@@ -994,6 +998,177 @@ d = Library.detect(fm)
 check("library: ProjectTitle impersonation detected", d.projecttitle and not d.coverbrowser)
 fm.bookshelf = {}
 check("library: conflict warning text", Library.describe(fm):find("non possono funzionare insieme", 1, true) ~= nil)
+
+print("== Migration from Apple Books Experience 2.x")
+do
+    local S = require("librimela/settings")
+    local old = LuaSettings:open(S.OLD_FILE)
+    old.data = { day_theme = "quiet", comic_footer = "show", backup_footer = { footer = { a = 1 } } }
+    local fresh = LuaSettings:open("./settings/fresh-librimela.lua")
+    check("settings copied once from applebooks_experience.lua", S.migrate(fresh) and fresh.data.day_theme == "quiet"
+        and fresh.data.comic_footer == "show" and fresh.data.backup_footer.footer.a == 1 and fresh.data.migrated_from == "applebooks_experience")
+    check("deep copy (old file untouched)", fresh.data.backup_footer ~= old.data.backup_footer)
+    old.data = {}
+    check("nothing to migrate: false", S.migrate(LuaSettings:open("./settings/empty.lua")) == false)
+    local F = require("librimela/footer")
+    G_reader_settings:saveSetting("footer_presets", { ["Apple Books"] = { x = 1 }, ["Prima di Apple Books"] = { y = 2 } })
+    check("status-bar presets renamed", F.migratePresetNames() == 2 and G_reader_settings:readSetting("footer_presets")["LibriMela"].x == 1
+        and G_reader_settings:readSetting("footer_presets")["Prima di LibriMela"].y == 2 and G_reader_settings:readSetting("footer_presets")["Apple Books"] == nil)
+    G_reader_settings:saveSetting("footer_presets", { ["Apple Books"] = { x = 1 }, ["LibriMela"] = { x = 9 } })
+    F.migratePresetNames()
+    check("an existing LibriMela preset is never overwritten", G_reader_settings:readSetting("footer_presets")["LibriMela"].x == 9)
+    G_reader_settings:delSetting("footer_presets")
+end
+
+print("== Updater: pure helpers")
+local U = require("librimela/updater")
+check("parseVersion / newer", U.parseVersion("v3.0.1")[3] == 1 and U.newer("3.0.1", "3.0.0") and U.newer("3.1.0", "3.0.9")
+    and not U.newer("3.0.0", "3.0.0") and not U.newer("2.9.9", "3.0.0") and not U.newer("abc", "3.0.0"))
+local function releaseJson(tag, extra)
+    local d = { tag_name = tag, body = "## Novità\n- Pannello nuovo\n- **Spegni**", assets = {
+        { name = "librimela-update-" .. tag .. ".zip", browser_download_url = "https://github.com/x/zip", size = 75000 },
+        { name = "librimela-update-" .. tag .. ".zip.sha256", browser_download_url = "https://github.com/x/sha" },
+    } }
+    for k, v in pairs(extra or {}) do d[k] = v end
+    return d
+end
+local rel = U.parseRelease(releaseJson("v3.0.1"))
+check("parseRelease: version, assets", rel and rel.version == "3.0.1" and rel.zip_url == "https://github.com/x/zip" and rel.sha_url == "https://github.com/x/sha")
+check("parseRelease: drafts and pre-releases refused", U.parseRelease(releaseJson("v3.0.1", { prerelease = true })) == nil and U.parseRelease(releaseJson("v3.0.1", { draft = true })) == nil)
+check("parseRelease: a release without the update ZIP refused", U.parseRelease({ tag_name = "v3.0.1", assets = {} }) == nil)
+check("parseRelease: bad tag refused", U.parseRelease(releaseJson("latest")) == nil)
+check("parseSha", U.parseSha(string.rep("A", 64) .. "  librimela-update-v3.0.1.zip\n") == string.rep("a", 64) and U.parseSha("123 x") == nil)
+check("excerpt of the notes, without markdown marks", U.excerpt("## Novità\n- **Spegni**") == "Novità\n- Spegni")
+check("unsafe archive paths refused", not U.safeRelative("../x") and not U.safeRelative("/etc/x") and not U.safeRelative("a\\b") and U.safeRelative("koreader/plugins/x.lua"))
+check("metaVersion", U.metaVersion('return { version = "3.0.1", }') == "3.0.1")
+
+print("== Updater: download, verify, install (fake GitHub and file system)")
+local function fakeEnv(opts)
+    opts = opts or {}
+    local fs = { ["/k/plugins/librimela.koplugin/main.lua"] = "old main", ["/k/plugins/librimela.koplugin/_meta.lua"] = 'version = "3.0.0"' }
+    local env = { fs = fs, requests = {} }
+    local zip_files = opts.zip or {
+        ["koreader/plugins/librimela.koplugin/main.lua"] = "new main",
+        ["koreader/plugins/librimela.koplugin/_meta.lua"] = 'version = "3.0.1"',
+        ["koreader/plugins/librimela.koplugin/librimela/settings.lua"] = "s",
+        ["koreader/plugins/librimela.koplugin/librimela/updater.lua"] = "u",
+        ["koreader/styletweaks/AppleBooks/AB-01.css"] = "css",
+    }
+    function env.request(url)
+        table.insert(env.requests, url)
+        if url == U.API then return "RELEASE" end
+        if url == "https://github.com/x/sha" then return (opts.sha or string.rep("b", 64)) .. "  librimela-update-v3.0.1.zip\n" end
+        return nil, "404"
+    end
+    function env.jsonDecode(t) return t == "RELEASE" and releaseJson(opts.tag or "v3.0.1") or nil end
+    function env.download(url, path) fs[path] = "ZIPDATA"; return true end
+    function env.sha256File(path) return fs[path] and string.rep("b", 64) or nil end
+    function env.extract(zip, dest)
+        local list = {}
+        for p, c in pairs(zip_files) do fs[dest .. "/" .. p] = c; table.insert(list, p) end
+        return list
+    end
+    local function under(prefix) local r = {} for k in pairs(fs) do if k == prefix or k:sub(1, #prefix + 1) == prefix .. "/" then table.insert(r, k) end end return r end
+    function env.exists(p)
+        if fs[p] then return "file" end
+        return #under(p) > 0 and "directory" or nil
+    end
+    function env.readFile(p) return fs[p] end
+    env.fail_rename = opts.fail_rename
+    function env.rename(a, b)
+        if env.fail_rename and b == "/k/plugins/librimela.koplugin" and a ~= "/k/plugins/librimela.koplugin.old" then return nil, "disco pieno" end
+        local keys = under(a)
+        if #keys == 0 then return nil, "manca" end
+        for _, k in ipairs(keys) do fs[b .. k:sub(#a + 1)] = fs[k]; fs[k] = nil end
+        return true
+    end
+    function env.purge(p) for _, k in ipairs(under(p)) do fs[k] = nil end end
+    function env.mkdirs() end
+    function env.copy(a, b) fs[b] = fs[a] end
+    function env.tempDir() return "/k/cache/librimela-update" end
+    function env.dataDir() return "/k" end
+    return env
+end
+do
+    local env = fakeEnv()
+    local r = U.check(env, "3.0.0")
+    check("check: newer release found", r and r.version == "3.0.1")
+    check("check: same version = up to date", U.check(env, "3.0.1") == false)
+    local zip = U.download(env, r)
+    check("download: SHA-256 verified", zip == "/k/cache/librimela-update/librimela-update-v3.0.1.zip")
+    local ok, err = U.install(env, zip, r, "/k/plugins/librimela.koplugin")
+    check("install: plugin folder replaced, style tweaks copied, temp cleaned", ok and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "new main"
+        and env.fs["/k/styletweaks/AppleBooks/AB-01.css"] == "css" and env.exists("/k/plugins/librimela.koplugin.old") == nil
+        and env.exists("/k/cache/librimela-update") == nil, err)
+    check("only GitHub was contacted", #env.requests == 3 and env.requests[1]:find("api.github.com/repos/DarkDragonkz/LibriMela/releases/latest", 1, true))
+end
+do
+    local env = fakeEnv({ sha = string.rep("c", 64) })
+    local zip, err = U.download(env, U.check(env, "3.0.0"))
+    check("wrong SHA-256: nothing installed", zip == nil and tostring(err):find("SHA-256", 1, true) and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "old main")
+end
+do
+    local env = fakeEnv({ zip = { ["koreader/plugins/librimela.koplugin/main.lua"] = "new main", ["koreader/plugins/librimela.koplugin/_meta.lua"] = 'version = "3.0.1"' } })
+    local r = U.check(env, "3.0.0")
+    local ok, err = U.install(env, U.download(env, r), r, "/k/plugins/librimela.koplugin")
+    check("incomplete package: refused, installed version untouched", not ok and tostring(err):find("incompleto", 1, true) and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "old main")
+end
+do
+    local env = fakeEnv({ zip = {
+        ["koreader/plugins/librimela.koplugin/main.lua"] = "new main",
+        ["koreader/plugins/librimela.koplugin/_meta.lua"] = 'version = "3.0.2"',
+        ["koreader/plugins/librimela.koplugin/librimela/settings.lua"] = "s",
+        ["koreader/plugins/librimela.koplugin/librimela/updater.lua"] = "u" } })
+    local r = U.check(env, "3.0.0")
+    local ok, err = U.install(env, U.download(env, r), r, "/k/plugins/librimela.koplugin")
+    check("version inside the package differs from the tag: refused", not ok and tostring(err):find("non coincide", 1, true) and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "old main")
+end
+do
+    local env = fakeEnv({ fail_rename = true })
+    local r = U.check(env, "3.0.0")
+    local ok, err = U.install(env, U.download(env, r), r, "/k/plugins/librimela.koplugin")
+    check("swap fails: previous version restored", not ok and tostring(err):find("ripristinata", 1, true) and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "old main")
+end
+
+print("== Updater in the plugin (menu, automatic check)")
+do
+    local fmu = { menu = { registerToMainMenu = function() end } }
+    local pu = newPlugin(fmu)
+    pu.path = "/k/plugins/librimela.koplugin"
+    pu._updater_env = fakeEnv()
+    local Settings = require("librimela/settings")
+    Settings.save("last_update_check", nil)
+    Settings.save("update_skipped", nil)
+    shown = {}
+    pu:autoCheckUpdates()
+    local box = shown[#shown]
+    check("automatic check (Wi-Fi on): offers 3.0.1 with the notes", box and box.text and box.text:find("3.0.1", 1, true) and box.text:find("Pannello nuovo", 1, true) and box.ok_text == "Aggiorna")
+    local nreq = #pu._updater_env.requests
+    pu:autoCheckUpdates()
+    check("automatic check at most once a day", #pu._updater_env.requests == nreq)
+    box.cancel_callback()
+    check("'Non ora' on the automatic offer: that version is not offered again automatically", Settings.read("update_skipped") == "3.0.1")
+    require("ui/network/manager").connected = false
+    Settings.save("last_update_check", nil)
+    pu:autoCheckUpdates()
+    check("Wi-Fi off: no automatic check (Wi-Fi never switched on)", #pu._updater_env.requests == nreq)
+    require("ui/network/manager").connected = true
+    shown = {}
+    calls = {}
+    pu:checkUpdatesNow()
+    check("'Controlla ora' asks KOReader to go online, then offers the update", called("runWhenOnline") and shown[#shown].ok_text == "Aggiorna")
+    shown = {}
+    check("install from the menu", pu:installUpdate(U.check(pu._updater_env, "3.0.0")) == true and shown[#shown].ok_text == "Riavvia"
+        and pu._updater_env.fs["/k/plugins/librimela.koplugin/main.lua"] == "new main")
+    local items = {}
+    pu:addToMainMenu(items)
+    local found = false
+    for _, it in ipairs(items.librimela.sub_item_table_func()) do
+        if it.text == "Avanzate" then for _, a in ipairs(it.sub_item_table_func()) do if a.text == "Aggiornamenti" then found = true end end end
+    end
+    check("menu: Avanzate > Aggiornamenti", found)
+    Settings.save("update_skipped", nil)
+end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

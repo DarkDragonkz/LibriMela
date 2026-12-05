@@ -1,4 +1,4 @@
-/* Apple Books Experience - Testo giustificato e sillabazione automatica.
+/* LibriMela - Testo giustificato e sillabazione automatica.
    La lingua di sillabazione segue il libro (lang="it") oppure la lingua
    di riserva impostata in KOReader (il profilo del plugin imposta "it"). */
 body, p, li { text-align: justify !important; }

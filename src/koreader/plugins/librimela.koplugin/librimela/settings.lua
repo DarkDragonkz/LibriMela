@@ -1,9 +1,9 @@
 --[[
-Apple Books Experience - settings store.
+LibriMela - settings store.
 
-All plugin state lives in ONE file: koreader/settings/applebooks_experience.lua
+All plugin state lives in ONE file: koreader/settings/librimela.lua
 Nothing is written into KOReader's own settings unless the user explicitly
-applies a profile/preset, and every such write is backed up first (abx/backup).
+applies a profile/preset, and every such write is backed up first (librimela/backup).
 Deleting this file resets the plugin to its defaults.
 --]]
 local DataStorage = require("datastorage")
@@ -12,7 +12,7 @@ local util = require("util")
 
 local M = {}
 
-M.file = DataStorage:getSettingsDir() .. "/applebooks_experience.lua"
+M.file = DataStorage:getSettingsDir() .. "/librimela.lua"
 
 M.DEFAULTS = {
     enabled = true,                 -- master switch
@@ -32,12 +32,12 @@ M.DEFAULTS = {
     text_color_scope = "body",      -- "body" (respect book colours) | "all" (force everywhere)
     protect_pdf = false,            -- also real colours for PDF/DjVu in night mode
 
-    -- Comics / manga (abx/comics): full colour refresh on each new page when
+    -- Comics / manga (librimela/comics): full colour refresh on each new page when
     -- "colori pieni" (hardware dithering) is on, even if books do not flash
     comic_color_refresh = true,
     comic_footer = "hide",          -- "hide" (manga on the whole screen) | "show"; books unaffected
 
-    -- Editorial CSS blocks (abx/typography)
+    -- Editorial CSS blocks (librimela/typography)
     css_paragraphs = true,
     css_justify = true,
     css_headings = true,
@@ -66,22 +66,46 @@ M.DEFAULTS = {
 
     -- Library: read by the optional user patch 2-applebooks-covers.lua
     rounded_covers = true,
+
+    -- Updates from GitHub Releases (librimela/updater)
+    auto_update_check = true,       -- once a day, only with Wi-Fi already on; install always asks
 }
 
--- A build may ship abx/defaults_override.lua (e.g. the "minimal" test build,
+-- A build may ship librimela/defaults_override.lua (e.g. the "minimal" test build,
 -- where only themes and the Aa panel start enabled). Saved user choices still win.
 do
-    local ok, over = pcall(require, "abx/defaults_override")
+    local ok, over = pcall(require, "librimela/defaults_override")
     if ok and type(over) == "table" then
         for k, v in pairs(over) do M.DEFAULTS[k] = v end
     end
 end
 
+-- v2.x (Apple Books Experience) kept its settings here: copied once into
+-- librimela.lua the first time LibriMela runs; the old file is left untouched.
+M.OLD_FILE = DataStorage:getSettingsDir() .. "/applebooks_experience.lua"
+
 local store
+
+--- Copy every key of the old settings into an EMPTY new store. true if done.
+function M.migrate(new)
+    local ok, old = pcall(LuaSettings.open, LuaSettings, M.OLD_FILE)
+    if not ok or type(old) ~= "table" or type(old.data) ~= "table" or next(old.data) == nil then
+        return false
+    end
+    for k, v in pairs(old.data) do
+        new:saveSetting(k, type(v) == "table" and util.tableDeepCopy(v) or v)
+    end
+    new:saveSetting("migrated_from", "applebooks_experience")
+    new:flush()
+    return true
+end
 
 function M.get()
     if not store then
         store = LuaSettings:open(M.file)
+        if type(store.data) == "table" and next(store.data) == nil then
+            pcall(M.migrate, store)
+        end
     end
     return store
 end

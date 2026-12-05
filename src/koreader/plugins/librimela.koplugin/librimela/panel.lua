@@ -1,12 +1,12 @@
 --[[
-Apple Books Experience - "Aa" panel ("Temi e impostazioni").
+LibriMela - "Aa" panel ("Temi e impostazioni").
 
 A bottom sheet inspired by Apple Books' Themes & Settings panel:
   contents, bookmarks, "back" (location stack); font size A- / A+, font,
   8 theme swatches, Seppia warm-light level, brightness & warmth (KOReader's
   native light dialog), line spacing, margins, link to KOReader's full
   settings. For comics/manga/PDF: reading direction, zoom, page/scroll,
-  contrast, full colour, night colours (abx/comics) and, for a Tascabile
+  contrast, full colour, night colours (librimela/comics) and, for a Tascabile
   chapter, previous/next chapter.
 
 E-Ink rules followed: no animation, no shadow, no transparency, no blur;
@@ -33,10 +33,10 @@ local TextWidget = require("ui/widget/textwidget")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
-local Comics = require("abx/comics")
-local Settings = require("abx/settings")
-local Themes = require("abx/themes")
-local Typo = require("abx/typography")
+local Comics = require("librimela/comics")
+local Settings = require("librimela/settings")
+local Themes = require("librimela/themes")
+local Typo = require("librimela/typography")
 local Screen = Device.screen
 
 --------------------------------------------------------------------------
@@ -342,7 +342,7 @@ function Panel:init()
     end
 end
 
---- Comics, manga and PDF: KOReader's own per-document options (abx/comics),
+--- Comics, manga and PDF: KOReader's own per-document options (librimela/comics),
 -- the ones Tascabile also prepares when it opens a chapter.
 function Panel:addComicRows(rows, inner_w)
     local ui = self.plugin.ui

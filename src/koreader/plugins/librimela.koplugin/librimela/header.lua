@@ -1,5 +1,5 @@
 --[[
-Apple Books Experience - running header.
+LibriMela - running header.
 
 Apple Books shows the book (or chapter) title, small and grey, centred in
 the top margin. KOReader has no such element (its "alt status bar" is a
@@ -14,7 +14,7 @@ local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Font = require("ui/font")
 local TextWidget = require("ui/widget/textwidget")
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local util = require("util")
 local Screen = Device.screen
 
@@ -109,7 +109,7 @@ function Header.ensureRoom(plugin)
     local top = tonumber(cfg.t_page_margin) or 0
     if top >= Header.MIN_TOP_MARGIN then return end
     local bottom = tonumber(cfg.b_page_margin) or Header.MIN_TOP_MARGIN
-    require("abx/typography").setMargins(ui, nil, Header.MIN_TOP_MARGIN, bottom)
+    require("librimela/typography").setMargins(ui, nil, Header.MIN_TOP_MARGIN, bottom)
     local UIManager = require("ui/uimanager")
     local Notification = require("ui/widget/notification")
     UIManager:show(Notification:new{ text = "Margine superiore portato a " .. Header.MIN_TOP_MARGIN .. " per mostrare titolo e capitolo." })

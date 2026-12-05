@@ -1,4 +1,4 @@
-/* Apple Books Experience - Capolettera (opzionale, disattivato di default).
+/* LibriMela - Capolettera (opzionale, disattivato di default).
    Primo carattere del primo paragrafo dopo un titolo, su tre righe. */
 h1 + p::first-letter, h2 + p::first-letter {
     float: left;

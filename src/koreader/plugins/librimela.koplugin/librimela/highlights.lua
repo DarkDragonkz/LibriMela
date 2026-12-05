@@ -1,5 +1,5 @@
 --[[
-Apple Books Experience - highlights and selection menu.
+LibriMela - highlights and selection menu.
 
 * Palette, two paths depending on the KOReader version:
   - recent builds (nightly / master after v2026.07.1) support renaming/recolouring the
@@ -20,7 +20,7 @@ Apple Books Experience - highlights and selection menu.
   Condividi. Buttons added by other plugins are left untouched.
 --]]
 local Blitbuffer = require("ffi/blitbuffer")
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local UIManager = require("ui/uimanager")
 local Notification = require("ui/widget/notification")
 local util = require("util")
@@ -82,7 +82,7 @@ end
 function HL.applyPalette(which, silent)
     which = which or Settings.read("highlight_palette")
     if HL.supportsCustomColors() then
-        require("abx/backup").snapshotGlobal("highlights")
+        require("librimela/backup").snapshotGlobal("highlights")
         local custom = G_reader_settings:readSetting("highlight_custom_colors", {})
         -- ReaderHighlight keeps a reference to this very table (class field
         -- custom_colors), so we modify it in place for a live update.
@@ -96,7 +96,7 @@ function HL.applyPalette(which, silent)
         Settings.save("runtime_palette", which)
     end
     if not G_reader_settings:has("highlight_color") then
-        require("abx/backup").snapshotGlobal("highlights")
+        require("librimela/backup").snapshotGlobal("highlights")
         G_reader_settings:saveSetting("highlight_color", "yellow")
     end
     Settings.save("highlight_palette", which)
@@ -116,7 +116,7 @@ function HL.restorePalette()
     Settings.save("runtime_palette", nil)
     Settings.flush()
     if HL.supportsCustomColors() then
-        local saved = require("abx/backup").getGlobal("highlights")
+        local saved = require("librimela/backup").getGlobal("highlights")
         local custom = G_reader_settings:readSetting("highlight_custom_colors", {})
         for k in pairs(custom) do custom[k] = nil end
         if saved and type(saved.highlight_custom_colors) == "table" then

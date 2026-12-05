@@ -1,5 +1,5 @@
 --[[
-Apple Books Experience - comics, manga and PDF (paged documents).
+LibriMela - comics, manga and PDF (paged documents).
 
 Everything here drives KOReader's OWN per-document options, the same way the
 bottom menu (ConfigDialog) does: a "ConfigChange" event (ReaderKoptListener
@@ -28,7 +28,7 @@ the option's own event. Sources verified in koreader master (dec. 2026):
 local Device = require("device")
 local Event = require("ui/event")
 local UIManager = require("ui/uimanager")
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local Screen = Device.screen
 
 local C = {}

@@ -1,0 +1,44 @@
+# Publish a LibriMela release when a version tag (vX.Y.Z) is pushed.
+# The Kindle finds it through the GitHub API ("releases/latest") and installs
+# librimela-update-vX.Y.Z.zip after checking its .sha256 (librimela/updater.lua).
+name: release
+
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install lupa (LuaJIT 2.1 for Python)
+        run: python -m pip install --target "$RUNNER_TEMP/lupa" "lupa>=2.0"
+      - name: Lua syntax (LuaJIT 2.1)
+        run: python -I tools/luacheck_syntax.py "$RUNNER_TEMP/lupa" src
+      - name: Integration tests
+        run: python -I tools/run_tests.py "$RUNNER_TEMP/lupa" src/koreader/plugins/librimela.koplugin
+      - name: Tag must match the plugin version
+        run: |
+          v=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' tools/build.py)
+          test "v$v" = "$GITHUB_REF_NAME" || { echo "Tag $GITHUB_REF_NAME, versione $v"; exit 1; }
+      - name: Build
+        run: python -I tools/build.py
+      - name: Release notes from CHANGELOG.md
+        run: python -I tools/release_notes.py "${GITHUB_REF_NAME#v}" > "$RUNNER_TEMP/notes.md"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" \
+            "dist/LibriMela-$GITHUB_REF_NAME.zip" \
+            "dist/librimela-update-$GITHUB_REF_NAME.zip" \
+            "dist/librimela-update-$GITHUB_REF_NAME.zip.sha256" \
+            --title "LibriMela $GITHUB_REF_NAME" \
+            --notes-file "$RUNNER_TEMP/notes.md"

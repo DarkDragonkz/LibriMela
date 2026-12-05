@@ -1,7 +1,7 @@
 --[[
-Apple Books Experience - "Accortezze": small native KOReader settings that
+LibriMela - "Accortezze": small native KOReader settings that
 make the device feel like Apple Books. Everything here only writes KOReader's
-OWN settings, always after a snapshot (abx/backup), and every entry has a
+OWN settings, always after a snapshot (librimela/backup), and every entry has a
 way back. Sources verified in koreader master (nov. 2026) and v2026.07.1:
 
  1. E-Ink screen profile   UIManager:setRefreshRate(day, night)  (uimanager.lua)
@@ -19,8 +19,8 @@ way back. Sources verified in koreader master (nov. 2026) and v2026.07.1:
  8. Inter in the menus     G_reader_settings "fontmap", applied by reader.lua at
                            start-up (native "User fonts override"); restart needed.
 --]]
-local Backup = require("abx/backup")
-local Settings = require("abx/settings")
+local Backup = require("librimela/backup")
+local Settings = require("librimela/settings")
 local InfoMessage = require("ui/widget/infomessage")
 local Notification = require("ui/widget/notification")
 local UIManager = require("ui/uimanager")
@@ -126,7 +126,7 @@ end
 -- without flashing (colour waveform GLRC16, then GL16 page turns). Device
 -- tests H/I/J on the user's Colorsoft (stable and nightly) showed a flash on
 -- every page turn whatever was requested, so themes now keep the page
--- neutral (abx/themes.lua) and those experiments were removed.
+-- neutral (librimela/themes.lua) and those experiments were removed.
 
 function X.installCalmImages(plugin)
     local view = plugin.ui.view
@@ -171,7 +171,7 @@ function X.autoNightMenu(ui)
             end
             if items then
                 table.insert(items, 1, {
-                    text = "Come funziona con i temi Apple Books",
+                    text = "Come funziona con i temi LibriMela",
                     keep_menu_open = true,
                     separator = true,
                     callback = function() X.autoNightHelp() end,

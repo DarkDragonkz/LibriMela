@@ -1,12 +1,12 @@
 --[[
-Apple Books Experience - status bar.
+LibriMela - status bar.
 
 Uses ONLY public ReaderFooter APIs:
   * footer:addAdditionalFooterContent(func) / removeAdditionalFooterContent(func)
     (same as the core Read timer and SSH plugins)
   * KOReader's native status-bar presets (G_reader_settings "footer_presets"):
-    the "Apple Books" layout is saved as a normal preset, and the previous
-    layout is saved first as "Prima di Apple Books", so the user can switch
+    the "LibriMela" layout is saved as a normal preset, and the previous
+    layout is saved first as "Prima di LibriMela", so the user can switch
     back from KOReader's own menu even after uninstalling this plugin.
 
 Text produced: "7 pagine alla fine del capitolo  ·  45 di 312"
@@ -14,13 +14,14 @@ Text produced: "7 pagine alla fine del capitolo  ·  45 di 312"
 local Blitbuffer = require("ffi/blitbuffer")
 local UIManager = require("ui/uimanager")
 local Notification = require("ui/widget/notification")
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local util = require("util")
 
 local Footer = {}
 
-Footer.PRESET_NAME = "Apple Books"
-Footer.BACKUP_PRESET_NAME = "Prima di Apple Books"
+Footer.PRESET_NAME = "LibriMela"
+Footer.OLD_PRESET_NAMES = { ["Apple Books"] = "LibriMela", ["Prima di Apple Books"] = "Prima di LibriMela" }
+Footer.BACKUP_PRESET_NAME = "Prima di LibriMela"
 
 -- v2.1.0: pages to the end of the chapter (the user asked for pages, not
 -- minutes). ReaderToc:getChapterPagesLeft(pageno, true) = screen pages after
@@ -88,7 +89,7 @@ local function themeBackground(ui)
     if not (Settings.feature("themes") and ui and ui.document and ui.document.provider == "crengine") then
         return nil
     end
-    local Themes = require("abx/themes")
+    local Themes = require("librimela/themes")
     local bg = Themes.documentColors(Themes.current())
     return Blitbuffer.colorFromString(bg)
 end
@@ -142,7 +143,7 @@ function Footer.applyPreset(plugin)
         UIManager:show(Notification:new{ text = "Barra di stato non disponibile in questa versione." })
         return
     end
-    require("abx/backup").snapshotGlobal("footer")
+    require("librimela/backup").snapshotGlobal("footer")
     local presets = G_reader_settings:readSetting("footer_presets", {})
     -- 1. keep the user's current layout as a native preset (only once)
     if not presets[Footer.BACKUP_PRESET_NAME] then
@@ -189,7 +190,7 @@ function Footer.applyPreset(plugin)
     presets[Footer.PRESET_NAME] = p
     G_reader_settings:saveSetting("footer_presets", presets)
     footer:loadPreset(p)
-    UIManager:show(Notification:new{ text = "Barra di stato «Apple Books» attiva." })
+    UIManager:show(Notification:new{ text = "Barra di stato «LibriMela» attiva." })
 end
 
 function Footer.restorePreset(plugin)
@@ -203,6 +204,26 @@ function Footer.restorePreset(plugin)
     end
     UIManager:show(Notification:new{ text = "Nessun backup della barra di stato trovato." })
     return false
+end
+
+--- v2.x saved the presets as "Apple Books" / "Prima di Apple Books": rename
+-- them once (an existing new name is never overwritten). Returns the count.
+function Footer.migratePresetNames()
+    local presets = G_reader_settings:readSetting("footer_presets")
+    if type(presets) ~= "table" then return 0 end
+    local n = 0
+    for old, new in pairs(Footer.OLD_PRESET_NAMES) do
+        if presets[old] ~= nil and presets[new] == nil then
+            presets[new] = presets[old]
+            presets[old] = nil
+            n = n + 1
+        end
+    end
+    if n > 0 then
+        G_reader_settings:saveSetting("footer_presets", presets)
+        G_reader_settings:flush()
+    end
+    return n
 end
 
 return Footer

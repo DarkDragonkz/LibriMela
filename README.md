@@ -1,16 +1,27 @@
-# Apple Books Experience for KOReader
+# LibriMela per KOReader
+
+*Fino alla 2.2 si chiamava Apple Books Experience.*
 
 Esperienza di lettura ispirata ad Apple Books per **KOReader su Kindle Colorsoft**, senza perdere nessuna funzione avanzata di KOReader. Progetto non affiliato ad Apple Inc.; nessun font o asset proprietario incluso.
 
 ## Cosa contiene
 | Componente | Dove | Funzione |
 |---|---|---|
-| `applebooks-experience.koplugin` | `koreader/plugins/` | 8 temi neutri (con **Seppia a luce calda**), pannello **«Aa»** per libri e fumetti, profili tipografici, CSS editoriale, barra di stato "7 pagine alla fine del capitolo · 45 di 312", intestazione, palette evidenziazioni, menu di selezione in ordine Apple, fumetti a colori reali di notte, backup e ripristino |
+| `librimela.koplugin` | `koreader/plugins/` | 8 temi neutri (con **Seppia a luce calda**), pannello **«Aa»** per libri e fumetti, profili tipografici, CSS editoriale, barra di stato "7 pagine alla fine del capitolo · 45 di 312", intestazione, palette evidenziazioni, menu di selezione in ordine Apple, fumetti a colori reali di notte, backup e ripristino |
 | Style tweak `AB-01…06` | `koreader/styletweaks/AppleBooks/` | Gli stessi CSS, usabili anche senza plugin |
 | 7 famiglie di font OFL | `koreader/fonts/applebooks/` | Literata, Charis SIL, Source Serif 4, Gelasio, EB Garamond, Libre Baskerville, Inter |
 | Patch copertine | `opzionali/patches/` | Angoli arrotondati discreti per Cover Browser |
 | Theme pack Bookshelf | `opzionali/bookshelf-theme/` | Home/libreria "Apple Books" per Bookshelf |
 | Libro di calibrazione | `opzionali/` | Fase 8: foto e taratura colori sul pannello |
+
+## Aggiornamenti
+Dalla 3.0 LibriMela si aggiorna da solo dalle [release di GitHub](https://github.com/DarkDragonkz/LibriMela/releases): LibriMela > Avanzate > Aggiornamenti.
+- Il controllo avviene una volta al giorno, solo con il Wi-Fi già acceso.
+- L'installazione chiede sempre conferma.
+- Il pacchetto viene verificato con SHA-256.
+- Se qualcosa va storto, resta la versione di prima.
+
+Le novità di ogni versione sono in [CHANGELOG.md](CHANGELOG.md); per pubblicarne una si crea il tag `vX.Y.Z` (vedi `.github/workflows/release.yml`).
 
 ## Documentazione (italiano)
 1. [Ricerca e analisi tecnica](docs/01-ricerca-e-analisi-tecnica.md)
@@ -104,7 +115,7 @@ Esperienza di lettura ispirata ad Apple Books per **KOReader su Kindle Colorsoft
 ## Per gli sviluppatori
 ```
 python -I tools/luacheck_syntax.py <cartella-con-lupa> src
-python -I tools/run_tests.py <cartella-con-lupa> src/koreader/plugins/applebooks-experience.koplugin
+python -I tools/run_tests.py <cartella-con-lupa> src/koreader/plugins/librimela.koplugin
 python -I tools/build.py
 ```
 Licenza: GPL-3.0-or-later (la patch copertine deriva da un lavoro GPL-3.0 di Euphoriyy). Font: SIL OFL 1.1, licenze accanto ai file.

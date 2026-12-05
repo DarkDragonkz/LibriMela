@@ -1,5 +1,5 @@
 --[[
-Apple Books Experience - sleep screen with the cover of the book being read.
+LibriMela - sleep screen with the cover of the book being read.
 
 Pure KOReader settings (frontend/ui/screensaver.lua, read again by
 Screensaver:setup() at every suspend, so no restart is needed):
@@ -7,10 +7,10 @@ Screensaver:setup() at every suspend, so no restart is needed):
   screensaver_show_message   false    = no "Sleeping"/"A riposo" box
   screensaver_img_background "black"  = fill around the cover
   screensaver_stretch_images false    = keep the cover proportions
-The previous values are saved first (abx/backup group "screensaver").
+The previous values are saved first (librimela/backup group "screensaver").
 Per-book exclusion stays native: book menu > "Exclude from sleep screen".
 --]]
-local Backup = require("abx/backup")
+local Backup = require("librimela/backup")
 local Notification = require("ui/widget/notification")
 local UIManager = require("ui/uimanager")
 

@@ -1,4 +1,4 @@
-/* Apple Books Experience - Immagini e didascalie.
+/* LibriMela - Immagini e didascalie.
    Le immagini non superano la pagina, sono centrate; didascalie piccole.
    Nessun filtro di colore: le illustrazioni restano come le ha fatte l'editore. */
 img { max-width: 100% !important; height: auto; }

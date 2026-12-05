@@ -1,36 +1,30 @@
-APPLE BOOKS EXPERIENCE for KOReader - v2.2.0
-=============================================
+LIBRIMELA per KOReader - v3.0.0
+===============================
+(fino alla 2.2 si chiamava "Apple Books Experience")
 
-INSTALLAZIONE RAPIDA (Windows 11)
+PRIMA INSTALLAZIONE (Windows 11)
 1. Collega il Kindle al PC. Per sicurezza copia la cartella "koreader" del
    Kindle sul Desktop.
-2. Trascina la cartella "koreader" di questo pacchetto nella RADICE del Kindle
-   e conferma "Unisci cartelle". Non viene sostituito nessun file esistente.
-3. Espelli il Kindle, avvia KOReader, apri un EPUB.
-4. Tocca in alto > scheda Tipografia > Apple Books > Configurazione consigliata.
-5. Dopo il riavvio: tocca l'angolo IN BASSO A DESTRA per il pannello "Aa"
-   e l'angolo IN ALTO A SINISTRA per l'Indice.
+2. Se avevi Apple Books Experience: cancella dal Kindle la cartella
+   koreader/plugins/applebooks-experience.koplugin (le tue impostazioni
+   vengono riprese da LibriMela da sole).
+3. Trascina la cartella "koreader" di questo pacchetto nella RADICE del Kindle
+   e conferma "Unisci cartelle".
+4. Espelli il Kindle, avvia KOReader, apri un EPUB.
+5. Tocca in alto > scheda Tipografia > LibriMela > Configurazione consigliata.
 
-Requisiti: KOReader v2025.08 o successivo. Impostazioni > Schermo >
-"Rendering a colori" attivo.
+AGGIORNAMENTI: dalla 3.0 non serve più copiare i file.
+LibriMela > Avanzate > Aggiornamenti > Controlla ora.
+Il controllo automatico avviene una volta al giorno, solo con il Wi-Fi già
+acceso, e chiede sempre conferma prima di installare.
 
-LIBRERIA STILE APPLE BOOKS: vedi docs\06-installazione.md (Bookshelf consigliato;
-NON installare Bookshelf e ProjectTitle insieme: sono incompatibili).
+Requisiti: KOReader v2025.08 o successivo (consigliata la nightly).
+Impostazioni > Schermo > "Rendering a colori" attivo.
 
-DISINSTALLAZIONE: Apple Books > Avanzate > Backup e ripristino > Ripristina tutto
+DISINSTALLAZIONE: LibriMela > Avanzate > Backup e ripristino > Ripristina tutto
 (IMPORTANTE se usi i menu in Inter: va fatto PRIMA di cancellare i font), poi
 cancella le cartelle elencate in docs\07-disinstallazione-e-ripristino.md.
 Libri, avanzamento, note, segnalibri e statistiche non vengono mai modificati.
-
-AGGIORNAMENTO DA UNA VERSIONE PRECEDENTE: copia di nuovo la cartella "koreader" (sostituisci
-i file quando Windows lo chiede), riavvia, poi in un libro:
-Apple Books > Barra di stato e intestazione > Attiva barra di stato «Apple Books»
-(serve una volta sola per correggere la barra tagliata in basso) e,
-se vuoi i nuovi margini, riapplica il profilo Classico.
-
-DALLA 1.5.0: se avevi una versione precedente, cancella dal Kindle
-koreader/fonts/applebooks/libre-baskerville/LibreBaskerville-Italic.ttf
-(file difettoso: faceva apparire in corsivo il testo normale).
 
 CARTELLA "opzionali": NON va copiata sul Kindle in blocco. Contiene la patch
 delle copertine, il tema per Bookshelf e il libro di calibrazione: ognuno ha

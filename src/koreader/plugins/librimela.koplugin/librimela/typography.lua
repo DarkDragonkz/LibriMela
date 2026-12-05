@@ -1,5 +1,5 @@
 --[[
-Apple Books Experience - typography.
+LibriMela - typography.
 
 Two independent layers:
  1. Editorial CSS blocks (css/*.css in this plugin). The very same files are
@@ -14,7 +14,7 @@ local Event = require("ui/event")
 local FontList = require("fontlist")
 local Notification = require("ui/widget/notification")
 local UIManager = require("ui/uimanager")
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local logger = require("logger")
 
 local Typo = {}
@@ -168,7 +168,7 @@ function Typo.applyProfile(plugin, profile, as_default)
         ui:handleEvent(Event:new("SetWordSpacing", profile.word_spacing))
     end
     if as_default then
-        require("abx/backup").snapshotGlobal("profile_default")
+        require("librimela/backup").snapshotGlobal("profile_default")
         G_reader_settings:saveSetting("copt_font_size", profile.font_size)
         G_reader_settings:saveSetting("copt_line_spacing", profile.line_spacing)
         G_reader_settings:saveSetting("copt_h_page_margins", profile.h_margins)

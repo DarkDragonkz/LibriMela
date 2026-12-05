@@ -1,5 +1,5 @@
 --[[
-Apple Books Experience - reading themes (v2.0.0, refresh-safe on Colorsoft).
+LibriMela - reading themes (v2.0.0, refresh-safe on Colorsoft).
 
 Device findings (Kindle Colorsoft, KOReader v2026.07.1 and nightly, tests
 A-J, docs/10-revisione-qa.md): a white page refreshes normally (full flash
@@ -25,7 +25,7 @@ sent to the document are pre-inverted so the page shows the theme colours.
 local Device = require("device")
 local Event = require("ui/event")
 local UIManager = require("ui/uimanager")
-local Settings = require("abx/settings")
+local Settings = require("librimela/settings")
 local logger = require("logger")
 local Screen = Device.screen
 
@@ -143,7 +143,7 @@ function Themes.refresh(ui)
     if ui.styletweak then
         ui.styletweak:updateCssText(true) -- -> ApplyStyleSheet -> re-render
     end
-    require("abx/footer").applyColors(ui) -- footer strip = page colour
+    require("librimela/footer").applyColors(ui) -- footer strip = page colour
     UIManager:setDirty(nil, "full") -- one clean flash: no ghosting after a theme change
 end
 
@@ -231,7 +231,7 @@ function Themes.select(plugin, id)
     Settings.save(t.night and "night_theme" or "day_theme", id)
     Settings.flush()
     -- (v2.2) comics no longer pause night mode: they keep their real colours
-    -- through KOReader's "Invert Document" (abx/comics.lua), so night themes
+    -- through KOReader's "Invert Document" (librimela/comics.lua), so night themes
     -- apply everywhere, comics included.
     plugin._abx_switching = true
     ensureNightMode(ui, t.night and true or false)
@@ -248,7 +248,7 @@ function Themes.disableNow(ui)
     if not isCre(ui) then return end
     if ui.document.setBackgroundColor then ui.document:setBackgroundColor(0xFFFFFF) end
     if ui.styletweak then ui.styletweak:updateCssText(true) end
-    require("abx/footer").applyColors(ui)
+    require("librimela/footer").applyColors(ui)
     UIManager:setDirty(nil, "full")
 end
 
