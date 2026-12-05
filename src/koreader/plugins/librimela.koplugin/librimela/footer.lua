@@ -56,6 +56,10 @@ local function pageOfTotal(footer)
     return string.format("%d di %d", pageno, total)
 end
 
+-- shared with the reading controls (librimela/controls)
+Footer.pageOfTotal = pageOfTotal
+Footer.chapterPagesLeftText = chapterPagesLeft
+
 function Footer.makeContentFunc(plugin)
     return function()
         if not Settings.feature("footer") then return nil end

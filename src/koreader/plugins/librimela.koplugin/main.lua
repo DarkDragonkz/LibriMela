@@ -27,6 +27,7 @@ puts back the few KOReader settings the plugin may have changed.
 License: GPL-3.0-or-later (see LICENSE in the package).
 --]]
 local ConfirmBox = require("ui/widget/confirmbox")
+local Device = require("device")
 local Dispatcher = require("dispatcher")
 local Event = require("ui/event")
 local InfoMessage = require("ui/widget/infomessage")
@@ -55,12 +56,12 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "3.0.0"
+local VERSION = "3.1.0"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
-local MODULES = { "backup", "comics", "extras", "footer", "header", "highlights", "library",
-                  "panel", "ribbon", "sleepscreen", "themes", "typography", "updater" }
+local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
+                  "panel", "ribbon", "sleepscreen", "themes", "typography", "ui", "updater" }
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -158,7 +159,67 @@ function LibriMela:initReader()
     end
     if Settings.feature("footer") then Footer.install(self) end
     if Settings.feature("ribbon") then Ribbon.install(self) end
+    self:registerCenterTap()
 end
+
+--------------------------------------------------------------------------
+-- Reading controls (librimela/controls.lua): tap in the middle, as on iPhone
+--------------------------------------------------------------------------
+
+-- Middle of the page; the top and bottom eighths stay KOReader's menus.
+LibriMela.CENTER_ZONE = { ratio_x = 0.25, ratio_y = 0.25, ratio_w = 0.5, ratio_h = 0.5 }
+
+function LibriMela:registerCenterTap()
+    local ui = self.ui
+    if not (ui.registerTouchZones and Device:isTouchDevice()) then return end
+    ui:registerTouchZones({
+        {
+            id = "librimela_center_tap",
+            ges = "tap",
+            screen_zone = LibriMela.CENTER_ZONE,
+            -- before page turns (same as ReaderMenu's own zones)
+            overrides = { "tap_forward", "tap_backward" },
+            handler = function(ges) return self:onCenterTap(ges) end,
+        },
+    })
+end
+
+function LibriMela:onCenterTap(ges)
+    if not (Settings.isOn("enabled") and Settings.feature("center_controls")) then return false end
+    local ui = self.ui
+    -- a link or a highlight under the finger keeps its usual behaviour
+    for _, m in ipairs({ ui.link, ui.highlight }) do
+        if m and type(m.onTap) == "function" then
+            local ok, handled = pcall(m.onTap, m, nil, ges)
+            if ok and handled then return true end
+        end
+    end
+    self:showControls("chrome")
+    return true
+end
+
+function LibriMela:showControls(mode)
+    if not self.ui.document then return self:showPowerSheet() end
+    require("librimela/ui").path = self.path
+    local Controls = require("librimela/controls")
+    UIManager:show(Controls:new{ plugin = self, mode = mode or "chrome" })
+    return true
+end
+
+function LibriMela:showPowerSheet()
+    require("librimela/ui").path = self.path
+    local Controls = require("librimela/controls")
+    if self.ui.document then
+        UIManager:show(Controls:new{ plugin = self, mode = "power" })
+    else
+        UIManager:show(Controls.PowerSheet:new{})
+    end
+    return true
+end
+
+function LibriMela:onLibriMelaControls() return self:showControls("chrome") end
+function LibriMela:onLibriMelaMenu() return self:showControls("menu") end
+function LibriMela:onLibriMelaPower() return self:showPowerSheet() end
 
 function LibriMela:initFileManager()
     UIManager:nextTick(function()
@@ -405,7 +466,23 @@ function LibriMela:onDispatcherRegisterActions()
     Dispatcher:registerAction("abx_cycle_theme", {
         category = "none", event = "ABXCycleTheme",
         title = "LibriMela: tema successivo",
-        reader = true, separator = true,
+        reader = true,
+    })
+    Dispatcher:registerAction("librimela_controls", {
+        category = "none", event = "LibriMelaControls",
+        title = "LibriMela: controlli di lettura",
+        reader = true,
+    })
+    Dispatcher:registerAction("librimela_menu", {
+        category = "none", event = "LibriMelaMenu",
+        title = "LibriMela: menu di lettura",
+        reader = true,
+    })
+    -- general: also from the library, e.g. as a tab of SimpleUI's bottom bar
+    Dispatcher:registerAction("librimela_power", {
+        category = "none", event = "LibriMelaPower",
+        title = "LibriMela: spegni e altre azioni (⏻)",
+        general = true, separator = true,
     })
 end
 
@@ -882,6 +959,8 @@ function LibriMela:featuresMenu()
         featureToggle("Segnalibro a nastro", "feature_ribbon", nextBook),
         featureToggle("Niente lampo a colori sulle immagini (libri)", "feature_calm_images", nextBook),
         featureToggle("Fumetti a colori reali in modalità notte", "feature_comic_guard", nextBook),
+        featureToggle("Tocco al centro: controlli di lettura (come iPhone)", "feature_center_controls", nil,
+            "Un tocco al centro della pagina mostra le pagine rimanenti nel capitolo, ✕ per chiudere il libro e il menu ☰ (Indice, Segnalibri, Cerca, Temi, ⏻). Spento: il tocco al centro gira pagina come in KOReader."),
     }
 end
 

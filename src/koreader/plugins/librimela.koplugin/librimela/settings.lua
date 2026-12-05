@@ -23,6 +23,7 @@ M.DEFAULTS = {
     feature_footer = true,          -- "7 pagine alla fine del capitolo · 45 di 312" text
     feature_selection_menu = true,  -- Apple-like order of the selection menu
     feature_comic_guard = true,     -- comics keep their real colours in night mode (native "Invert Document")
+    feature_center_controls = true, -- tap in the middle: reading controls as on iPhone (librimela/controls)
 
     -- Themes
     day_theme = "sepia",

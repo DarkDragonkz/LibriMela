@@ -1,0 +1,327 @@
+--[[
+LibriMela - reading controls, as in Apple Books (iOS 26).
+
+Screens B and C of the approved mockups (docs/LIBRIMELA-PIANO.md §2):
+  * tap in the middle of the page -> "chrome": a strip at the top with the
+    pages left in the chapter and a round ✕ (close the book), a strip at the
+    bottom with "X di Y" and a round ☰ (reading menu);
+  * ☰ -> pills stacked bottom-right: Indice · N %, Segnalibri ed
+    evidenziazioni (count), Cerca nel libro, Temi e impostazioni; below, a row
+    of round buttons: Vai a pagina, Ruota, Pagine/Scorrimento, Segnalibro, ⏻;
+  * ⏻ -> Sospendi, Riavvia KOReader, Esci da KOReader, Spegni (only the ones
+    the device supports).
+A tap anywhere else closes everything. Links and highlights keep working:
+main.lua gives them the tap first.
+
+Every action is a native KOReader event (frontend/dispatcher.lua, master
+dec. 2026): ShowToc, ShowBookmark, ShowFulltextSearchInput, ShowGotoDialog,
+IterateRotation, SetViewMode (+ ConfigChange view_mode), ToggleBookmark,
+Home, RequestSuspend, Restart, Exit, RequestPowerOff. Device events go
+through UIManager:sendEvent(), as the Dispatcher does.
+--]]
+local Blitbuffer = require("ffi/blitbuffer")
+local BottomContainer = require("ui/widget/container/bottomcontainer")
+local Device = require("device")
+local Event = require("ui/event")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local OverlapGroup = require("ui/widget/overlapgroup")
+local RightContainer = require("ui/widget/container/rightcontainer")
+local UIManager = require("ui/uimanager")
+local VerticalGroup = require("ui/widget/verticalgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
+local Settings = require("librimela/settings")
+local UI = require("librimela/ui")
+local Screen = Device.screen
+
+local Controls = InputContainer:extend{
+    plugin = nil,
+    mode = "chrome", -- "chrome" | "menu" | "power"
+}
+
+local function has(method)
+    return Device[method] ~= nil and Device[method](Device)
+end
+
+--------------------------------------------------------------------------
+-- What the strips say
+--------------------------------------------------------------------------
+
+--- pages left text, "X di Y", percent read, current page.
+function Controls.info(ui)
+    local doc = ui.document
+    local pageno = (ui.getCurrentPage and ui:getCurrentPage())
+        or (ui.view and ui.view.footer and ui.view.footer.pageno) or 1
+    local total = doc and doc.getPageCount and doc:getPageCount() or pageno
+    local left, in_chapter
+    if ui.toc and ui.toc.getChapterPagesLeft then
+        local ok, v = pcall(ui.toc.getChapterPagesLeft, ui.toc, pageno, true)
+        if ok and v then left, in_chapter = v, true end
+    end
+    if left == nil and doc and doc.getTotalPagesLeft then
+        left = doc:getTotalPagesLeft(pageno)
+    end
+    local left_text = ""
+    if left then
+        if left <= 0 then
+            left_text = in_chapter and "Ultima pagina del capitolo" or "Ultima pagina"
+        elseif left == 1 then
+            left_text = "1 pagina rimanente" .. (in_chapter and " nel capitolo" or "")
+        else
+            left_text = string.format("%d pagine rimanenti", left) .. (in_chapter and " nel capitolo" or "")
+        end
+    end
+    local Footer = require("librimela/footer")
+    local page_text = Footer.pageOfTotal({ ui = ui, pageno = pageno, pages = total })
+        or string.format("%d di %d", pageno, total)
+    local pct = total > 0 and math.floor(pageno / total * 100 + 0.5) or 0
+    return { left_text = left_text, page_text = page_text, percent = pct, pageno = pageno, total = total }
+end
+
+--- The strips take the page colour, so they hide the running header/footer.
+function Controls.pageColor(ui)
+    if Settings.feature("themes") and ui.document and ui.document.provider == "crengine" then
+        local Themes = require("librimela/themes")
+        return Blitbuffer.colorFromString((Themes.documentColors(Themes.current())))
+    end
+    return Blitbuffer.COLOR_WHITE
+end
+
+function Controls.annotationCount(ui)
+    if ui.annotation and ui.annotation.getNumberOfAnnotations then
+        local ok, n = pcall(ui.annotation.getNumberOfAnnotations, ui.annotation)
+        if ok and n then return n end
+    end
+    return nil
+end
+
+function Controls.isBookmarked(ui)
+    local b = ui.bookmark
+    if not (b and b.isPageBookmarked and b.getCurrentPageNumber) then return false end
+    local ok, v = pcall(function() return b:isPageBookmarked(b:getCurrentPageNumber()) end)
+    return ok and v and true or false
+end
+
+function Controls.isScroll(ui)
+    if ui.document and ui.document.provider == "crengine" then
+        return ui.view and ui.view.view_mode == "scroll"
+    end
+    return ui.view and ui.view.page_scroll == true
+end
+
+--------------------------------------------------------------------------
+-- Widget
+--------------------------------------------------------------------------
+
+function Controls:init()
+    local ui = self.plugin.ui
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
+    local info = Controls.info(ui)
+    self.info = info
+    local bg = Controls.pageColor(ui)
+    local chrome = self.mode == "chrome"
+
+    self.top = UI.band{
+        width = sw, text = info.left_text, bg = bg,
+        button = chrome and UI.round{ icon = "close", name = "close", callback = function() self:closeBook() end } or nil,
+    }
+    self.bottom = UI.band{
+        width = sw, text = info.page_text, bg = bg,
+        button = chrome and UI.round{ icon = "menu", name = "menu", callback = function() self:setMode("menu") end } or nil,
+    }
+
+    local pad = UI.px(UI.SIZE.pad)
+    local gap = UI.px(UI.SIZE.gap)
+    local stack = VerticalGroup:new{ align = "right" }
+    if self.mode ~= "chrome" then
+        local w = math.floor(sw * 0.78)
+        if self.mode == "menu" then
+            for _, p in ipairs(self:menuPills(w, info)) do
+                table.insert(stack, p)
+                table.insert(stack, VerticalSpan:new{ width = gap })
+            end
+        else
+            table.insert(stack, UI.actionCard{ width = w, actions = Controls.powerActions(function() self:close() end) })
+            table.insert(stack, VerticalSpan:new{ width = gap })
+        end
+        table.insert(stack, self:buttonRow(w))
+    end
+    self.menu = stack
+
+    local bottom_part = VerticalGroup:new{
+        align = "right",
+        RightContainer:new{
+            dimen = Geom:new{ w = sw, h = stack:getSize().h },
+            HorizontalGroup:new{ stack, HorizontalSpan:new{ width = pad } },
+        },
+        VerticalSpan:new{ width = self.mode == "chrome" and 0 or gap },
+        self.bottom,
+    }
+    self[1] = OverlapGroup:new{
+        dimen = Geom:new{ w = sw, h = sh },
+        self.top,
+        BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom_part },
+    }
+
+    self.ges_events = {
+        TapClose = { GestureRange:new{ ges = "tap", range = Geom:new{ x = 0, y = 0, w = sw, h = sh } } },
+    }
+    if Device:hasKeys() then
+        self.key_events = { Close = { { Device.input.group.Back } } }
+    end
+end
+
+function Controls:menuPills(w, info)
+    local ui = self.plugin.ui
+    local count = Controls.annotationCount(ui)
+    return {
+        UI.pill{ width = w, name = "toc", label = "Indice · " .. info.percent .. "%", icon = "toc",
+                 progress = info.percent / 100, callback = function() self:run("ShowToc") end },
+        UI.pill{ width = w, name = "bookmarks", label = "Segnalibri ed evidenziazioni",
+                 right = count and tostring(count) or nil, icon = (not count) and "bookmark" or nil,
+                 callback = function() self:run("ShowBookmark") end },
+        UI.pill{ width = w, name = "search", label = "Cerca nel libro", icon = "search",
+                 callback = function() self:run("ShowFulltextSearchInput") end },
+        UI.pill{ width = w, name = "themes", label = "Temi e impostazioni", icon = "themes",
+                 callback = function() self:close(); self.plugin:onABXShowPanel() end },
+    }
+end
+
+function Controls:buttonRow(w)
+    local ui = self.plugin.ui
+    local gap = UI.px(UI.SIZE.gap)
+    local n = 5
+    local bw = math.floor((w - (n - 1) * gap) / n)
+    local scroll = Controls.isScroll(ui)
+    local defs = {
+        { icon = "goto", name = "goto", cb = function() self:run("ShowGotoDialog") end },
+        { icon = "rotate", name = "rotate", cb = function() self:close(); UIManager:sendEvent(Event:new("IterateRotation")) end },
+        { icon = scroll and "page" or "scroll", name = "viewmode", cb = function() self:toggleViewMode() end },
+        { icon = Controls.isBookmarked(ui) and "bookmark-on" or "bookmark", name = "bookmark", cb = function()
+            ui:handleEvent(Event:new("ToggleBookmark"))
+            self:rebuild()
+        end },
+        { icon = "power", name = "power", selected = self.mode == "power",
+          cb = function() self:setMode(self.mode == "power" and "menu" or "power") end },
+    }
+    local row = HorizontalGroup:new{ align = "center" }
+    for i, d in ipairs(defs) do
+        table.insert(row, UI.round{ icon = d.icon, name = d.name, width = bw, selected = d.selected, callback = d.cb })
+        if i < n then table.insert(row, HorizontalSpan:new{ width = gap }) end
+    end
+    return row
+end
+
+--- Sospendi / Riavvia / Esci / Spegni, only those the device can do.
+function Controls.powerActions(before)
+    local function send(ev)
+        return function()
+            if before then before() end
+            UIManager:sendEvent(Event:new(ev))
+        end
+    end
+    local list = {}
+    if has("canSuspend") then table.insert(list, { icon = "sleep", label = "Sospendi", name = "suspend", callback = send("RequestSuspend") }) end
+    if has("canRestart") then table.insert(list, { icon = "restart", label = "Riavvia KOReader", name = "restart", callback = send("Restart") }) end
+    table.insert(list, { icon = "exit", label = "Esci da KOReader", name = "exit", callback = send("Exit") })
+    if has("canPowerOff") then table.insert(list, { icon = "power", label = "Spegni", name = "poweroff", bold = true, callback = send("RequestPowerOff") }) end
+    return list
+end
+
+--------------------------------------------------------------------------
+-- Behaviour
+--------------------------------------------------------------------------
+
+function Controls:run(event, arg)
+    self:close()
+    self.plugin.ui:handleEvent(Event:new(event, arg))
+end
+
+function Controls:closeBook()
+    self:close()
+    self.plugin.ui:handleEvent(Event:new("Home"))
+end
+
+function Controls:toggleViewMode()
+    local ui = self.plugin.ui
+    local scroll = not Controls.isScroll(ui)
+    self:close()
+    if ui.document and ui.document.provider == "crengine" then
+        -- same two events as the bottom menu (ConfigDialog): config value, then the option's event
+        ui:handleEvent(Event:new("ConfigChange", "view_mode", scroll and 1 or 0))
+        ui:handleEvent(Event:new("SetViewMode", scroll and "scroll" or "page"))
+    else
+        require("librimela/comics").setScroll(ui, scroll)
+    end
+end
+
+function Controls:setMode(mode)
+    self.mode = mode
+    self:rebuild()
+end
+
+function Controls:rebuild()
+    self:free()
+    self:init()
+    UIManager:setDirty(self, "ui")
+end
+
+function Controls:onShow()
+    UIManager:setDirty(self, "ui")
+end
+
+function Controls:onCloseWidget()
+    -- give the page under the strips and the menu back
+    UIManager:setDirty(nil, "ui")
+end
+
+function Controls:close()
+    UIManager:close(self)
+end
+
+function Controls:onClose()
+    self:close()
+    return true
+end
+
+function Controls:onTapClose()
+    -- buttons and pills handle their own taps first (children before parent)
+    self:close()
+    return true
+end
+
+--------------------------------------------------------------------------
+-- ⏻ on its own (library / SimpleUI tab / gesture, no book open)
+--------------------------------------------------------------------------
+local PowerSheet = InputContainer:extend{}
+
+function PowerSheet:init()
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
+    local w = math.floor(sw * 0.78)
+    local card = UI.actionCard{ width = w, actions = Controls.powerActions(function() UIManager:close(self) end) }
+    local cancel = UI.pill{ width = w, name = "cancel", label = "Annulla", callback = function() UIManager:close(self) end }
+    self[1] = BottomContainer:new{
+        dimen = Geom:new{ w = sw, h = sh },
+        VerticalGroup:new{
+            align = "center",
+            card,
+            VerticalSpan:new{ width = UI.px(UI.SIZE.gap) },
+            cancel,
+            VerticalSpan:new{ width = UI.px(UI.SIZE.pad) },
+        },
+    }
+    self.ges_events = { TapClose = { GestureRange:new{ ges = "tap", range = Geom:new{ x = 0, y = 0, w = sw, h = sh } } } }
+    if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
+end
+function PowerSheet:onShow() UIManager:setDirty(self, "ui") end
+function PowerSheet:onCloseWidget() UIManager:setDirty(nil, "ui") end
+function PowerSheet:onTapClose() UIManager:close(self); return true end
+function PowerSheet:onClose() UIManager:close(self); return true end
+Controls.PowerSheet = PowerSheet
+
+return Controls

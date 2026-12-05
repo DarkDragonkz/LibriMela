@@ -91,6 +91,10 @@ function Device:hasKeys() return true end
 -- Kindle Colorsoft (device/kindle/device.lua, master): both "yes"
 function Device:hasKaleidoWfm() return true end
 function Device:canHWDither() return true end
+function Device:isTouchDevice() return true end
+function Device:canSuspend() return true end
+function Device:canRestart() return true end
+function Device:canPowerOff() return true end
 function Screen:isColorEnabled() return true end
 function Screen:isColorScreen() return true end
 local fake_powerd = { warmth = 20 }
@@ -106,6 +110,7 @@ function UIManager:setDirty(w, mode) rec("setDirty", type(mode) == "string" and 
 local ticks = {}
 function UIManager:nextTick(f) table.insert(ticks, f) end
 function UIManager:broadcastEvent(ev) rec("broadcast", ev.name, tostring(ev.args[1])) end
+function UIManager:sendEvent(ev) rec("sendEvent", ev.name) end
 function UIManager:askForRestart() rec("askForRestart") end
 function UIManager:setRefreshRate(d, n)
     rec("setRefreshRate", tostring(d), tostring(n))
@@ -184,6 +189,9 @@ local stubs = {
     ["ui/widget/verticalspan"] = widget(),
     ["ui/widget/textwidget"] = widget(),
     ["ui/widget/textboxwidget"] = widget(),
+    ["ui/widget/overlapgroup"] = widget(),
+    ["ui/widget/container/leftcontainer"] = widget(),
+    ["ui/widget/container/rightcontainer"] = widget(),
     ["ui/widget/linewidget"] = widget(),
     ["ui/widget/buttontable"] = widget(),
     ["ui/widget/buttondialog"] = widget(),
@@ -1045,11 +1053,12 @@ check("metaVersion", U.metaVersion('return { version = "3.0.1", }') == "3.0.1")
 print("== Updater: download, verify, install (fake GitHub and file system)")
 local function fakeEnv(opts)
     opts = opts or {}
+    local V = opts.version or "3.0.1"
     local fs = { ["/k/plugins/librimela.koplugin/main.lua"] = "old main", ["/k/plugins/librimela.koplugin/_meta.lua"] = 'version = "3.0.0"' }
     local env = { fs = fs, requests = {} }
     local zip_files = opts.zip or {
         ["koreader/plugins/librimela.koplugin/main.lua"] = "new main",
-        ["koreader/plugins/librimela.koplugin/_meta.lua"] = 'version = "3.0.1"',
+        ["koreader/plugins/librimela.koplugin/_meta.lua"] = 'version = "' .. V .. '"',
         ["koreader/plugins/librimela.koplugin/librimela/settings.lua"] = "s",
         ["koreader/plugins/librimela.koplugin/librimela/updater.lua"] = "u",
         ["koreader/styletweaks/AppleBooks/AB-01.css"] = "css",
@@ -1057,10 +1066,10 @@ local function fakeEnv(opts)
     function env.request(url)
         table.insert(env.requests, url)
         if url == U.API then return "RELEASE" end
-        if url == "https://github.com/x/sha" then return (opts.sha or string.rep("b", 64)) .. "  librimela-update-v3.0.1.zip\n" end
+        if url == "https://github.com/x/sha" then return (opts.sha or string.rep("b", 64)) .. "  librimela-update-v" .. V .. ".zip\n" end
         return nil, "404"
     end
-    function env.jsonDecode(t) return t == "RELEASE" and releaseJson(opts.tag or "v3.0.1") or nil end
+    function env.jsonDecode(t) return t == "RELEASE" and releaseJson(opts.tag or ("v" .. V)) or nil end
     function env.download(url, path) fs[path] = "ZIPDATA"; return true end
     function env.sha256File(path) return fs[path] and string.rep("b", 64) or nil end
     function env.extract(zip, dest)
@@ -1135,19 +1144,19 @@ do
     local fmu = { menu = { registerToMainMenu = function() end } }
     local pu = newPlugin(fmu)
     pu.path = "/k/plugins/librimela.koplugin"
-    pu._updater_env = fakeEnv()
+    pu._updater_env = fakeEnv({ version = "99.0.0" }) -- always newer than the plugin
     local Settings = require("librimela/settings")
     Settings.save("last_update_check", nil)
     Settings.save("update_skipped", nil)
     shown = {}
     pu:autoCheckUpdates()
     local box = shown[#shown]
-    check("automatic check (Wi-Fi on): offers 3.0.1 with the notes", box and box.text and box.text:find("3.0.1", 1, true) and box.text:find("Pannello nuovo", 1, true) and box.ok_text == "Aggiorna")
+    check("automatic check (Wi-Fi on): offers the new version with the notes", box and box.text and box.text:find("99.0.0", 1, true) and box.text:find("Pannello nuovo", 1, true) and box.ok_text == "Aggiorna")
     local nreq = #pu._updater_env.requests
     pu:autoCheckUpdates()
     check("automatic check at most once a day", #pu._updater_env.requests == nreq)
     box.cancel_callback()
-    check("'Non ora' on the automatic offer: that version is not offered again automatically", Settings.read("update_skipped") == "3.0.1")
+    check("'Non ora' on the automatic offer: that version is not offered again automatically", Settings.read("update_skipped") == "99.0.0")
     require("ui/network/manager").connected = false
     Settings.save("last_update_check", nil)
     pu:autoCheckUpdates()
@@ -1158,8 +1167,10 @@ do
     pu:checkUpdatesNow()
     check("'Controlla ora' asks KOReader to go online, then offers the update", called("runWhenOnline") and shown[#shown].ok_text == "Aggiorna")
     shown = {}
-    check("install from the menu", pu:installUpdate(U.check(pu._updater_env, "3.0.0")) == true and shown[#shown].ok_text == "Riavvia"
-        and pu._updater_env.fs["/k/plugins/librimela.koplugin/main.lua"] == "new main")
+    local inst = pu:installUpdate(U.check(pu._updater_env, "3.0.0"))
+    local last_text = shown[#shown] and shown[#shown].text or ""
+    check("install from the menu", inst == true and shown[#shown].ok_text == "Riavvia"
+        and pu._updater_env.fs["/k/plugins/librimela.koplugin/main.lua"] == "new main", (last_text:gsub("%c", " | ")))
     local items = {}
     pu:addToMainMenu(items)
     local found = false
@@ -1168,6 +1179,111 @@ do
     end
     check("menu: Avanzate > Aggiornamenti", found)
     Settings.save("update_skipped", nil)
+end
+
+print("== Reading controls (tap in the middle, as on iPhone)")
+do
+    local rui = makeReader("/mnt/us/books/Uno, nessuno e centomila.epub", "crengine")
+    rui.registerTouchZones = function(self, zones) self._zones = zones end
+    rui.getCurrentPage = function() return 45 end
+    rui.bookmark = { marked = false,
+        getCurrentPageNumber = function() return 45 end,
+        isPageBookmarked = function(self) return self.marked end }
+    rui.annotation = { getNumberOfAnnotations = function() return 3 end }
+    rui.link = { hit = false, onTap = function(self) return self.hit end }
+    rui.highlight.onTap = function() return false end
+    local rp = newPlugin(rui)
+    rp.path = PLUGIN
+    local z = rui._zones and rui._zones[1]
+    check("center tap zone registered before page turns", z and z.id == "librimela_center_tap" and z.ges == "tap"
+        and z.overrides[1] == "tap_forward" and z.overrides[2] == "tap_backward"
+        and z.screen_zone.ratio_x == 0.25 and z.screen_zone.ratio_w == 0.5)
+    shown = {}
+    rui.link.hit = true
+    check("a link under the finger keeps working (no controls)", z.handler({ pos = {} }) == true and #shown == 0)
+    rui.link.hit = false
+    check("tap in the middle: controls shown", z.handler({ pos = {} }) == true and shown[#shown] and shown[#shown].mode == "chrome")
+    local ctl = shown[#shown]
+    local C = require("librimela/controls")
+    local info = C.info(rui)
+    check("top strip: pages left in the chapter", info.left_text == "7 pagine rimanenti nel capitolo", info.left_text)
+    check("bottom strip: page X of Y and percent", info.page_text == "45 di 312" and info.percent == 14, info.page_text .. " " .. info.percent)
+    rui.toc.getChapterPagesLeft = function() return 0 end
+    check("last page of the chapter", C.info(rui).left_text == "Ultima pagina del capitolo")
+    rui.toc.getChapterPagesLeft = function() return 7 end
+    local function find(w, name)
+        if type(w) ~= "table" then return nil end
+        if w.name == name and w.callback then return w end
+        for _, c in ipairs(w) do local r = find(c, name) if r then return r end end
+        for _, k in ipairs({ "top", "bottom", "menu" }) do if rawget(w, k) then local r = find(w[k], name) if r then return r end end end
+        return nil
+    end
+    check("chrome: ✕ and ☰ buttons", find(ctl, "close") and find(ctl, "menu"))
+    find(ctl, "menu").callback()
+    check("☰ opens the reading menu", ctl.mode == "menu")
+    local names = {}
+    for _, n in ipairs({ "toc", "bookmarks", "search", "themes", "goto", "rotate", "viewmode", "bookmark", "power" }) do
+        if not find(ctl, n) then table.insert(names, n) end
+    end
+    check("menu: Indice, Segnalibri, Cerca, Temi + Vai a pagina, Ruota, Pagine/Scorrimento, Segnalibro, ⏻", #names == 0, table.concat(names, ","))
+    calls = {}
+    find(ctl, "toc").callback()
+    check("Indice -> KOReader's table of contents, menu closed", called("event ShowToc") and called("close"))
+    calls = {}
+    find(ctl, "search").callback()
+    check("Cerca nel libro -> full-text search", called("event ShowFulltextSearchInput"))
+    calls = {}
+    find(ctl, "goto").callback()
+    check("Vai a pagina -> go-to dialog", called("event ShowGotoDialog"))
+    calls = {}
+    find(ctl, "rotate").callback()
+    check("Ruota -> IterateRotation (device event)", called("sendEvent IterateRotation"))
+    calls = {}
+    find(ctl, "bookmark").callback()
+    check("Segnalibro -> ToggleBookmark", called("event ToggleBookmark"))
+    calls = {}
+    find(ctl, "viewmode").callback()
+    check("Pagine/Scorrimento (book) -> view_mode config + SetViewMode scroll", called("event ConfigChange") and called("event SetViewMode scroll"))
+    find(ctl, "power").callback()
+    check("⏻ shows the power card", ctl.mode == "power" and find(ctl, "suspend") and find(ctl, "restart") and find(ctl, "exit") and find(ctl, "poweroff"))
+    calls = {}
+    find(ctl, "poweroff").callback()
+    check("Spegni -> RequestPowerOff (device event), card closed", called("sendEvent RequestPowerOff") and called("close"))
+    calls = {}
+    find(ctl, "suspend").callback()
+    check("Sospendi -> RequestSuspend", called("sendEvent RequestSuspend"))
+    ctl:setMode("chrome")
+    calls = {}
+    find(ctl, "close").callback()
+    check("✕ closes the book (Home)", called("event Home"))
+    calls = {}
+    ctl:onTapClose()
+    check("tap elsewhere closes the controls", called("close"))
+    require("librimela/settings").save("feature_center_controls", false)
+    shown = {}
+    check("option off: the middle tap turns the page again", z.handler({ pos = {} }) == false and #shown == 0)
+    require("librimela/settings").save("feature_center_controls", nil)
+    -- comics: view mode goes through the paged-document option
+    local cmx = makeReader("/mnt/us/Tascabile/Berserk/Capitolo 9.cbz", "mupdf")
+    cmx.getCurrentPage = function() return 3 end
+    local cpm = newPlugin(cmx)
+    cpm.path = PLUGIN
+    cpm:showControls("menu")
+    local cctl = shown[#shown]
+    calls = {}
+    find(cctl, "viewmode").callback()
+    check("Pagine/Scorrimento (comic) -> page_scroll config + SetScrollMode", cmx.view.page_scroll == true and called("event SetScrollMode true"))
+    check("actions: controls, menu and ⏻ (⏻ also from the library)", dispatcher_actions.librimela_controls and dispatcher_actions.librimela_menu
+        and dispatcher_actions.librimela_power and dispatcher_actions.librimela_power.general == true)
+    local fmp = newPlugin({ menu = { registerToMainMenu = function() end } })
+    fmp.path = PLUGIN
+    shown = {}
+    fmp:onLibriMelaPower()
+    local sheet = shown[#shown]
+    check("library: ⏻ opens the power sheet", sheet and find(sheet, "poweroff") and find(sheet, "cancel"))
+    calls = {}
+    find(sheet, "exit").callback()
+    check("library: Esci da KOReader -> Exit", called("sendEvent Exit"))
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))
