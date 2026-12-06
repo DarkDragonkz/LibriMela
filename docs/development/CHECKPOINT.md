@@ -15,6 +15,7 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 | Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.9.zip` (+ `.sha256`) |
 | Build precedenti | alpha.8 (D2, SHA `411a42ca…`), alpha.7 (D1, SHA `ffabcf70…`), alpha.6 (B2-bis, SHA `10f82f00…`), alpha.5 (C1+C2, SHA `fdbf3811…`), alpha.4 (B3), alpha.3 (B2), alpha.2 (B1), alpha.1 (A) |
 | Tascabile | ramo `feature/librimela-content` in `../tasc` (`b9d9f94`, `cad38ac` su v0.11.1 `539f1c3`), pubblicato su GitHub (nessuna release) |
+| Release GitHub | **prerelease `v4.0.0-alpha.9`** (06/12/2026, autorizzata dall'utente): https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.0.0-alpha.9 — ZIP della CI SHA-256 `47c93c753d176c73169c6b7b546ed136fd787a5bc519f82fa126a0917e43ea2c`; «latest» resta v3.4.2 (l'aggiornamento in-app non propone le alpha) |
 | Push | automatico a fine sessione, solo dei due rami di lavoro (decisione dell'utente, 06/12/2026) |
 
 `dist/` è ignorata da git: si rigenera con `python -I tools/build.py`.

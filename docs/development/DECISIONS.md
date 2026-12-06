@@ -27,3 +27,4 @@
 | D23 | 06/12/2026 | Obiettivi come Apple Books: minuti al giorno + libri all'anno (niente obiettivo settimanale) | due obiettivi chiari; la settimana è già nelle barre dei 7 giorni |
 | D24 | 06/12/2026 | Libri finiti = libri della cronologia con `summary.status = "complete"` e `summary.modified` dell'anno (sidecar in sola lettura, max 2000) | è la data che KOReader scrive quando cambia lo stato; nessun dato nuovo da salvare |
 | D25 | 06/12/2026 | «Continua a leggere» esclude i libri terminati (restano in Recenti) | un libro finito non va «continuato»; nessun libro sparisce dalla Home |
+| D26 | 06/12/2026 | Le versioni con «-» (alpha) sono pubblicate come **prerelease** GitHub dal workflow di release (tag `vX.Y.Z-alpha.N` dal ramo di lavoro, senza merge su `main`) | scaricabili per la prova sul Kindle; non diventano «latest», quindi l'aggiornamento in-app delle 3.x non le propone |
