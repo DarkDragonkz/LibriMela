@@ -70,6 +70,19 @@ M.DEFAULTS = {
 
     -- Updates from GitHub Releases (librimela/updater)
     auto_update_check = true,       -- once a day, only with Wi-Fi already on; install always asks
+
+    -- LibriMela 4 interface (librimela/standalone/router): "native" | "standalone" | "simpleui"
+    ui_mode = "native",             -- nothing changes until the user picks the Home
+    home_at_start = true,           -- standalone: KOReader starts in the Home
+    home_daily_goal_min = 0,        -- 0 = no goal ring, only today's minutes
+    home_yearly_goal_books = 0,     -- 0 = no yearly goal, only the books finished (D3)
+    -- Reader drawer (librimela/reader_tab, D4.1): first tab of the top menu, standalone mode
+    reader_tab = true,
+    reader_tab_open_first = true,   -- the top menu opens on the drawer
+    reader_tab_separate_menus = true, -- top gesture = top menu only (KOReader opens both)
+    config_restyle = true,            -- D4.4: bottom menu (ConfigDialog) drawn by LibriMela, native panel as fallback
+    menu_restyle = true,              -- D4.7: top menu (TouchMenu) rows/tab bar redrawn, KOReader's rows as fallback
+    reader_tab_actions = nil,       -- nil = reader_tab.DEFAULT_ACTIONS
 }
 
 -- A build may ship librimela/defaults_override.lua (e.g. the "minimal" test build,

@@ -1,0 +1,469 @@
+# Risultati dei test — LibriMela 4.0
+
+## Baseline (main @ ed94d5c, 3.4.2, prima delle modifiche)
+
+- `tools/test_librimela.lua` (LuaJIT 2.1 via lupa): **279 passati, 0 falliti**.
+
+## Milestone A (4.0.0-alpha.1)
+
+### Automatici (Windows, lupa/LuaJIT 2.1)
+
+| Suite | Risultato |
+|---|---|
+| `python -I tools/run_tests.py <lupa> src/koreader/plugins/librimela.koplugin` | 279/279 |
+| `… test_standalone.lua` (router, guardia, streak, hook icona casa, updater semver) | 51/51 |
+| `python -I tools/luacheck_syntax.py <lupa> src/koreader/plugins/librimela.koplugin` | 25 file, 0 errori |
+
+### Emulatore KOReader (WSL, commit b32d91a = stesso del Kindle; 1272×1696, 300 dpi, colori)
+
+Profilo: copia della copia del Kindle (`~/koreader-dev/kindle_us_lm4a`, SimpleUI
+disattivato, Tascabile attivo). Screenshot reali in `screenshots/` (ridotti al 50%).
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| 1 | Avvio in modalità standalone → Home con dati reali (Dune 25%, 2 giorni di fila) | OK | 01 |
+| 2 | Tocco su Dune → lettore alla posizione salvata | OK | 02 |
+| 3 | Due pagine avanti, controlli al centro | OK | 03 |
+| 4 | ✕ → ritorno alla Home; sidecar `percent_finished` = 0.24637 (1764/7160) | OK | 04 |
+| 5 | Libreria → FileManager nativo (Cover Browser) | OK | 05 |
+| 6 | Icona casa del FileManager → Home | OK | — |
+| 7 | Altro → finestra azioni; Impostazioni di KOReader sopra la Home | OK | 07, 08 |
+| 8 | Esplora → Tascabile sopra la Home | OK | 09 |
+| 9 | Capitolo di Tascabile (rete) → lettore → ✕ → Home | OK (torna alla Home, non a Tascabile) | 12 |
+| 10 | Copertine mancanti indicizzate in background, Home ridisegnata | OK | 14 |
+| 11 | Guardia d'avvio (`home_boot_pending`) → libreria nativa, flag cancellato | OK | 13 |
+| 12 | Altro → Torna all'interfaccia nativa → icona casa di nuovo nativa, `ui_mode = "native"` | OK | 15 |
+| 13 | Avvio diretto nella Home in modalità notte | OK | 16 |
+| — | Errori Lua nel registro durante tutte le prove | nessuno | — |
+
+## B1 — Libreria (4.0.0-alpha.2)
+
+Automatici: 279/279 · `test_standalone.lua` 66/66 (scansione con .sdr/nascosti/limite,
+filtri, ordini, ritorno alla Libreria, una schermata alla volta) · sintassi 27 file.
+
+Emulatore (stesso profilo, 15 libri: Dune + 4 di prova + 10 copie in `Books/Prova`):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| B1 | Home → Libreria: 15 titoli, griglia 4×2, «Pagina 1 di 2» | OK | 20 |
+| B2 | Freccia › → pagina 2 | OK | 21 |
+| B3 | Filtro Fumetti → 1 titolo; copertina indicizzata in background | OK | 22 |
+| B4 | Ordina: Recenti → Titolo | OK | — |
+| B5 | Fumetto aperto dalla Libreria → ✕ → Libreria con filtro e ordine, 17% | OK | 25 |
+| B6 | Libreria → Home: il fumetto è primo in «Continua a leggere» | OK | 26 |
+| — | Errori Lua nel registro | nessuno | — |
+
+## B2 — Stato e ricerca (4.0.0-alpha.3)
+
+Automatici: 279/279 · `test_standalone.lua` 79/79 (stato con ripiego sul sidecar,
+ricerca a più parole senza accenti/maiuscole, combinazione con i filtri, scheda Cerca
+da Home e da Libreria, reset dello stato) · sintassi 27 file.
+
+Emulatore (stesso profilo, 15 libri):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| B2.1 | Libreria con la seconda riga di chip: ancora 4×2 (copertine ridotte ~5 %) | OK (prima della correzione: 1 riga) | 30 |
+| B2.2 | Da leggere → 13 di 15 · In lettura → 2 di 15 (Fumetto 17 %, Dune 25 %) | OK | 31 |
+| B2.3 | Chip Cerca → dialogo «Cerca nella Libreria» con tastiera, «romeo» → 1 risultato | OK | 32 |
+| B2.4 | Scheda Cerca dalla Home → Libreria + dialogo; «leaves of grass» → 11 risultati, query nel titolo | OK | 33 |
+| B2.5 | Chip ✕ → 15 titoli, ricerca annullata | OK | — |
+| B2.6 | «zzz» → «Nessun risultato per «zzz».» | OK | 35 |
+| B2.7 | In lettura + «dune» → 1 risultato | OK | 34 |
+| B2.8 | Dune aperto dal risultato → ✕ → Libreria con stato e ricerca intatti; sidecar scritto | OK (registro) | — |
+| — | Errori Lua nel registro | nessuno | — |
+
+Correzioni nate dalle prove: griglia adattiva (B2.1); il chip con la query si
+sovrapponeva a «Terminati» → query mostrata accanto al titolo, chip ridotto a ✕.
+
+## B3 — Scaffale della Home (4.0.0-alpha.4)
+
+Automatici: 279/279 · `test_standalone.lua` 91/91 (ordine per data con pareggi per titolo,
+solo mai aperti, esclusione dei capitoli di Tascabile, limite n, cache della scansione con
+età 0/300 s e cartella diversa, Tascabile assente o in errore) · sintassi 27 file.
+Un test ha trovato un errore vero: con età 0 la cache veniva riusata nello stesso secondo.
+
+Emulatore:
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| B3.1 | Home all'avvio: scaffale «Recenti» attivo, etichette Da leggere · Aggiunti in grigio | OK | 40 |
+| B3.2 | Tocco «Da leggere» → libri mai aperti, più nuovi prima | OK | 41 |
+| B3.3 | Tocco «Aggiunti» → ultimi arrivati con percentuale se iniziati | OK | 42 |
+| B3.4 | Romeo aperto da «Da leggere» → ✕ → in «Continua a leggere», fuori da «Da leggere», vista mantenuta | OK | 43 |
+| B3.5 | Capitolo finto in `Books/Tascabile/…` (il più recente): la Libreria lo mostra (16 titoli), «Aggiunti» no | OK (file poi tolto dal profilo) | 44 |
+| B3.6 | Errori Lua nel registro | nessuno | — |
+
+## C1+C2 — Content Provider API e Tascabile (4.0.0-alpha.5)
+
+Automatici LibriMela: 279/279 · `test_standalone.lua` 126/126 (registro: validazione,
+cache, `changed`, ascoltatori, `owns`, azioni filtrate, errori del fornitore isolati,
+etichetta della ricerca online anche con `%`; liste: percorso codificato, voce in
+Libreria al posto dei capitoli, ricerca su `search_text`, filtro Fumetti, ordine Recenti
+con `recent_time`, Da leggere con `unread`, cronologia senza capitoli, ripiego D14).
+Automatici Tascabile (ramo): 169 superati; 2 falliti già noti con lupa su Windows
+(`test_downloads`, rinomina), non toccati. Due test nuovi hanno trovato un errore vero
+(`ipairs` con il primo ospite `nil`).
+
+Emulatore (copia del Kindle: 3 serie in libreria, capitoli letti online in cronologia):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| C.1 | Home → Recenti: Berserk ×2 e One Piece come voci con «Cap. N · x%», niente file a codice | OK (prima di D17: file a codice visibili) | 50 |
+| C.2 | Libreria → Fumetti: 4 di 18 (1 CBZ + 3 serie) con copertine dalla cache di Tascabile | OK | 51 |
+| C.3 | Tocco su One Piece → scheda della serie di Tascabile sopra la Home | OK | 52 |
+| C.4 | Indietro → Home; didascalia aggiornata da sola («1 nuovo · Cap. 180…») | OK | 56 |
+| C.5 | Pressione lunga → Riprendi · Cap. 180 · 25% / Apri la scheda / Mostra le novità (1) | OK | 53 |
+| C.6 | Cerca: riga «Cerca nelle fonti di Tascabile»; «berserk» → 2 risultati | OK (riga non toccata: rete) | 54, 55 |
+| C.7 | Errori Lua nel registro | nessuno | — |
+
+Non provati (richiedono la rete): «Riprendi» con lettura e ritorno; ricerca online.
+
+## B2-bis — Elenco e ordine per autore (4.0.0-alpha.6)
+
+Automatici: 279/279 · `test_standalone.lua` 128/128 (ordine per autore senza accenti né
+maiuscole, senza autore in fondo, autore chiesto una volta per voce) · sintassi 28 file.
+
+Emulatore (copia del Kindle, 18 titoli con 3 serie di Tascabile):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D.1 | Chip «Ordina» → menu: Recenti ✓ · Titolo · Autore · Aggiunti · Vista a griglia ✓ · Vista a elenco | OK | 60 |
+| D.2 | Vista a elenco: 5 righe con copertina, titolo, autore, tipo · % o capitolo della serie | OK | 61 |
+| D.3 | Ordine per autore: Herbert (F), LibriMela, MIURA ×2, ODA… | OK | 62 |
+| D.4 | Dune aperto dall'elenco → ✕ → elenco per autore, stessa pagina | OK (registro) | 63 |
+| — | Errori Lua nel registro | nessuno | — |
+
+### Non ancora provato
+
+- Kindle Colorsoft reale (da fare: installazione dello ZIP, punti 1–10 dei criteri).
+- Risoluzione Paperwhite, bottone «Nei file (KOReader)» del dialogo Cerca, Cronologia/Raccolte dalla Home,
+  libreria vuota (nessuna cronologia), assenza di Tascabile (barra a 4 schede: coperta
+  solo dal codice e dal test di `Home.tabs`).
+
+## D1 — Reading Insights (4.0.0-alpha.7)
+
+Automatici: 279/279 · `test_standalone.lua` 147/147 (aggregazione per giorno con fixture
+del 5/12/2026: oggi, 7 giorni con lettere, mese, anno, giorni di fila e record, calendario
+di 4 settimane dal lunedì, livelli dei grigi, durate, dati vuoti; voce di Altro, apertura
+della schermata, ritorno alla Home dalla barra) · sintassi 29 file.
+
+Emulatore (profilo con statistics.sqlite3 reale: 356 pagine in 8 giorni):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D1.1 | Tocco su «min oggi / giorni di fila» della Home → «Lettura» | OK | 70 |
+| D1.2 | Numeri: 1 min oggi, 2 h 30 min in 7 giorni, 2 giorni di fila · record 6 (verificati con SQL sul database) | OK | 70 |
+| D1.3 | Barre L…D con minuti, venerdì vuoto, oggi in nero; calendario 12 settimane con oggi bordato, legenda; più letti accanto; mese e anno sopra la barra | OK (prima versione: calendario sovrapposto ai totali, corretto) | 70 |
+| D1.4 | ‹ → Home; Altro → «Statistiche di lettura» → Lettura; scheda Libreria dalla Lettura | OK | 71 |
+| D1.5 | Errori Lua nel registro | nessuno | — |
+
+Non provati: database assente (schermata di spiegazione: solo codice), obiettivo
+giornaliero impostato (etichetta «oggi · obiettivo N min»), Kindle reale. Autore «N/A»
+del database nascosto dopo la prova (modifica di una riga, non rivista nell'emulatore).
+
+## D2 — Pannello rapido (4.0.0-alpha.8)
+
+Automatici: 279/279 · `test_standalone.lua` 165/165 (percentuali, passi della luce con
+limiti e range piccoli, calore a passi di 10, stato ed etichette con un dispositivo finto,
+luce al minimo = spenta, + da spenta, interruttore, dispositivo senza luce/calore/Wi-Fi,
+voce di Altro) · sintassi 30 file.
+
+Emulatore (dispositivo emulato con luce e calore):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D2.1 | Tocco sulla barra di stato della Home → pannello: ora · Wi-Fi · batteria, Wi-Fi, luce, calore, notte, aggiorna, altre regolazioni, ⏻ | OK | 80 |
+| D2.2 | Luce + due volte (50 → 70%), calore − (50 → 40%): etichette aggiornate sul posto | OK | 81 |
+| D2.3 | Modalità notte attiva e di nuovo spenta | OK | 82 |
+| D2.4 | «Altre regolazioni» → finestra nativa della luce con 70 e 40 | OK | 83 |
+| D2.5 | Dalla Libreria: Wi-Fi spento → barra di stato senza «Wi-Fi»; riacceso → di nuovo «Wi-Fi» | OK | 84 |
+| D2.6 | «Aggiorna lo schermo»: pannello chiuso, schermata ridisegnata | OK (il lampeggio non si vede nell'emulatore) | — |
+| D2.7 | Errori Lua nel registro | nessuno | — |
+
+Non provati: barra di stato della Lettura e voce di Altro dall'emulatore (stesso codice;
+la voce è nei test), ⏻ dal pannello (stesso foglio di Altro), Kindle reale (scala della
+luce, calore del Colorsoft, Wi-Fi vero).
+
+## D3 — Obiettivi e storico (4.0.0-alpha.9)
+
+Automatici: 279/279 · `test_standalone.lua` 180/180 (data in italiano, libri finiti
+nell'anno, sidecar della cronologia con libro terminato / in lettura / senza sidecar /
+voce di un fornitore, cella del calendario sotto il dito con spazi e giorni futuri,
+etichette degli obiettivi, «Continua a leggere» senza terminati) · sintassi 30 file.
+
+Emulatore (profilo di prova; «Romeo and Juliet» segnato terminato nel sidecar per la
+prova e poi ripristinato dal backup):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D3.1 | Lettura: «Obiettivi» in alto, totali Mese · Anno · «Finito nel 2026: 1» | OK | 90 |
+| D3.2 | Tocco sulla barra di sabato → «sabato 5 dicembre 2026 · 28 min · 30 pagine» e libri | OK | 91 |
+| D3.3 | Tocco su un quadratino → sabato 28 novembre, 57 min (uguale al database) | OK | — |
+| D3.4 | Obiettivi → Ogni anno → 12 libri: «1 di 12» subito | OK | 92 |
+| D3.5 | Tocco su «oggi» → 30 minuti al giorno: «oggi · obiettivo 30 min»; anello nella Home | OK | 93 |
+| D3.6 | Home: libro terminato fuori da «Continua a leggere», primo in Recenti | OK | 94 |
+| D3.7 | Errori Lua nel registro | nessuno | — |
+
+Non provati: obiettivi dal menu LibriMela > Home e interfaccia (stesse funzioni, nei
+test), messaggio «Hai finito i libri recenti» (tutti terminati), Kindle reale.
+
+## D4.1 — Tendina del lettore (4.0.0-alpha.10)
+
+Automatici: `test_standalone.lua` 259/259 (anche: riga nel menu inferiore, menu separati) (dati del libro EPUB/PDF/CBZ/fornitore, righe
+di avanzamento, inserimento idempotente della scheda, indice ricordato, centro/terzi del
+bordo, hook installati una volta e tolti senza toccare quelli altrui, ripiego alla scheda
+nativa, `describe` del registro); `test_librimela.lua` 279/279; Tascabile 170 (+ 2 noti su
+Windows), nuovo test di `describe` (file scaricato, file online con il lettore, file non suo).
+
+Emulatore (profilo lm4, modalità standalone, Tascabile del ramo con `describe`):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.1.1 | Dune: tocco al centro del bordo superiore → menu aperto sulla tendina (prima scheda), menu inferiore nativo presente | OK | 100 |
+| D4.1.2 | Dati: copertina, Frank Herbert, «Capitolo 6», «In lettura», «Pagina 1764 di 7160 · 25%», letto 2 h 35 min, restano circa 80 h 56 min, 13 pagine al fine capitolo (come la barra di LibriMela) | OK | 100 |
+| D4.1.3 | Slider della luce: tocco sul binario → valore e cursore aggiornati, tendina aperta | OK | 104 |
+| D4.1.4 | Scheda nativa (segnalibri/navigazione) e ritorno alla tendina | OK | 104 |
+| D4.1.5 | «Indice» → indice nativo sul capitolo corrente | OK | — |
+| D4.1.6 | Tocco al centro della pagina → controlli Apple Books (invariati) | OK | — |
+| D4.1.7 | «Home» → Home di LibriMela | OK | — |
+| D4.1.8 | Fumetto CBZ: niente Cerca né capitolo, «Pagina 1 di 6 · 17%» | OK | 101 |
+| D4.1.9 | Capitolo di Tascabile: «One Piece», «Capitolo 180», «MangaWorld», copertina della serie, «Capitolo · pagina 5 di 20 · 25%» | OK | 102 |
+| D4.1.10 | Senza `describe` (Tascabile vecchio): titolo = nome del file (provato prima della modifica a Tascabile) | atteso | — |
+| D4.1.11 | «Notte» → modalità notte con la tendina aperta e ridisegnata; di nuovo → giorno | OK | 103 |
+| D4.1.12 | Errori Lua nel registro | nessuno | — |
+
+Seconda versione dopo le osservazioni dell'utente sugli screenshot (menu in alto troppo
+pieno, barra di avanzamento troppo grande, i due menu che si aprono insieme):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.1.13 | Tocco in alto → **solo** il menu in alto (KOReader aprirebbe anche quello in basso); avanzamento dentro la colonna del libro con barra sottile, capitolo con «13 pagine alla fine», tempi su una riga, slider affiancati | OK | 100 |
+| D4.1.14 | Tocco nella zona in basso → **solo** il menu inferiore, con la riga Indice · Segnalibri · Cerca · Vai a · Aa · Home sopra le opzioni native (intatte) | OK | 105 |
+| D4.1.15 | «Indice» dal menu inferiore → indice nativo | OK | — |
+| D4.1.16 | Fumetto: niente Cerca anche nella riga in basso | OK | — |
+
+Gli screenshot 101–103 mostrano la prima versione (azioni nella tendina, slider uno sotto
+l'altro): dati e comportamento sono gli stessi.
+
+## D4.3 — Libreria (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici: `test_standalone.lua` 290/290 (categorie, formato, `refine` con raccolte e
+offline, preferenze salvate e vecchio filtro «pdf», riga di riepilogo).
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.3.1 | Intestazione: Tutti · Libri · Manga · Comics + ricerca e filtri tondi, «18 titoli» | OK | — |
+| D4.3.2 | Manga: One Piece (Tascabile, kind manga) e i due Berserk (cartella manga), «3 di 18 titoli» | OK | 110 |
+| D4.3.3 | Foglio «Ordina e filtra»: maniglia, Fine, sei sezioni segmentate; cresce verso l'alto con «Azzera i filtri» | OK | 111 |
+| D4.3.4 | Griglia 5 colonne + stato «In lettura»: riga «In lettura · Azzera» sotto l'intestazione | OK | 110 |
+| D4.3.5 | Vista Elenco: righe con ⋯ a destra | OK | — |
+| D4.3.6 | ⋯ su Dune: Apri, Informazioni sul libro, Aggiungi ai Preferiti, Mostra nella cartella | OK | 113 |
+| D4.3.7 | Aggiungi ai Preferiti + Raccolta «Preferiti»: resta solo Dune, «In lettura · Preferiti» | OK | 112 |
+| D4.3.8 | Riavvio di KOReader: Libreria riaperta con Elenco, In lettura e Preferiti | OK | — |
+| D4.3.9 | «Azzera»: tornano tutti i titoli, vista invariata | OK | — |
+| D4.3.10 | Comics: solo Fumetto-prova (CBZ fuori da cartelle manga, non da destra) | OK | — |
+
+Nessun errore nel log di KOReader durante le prove. Non provati: «Solo offline» con una serie
+di Tascabile non scaricata (serve la rete), «Mostra nella cartella», raccolte create in KOReader.
+
+Non provati: Wi-Fi dalla tendina con una rete vera, «Aggiorna» e ⏻, PDF con indice,
+slider del calore sul Colorsoft reale, Kindle reale, risoluzione Paperwhite.
+
+## D4.2 — Design system e pannello rapido (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici: `test_standalone.lua` 290/290 (scala della luce, spegnimento in fondo alla barra,
+calore su 24 livelli nativi con conversione, valori limitati, dispositivi senza luce/calore/Wi-Fi).
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.2.1 | Tocco sulla barra di stato in Home: foglio «Controlli» con ora e batteria, cinque pulsanti, Luce e Calore, «Altre regolazioni della luce» | OK | 120 |
+| D4.2.2 | Tocco sulla barra della luce all'80%: valore 88%, pomello spostato, foglio ricostruito | OK | — |
+| D4.2.3 | Notte: tutto lo schermo invertito, foglio leggibile, pulsanti accesi distinguibili | OK | 121 |
+| D4.2.4 | Interruttori accesi (Wi-Fi, Luce, Notte) neri con icona bianca; prima versione con `invert` = quadrato bianco, corretta con le icone `-on` | OK | 120 |
+| D4.2.5 | Tendina del lettore con gli stessi servizi: Wi-Fi acceso nero, luce e calore affiancati | OK | 122 |
+
+Nessun errore nel log. L'emulatore ha il calore 0–100 (nessuna scala nativa): i 24 livelli del
+Colorsoft sono provati solo dai test automatici, **da verificare sul Kindle**. Trascinamento
+dello slider non provato nell'emulatore (lo strumento fa solo tocchi).
+
+## D4.4 — Menu inferiore del lettore (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici: `test_standalone.lua` 329/329. I test coprono:
+- scelta corrente come in KOReader: valore più vicino, parità → il successivo, stringhe,
+  tabelle, `current_func`, `args`;
+- default salvato con la chiave `<prefix>_<name>`;
+- tipo di opzione, visibilità, nome, frazione delle anteprime, schede;
+- `enabled()` per modalità e impostazione;
+- l'hook: menu LibriMela al posto di quello nativo; dopo un errore, menu nativo con la riga
+  di azioni; impostazione spenta; dialog di un altro lettore.
+
+`test_librimela.lua` 279/279, sintassi 33 file OK.
+
+| # | Prova | Esito | Screenshot (dopo / prima) |
+|---|---|---|---|
+| D4.4.1 | EPUB, scheda Testo: dimensioni come segmenti; tocco su una dimensione → testo ridisegnato | OK | 130 / 135 |
+| D4.4.2 | EPUB, scheda Margini: trascinamento dello slider → margini applicati, messaggio nativo «Margins set to…» | OK | — / 136 |
+| D4.4.3 | Pressione lunga su un'opzione: conferma nativa «Set default … ?» | OK | 131 |
+| D4.4.4 | EPUB: schede Pagina, Contrasto, Altro e Schermo aperte e usate | OK | — |
+| D4.4.5 | CBZ: sette schede, tra cui Adatta; opzioni disabilitate in grigio | OK | 132 / 137 |
+| D4.4.6 | CBZ, scheda Contrasto: slider e segmenti | OK | 134 / 139 |
+| D4.4.7 | PDF, scheda Pagina | OK | 133 / 138 |
+| D4.4.8 | Passaggio a una scheda più corta: nessun bordo rimasto sullo schermo (prima versione: bordo fantasma, corretto) | OK | — |
+| D4.4.9 | Icone native trasparenti (prima versione: riquadri bianchi, corretto con `alpha`) | OK | — |
+| D4.4.10 | `config_restyle = false`: menu nativo con la riga di azioni (screenshot «prima») | OK | 135–139 |
+
+Nessun errore nel log di KOReader. L'emulatore ha KOReader in inglese, quindi i nomi delle
+opzioni sono in inglese; sul Kindle sono tradotti da KOReader.
+
+Non provati:
+- modalità notte nel menu ridisegnato;
+- ⋮ (altre opzioni), −/+ e pressione lunga sul nome;
+- capitolo di Tascabile (usa le stesse tabelle dei CBZ);
+- Kindle reale e risoluzione Paperwhite.
+
+Incidente: `tools/emulatore.sh stop` chiudeva KOReader a metà scrittura e `history.lua` è
+rimasto vuoto (solo nel profilo di prova). Avanzamento e note nei sidecar erano intatti; la
+cronologia è stata ricostruita dai sidecar. `stop` ora attende fino a 15 s l'uscita di
+KOReader. Dopo la correzione la cronologia viene salvata (613 byte).
+
+## D4.5 — Tascabile dentro LibriMela (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 367/367. Coprono:
+  - righe, titolo e altezza delle righe del foglio d'azioni;
+  - voci di «Altro»; con una finestra ospite sopra, il file manager la chiude prima e la
+    Cronologia no;
+  - versione, `active()` (FileManager, modalità, SimpleUI), rifiuti di `attach`, azioni
+    delle schede, colori;
+- `test_librimela.lua` 279/279;
+- sintassi 35 file OK;
+- Tascabile 171 superati più i 2 noti su Windows; sintassi 77 file OK. Il nuovo test usa
+  un'API finta e verifica:
+  - integrazione, stile e tema `librimela`, titoli serif;
+  - menu come foglio, e ripiego sul menu nativo se il foglio non si apre;
+  - «Esplora» gestita da Tascabile, la scheda accesa che lo chiude, `host_origin`;
+  - API di versione diversa, LibriMela non attivo o in errore: ignorati.
+
+Nell'emulatore: Tascabile del ramo copiato nel profilo di prova (copia di prima in
+`~/koreader-dev/backup/tascabile.koplugin-pre-d45`).
+
+| # | Prova | Esito | Screenshot (prima / dopo) |
+|---|---|---|---|
+| D4.5.1 | «Esplora» dalla barra: Tascabile dentro le barre di LibriMela, Esplora accesa, sezioni come schede nel titolo, titoli serif | OK | 141 / 144 |
+| D4.5.2 | Sezione Libreria di Tascabile | OK | — / 148 |
+| D4.5.3 | Scheda di One Piece: pulsanti a pillola, «Riprendi» nero | OK | 142 / 145 |
+| D4.5.4 | ⋯ della serie: foglio d'azioni con 12 voci, tutte visibili | OK | 143 / 146 |
+| D4.5.5 | «Stato di lettura…»: secondo foglio con la scelta attuale spuntata, «Fine» lo chiude | OK | — |
+| D4.5.6 | Tocco sulla barra di stato: pannello rapido di LibriMela sopra Tascabile | OK | 147 |
+| D4.5.7 | Scheda «Home» da Tascabile: Tascabile chiuso, Home di LibriMela | OK | — |
+| D4.5.8 | Serie aperta dalla card della Home: scheda «Home» accesa (prima versione: «Libreria», corretta con `host_origin`) | OK | 149 |
+| D4.5.9 | «Altro» sopra Tascabile → «Statistiche di lettura»: Tascabile chiuso, schermata Lettura (prima versione: schermata aperta sotto Tascabile, corretta) | OK | 151 |
+| D4.5.10 | ⋯ di Dune nella Libreria: foglio d'azioni (Apri, Informazioni, Preferiti, Mostra nella cartella) | OK | 150 |
+| D4.5.11 | Capitolo di Tascabile: menu inferiore ridisegnato (caso non provato in D4.4) | OK | 140 |
+
+Nessun errore nel log. Tocco su una copertina della Home di Tascabile (vecchio aspetto):
+riprende il capitolo nel lettore, come prima.
+
+Non provati:
+- modalità notte con Tascabile integrato;
+- Paperwhite e Kindle reale;
+- ricerca nelle fonti e download (serve la rete);
+- ritorno dal lettore dopo un capitolo: la scheda accesa diventa «Libreria».
+
+## D4.6 — Revisione visiva (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 388/388 (+21: Raccolte, nome del pulsante, interruttori, ritorno
+  sotto un ospite, `on_refresh`);
+- `test_librimela.lua` 279/279; sintassi 35 file;
+- Tascabile 172 + 2 noti su Windows (nuovi casi: icone di notte, `on_refresh`).
+
+Revisione delle 15 schermate: `VISUAL_REVIEW_D4.md` (prima e dopo, osservazioni, schermate
+native rimaste).
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.6.1 | Home con Prova-2col (PDF) prima card: copertina dentro il riquadro, niente riga vuota senza autore | OK | 160 |
+| D4.6.2 | Libreria, elenco: Prova-2col senza riga vuota; ⋯ allineati | OK | 161 |
+| D4.6.3 | Libreria, griglia 4 dal foglio «Ordina e filtra» | OK | 162, 163 |
+| D4.6.4 | «Altro › Raccolte»: foglio con Preferiti e «Gestisci le raccolte (KOReader)»; Preferiti apre la Libreria filtrata con «Azzera» | OK | 164, 166, 167 (prima: 165) |
+| D4.6.5 | Tendina EPUB (Dune) e manga (capitolo di One Piece) | OK | 168, 174 |
+| D4.6.6 | Menu inferiore EPUB e manga; pulsante «Libreria» quando il libro viene dalla Libreria | OK | 170, 176 |
+| D4.6.7 | Capitolo di Tascabile chiuso: torna la scheda della serie con «Libreria» accesa; ‹ riporta alla Libreria di LibriMela (prima: la Libreria copriva la scheda) | OK | 175 |
+| D4.6.8 | Pannello rapido dalla barra di stato | OK | 177 |
+| D4.6.9 | Notte: Home; Tascabile aperto e «Notte» dal pannello rapido, icone senza quadrato chiaro (prima versione: quadrati, corretta) | OK | 178, 179 |
+| D4.6.10 | «LibriMela › Home e interfaccia»: i due interruttori, accesi | OK | 181 |
+| D4.6.11 | Schermate native rimaste: altre schede del menu superiore, Indice, Segnalibri, impostazioni | native | 169, 171, 172, 180, 182 |
+| D4.6.12 | Errori Lua nel log; `history.lua` e libreria di Tascabile intatti | nessuno; intatti | — |
+
+Non provati:
+- Kindle reale e Paperwhite;
+- interruttori spenti nell'emulatore (solo test automatici);
+- ricerca e download di Tascabile (serve la rete).
+
+## D4.7 — Menu in alto, Indice e Segnalibri (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 437/437 (+49: tipi di riga, freccia del sottomenu, icone delle
+  schede, hook dopo `updateItems`, pagina vuota, tendina, interruttore, modalità nativa,
+  errore contenuto, `uninstall`, linee di Indice/Segnalibri, segno dell'elenco anche con
+  un errore di KOReader, interruttore in «Home e interfaccia»);
+- `test_librimela.lua` 279/279; sintassi 36 file.
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.7.1 | Libreria, menu in alto: strumenti, impostazioni, impostazioni della libreria (casella per «Read timer», interruttori, ›) | OK | 186–188 (prima: 183–185) |
+| D4.7.2 | Sottomenu «LibriMela» e ritorno | OK | 189 |
+| D4.7.3 | «Night mode» dall'interruttore: notte accesa e spenta | OK | 190 |
+| D4.7.4 | Lettore (Dune): tendina con la nuova barra; schede testo, impostazioni, navigazione (voci spente in grigio) | OK | 191–193, 200 (prima: 198, 199) |
+| D4.7.5 | Elenco dei caratteri: ogni nome nel proprio carattere, ✓ sulla scelta | OK | 194 |
+| D4.7.6 | «Typography rules»: interruttori accesi e spenti | OK | — |
+| D4.7.7 | «Menu di KOReader ridisegnati» spento: righe native subito; riacceso: righe ridisegnate | OK | 196, 197 |
+| D4.7.8 | Indice: titolo in serif, icone LibriMela, linee sottili; righe di KOReader | OK | 201 (prima: 195) |
+| D4.7.9 | Segnalibri: vuoto e con un segnalibro di prova (aggiunto e poi tolto dall'angolo) | OK | 202 |
+| D4.7.10 | Errori Lua nel log; `history.lua` intatto (786 byte) | nessuno; intatto | — |
+
+Corretti durante la prova: linee sottili spostate a metà schermo (`resetLayout()` del
+gruppo dopo lo scambio) e linea coperta dalla sottolineatura bianca della riga (altezza
+del contenuto nativo); icona della libreria doppia nel lettore (D55).
+
+Non provati:
+- Kindle reale e Paperwhite (bianco e nero);
+- lingue da destra a sinistra (le righe restano native per scelta);
+- menu con molte pagine di plugin di terze parti.
+
+## D4.8 — Finestre di KOReader, frecce e Obiettivi (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 475/475 (+38: mappa delle icone e file svg presenti, cornice della
+  finestra con ricerca in ampiezza, limite di profondità e cicli, linee sottili grigie e
+  nere ricolorate una volta sola, barre e non-linee intatte, `restyleWindow`, hook di
+  `IconWidget.init` con file esplicito rispettato, hook dopo `init` e `update`, interruttore
+  spento, modalità classica, errore contenuto, `uninstall`, testi delle scelte degli Obiettivi);
+- `test_librimela.lua` 279/279; sintassi 37 file.
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.8.1 | Obiettivi: foglio con minuti al giorno e libri all'anno; scelta 15 min salvata, «oggi · obiettivo 15 min» dopo la chiusura; poi rimesso 30 | OK | 207, 208 (prima: 203, 204) |
+| D4.8.2 | «Vai a pagina»: angoli, bordo grigio, linee chiare; «Cancel» chiude | OK | 210 (prima: 205) |
+| D4.8.3 | «Autoturn» (DateTimeWidget): cornice e linee | OK | 211 (prima: 206) |
+| D4.8.4 | Indice: chevron al posto dei triangoli e delle frecce di pagina; tocco su «DUNE» espande la voce (chevron giù) | OK | 212, 213 (prima: 195) |
+| D4.8.5 | Selezione di testo: scelte dell'evidenziazione con cornice e linee; chiuse senza evidenziare | OK | 215 |
+| D4.8.6 | Dizionario (nessun dizionario installato): finestra nativa con icone LibriMela | OK (resta nativa) | 214 |
+| D4.8.7 | Interruttore «Menu e finestre di KOReader ridisegnati» spento: «Vai a pagina» di KOReader; riacceso | OK | 216, 217 |
+| D4.8.8 | Errori Lua nel log | nessuno | — |
+
+Profilo di prova dell'emulatore: lo `stop` alla fine delle schermate «prima» (lettore
+aperto) ha lasciato `history.lua` vuoto (0 byte) nel profilo `kindle_us_lm4a`, nonostante
+l'attesa di KOReader. Ricostruito dai sidecar dei libri (4 voci; avanzamento e statistiche
+intatti, sono nei sidecar e nel database). `tools/emulatore.sh stop` ora copia
+`history.lua` prima di fermare KOReader e lo rimette se resta vuoto; allo stop successivo
+`history.lua` è rimasto pieno (613 byte). Riguarda solo l'emulatore, non il Kindle.
+
+Non provati:
+- conferme (`ConfirmBox`, `MultiConfirmBox`) e messaggi (`InfoMessage`) nell'emulatore:
+  solo test automatici (stessa cornice delle finestre provate);
+- `SpinWidget`, `DoubleSpinWidget`, `RadioButtonWidget` nell'emulatore (provato il
+  `DateTimeWidget`);
+- Kindle reale e Paperwhite (bianco e nero).

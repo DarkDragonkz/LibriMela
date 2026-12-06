@@ -1,0 +1,96 @@
+# Content Provider API di LibriMela (versione 1)
+
+Permette a un altro plugin (oggi Tascabile) di mostrare i suoi contenuti nella Home,
+nella Libreria e in Cerca di LibriMela, **una voce per contenuto** (per esempio una
+serie con centinaia di capitoli), senza documenti finti sul disco e senza che LibriMela
+sappia nulla di quel plugin.
+
+Il contratto è **lo stesso** dell'estensione dei contenuti esterni della Library di
+SimpleUI (API 1, `features/library/sui_external_content`): un fornitore scritto per
+l'una funziona con l'altra, e un plugin può registrarsi presso entrambe con lo stesso
+oggetto.
+
+L'aspetto della finestra del fornitore dentro LibriMela (barre, stile, menu) è un'altra API:
+`UI_API.md` (UI Integration API, D4.5).
+
+Codice: `librimela/content/registry.lua`. Test: `tools/test_standalone.lua`
+(sezioni «Content Provider API»).
+
+## Come trovarla
+
+LibriMela carica il registro quando viene caricato il suo plugin, quindi prima
+dell'`init` di Tascabile (i plugin partono in ordine di percorso). Il fornitore lo cerca
+solo tra i moduli già caricati: nessun `require`, nessuna dipendenza.
+
+```lua
+local reg = package.loaded["librimela/content/registry"]
+if type(reg) == "table" and reg.API_VERSION == 1 then
+    reg.register(provider)   -- true | nil, errore
+end
+```
+
+Senza LibriMela (o con una versione senza registro) non succede niente.
+
+## Fornitore
+
+| Campo | Tipo | Obbligatorio | Uso in LibriMela |
+|---|---|---|---|
+| `id` | parola (lettere, cifre, `_`, `-`) | sì | chiave del fornitore; una seconda registrazione con lo stesso id sostituisce la prima |
+| `label` | stringa | no | titolo del menu delle azioni («One Piece · Tascabile») |
+| `items()` | `→ { voce, … }` | sì | elenco delle voci; **solo memoria o file locali, mai rete**; tenuto in cache finché il fornitore chiama `changed(id)` |
+| `open(key, ctx)` | funzione | sì | tocco su una voce; `ctx = { origin = "home" \| "library" }`; la finestra del fornitore si apre **sopra** la schermata di LibriMela, che resta sotto per il ritorno |
+| `actions(key, ctx)` | `→ { { text, callback }, … }` | no | pressione lunga: menu con le righe del fornitore (senza righe: «Apri») |
+| `owns(path)` | `→ bool` | no | un file locale che appartiene a una voce (capitolo scaricato, file temporaneo): escluso da Libreria, Continua a leggere, Recenti, Da leggere, Aggiunti |
+| `menu()` | `→ { { text, callback }, … }` | no | non usato da LibriMela 4.0.0-alpha.5 (riservato) |
+| `search_online(query)` | funzione | no | riga «Cerca nelle fonti di …» nel dialogo Cerca; chiamata solo su richiesta, mai mentre si scrive |
+| `search_label` | stringa con `%1` | no | testo di quella riga; prima della digitazione `«%1»` viene tolto |
+| `describe(path)` | `→ { series, chapter, source, cover_file }` | no | (alpha.10) cosa è un file del fornitore, per la tendina del lettore: titolo = serie, poi capitolo e fonte; campi non stringa scartati; **mai una percentuale** (LibriMela mostra solo l'avanzamento del file = capitolo). Solo dati locali |
+
+## Voce
+
+| Campo | Tipo | Uso |
+|---|---|---|
+| `key` | stringa | identità stabile dentro il fornitore (obbligatoria; voci senza `key` o `title` sono scartate) |
+| `title` | stringa | titolo (obbligatorio), ordinamento per titolo, ricerca |
+| `kind` | `"book"` \| `"manga"` \| `"comic"` | filtro: manga e comic sono «Fumetti» |
+| `caption` | stringa | riga sotto il titolo («Cap. 181 · 10%»). **LibriMela non calcola mai una percentuale per una voce**: la decide il fornitore |
+| `authors` | stringa | scheda di Continua a leggere, ricerca |
+| `cover_file` | percorso | copertina (solo file locale già presente); senza, copertina disegnata dal titolo |
+| `recent_time` | secondi | Continua a leggere, Recenti, ordine «Recenti» |
+| `added_time` | secondi | scaffale «Aggiunti», ordine «Aggiunti» |
+| `unread` | bool | stato: `true` = «Da leggere», altrimenti «In lettura» (il contratto non ha «Terminato») |
+| `search_text` | stringa | parole in più per la ricerca (titoli alternativi, fonte) |
+| `offline` | bool | ricevuto, non ancora usato (filtro «disponibili offline» da fare) |
+
+## API del registro
+
+| Funzione | Descrizione |
+|---|---|
+| `API_VERSION` | `1` |
+| `register(p)` | `true`, oppure `nil, errore` (id, `items`, `open` mancanti o campi non funzione) |
+| `unregister(id)` | toglie il fornitore |
+| `changed(id?)` | le voci sono cambiate (download, lettura, libreria): svuota la cache; le schermate aperte si ridisegnano una volta |
+| `keepLibrary(widget)` | compatibilità con SimpleUI: in LibriMela non serve (la schermata resta sotto) |
+| `hasProviders()`, `providers()`, `get(id)`, `items(id)`, `allItems()`, `owner(path)`, `owns(path)`, `describe(path)`, `onChange(fn)`, `onlineSearches(q)` | uso interno di LibriMela e test |
+
+Ogni chiamata al fornitore è protetta: un errore in `items`, `open`, `owns` o `actions`
+finisce nel registro di KOReader e la voce o l'azione semplicemente non compare.
+
+## Percorsi interni
+
+Nelle liste una voce ha il percorso `librimela-ext://<id>/<key codificata>`. Non esiste
+sul disco e non viene mai scritto: serve solo a mescolare voci e file negli stessi
+elenchi (ordinamenti, filtri, ricerca, ritorno dalla lettura).
+
+## Ripiego senza fornitore
+
+Un Tascabile che non si registra (versioni fino alla 0.11.1) non dichiara i suoi file:
+in quel caso LibriMela esclude dagli scaffali della Home i file della sua cartella di
+download (D14). Appena c'è un fornitore `tascabile`, decide solo il suo `owns`.
+
+## Tascabile
+
+Ramo locale `feature/librimela-content` del repository Tascabile (non pubblicato):
+`tascabile/ui/simpleui_library.lua` si registra presso ogni ospite che parla l'API 1
+(SimpleUI e/o LibriMela) con lo stesso fornitore; `owns` riconosce anche i file
+temporanei della lettura online (`cache/online`).

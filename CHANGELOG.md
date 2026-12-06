@@ -2,6 +2,119 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non ancora pubblicato
+I menu di KOReader con l'aspetto di LibriMela.
+- Il menu in alto (nel libro e nella libreria, comprese le impostazioni di KOReader) ha interruttori, frecce › e le icone di LibriMela.
+- Indice e Segnalibri hanno il titolo, le linee e le icone di LibriMela.
+- Le finestre di KOReader (scelte, conferme, messaggi, «Vai a pagina», numeri e orari) hanno gli angoli, il bordo grigio e le linee chiare di LibriMela.
+- Nell'Indice e negli elenchi le frecce sono quelle di LibriMela.
+- «Obiettivi» (schermata Lettura) è un foglio con le scelte dei minuti al giorno e dei libri all'anno.
+- Si può tornare all'aspetto di KOReader da «LibriMela › Home e interfaccia › Menu e finestre di KOReader ridisegnati».
+
+## 4.0.0-alpha.11 — 06/12/2026 (prova, non stabile)
+Revisione delle schermate.
+- «Altro › Raccolte» mostra le tue raccolte: toccane una per vedere i suoi libri nella Libreria.
+- Nel menu in basso del lettore il pulsante si chiama «Libreria» quando il libro è stato aperto dalla Libreria.
+- Dopo un capitolo di Tascabile torni alla scheda della serie; con ‹ torni alla Libreria.
+- Di notte le icone di Tascabile non hanno più un quadrato chiaro attorno.
+- Niente riga vuota per i libri senza autore; le copertine non escono mai dalla card.
+- In «LibriMela › Home e interfaccia» puoi spegnere la tendina del libro e il menu in basso ridisegnato.
+
+Tascabile dentro LibriMela (serve Tascabile 0.12.0-alpha.3, anch'essa di prova).
+- «Esplora» e le serie di Tascabile si aprono con le barre di LibriMela: ora e batteria in alto (un tocco apre i controlli), Home · Libreria · Esplora · Cerca · Altro in basso.
+- Stessi caratteri, pulsanti e menu: i menu di Tascabile sono fogli dal basso come quelli di LibriMela.
+- Senza LibriMela, Tascabile resta com'era.
+
+Menu ⋯ e «Altro» come fogli dal basso, con il testo che va a capo.
+
+Menu inferiore del lettore ridisegnato.
+- Una scheda con gli angoli arrotondati e la maniglia; schede con icona e nome (Schermo, Margini, Adatta, Pagina, Testo, Contrasto, Altro).
+- Scelte a segmenti e barre da trascinare, con − e + per i passi fini; piccole anteprime per margini, interlinea e spaziatura.
+- Tutte le opzioni di KOReader restano, con gli stessi effetti: salvataggio per libro, pressione lunga per il predefinito, ⋮ per altre opzioni.
+- Se qualcosa non si può disegnare, compare il menu originale di KOReader.
+
+Libreria ridisegnata.
+- **Tutti · Libri · Manga · Comics** in alto; i PDF sono tra i Libri.
+- Pulsante **filtri** (tre righe): un foglio dal basso con ordine, vista (griglia a 3, 4 o 5 colonne, oppure elenco), stato, formato (EPUB, PDF, altri), raccolta di KOReader e «Solo offline» per Tascabile.
+- Sotto l'intestazione, i filtri attivi e «Azzera».
+- **⋯** a destra di ogni riga (o pressione su una copertina): Apri, Informazioni sul libro, Aggiungi/Togli dai Preferiti, Mostra nella cartella.
+- Vista, ordine e filtri restano dopo il riavvio.
+
+Pannello rapido ridisegnato (tocco sulla barra di stato o Altro).
+- Un foglio «Controlli» al posto della vecchia finestra: Wi-Fi, Luce, Notte, Aggiorna, Spegni come pulsanti tondi.
+- Barre di luce e calore da toccare o trascinare; il calore usa tutti i livelli del Kindle (sul Colorsoft 24).
+- Gli interruttori accesi sono neri, anche nella tendina del lettore.
+
+## 4.0.0-alpha.10 — 06/12/2026 (prova, non stabile)
+Tendina del lettore.
+- **Nuova prima scheda nel menu in alto del lettore** (tocco al centro del bordo superiore): copertina, titolo, autore, capitolo, pagina e %, tempo letto e rimasto, pagine alla fine del capitolo, stato del libro.
+- Wi-Fi, notte, aggiorna lo schermo, ⏻, luce e calore nella stessa scheda.
+- **Menu separati**: il tocco in alto apre solo il menu in alto; il tocco in basso apre solo il menu inferiore, che ora ha in cima Indice, Segnalibri, Cerca, Vai a, Aa e Home.
+- Fumetti e PDF mostrano solo ciò che hanno; i capitoli di Tascabile mostrano serie, capitolo e fonte (con Tascabile aggiornato).
+- Le altre schede del menu di KOReader restano tutte come prima; il tocco al centro della pagina apre sempre i controlli di LibriMela.
+
+## 4.0.0-alpha.9 — 06/12/2026 (prova, non stabile)
+Obiettivi e storico.
+- **Obiettivi**: nella schermata «Lettura» il pulsante «Obiettivi» (o un tocco sui minuti di oggi / sui libri finiti) sceglie i minuti al giorno e i **libri all'anno**. Anche da LibriMela > Home e interfaccia.
+- **Libri finiti nell'anno**: «Finiti nel 2026: 3 di 12» conta i libri segnati come terminati quest'anno (dallo stato del libro in KOReader).
+- **Un giorno alla volta**: tocca una barra o un quadratino del calendario per vedere data, minuti, pagine e i libri letti quel giorno.
+- **Continua a leggere** non mostra più i libri terminati: restano nello scaffale Recenti.
+
+## 4.0.0-alpha.8 — 06/12/2026 (prova, non stabile)
+Pannello rapido.
+- **Tocca l'ora o la batteria** in cima alla Home, alla Libreria o alla Lettura (oppure Altro > Luce, Wi-Fi, notte): si apre un pannello con Wi-Fi acceso/spento, luce − / + (tocco al centro: accesa o spenta), calore − / + (solo sui dispositivi che lo hanno), modalità notte, aggiornamento completo dello schermo, «Altre regolazioni» (la finestra della luce di KOReader) e ⏻.
+- I valori si aggiornano nel pannello a ogni tocco; dopo il Wi-Fi la barra di stato si aggiorna da sola.
+- Usa le stesse funzioni dei menu di KOReader: niente impostazioni nuove, nulla di nascosto.
+
+## 4.0.0-alpha.7 — 06/12/2026 (prova, non stabile)
+Statistiche di lettura.
+- **Schermata «Lettura»**: si apre toccando minuti e giorni di fila in alto nella Home, oppure da Altro > Statistiche di lettura. Mostra il tempo di oggi, degli ultimi 7 giorni e i giorni di fila (con il record).
+- **Ultimi 7 giorni**: un grafico a barre con i minuti di ogni giorno; oggi è in nero.
+- **Calendario**: le ultime 12 settimane, un quadratino per giorno, più scuro quanto più hai letto (meno di 15 minuti, 30, un'ora, oltre).
+- **Più letti** negli ultimi 7 giorni e i totali del mese e dell'anno con il numero di libri.
+- I dati sono quelli del plugin Statistiche di KOReader, solo in lettura: niente viene modificato. Senza statistiche la schermata spiega come attivarle.
+
+## 4.0.0-alpha.6 — 06/12/2026 (prova, non stabile)
+Libreria a elenco e ordine per autore.
+- **Ordina e mostra**: il chip «Ordina» apre un piccolo menu con Recenti · Titolo · **Autore** · Aggiunti e **Vista a griglia / a elenco**.
+- **Elenco**: una riga per libro con copertina piccola, titolo, autore e tipo con percentuale (per le serie di Tascabile, il capitolo): 5 righe per pagina, con titoli lunghi e autori leggibili per intero.
+- **Per autore**: maiuscole e accenti non contano; i libri senza autore vanno in fondo. L'autore è ordinato come scritto nei metadati («Frank Herbert» sotto la F).
+- Ordine e vista restano dopo la lettura (fino al riavvio di KOReader).
+
+## 4.0.0-alpha.5 — 06/12/2026 (prova, non stabile)
+Tascabile dentro LibriMela, una voce per serie.
+- **Contenuti di altri plugin**: LibriMela offre la stessa interfaccia dei contenuti esterni di SimpleUI (API 1). Un plugin che la usa mostra le sue voci nella Home (Continua a leggere, Recenti, Da leggere, Aggiunti), nella Libreria e in Cerca.
+- **Serie di Tascabile**: una sola voce per serie, con la sua copertina e la riga «Cap. 180 · 25%» (percentuale del capitolo, mai della serie). I capitoli scaricati o letti online non compaiono più come file con nomi a codice. Tocco: scheda della serie; pressione lunga: Riprendi, scheda, novità. Nel dialogo Cerca c'è «Cerca nelle fonti di Tascabile», solo su richiesta.
+- Richiede la versione di Tascabile con il supporto a LibriMela (in preparazione); con le versioni precedenti tutto resta come nella alpha.4.
+
+## 4.0.0-alpha.4 — 06/12/2026 (prova, non stabile)
+Scaffali nella Home.
+- **Recenti · Da leggere · Aggiunti**: sotto «Continua a leggere» lo scaffale ha tre viste; si sceglie toccando il nome. «Da leggere» mostra i libri della cartella home mai aperti, i più nuovi prima; «Aggiunti» gli ultimi arrivati. La vista scelta resta dopo la lettura.
+- Un libro aperto da «Da leggere» passa in «Continua a leggere» ed esce dallo scaffale.
+- I capitoli scaricati da Tascabile restano fuori da questi scaffali (si trovano in Esplora).
+- La cartella dei libri viene letta al massimo ogni 5 minuti dalla Home; la Libreria la rilegge sempre.
+
+## 4.0.0-alpha.3 — 06/12/2026 (prova, non stabile)
+Cercare e filtrare nella Libreria.
+- **Cerca**: la scheda Cerca (da qualsiasi schermata) apre la Libreria e chiede titolo o autore; tutte le parole devono comparire, maiuscole e accenti non contano. Il bottone «Nei file (KOReader)» passa la stessa ricerca al cercatore di file di KOReader.
+- **Stato di lettura**: nuova riga di filtri Ogni stato · In lettura · Da leggere · Terminati, combinabile con tipo, ordine e ricerca. In alto si vede quanti titoli restano («11 risultati per «…»», «2 di 15 titoli»); il chip ✕ annulla la ricerca.
+- La griglia resta di due righe per pagina: se lo spazio non basta le copertine si riducono un poco (al massimo del 20 %).
+
+## 4.0.0-alpha.2 — 06/12/2026 (prova, non stabile)
+La Libreria di LibriMela.
+- **Libreria**: tutti i libri della cartella home (anche nelle sottocartelle) come griglia di copertine con titolo, tipo e percentuale; filtri Tutti · Libri · Fumetti · PDF; ordine Recenti · Titolo · Aggiunti; pagine con le frecce o scorrendo a destra e sinistra.
+- Chiudendo un libro aperto dalla Libreria si torna alla stessa pagina, con lo stesso filtro e lo stesso ordine.
+- La libreria di KOReader resta in Altro > «File manager di KOReader» e con l'icona casa.
+
+## 4.0.0-alpha.1 — 06/12/2026 (prova, non stabile)
+Prima Home autonoma: LibriMela funziona anche senza SimpleUI.
+- **Home e interfaccia** (menu LibriMela): Home LibriMela autonoma, Home di SimpleUI con i moduli LibriMela (come la 3.x) o interfaccia nativa di KOReader. Predefinita: nativa, quindi aggiornando non cambia nulla.
+- **Home**: ora, Wi-Fi e batteria; «Home» con i minuti letti oggi, i giorni di fila e l'anello dell'obiettivo (se lo scegli); «Continua a leggere» e «Recenti» con copertine, titolo, autore e percentuale veri.
+- **Barra in basso**: Home · Libreria (la libreria di KOReader) · Esplora (Tascabile, se installato) · Cerca · Altro (impostazioni, cronologia, raccolte, file manager, ⏻, ritorno all'interfaccia nativa).
+- Chiudendo un libro aperto dalla Home si torna alla Home; l'icona casa della libreria riporta alla Home. Opzione «Avvia KOReader nella Home».
+- Se la Home non riesce ad aprirsi, al riavvio successivo si apre la libreria di KOReader.
+- Limiti noti: i capitoli di Tascabile compaiono come file singoli (nome del file); manca ancora la Libreria di LibriMela.
+
 ## 3.4.2 — 06/12/2026
 Correzioni dalle prove sul Kindle.
 - **Copertine nella Home**: in «Continua a leggere» si vedevano il nome del file, nessuna copertina e 0 %. Con la versione di SimpleUI pubblicata (3.1.1) tornano copertina, titolo, autore e percentuale.

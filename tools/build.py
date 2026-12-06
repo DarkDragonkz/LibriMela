@@ -29,7 +29,7 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "3.4.2"
+VERSION = "4.0.0-alpha.11"
 MINIMAL = "--minimal" in sys.argv
 NAME = f"LibriMela-v{VERSION}" + ("-minimal" if MINIMAL else "")
 
@@ -63,8 +63,8 @@ def check_versions():
     meta = open(os.path.join(PLUGIN, "_meta.lua"), encoding="utf-8").read()
     main_lua = open(os.path.join(PLUGIN, "main.lua"), encoding="utf-8").read()
     found = {
-        "_meta.lua": re.search(r'version\s*=\s*"([0-9.]+)"', meta).group(1),
-        "main.lua": re.search(r'local VERSION = "([0-9.]+)"', main_lua).group(1),
+        "_meta.lua": re.search(r'version\s*=\s*"([0-9A-Za-z.\-]+)"', meta).group(1),
+        "main.lua": re.search(r'local VERSION = "([0-9A-Za-z.\-]+)"', main_lua).group(1),
     }
     for where, v in found.items():
         if v != VERSION:
@@ -114,7 +114,11 @@ def main():
     subprocess.check_call([sys.executable, "-I", os.path.join(ROOT, "tools", "make_calibration_epub.py"),
                            os.path.join(OUT, "opzionali", "Calibrazione Apple Books.epub")])
     # 4. docs + root files
-    copytree(os.path.join(ROOT, "docs"), os.path.join(OUT, "docs"))
+    # docs/development (checkpoints, emulator screenshots) is for development only
+    shutil.copytree(os.path.join(ROOT, "docs"), os.path.join(OUT, "docs"), dirs_exist_ok=True,
+                    ignore=lambda d, names: ["development"] if os.path.basename(d) == "docs" else [])
+    shutil.copy2(os.path.join(ROOT, "docs", "development", "ALPHA-INSTALLAZIONE.md"),
+                 os.path.join(OUT, "docs", "ALPHA-INSTALLAZIONE.md"))
     for f in ("LEGGIMI-PRIMA.txt", "LICENSE", "README.md"):
         shutil.copy2(os.path.join(ROOT, f), os.path.join(OUT, f))
     shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(OUT, "koreader", "plugins",

@@ -38,6 +38,11 @@ local logger = require("logger")
 local util = require("util")
 
 local Settings = require("librimela/settings")
+-- Content Provider API: loaded now so that plugins initialised after LibriMela
+-- (Tascabile) find it in package.loaded (docs/development/CONTENT_API.md)
+require("librimela/content/registry")
+-- UI Integration API (D4.5): same reason (docs/development/UI_API.md)
+require("librimela/integration/ui")
 local Themes = require("librimela/themes")
 
 --- Module proxy: the real module is required on the first field access.
@@ -56,12 +61,14 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "3.4.2"
+local VERSION = "4.0.0-alpha.11"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
-                  "panel", "personalize", "ribbon", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater" }
+                  "actions", "panel", "personalize", "reader_tab", "config_panel", "touch_menu", "dialogs", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
+                  "content/registry", "integration/ui", "standalone/data", "standalone/glue", "standalone/home", "standalone/insights", "standalone/library", "standalone/nav", "standalone/quick",
+                  "standalone/router", "standalone/widgets" }
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -137,6 +144,15 @@ function LibriMela:init()
         Settings.flush()
     end
 
+    -- D4.7: top menu rows (reader and library); class hook, once, drawn only in the
+    -- standalone interface with the switch on (touch_menu.enabled)
+    local okTM, errTM = pcall(function() require("librimela/touch_menu").install() end)
+    if not okTM then logger.warn("LibriMela: top menu restyle not installed:", errTM) end
+    -- D4.8: KOReader's windows (dialogs, confirms, messages, numbers) and generic icons,
+    -- same switch (dialogs.enabled)
+    local okDL, errDL = pcall(function() require("librimela/dialogs").install() end)
+    if not okDL then logger.warn("LibriMela: windows restyle not installed:", errDL) end
+
     if self.ui.document then
         self:initReader()
     else
@@ -159,6 +175,10 @@ function LibriMela:initReader()
     end
     if Settings.feature("footer") then Footer.install(self) end
     if Settings.feature("ribbon") then Ribbon.install(self) end
+    -- reader drawer (first tab of the top menu); hooks at class level, idempotent,
+    -- the tab itself only appears in the standalone interface (reader_tab.enabled)
+    local okRT, errRT = pcall(function() require("librimela/reader_tab").install(self) end)
+    if not okRT then logger.warn("LibriMela: reader tab not installed:", errRT) end
     self:registerCenterTap()
 end
 
@@ -220,12 +240,18 @@ end
 function LibriMela:onLibriMelaControls() return self:showControls("chrome") end
 function LibriMela:onLibriMelaMenu() return self:showControls("menu") end
 function LibriMela:onLibriMelaPower() return self:showPowerSheet() end
+function LibriMela:onLibriMelaHome() return require("librimela/standalone/glue").homeAction(self) end
 
 function LibriMela:initFileManager()
+    -- UI Integration API: the FileManager instance (tabs, quick panel, screens)
+    pcall(function() require("librimela/integration/ui")._setPlugin(self) end)
     -- Home LibriMela modules inside SimpleUI (registry kept in memory: every start)
     pcall(function() require("librimela/simpleui").register() end)
     UIManager:nextTick(function()
         self:installSimpleUIIcon()
+        -- LibriMela 4: standalone Home (librimela/standalone), never with SimpleUI's at the same time
+        local ok, err = pcall(function() require("librimela/standalone/glue").onFileManager(self) end)
+        if not ok then logger.warn("LibriMela: standalone Home", err) end
         local offer = function() pcall(self.offerSimpleUIHome, self) end
         -- one dialog at a time: the Home offer comes after the welcome
         if not Settings.read("welcome_shown") then self:showWelcome(offer) else offer() end
@@ -241,6 +267,7 @@ end
 function LibriMela:offerSimpleUIHome()
     local SUI = require("librimela/simpleui")
     if Settings.read("simpleui_home_offered") or SUI.isApplied() or not SUI.available() then return end
+    if require("librimela/standalone/router").isStandalone() then return end -- one Home at a time
     Settings.save("simpleui_home_offered", true)
     Settings.flush()
     UIManager:show(ConfirmBox:new{
@@ -519,6 +546,11 @@ function LibriMela:onDispatcherRegisterActions()
         category = "none", event = "LibriMelaMenu",
         title = "LibriMela: menu di lettura",
         reader = true,
+    })
+    Dispatcher:registerAction("librimela_home", {
+        category = "none", event = "LibriMelaHome",
+        title = "LibriMela: Home",
+        general = true,
     })
     -- general: also from the library, e.g. as a tab of SimpleUI's bottom bar
     Dispatcher:registerAction("librimela_power", {
@@ -1109,6 +1141,8 @@ function LibriMela:buildMenu()
                   callback = function() self:recommendedSetup() end, separator = true })
         end
     end
+    add({ text = "Home e interfaccia", separator = true,
+          sub_item_table_func = function() return require("librimela/standalone/glue").menu(self) end })
     add({ text = "Tema di lettura", sub_item_table_func = function() return self:themeMenu() end })
     if is_cre then
         add({ text = "Tipografia", sub_item_table_func = function() return self:typographyMenu() end })

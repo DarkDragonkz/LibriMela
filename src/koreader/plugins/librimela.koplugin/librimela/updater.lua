@@ -43,21 +43,23 @@ Updater.REQUIRED = { "main.lua", "_meta.lua", "librimela/settings.lua", "librime
 -- Pure helpers
 --------------------------------------------------------------------------
 
---- "v1.2.3" or "1.2.3" -> { 1, 2, 3 }, else nil.
+--- "v1.2.3", "1.2.3" or "1.2.3-alpha.1" -> { 1, 2, 3, pre = "alpha.1" }, else nil.
 function Updater.parseVersion(text)
-    local a, b, c = tostring(text or ""):match("^v?(%d+)%.(%d+)%.(%d+)$")
+    local a, b, c, pre = tostring(text or ""):match("^v?(%d+)%.(%d+)%.(%d+)%-?([%w%.]*)$")
     if not a then return nil end
-    return { tonumber(a), tonumber(b), tonumber(c) }
+    return { tonumber(a), tonumber(b), tonumber(c), pre = pre ~= "" and pre or nil }
 end
 
---- Is version `a` newer than `b`?
+--- Is version `a` newer than `b`? A prerelease (4.0.0-alpha.1) comes before
+-- its stable version (4.0.0), as in semver.
 function Updater.newer(a, b)
     local va, vb = Updater.parseVersion(a), Updater.parseVersion(b)
     if not va or not vb then return false end
     for i = 1, 3 do
         if va[i] ~= vb[i] then return va[i] > vb[i] end
     end
-    return false
+    if va.pre and vb.pre then return va.pre > vb.pre end
+    return vb.pre ~= nil and va.pre == nil
 end
 
 --- Useful fields of a `releases/latest` answer, or nil, message.
@@ -259,7 +261,7 @@ end
 
 --- Version written in a _meta.lua text.
 function Updater.metaVersion(text)
-    return tostring(text or ""):match('version%s*=%s*"(%d+%.%d+%.%d+)"')
+    return tostring(text or ""):match('version%s*=%s*"(%d+%.%d+%.%d+[%w%.%-]*)"')
 end
 
 --- Extract, check, swap. `plugin_dir` = the folder of the running plugin.

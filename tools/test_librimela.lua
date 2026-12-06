@@ -1112,7 +1112,7 @@ do
     local menu = items.librimela.sub_item_table_func()
     local names = {}
     for _, it in ipairs(menu) do names[it.text] = true end
-    check("reader menu: 12 grouped entries", #menu == 12, #menu)
+    check("reader menu: 13 grouped entries (with Home e interfaccia)", #menu == 13, #menu)
     check("reader menu groups", names["Fumetti e manga"] and names["Schermo e refresh"] and names["Salvaschermo e libreria"] and names["Avanzate"] and names["Barra di stato e intestazione"])
     local citems = {}
     cplugin2:addToMainMenu(citems)

@@ -1,0 +1,626 @@
+--[[
+LibriMela 4 - "Libreria" screen (Apple Books "Library" tab), standalone.
+
+Books of KOReader's home folder (scanned read-only, sidecar folders skipped)
+and provider items, as a paged cover grid (3, 4 or 5 columns) or a list:
+main filters Tutti · Libri · Manga · Comics, the rest (order, view, reading
+status, format, KOReader collection, offline only) in the "Ordina e filtra"
+sheet (librimela/sheet). Page arrows and left/right swipes (no scrolling: E-Ink).
+Data per visible tile only (title, cover, percent from KOReader).
+State in Router.state.library (closing a book comes back to the same page);
+the choices (not the page or the search) are saved in librimela.lua and
+restored at the next start (D4.3). ⋯ on list rows / long press = book actions.
+The native file browser stays underneath (Altro > File manager di KOReader).
+--]]
+local Blitbuffer = require("ffi/blitbuffer")
+local Device = require("device")
+local Geom = require("ui/geometry")
+local GestureRange = require("ui/gesturerange")
+local InputContainer = require("ui/widget/container/inputcontainer")
+local UIManager = require("ui/uimanager")
+local logger = require("logger")
+local Data = require("librimela/standalone/data")
+local Router = require("librimela/standalone/router")
+local UI = require("librimela/ui")
+local W = require("librimela/standalone/widgets")
+local Screen = Device.screen
+
+local Library = InputContainer:extend{
+    name = "librimela_library",
+    covers_fullscreen = true,
+    plugin = nil,
+}
+
+Library.MARGIN = 28
+Library.COLS = 4
+
+function Library:init()
+    local sw, sh = Screen:getWidth(), Screen:getHeight()
+    self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
+    self.ges_events = {
+        Swipe = { GestureRange:new{ ges = "swipe", range = function() return self.dimen end } },
+    }
+    if Device:hasKeys() then
+        self.key_events = {
+            Close = { { Device.input.group.Back } },
+            NextPage = { { Device.input.group.PgFwd } },
+            PrevPage = { { Device.input.group.PgBack } },
+        }
+    end
+    self:load()
+    self:build()
+end
+
+--- Scan once per opening (page changes reuse it).
+function Library:load()
+    local root = Data.homeDir()
+    self.root = root
+    self.all = Data.libraryItems(root, 0, self.plugin and self.plugin.ui)
+    self.last_read = Data.lastReadMap()
+end
+
+--------------------------------------------------------------------------
+-- Saved choices (D4.3): kept across restarts, validated on load
+--------------------------------------------------------------------------
+Library.PREF_KEYS = { "filter", "sort", "view", "cols", "status", "format", "collection", "offline" }
+
+--- Only known values of a saved table are kept (an old "pdf" filter becomes the PDF format).
+function Library.validPrefs(t)
+    local out = {}
+    if type(t) ~= "table" then return out end
+    if t.filter == "pdf" then out.format = "pdf"
+    elseif Data.FILTER_LABELS[t.filter] then out.filter = t.filter end
+    if Data.SORT_LABELS[t.sort] then out.sort = t.sort end
+    if t.view == "grid" or t.view == "list" then out.view = t.view end
+    for _, c in ipairs(Data.COLS) do if t.cols == c then out.cols = c end end
+    if Data.STATUS_LABELS[t.status] then out.status = t.status end
+    if Data.FORMAT_LABELS[t.format] then out.format = t.format end
+    if type(t.collection) == "string" and t.collection ~= "" then out.collection = t.collection end
+    if t.offline == true then out.offline = true end
+    return out
+end
+
+function Library:state()
+    local st = Router.state.library
+    if not st._restored then
+        st._restored = true
+        local ok, Settings = pcall(require, "librimela/settings")
+        if ok then
+            for k, v in pairs(Library.validPrefs(Settings.read("library_prefs"))) do st[k] = v end
+        end
+        if not Data.FILTER_LABELS[st.filter] then st.filter = "all" end
+    end
+    return st
+end
+
+function Library:savePrefs()
+    local st = self:state()
+    local t = {}
+    for _, k in ipairs(Library.PREF_KEYS) do t[k] = st[k] end
+    local ok, Settings = pcall(require, "librimela/settings")
+    if ok then Settings.save("library_prefs", Library.validPrefs(t)); Settings.flush() end
+end
+
+--- Active secondary filters, as one line ("In lettura · PDF · Preferiti"), or nil.
+function Library.summary(st, coll_label)
+    local parts = {}
+    if st.status and st.status ~= "any" then table.insert(parts, Data.STATUS_LABELS[st.status]) end
+    if st.format and st.format ~= "any" then table.insert(parts, Data.FORMAT_LABELS[st.format]) end
+    if st.collection then table.insert(parts, coll_label or st.collection) end
+    if st.offline then table.insert(parts, "Solo offline") end
+    return #parts > 0 and table.concat(parts, " · ") or nil, #parts
+end
+
+local function collectionLabel(id)
+    if id == "favorites" then return "Preferiti" end
+    return id
+end
+
+function Library:build()
+    local BottomContainer = require("ui/widget/container/bottomcontainer")
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local FrameContainer = require("ui/widget/container/framecontainer")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local OverlapGroup = require("ui/widget/overlapgroup")
+    local RightContainer = require("ui/widget/container/rightcontainer")
+    local TopContainer = require("ui/widget/container/topcontainer")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local VerticalSpan = require("ui/widget/verticalspan")
+
+    local st = self:state()
+    local sw, sh = self.dimen.w, self.dimen.h
+    local m = W.px(Library.MARGIN)
+    local w = sw - 2 * m
+    local nav_h = W.px(W.NAV_H)
+    self.missing = {}
+    local selected = Data.select(self.all, { status = st.status, query = st.query })
+    selected = Data.refine(selected, { format = st.format, collection = st.collection,
+        in_collection = Data.inCollection, offline_only = st.offline })
+    self.items = Data.arrange(selected, st.filter, st.sort, self.last_read)
+    local summary, n_sec = Library.summary(st, st.collection and collectionLabel(st.collection))
+    local narrowed = n_sec > 0 or (st.query ~= nil) or (st.filter ~= "all")
+
+    local content = VerticalGroup:new{ align = "left" }
+    local used = 0
+    local function add(widget, h) table.insert(content, widget); used = used + h end
+    add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
+    add(W.screenStatusBar(w, self.plugin), W.px(30))
+
+    -- title + count
+    local th = W.px(72)
+    local count
+    if st.query then
+        count = (#self.items == 1 and "1 risultato" or (#self.items .. " risultati"))
+            .. " per «" .. st.query .. "»"
+    elseif narrowed then
+        count = #self.items .. " di " .. #self.all .. " titoli"
+    else
+        count = #self.items == 1 and "1 titolo" or (#self.items .. " titoli")
+    end
+    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = th },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
+            W.text("Libreria", nil, { face = W.serifFace(40, true), bold = true }) },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = th }, W.text(count, 14, { color = W.C.text2, max_width = math.floor(w * 0.6) }) },
+    }, th)
+
+    -- main filters (segmented, as Apple Books) + search + "Ordina e filtra"
+    local bsz = 46
+    local bw = W.px(bsz)
+    local seg_w = w - 2 * (bw + W.px(10))
+    local seg = {}
+    for _, f in ipairs(Data.FILTERS) do
+        table.insert(seg, { text = Data.FILTER_LABELS[f], size = 15, selected = st.filter == f,
+            name = "filter:" .. f, callback = function() self:setFilter(f) end })
+    end
+    add(HorizontalGroup:new{ align = "center",
+        UI.segmented{ width = seg_w, height = bsz, items = seg },
+        HorizontalSpan:new{ width = W.px(10) },
+        UI.round{ icon = "search", size = bsz, icon_size = 22, name = "search", callback = function() self:showSearch() end },
+        HorizontalSpan:new{ width = W.px(10) },
+        UI.round{ icon = "filter", size = bsz, icon_size = 22, name = "filters", callback = function() self:showFilters() end },
+    }, bw)
+
+    -- active secondary filters and search: one line, with "Azzera"
+    if summary or st.query then
+        local text = summary or ""
+        if st.query then text = (summary and (summary .. " · ") or "") .. "«" .. st.query .. "»" end
+        local lh = W.px(40)
+        add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = lh },
+            LeftContainer:new{ dimen = Geom:new{ w = w, h = lh },
+                W.text(text, 14, { color = W.C.text2, max_width = w - W.px(120) }) },
+            RightContainer:new{ dimen = Geom:new{ w = w, h = lh },
+                UI.Tap:new{ name = "filters:reset", callback = function() self:resetFilters() end,
+                    CenterContainer:new{ dimen = Geom:new{ w = W.px(110), h = lh }, W.text("Azzera", 14, { bold = true }) } } },
+        }, lh)
+    else
+        add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
+    end
+    add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
+
+    -- grid
+    local cols = st.cols or Library.COLS
+    local gap = W.px(cols >= 5 and 14 or 18)
+    local tw = math.floor((w - (cols - 1) * gap) / cols)
+    local tile_h = W.tileHeight(tw)
+    local pager_h = W.px(50)
+    local avail = sh - nav_h - pager_h - used
+    local rows = math.max(1, math.floor((avail + gap) / (tile_h + gap)))
+    -- One full row would waste half the page: shrink the covers a little
+    -- (never below 80 %) so that a second row fits, widening the column gap.
+    local col_gap = gap
+    if rows < 2 then
+        local fit_w = math.floor((math.floor((avail - gap) / 2) - W.tileHeight(0)) * 2 / 3)
+        if fit_w >= math.floor(tw * 0.8) then
+            tw = fit_w
+            tile_h = W.tileHeight(tw)
+            rows = 2
+            col_gap = math.floor((w - cols * tw) / (cols - 1))
+        end
+    end
+    local per_page = rows * cols
+    local list_h = W.px(W.LIST_ROW_H)
+    if st.view == "list" then
+        rows = math.max(1, math.floor(avail / list_h))
+        per_page = rows
+    end
+    self.pages = math.max(1, math.ceil(#self.items / per_page))
+    st.page = math.max(1, math.min(st.page or 1, self.pages))
+
+    if #self.items == 0 then
+        add(VerticalSpan:new{ width = W.px(30) }, W.px(30))
+        local msg
+        if narrowed and #self.all > 0 then
+            msg = st.query and ("Nessun risultato per «" .. st.query .. "».") or "Nessun libro con questi filtri."
+        else
+            msg = self.root and ("Nessun libro in " .. self.root) or "Cartella home dei libri non impostata."
+        end
+        add(W.text(msg, 16, { color = W.C.text2, max_width = w }), W.px(26))
+    elseif st.view == "list" then
+        local first = (st.page - 1) * per_page
+        for r = 1, rows do
+            local it = self.items[first + r]
+            if not it then break end
+            add(self:row(it.file, w), list_h)
+        end
+    else
+        local first = (st.page - 1) * per_page
+        for r = 1, rows do
+            local hg = HorizontalGroup:new{ align = "top" }
+            local any = false
+            for c = 1, cols do
+                local it = self.items[first + (r - 1) * cols + c]
+                if not it then break end
+                any = true
+                if c > 1 then table.insert(hg, HorizontalSpan:new{ width = col_gap }) end
+                table.insert(hg, self:tile(it.file, tw))
+            end
+            if not any then break end
+            if r > 1 then add(VerticalSpan:new{ width = gap }, gap) end
+            add(hg, tile_h)
+        end
+    end
+
+    -- pager (only with more than one page)
+    local bottom = VerticalGroup:new{ align = "center" }
+    if self.pages > 1 then
+        local arrow = function(label, enabled, cb, name)
+            return UI.Tap:new{ name = name, callback = function() if enabled then cb() end end,
+                CenterContainer:new{ dimen = Geom:new{ w = W.px(90), h = pager_h },
+                    W.text(label, 26, { bold = true, color = enabled and W.C.ink or W.C.rule }) } }
+        end
+        table.insert(bottom, HorizontalGroup:new{ align = "center",
+            arrow("‹", st.page > 1, function() self:goPage(st.page - 1) end, "prev"),
+            CenterContainer:new{ dimen = Geom:new{ w = W.px(240), h = pager_h },
+                W.text("Pagina " .. st.page .. " di " .. self.pages, 14, { color = W.C.text2 }) },
+            arrow("›", st.page < self.pages, function() self:goPage(st.page + 1) end, "next"),
+        })
+    end
+    table.insert(bottom, W.navBar(sw, require("librimela/standalone/nav").tabs(), "library",
+        function(id) require("librimela/standalone/nav").go(self.plugin, id, self, "library") end))
+
+    self[1] = FrameContainer:new{
+        padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
+        OverlapGroup:new{
+            dimen = Geom:new{ w = sw, h = sh },
+            FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
+                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, content } },
+            BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
+        },
+    }
+end
+
+function Library:coverFn(fp, info)
+    return function(cw, ch)
+        local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))
+        if bb then self.has_images = true end
+        if not bb and not info.indexed then table.insert(self.missing, fp) end
+        return W.cover(bb, info.title, info.authors, cw, ch)
+    end
+end
+
+function Library:row(fp, w)
+    local info = Data.bookInfo(fp)
+    return W.listRow{
+        name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
+        percent = info.percent, caption = info.caption, width = w, cover = self:coverFn(fp, info),
+        callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
+        hold_callback = function() self:showBookActions(fp, info) end,
+        more_callback = function() self:showBookActions(fp, info) end,
+    }
+end
+
+function Library:tile(fp, tw)
+    local info = Data.bookInfo(fp)
+    return W.coverTile{
+        name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
+        width = tw, cover = self:coverFn(fp, info),
+        callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
+        hold_callback = function() self:showBookActions(fp, info) end,
+    }
+end
+
+--------------------------------------------------------------------------
+-- Actions
+--------------------------------------------------------------------------
+function Library:setFilter(f)
+    local st = self:state()
+    if st.filter == f then return end
+    st.filter, st.page = f, 1
+    self:savePrefs()
+    self:refresh()
+end
+
+function Library:setStatus(k)
+    local st = self:state()
+    if st.status == k then return end
+    st.status, st.page = k, 1
+    self:savePrefs()
+    self:refresh()
+end
+
+function Library:setQuery(q)
+    local st = self:state()
+    if q then
+        q = q:gsub("^%s+", ""):gsub("%s+$", "")
+        if q == "" then q = nil end
+    end
+    st.query, st.page = q, 1
+    self:refresh()
+end
+
+--- Local search (title, author, file name), with a way to KOReader's file search.
+function Library:showSearch()
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    local buttons = { {
+        { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
+        { text = "Nei file (KOReader)", callback = function()
+            local q = dialog:getInputText()
+            UIManager:close(dialog)
+            local f = require("librimela/standalone/nav").fm()
+            if f and f.filesearcher and type(f.filesearcher.onShowFileSearch) == "function" then
+                UIManager:close(self)
+                f.filesearcher:onShowFileSearch(q ~= "" and q or nil)
+            end
+        end },
+        { text = "Cerca", is_enter_default = true, callback = function()
+            local q = dialog:getInputText()
+            UIManager:close(dialog)
+            self:setQuery(q)
+        end },
+    } }
+    -- providers that search their online sources (Tascabile…): one row each,
+    -- only on request, never while typing
+    for _, o in ipairs(require("librimela/content/registry").onlineSearches(nil)) do
+        table.insert(buttons, { { text = o.label, callback = function()
+            local q = dialog:getInputText()
+            UIManager:close(dialog)
+            if q ~= "" then pcall(o.provider.search_online, q) end
+        end } })
+    end
+    dialog = InputDialog:new{
+        title = "Cerca nella Libreria",
+        input = self:state().query or "",
+        input_hint = "titolo o autore",
+        buttons = buttons,
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
+end
+
+--- ⋯ / long press on a book: KOReader's own actions, nothing destructive.
+-- Provider items: the provider's own actions (as in the Home).
+function Library:showBookActions(fp, info)
+    local Nav = require("librimela/standalone/nav")
+    if Data.isExt(fp) then
+        return Nav.showInFolder(fp, self, "library") -- provider items: their actions menu
+    end
+    -- LibriMela's action sheet (D4.5), the same menu other plugins get from the UI API
+    local items = {
+        { text = "Apri", callback = function() Nav.openBook(fp, self, "library") end },
+    }
+    local fm = Nav.fm()
+    if fm and fm.bookinfo and type(fm.bookinfo.show) == "function" then
+        table.insert(items, { text = "Informazioni sul libro", callback = function() fm.bookinfo:show(fp) end })
+    end
+    local fav = Data.inCollection(fp, "favorites")
+    table.insert(items, { text = fav and "Togli dai Preferiti" or "Aggiungi ai Preferiti", callback = function()
+        Data.toggleFavorite(fp)
+        if self:state().collection then self:refresh() end
+    end })
+    table.insert(items, { text = "Mostra nella cartella", callback = function() Nav.showInFolder(fp, self, "library") end })
+    require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
+end
+
+--- "Ordina e filtra" sheet: order, view, reading status, format, collection, offline.
+-- Every choice applies at once (the Libreria below is redrawn) and is saved.
+function Library:showFilters()
+    local Sheet = require("librimela/sheet")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local VerticalSpan = require("ui/widget/verticalspan")
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local sheet
+    local function apply(fn)
+        return function()
+            fn()
+            local st = self:state()
+            st.page = 1
+            self:savePrefs()
+            self:refresh()
+            if sheet then sheet:rebuild() end
+        end
+    end
+    sheet = Sheet:new{ title = "Ordina e filtra", build = function(_, w)
+        local st = self:state()
+        local vg = VerticalGroup:new{ align = "left" }
+        local function sec(label, items, max)
+            table.insert(vg, Sheet.section(label, w))
+            table.insert(vg, Sheet.choices{ width = w, items = items, max = max })
+            table.insert(vg, VerticalSpan:new{ width = W.px(8) })
+        end
+        local items = {}
+        for _, k in ipairs(Data.SORTS) do
+            table.insert(items, { text = Data.SORT_LABELS[k], size = 15, selected = st.sort == k, name = "sort:" .. k,
+                callback = apply(function() st.sort = k end) })
+        end
+        sec("Ordina per", items)
+        items = {}
+        for _, c in ipairs(Data.COLS) do
+            table.insert(items, { text = "Griglia " .. c, size = 15, selected = st.view ~= "list" and (st.cols or Library.COLS) == c,
+                name = "cols:" .. c, callback = apply(function() st.view = "grid"; st.cols = c end) })
+        end
+        table.insert(items, { text = "Elenco", size = 15, selected = st.view == "list", name = "view:list",
+            callback = apply(function() st.view = "list" end) })
+        sec("Vista", items)
+        items = {}
+        for _, k in ipairs(Data.STATUSES) do
+            table.insert(items, { text = k == "any" and "Tutti" or Data.STATUS_LABELS[k], size = 15,
+                selected = (st.status or "any") == k, name = "status:" .. k, callback = apply(function() st.status = k end) })
+        end
+        sec("Stato", items)
+        items = {}
+        for _, k in ipairs(Data.FORMATS) do
+            table.insert(items, { text = Data.FORMAT_LABELS[k], size = 15, selected = (st.format or "any") == k,
+                name = "format:" .. k, callback = apply(function() st.format = k end) })
+        end
+        sec("Formato", items)
+        local colls = Data.collections()
+        if #colls > 0 then
+            items = { { text = "Tutte", size = 15, selected = st.collection == nil, name = "coll:none",
+                callback = apply(function() st.collection = nil end) } }
+            for _, c in ipairs(colls) do
+                table.insert(items, { text = c.label, size = 15, selected = st.collection == c.id, name = "coll:" .. c.id,
+                    callback = apply(function() st.collection = c.id end) })
+            end
+            sec("Raccolta di KOReader", items, 4)
+        end
+        if require("librimela/content/registry").hasProviders() then
+            sec("Disponibilità", {
+                { text = "Tutto", size = 15, selected = not st.offline, name = "offline:no", callback = apply(function() st.offline = nil end) },
+                { text = "Solo offline", size = 15, selected = st.offline == true, name = "offline:yes", callback = apply(function() st.offline = true end) },
+            })
+        end
+        local _, n = Library.summary(st)
+        if n > 0 then
+            table.insert(vg, UI.Tap:new{ name = "filters:reset", callback = function()
+                    self:resetFilters()
+                    sheet:rebuild()
+                end,
+                CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(48) }, W.text("Azzera i filtri", 16, { bold = true }) } })
+        end
+        return vg
+    end }
+    UIManager:show(sheet)
+end
+
+--- Secondary filters and search back to "everything" (order and view stay).
+function Library:resetFilters()
+    local st = self:state()
+    st.status, st.format, st.collection, st.offline, st.query, st.page = "any", "any", nil, nil, nil, 1
+    self:savePrefs()
+    self:refresh()
+end
+
+function Library:setSort(s)
+    local st = self:state()
+    if st.sort == s then return end
+    st.sort = s
+    st.page = 1
+    self:savePrefs()
+    self:refresh()
+end
+
+function Library:setView(v)
+    local st = self:state()
+    if (st.view or "grid") == v then return end
+    st.view = v
+    st.page = 1
+    self:savePrefs()
+    self:refresh()
+end
+
+function Library:goPage(p)
+    local st = self:state()
+    p = math.max(1, math.min(p, self.pages or 1))
+    if p == st.page then return end
+    st.page = p
+    self:refresh()
+end
+
+function Library:onSwipe(_, ges)
+    local dir = ges and ges.direction
+    if dir == "west" then self:goPage(self:state().page + 1); return true end
+    if dir == "east" then self:goPage(self:state().page - 1); return true end
+    return false
+end
+
+function Library:onNextPage() self:goPage(self:state().page + 1); return true end
+function Library:onPrevPage() self:goPage(self:state().page - 1); return true end
+
+--------------------------------------------------------------------------
+-- Life cycle (same rules as the Home)
+--------------------------------------------------------------------------
+function Library:refresh()
+    self:free()
+    self:build()
+    UIManager:setDirty(self, function() return "ui", self.dimen, self.has_images end)
+    self:indexMissing()
+end
+
+function Library:onShow()
+    UIManager:setDirty(self, function() return "flashui", self.dimen, self.has_images end)
+    self:indexMissing()
+    return true
+end
+
+function Library:indexMissing()
+    if #self.missing == 0 or self._indexing then return end
+    local cw = W.px(150)
+    if not Data.indexInBackground(self.missing, cw, math.floor(cw * 3 / 2)) then return end
+    self._indexing = true
+    local tries = 0
+    local function poll()
+        tries = tries + 1
+        if not self._shown then return end
+        if Data.isIndexing() and tries < 30 then
+            UIManager:scheduleIn(1, poll)
+            return
+        end
+        self._indexing = nil
+        self:refresh()
+    end
+    self._poll = poll
+    UIManager:scheduleIn(1, poll)
+end
+
+function Library:onShowingReader()
+    Router.markReturn("library")
+    UIManager:close(self)
+end
+
+--- Provider items changed (a download, a chapter read…): reload once.
+function Library:listen()
+    self._unlisten = require("librimela/content/registry").onChange(function()
+        if self._reload_pending then return end
+        self._reload_pending = true
+        UIManager:nextTick(function()
+            self._reload_pending = nil
+            if not self._shown then return end
+            self:load()
+            self:refresh()
+        end)
+    end)
+end
+
+function Library:onCloseWidget()
+    if self._unlisten then self._unlisten(); self._unlisten = nil end
+    self._shown = false
+    if self._poll then UIManager:unschedule(self._poll) end
+    self:free()
+end
+
+function Library:onClose()
+    UIManager:close(self)
+    return true
+end
+
+function Library:onResume()
+    if self._shown then self:refresh() end
+end
+
+function Library.open(plugin)
+    local ok, lib = pcall(Library.new, Library, { plugin = plugin })
+    if not ok then
+        logger.warn("LibriMela: Libreria failed", lib)
+        local InfoMessage = require("ui/widget/infomessage")
+        UIManager:show(InfoMessage:new{ text = "La Libreria di LibriMela non si è aperta: resta quella di KOReader.\n\n" .. tostring(lib) })
+        return nil
+    end
+    lib._shown = true
+    UIManager:show(lib)
+    return lib
+end
+
+return Library

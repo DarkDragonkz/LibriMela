@@ -69,3 +69,30 @@ Griglia base 4 px non scalati (KOReader moltiplica per ≈ 1,875 a 300 dpi): 4 �
 | Icone | quelle di KOReader (nessun asset Apple) | |
 
 Mockup: `docs/mockup/mockup.html`.
+
+## 7. LibriMela 4 — componenti condivisi (D4.2)
+
+Tutte le schermate 4.0, la tendina del lettore e il pannello rapido usano gli stessi pezzi
+(`librimela/ui.lua` e `librimela/sheet.lua`), così forme, grigi e misure coincidono.
+
+| Pezzo | Dove | Note |
+|---|---|---|
+| `UI.COLOR` | ovunque | inchiostro `#000000`, testo secondario `#555555`, vetro `#EFEFEF`, bordo `#BDBDBD`, righe `#E2E2E2` |
+| `UI.round` | pulsanti tondi | `selected` = bianco (scelto fra opzioni); `active` = nero con icona bianca (interruttore acceso) |
+| `UI.labelledButton` / `UI.buttonRow` | tendina, menu inferiore, pannello rapido | pulsante tondo con etichetta grigia sotto; righe a celle uguali |
+| `UI.slider` | luce e calore | tocco sulla barra, − e +, trascinamento (si applica dove il dito si alza) |
+| `UI.segmented` | Libreria, fogli | capsula grigia, scelta in bianco |
+| `UI.switch`, `UI.row`, `UI.group` | impostazioni | come iOS |
+| `Sheet` | filtri della Libreria, pannello rapido | foglio dal basso: maniglia, titolo, «Fine», tocco fuori o Indietro per chiudere; si ricostruisce dopo ogni scelta |
+
+**Notte.** Non c'è una seconda tavolozza: la modalità notte di KOReader inverte tutto lo
+schermo e le icone di LibriMela (`original_in_nightmode = false`) si invertono con il resto,
+quindi i grigi neutri restano leggibili in entrambi i modi (verificato nell'emulatore,
+screenshot 121). Le icone degli interruttori attivi hanno una variante bianca
+(`icons/lm-wifi-on.svg`, `lm-sun-on.svg`, `lm-moon-on.svg`): invertire un'icona con
+`ImageWidget.invert` invertirebbe anche il suo riquadro (provato: quadrato bianco).
+
+**Luce e calore.** Servizi unici in `standalone/quick.lua` (`lightRange`/`setLight`,
+`warmthRange`/`setWarmth`) per pannello rapido e tendina: la luce sulla scala del dispositivo,
+il calore sui **livelli nativi** (`fl_warmth_max`, sul Colorsoft 0–24) convertiti con
+`toNativeWarmth`/`fromNativeWarmth` come fa KOReader.

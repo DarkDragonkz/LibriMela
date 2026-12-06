@@ -1,0 +1,203 @@
+--[[
+LibriMela 4 - glue between main.lua and the standalone interface.
+
+Hooks (only in "standalone" mode and only when SimpleUI is not loaded, so the
+two Homes never compete):
+  * the house icon of the FileManager title bar (FileManager:onHome, an
+    INSTANCE override: it disappears with that FileManager and the original is
+    kept as fm._lm_orig_onHome) opens the LibriMela Home. Long-press on the
+    icon keeps KOReader's folder menu.
+Everything else uses public KOReader calls. See docs/development/ARCHITECTURE.md.
+--]]
+local UIManager = require("ui/uimanager")
+local Router = require("librimela/standalone/router")
+local Settings = require("librimela/settings")
+
+local Glue = {}
+
+local function notify(text)
+    local Notification = require("ui/widget/notification")
+    UIManager:show(Notification:new{ text = text })
+end
+
+function Glue.simpleUIActive(fm)
+    return type(fm) == "table" and type(fm.simpleui) == "table"
+end
+
+--- Install (once per FileManager instance) the house-icon override.
+function Glue.hookHomeIcon(plugin)
+    local fm = plugin.ui
+    if type(fm) ~= "table" or fm._lm_orig_onHome or type(fm.onHome) ~= "function" then return false end
+    fm._lm_orig_onHome = fm.onHome
+    fm.onHome = function(this, ...)
+        if Router.isStandalone() and not Glue.simpleUIActive(this) then
+            Glue.openHome(plugin)
+            return true
+        end
+        return this:_lm_orig_onHome(...)
+    end
+    return true
+end
+
+--- Remove the override (mode switched away from standalone).
+function Glue.unhookHomeIcon(plugin)
+    local fm = plugin.ui
+    if type(fm) == "table" and fm._lm_orig_onHome then
+        fm.onHome = nil -- back to FileManager.onHome through the metatable
+        fm._lm_orig_onHome = nil
+    end
+end
+
+Glue.SCREENS = { home = "librimela/standalone/home", library = "librimela/standalone/library",
+    insights = "librimela/standalone/insights" }
+
+--- The LibriMela screen currently shown (at most one), or nil.
+function Glue.current()
+    local c = Glue._current
+    if c and c._shown then return c end
+    return nil
+end
+
+--- Show a LibriMela screen ("home" | "library" | "insights") above the FileManager.
+function Glue.openScreen(plugin, id)
+    local c = Glue.current()
+    if c and c._lm_screen == id then return c end
+    if c then UIManager:close(c) end
+    require("librimela/ui").path = plugin.path or require("librimela/ui").path
+    local Screen = require(Glue.SCREENS[id] or Glue.SCREENS.home)
+    Glue._current = Screen.open(plugin)
+    if Glue._current then Glue._current._lm_screen = Glue.SCREENS[id] and id or "home" end
+    return Glue._current
+end
+
+function Glue.openHome(plugin) return Glue.openScreen(plugin, "home") end
+
+--- Called by LibriMela:initFileManager (nextTick) for every new FileManager.
+function Glue.onFileManager(plugin)
+    local fm = plugin.ui
+    local sui = Glue.simpleUIActive(fm)
+    if Router.isStandalone() and not sui then Glue.hookHomeIcon(plugin) end
+    local show, reason, screen = Router.decideOnFileManager(sui)
+    if show then
+        if reason == "start" then Router.bootBegin() end
+        local okA, API = pcall(require, "librimela/integration/ui")
+        if reason == "return" and okA and API.guestOnTop() then
+            -- a plugin window (Tascabile's series page) came back from the reader
+            -- first: it stays on top, this screen comes back when it closes (D4.6)
+            Router.state.pending_screen = screen
+        else
+            Glue.openScreen(plugin, screen)
+        end
+    elseif reason == "guard" then
+        notify("La Home di LibriMela non si era aperta: questa volta la libreria di KOReader.")
+    elseif reason == "simpleui" and not Settings.read("standalone_sui_warned") then
+        Settings.save("standalone_sui_warned", true)
+        Settings.flush()
+        local InfoMessage = require("ui/widget/infomessage")
+        UIManager:show(InfoMessage:new{
+            text = "Home autonoma di LibriMela attiva, ma SimpleUI è ancora acceso e gestisce la schermata iniziale.\n\n"
+                .. "Per usare la Home di LibriMela: Strumenti > Gestione plugin > togli la spunta a SimpleUI e riavvia KOReader.",
+        })
+    end
+    return show, reason
+end
+
+--- Gesture / menu "LibriMela: Home".
+function Glue.homeAction(plugin)
+    if plugin.ui and plugin.ui.document then
+        -- in a book: close it (progress saved by ReaderUI:onClose) and come back to the Home
+        Router.markReturnHome()
+        local Event = require("ui/event")
+        plugin.ui:handleEvent(Event:new("Home"))
+    else
+        Glue.openHome(plugin)
+    end
+    return true
+end
+
+function Glue.setMode(plugin, mode)
+    Router.setMode(mode)
+    if mode == "standalone" then
+        Settings.save("standalone_sui_warned", nil)
+        Settings.flush()
+        if not (plugin.ui and plugin.ui.document) then
+            if Glue.simpleUIActive(plugin.ui) then
+                notify("Disattiva SimpleUI in Gestione plugin e riavvia per usare la Home di LibriMela.")
+            else
+                Glue.hookHomeIcon(plugin)
+                Glue.openHome(plugin)
+            end
+        end
+    else
+        Glue.unhookHomeIcon(plugin)
+        local c = Glue.current()
+        if c then UIManager:close(c) end
+    end
+end
+
+--- "Home e interfaccia" submenu.
+--- On/off item for a LibriMela setting that is on unless set to false (standalone only).
+function Glue.toggle(label, key, help, sep)
+    return {
+        text = label, help_text = help, separator = sep,
+        enabled_func = function() return Router.isStandalone() end,
+        checked_func = function() return Settings.read(key) ~= false end,
+        callback = function()
+            Settings.save(key, Settings.read(key) == false)
+            Settings.flush()
+        end,
+    }
+end
+
+function Glue.menu(plugin)
+    local function mode(label, id, help, sep)
+        return {
+            text = label, radio = true, help_text = help, separator = sep,
+            checked_func = function() return Router.mode() == id end,
+            callback = function() Glue.setMode(plugin, id) end,
+        }
+    end
+    local Data = require("librimela/standalone/data")
+    local function goalItems(kind, key, values)
+        local items = {}
+        for _, v in ipairs(values) do
+            table.insert(items, {
+                text = Data.goalLabel(kind, v), radio = true,
+                checked_func = function() return (tonumber(Settings.read(key)) or 0) == v end,
+                callback = function() Settings.save(key, v); Settings.flush() end,
+            })
+        end
+        return items
+    end
+    local goals = goalItems("daily", "home_daily_goal_min", Data.DAILY_GOALS)
+    local yearly = goalItems("yearly", "home_yearly_goal_books", Data.YEARLY_GOALS)
+    return {
+        { text = "Apri la Home", enabled_func = function() return Router.isStandalone() end,
+          callback = function() Glue.homeAction(plugin) end, separator = true },
+        mode("Home LibriMela (autonoma, alpha)", "standalone",
+            "Home in stile Apple Books sopra la libreria di KOReader, senza SimpleUI. La libreria nativa resta sotto: «Libreria» o «Altro > File manager»."),
+        mode("Home di SimpleUI con i moduli LibriMela", "simpleui",
+            "Come LibriMela 3.x: serve SimpleUI installato e attivo."),
+        mode("Interfaccia nativa di KOReader", "native",
+            "Nessuna Home: la libreria di KOReader come sempre. Le funzioni di lettura di LibriMela restano attive.",
+            true),
+        { text = "Avvia KOReader nella Home",
+          enabled_func = function() return Router.isStandalone() end,
+          checked_func = function() return Settings.isOn("home_at_start") end,
+          callback = function() Settings.toggle("home_at_start"); Settings.flush() end },
+        -- D4.6: the two reader restylings can be switched off (KOReader's own menus come back)
+        Glue.toggle("Tendina del libro nel menu in alto", "reader_tab",
+            "Prima scheda del menu in alto: copertina, avanzamento, luce e azioni rapide. Spenta: il menu in alto di KOReader com'è."),
+        Glue.toggle("Menu inferiore del lettore ridisegnato", "config_restyle",
+            "Il menu in basso del lettore (carattere, margini, pagina) con l'aspetto di LibriMela, con le stesse opzioni di KOReader. Spento: il pannello nativo."),
+        -- D4.7: the other tabs of the top menu (reader and library), KOReader's settings included
+        -- D4.8: also KOReader's windows (dialogs, confirms, messages, numbers) and generic icons
+        Glue.toggle("Menu e finestre di KOReader ridisegnati", "menu_restyle",
+            "Le schede del menu in alto (lettore e libreria, comprese le impostazioni di KOReader) con righe, interruttori e icone di LibriMela; Indice e Segnalibri con titolo, linee e icone di LibriMela; finestre di KOReader (scelte, conferme, messaggi, numeri) con angoli, bordi e linee di LibriMela e frecce di LibriMela. Le voci e le azioni restano quelle di KOReader. Spento: l'aspetto nativo.",
+            true),
+        { text = "Obiettivo di lettura giornaliero", sub_item_table = goals },
+        { text = "Obiettivo di libri all'anno", sub_item_table = yearly },
+    }
+end
+
+return Glue

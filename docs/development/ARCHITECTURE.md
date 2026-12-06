@@ -1,0 +1,99 @@
+# Architettura LibriMela 4 (standalone)
+
+## Ruoli
+
+KOReader = motore e servizi · LibriMela = interfaccia · Tascabile = fornitore di
+manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
+
+## Moduli nuovi (`librimela/standalone/`)
+
+| Modulo | Responsabilità | Dipende da |
+|---|---|---|
+| `router.lua` | modalità `ui_mode`, ritorno dal lettore, decisione all'avvio, guardia d'avvio, scheda e cronologia | `settings` |
+| `data.lua` | dati reali: ReadHistory, BookInfoManager, BookList/DocSettings, statistics.sqlite3 (sola lettura) | API KOReader (tutte opzionali) |
+| `widgets.lua` | componenti: anello, scheda «Continua», tessera copertina, segnaposto, barra di stato, barra di navigazione | `librimela/ui` |
+| `nav.lua` | schede della barra, cambio scheda, foglio «Altro», apertura libro con ritorno | router, glue |
+| `home.lua` | finestra Home a schermo intero sopra il FileManager | data, router, widgets, nav |
+| `home.lua` (scaffale) | Recenti · Da leggere · Aggiunti: `Data.shelf` + `Data.libraryItems` (scansione in cache 5 min + voci dei fornitori); vista in `Router.state.home_shelf` | data, router |
+| `library.lua` | Libreria: scansione della cartella home, griglia paginata adattiva o elenco (`W.listRow`), filtri tipo/stato, ordine (anche per autore), menu «Ordina e mostra», ricerca locale (`Data.select`) | data, router, widgets, nav |
+| `insights.lua` | schermata «Lettura» (D1, D3: obiettivi `chooseGoal`/`showGoals`, finiti con `Data.historyStatuses` + `Data.countFinished`, giorno con `Data.dayDetail` da barre e `Data.heatCellAt`): `Data.readingInsights` (SQL per giorno, libri distinti, più letti) + `Data.summarize` (pura, testata); barre `W.barChart`, calendario `W.heatmap` (pittori `paintRect`), altezza del calendario calcolata sullo spazio restante | data, widgets, nav |
+| `quick.lua` | pannello rapido (D2): ButtonDialog nativo; luce/calore via `Device:getPowerDevice()` (come `DeviceListener`), notte e aggiornamento come eventi `ToggleNightMode`/`FullRefresh` al FileManager, Wi-Fi con `NetworkMgr:toggleWifiOn/Off`; funzioni pure `percent`, `nextIntensity`, `nextWarmth`, `state`, `labels` testate | nav, widgets, controls |
+| `glue.lua` | collegamento con `main.lua`: init FileManager, icona casa, azione Home, menu | router, home |
+| `../integration/ui.lua` | **UI Integration API 1** (`UI_API.md`, D4.5): barre attorno alla finestra di un ospite, `tokens`, `menu`, `quickPanel`; MINOR 1 (D4.6): `on_refresh`, e ritorno dal lettore con l'ospite in cima (`Router.state.pending_screen`) | widgets, nav, glue, actions |
+| `../actions.lua` | foglio d'azioni (menu contestuale unico: ⋯, Altro, fornitori, ospiti) | sheet, ui |
+| `../content/registry.lua` | **Content Provider API 1** (`CONTENT_API.md`): fornitori, voci in cache, `owns`, `changed` → schermate aperte ridisegnate | logger |
+
+Voci dei fornitori nelle liste: percorso `librimela-ext://<id>/<key>` (mai scritto sul
+disco); `Data.extLookup`, `Data.libraryItems` (file meno `owns` + una voce per elemento),
+`Data.recentEntries` (cronologia meno `owns` + voci per `recent_time`), `Data.hiddenFn`
+(`owns` del fornitore; ripiego sulla cartella di download di un Tascabile non registrato).
+Tocco = `open` del fornitore sopra la schermata; pressione = `actions`.
+
+## Ciclo di vita
+
+1. KOReader crea il FileManager → `LibriMela:initFileManager` → `nextTick` →
+   `Glue.onFileManager` → `Router.decideOnFileManager(simpleui_attivo)`.
+2. Se la Home va mostrata: `Home.open` (pcall; in errore InfoMessage e libreria nativa).
+   All'avvio `Router.bootBegin()`; `Home:onShow` → `bootDone()`.
+3. Apertura libro da Home/Libreria: `Router.markReturn("home"|"library")`, chiusura Home,
+   `FileManager:openFile` (o `ReaderUI:showReader`).
+4. ReaderUI trasmette `ShowingReader` a tutte le finestre: la Home si chiude e segna il
+   ritorno (vale anche per Tascabile aperto sopra la Home).
+5. Chiusura libro (✕ dei controlli = evento `Home`, oppure menu): `ReaderUI:onHome` →
+   `onClose` (salva avanzamento, statistiche, cronologia) → nuovo FileManager → punto 1
+   → `return_to` → stessa schermata (Libreria: pagina/filtro/ordine/stato/ricerca/vista in `Router.state.library`).
+
+Ordine dei plugin: PluginLoader ordina per percorso, quindi `librimela` si inizializza
+prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sopra la Home.
+
+## Hook
+
+- `fm.onHome` **sull'istanza** del FileManager (icona casa → Home LibriMela).
+  Originale in `fm._lm_orig_onHome`; rimosso da `Glue.unhookHomeIcon` (cambio modalità);
+  sparisce comunque con l'istanza. Mai installato con SimpleUI caricato o fuori da
+  `standalone`.
+- Tendina del lettore (`librimela/reader_tab.lua`, D4.1): hook **di classe** installati
+  una volta da `LibriMela:initReader` su `ReaderMenu` (`setUpdateItemTable`,
+  `onShowMenu`, `_getTabIndexFromLocation`, `onReadSettings`, `onSaveSettings`,
+  `onTapShowMenu`, `onSwipeShowMenu`, `onPressMenu` — menu separati, D32),
+  `TouchMenu.updateItems` e `ConfigDialog.update` (riga di azioni nel menu inferiore e,
+  da D4.4, menu inferiore ridisegnato da `librimela/config_panel.lua`, in `pcall` con
+  ripiego al pannello nativo; vedi `NATIVE_MENUS.md`). Originali in `reader_tab._orig`; `uninstall()` rimette solo
+  quelli ancora nostri. La scheda compare solo in modalità standalone e senza la scheda
+  di SimpleUI; un errore nel pannello mostra la scheda nativa successiva (D27–D29).
+- Menu di KOReader ridisegnati (`librimela/touch_menu.lua`, D4.7): hook **di classe**
+  installati una volta da `LibriMela:init` (libreria e lettore): `TouchMenu.updateItems`
+  (dopo il metodo di KOReader cambia solo l'interno delle righe, la barra e le linee, in
+  `pcall`), `ReaderToc.onShowToc` e `ReaderBookmark.onShowBookmark` (segnano l'elenco in
+  creazione) e `Menu.init` (opzioni e icone solo per quell'elenco). Originali in
+  `touch_menu._hooks`; `uninstall()` rimette solo quelli ancora nostri. Attivo solo in
+  standalone con `menu_restyle` acceso (D51–D55).
+- Finestre di KOReader (`librimela/dialogs.lua`, D4.8): hook **di classe** installati
+  una volta da `LibriMela:init`, dopo il metodo di KOReader che costruisce la cornice:
+  `init` di ButtonDialog, ConfirmBox, MultiConfirmBox, InfoMessage, InputDialog; `update`
+  di SpinWidget, DoubleSpinWidget, RadioButtonWidget; `createLayout` di DateTimeWidget.
+  Cambiano solo raggio e colore della cornice e il colore delle linee sottili (in `pcall`).
+  `IconWidget.init`: per i nomi di `dialogs.ICONS` (triangoli, frecce di pagina, chiudi,
+  menu) dà il file svg di LibriMela prima che KOReader cerchi l'icona. Originali in
+  `dialogs._hooks`; `uninstall()` rimette solo quelli ancora nostri. Stessa condizione di
+  `touch_menu` (standalone, `menu_restyle`) (D56–D59).
+
+Nessuna modifica ai file di KOReader.
+
+## Modalità esclusive
+
+- `native`: nessuna Home, nessun hook.
+- `standalone`: Home LibriMela; l'offerta della Home SimpleUI 3.x è soppressa.
+- `simpleui`: moduli LibriMela dentro SimpleUI (3.x, `librimela/simpleui.lua`).
+
+## Recupero
+
+- Errore nella costruzione della Home → messaggio, resta la libreria nativa.
+- Home non completata all'avvio → libreria nativa al riavvio successivo.
+- Menu LibriMela > Home e interfaccia > Interfaccia nativa; oppure Altro > Torna
+  all'interfaccia nativa; oppure cancellare `ui_mode` da `settings/librimela.lua`.
+
+## Prossimi moduli previsti
+
+D4: revisione visiva (D4.6), adapter delle altre finestre native (matrice in
+`NATIVE_MENUS.md`). Vedi `ROADMAP_4.0.md`.
