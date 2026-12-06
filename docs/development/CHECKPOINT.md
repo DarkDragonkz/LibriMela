@@ -17,6 +17,7 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 | Tascabile | ramo `feature/librimela-content` in `../tasc`, **prerelease `v0.12.0-alpha.3`** (06/12/2026, autorizzata): https://github.com/DarkDragonkz/Tascabile-E-Ink/releases/tag/v0.12.0-alpha.3, ZIP SHA-256 `a0cdfad7…8055` uguale al `.sha256` — aspetto di LibriMela (UI Integration API 1.1); «latest» resta v0.11.1 |
 | Release GitHub | **prerelease `v4.0.0-alpha.11`** (06/12/2026, autorizzata dall'utente: «Pubblica»): https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.0.0-alpha.11 — D4.2–D4.6, ZIP della CI SHA-256 `ebbbf1862e7520db96fa63eea4ded01e4abf11fa2dfd8b5dd34a5ea2e04b4a17` (scaricato e verificato); prima: alpha.10; «latest» resta v3.4.2 (l'aggiornamento in-app non propone le alpha) |
 | Push | automatico a fine sessione, solo dei due rami di lavoro (decisione dell'utente, 06/12/2026) |
+| Kindle Colorsoft | 06/12/2026, su richiesta dell'utente: installati via MTP la build locale qui sopra (D4.7–D4.10) e Tascabile del ramo (0.12.0-alpha.3 + `source`/`new_count`, prima c'era la 0.11.1); file riscaricati e uguali ai pacchetti. Backup di `settings`, `history.lua`, `settings.reader.lua`, `crash.log` e dei due plugin in `~/koreader-dev/kindle-backup-2026-12-06` (WSL). SimpleUI non è installato sul Kindle. Nessuna prova d'uso ancora sul Kindle |
 
 `dist/` è ignorata da git: si rigenera con `python -I tools/build.py`.
 
