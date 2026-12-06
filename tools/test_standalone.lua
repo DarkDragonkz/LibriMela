@@ -41,6 +41,10 @@ package.loaded["librimela/ui"] = { path = "." }
 package.loaded["librimela/standalone/home"] = {
     open = function() home_opens = home_opens + 1; return { _shown = true } end,
 }
+local lib_opens = 0
+package.loaded["librimela/standalone/library"] = {
+    open = function() lib_opens = lib_opens + 1; return { _shown = true } end,
+}
 
 local Settings = require("librimela/settings")
 local Router = require("librimela/standalone/router")
@@ -125,6 +129,68 @@ local rf = Data.recentFiles(5)
 check("recentFiles skips missing and dimmed (deleted) files", #rf == 1 and rf[1] == PLUGIN .. "/main.lua", #rf)
 check("readingStats without statistics db: nil (Home hides it)", Data.readingStats() == nil)
 
+print("== Data: library scan, filter, sort")
+do
+    local tree = {
+        ["/b"] = { "a.epub", "Manga", "a.sdr", ".hidden", "notes.txt", "z.pdf" },
+        ["/b/Manga"] = { "op1.cbz", "op2.cbz" },
+        ["/b/a.sdr"] = { "metadata.epub.lua" },
+        ["/b/.hidden"] = { "secret.epub" },
+    }
+    local mt = { ["/b/a.epub"] = 100, ["/b/z.pdf"] = 300, ["/b/Manga/op1.cbz"] = 200, ["/b/Manga/op2.cbz"] = 250, ["/b/notes.txt"] = 1 }
+    local env = {
+        dir = function(p)
+            local list, i = tree[p] or {}, 0
+            return function() i = i + 1; return list[i] end
+        end,
+        attr = function(p)
+            if tree[p] then return { mode = "directory" } end
+            if mt[p] or p:match("%.lua$") or p:match("secret") then return { mode = "file", modification = mt[p] or 0 } end
+        end,
+        has_provider = function(p) return not p:match("%.txt$") and not p:match("%.lua$") end,
+    }
+    local items = Data.scanBooks("/b/", env)
+    local set = {}
+    for _, it in ipairs(items) do set[it.file] = true end
+    check("scan: 4 books, recursive", #items == 4, #items)
+    check("scan: sidecar .sdr and hidden folders skipped", not set["/b/a.sdr/metadata.epub.lua"] and not set["/b/.hidden/secret.epub"])
+    check("scan: unsupported files skipped", not set["/b/notes.txt"])
+    local saved = Data.SCAN_MAX_FILES
+    Data.SCAN_MAX_FILES = 2
+    check("scan: capped", #Data.scanBooks("/b", env) == 2)
+    Data.SCAN_MAX_FILES = saved
+    local comics = Data.arrange(items, "comics", "title")
+    check("filter comics + sort title", #comics == 2 and comics[1].file == "/b/Manga/op1.cbz")
+    check("filter pdf", #Data.arrange(items, "pdf", "title") == 1)
+    check("filter books", #Data.arrange(items, "books", "title") == 1)
+    local added = Data.arrange(items, "all", "added")
+    check("sort added: newest first", added[1].file == "/b/z.pdf" and added[4].file == "/b/a.epub")
+    local recent = Data.arrange(items, "all", "recent", { ["/b/a.epub"] = 999 })
+    check("sort recent: read books first, then newest", recent[1].file == "/b/a.epub" and recent[2].file == "/b/z.pdf")
+    check("scan without root: empty", #Data.scanBooks(nil, env) == 0)
+end
+
+print("== Router: return to the Libreria")
+Router.setMode("standalone"); Router._reset()
+Router.decideOnFileManager(false)
+Router.markReturn("library")
+local s2, w2, scr = Router.decideOnFileManager(false)
+check("book opened from the Libreria: back to the Libreria", s2 and w2 == "return" and scr == "library", tostring(scr))
+check("library position kept across the reader", Router.state.library.page == 1 and Router.state.library.filter == "all")
+
+print("== Glue: one screen at a time")
+Glue._current = nil
+home_opens, lib_opens = 0, 0
+closed = {}
+local p0 = { ui = setmetatable({}, FMClass or {}), path = "." }
+local h = Glue.openScreen(p0, "home")
+Glue.openScreen(p0, "home")
+check("same screen not opened twice", home_opens == 1)
+Glue.openScreen(p0, "library")
+check("switch: Home closed, Libreria opened", lib_opens == 1 and closed[#closed] == h)
+check("current screen is the Libreria", Glue.current()._lm_screen == "library")
+Glue._current = nil
+
 print("== Glue: house icon hook (instance only, reversible)")
 local FMClass = {}
 FMClass.__index = FMClass
@@ -138,7 +204,7 @@ check("hook idempotent", not Glue.hookHomeIcon(plugin))
 home_opens = 0
 Glue.openHome(plugin); Glue.openHome(plugin)
 check("no duplicate Home while one is shown", home_opens == 1)
-package.loaded["librimela/standalone/home"].current = nil
+Glue._current = nil
 home_opens = 0
 fm:onHome()
 check("house icon opens the LibriMela Home", home_opens == 1 and native_calls == 0)
@@ -152,7 +218,7 @@ check("class untouched", FMClass.onHome ~= nil and rawget(FMClass, "_lm_orig_onH
 print("== Glue: onFileManager")
 Router.setMode("standalone"); Router._reset()
 local fm2 = setmetatable({}, FMClass)
-package.loaded["librimela/standalone/home"].current = nil
+Glue._current = nil
 home_opens = 0
 Glue.onFileManager({ ui = fm2 })
 check("start: Home opened and boot guard armed", home_opens == 1 and Settings.read("home_boot_pending") == true)

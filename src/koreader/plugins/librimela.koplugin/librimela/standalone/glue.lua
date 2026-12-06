@@ -48,23 +48,38 @@ function Glue.unhookHomeIcon(plugin)
     end
 end
 
-function Glue.openHome(plugin)
-    local Home = require("librimela/standalone/home")
-    if Home.current and Home.current._shown then return Home.current end
-    require("librimela/ui").path = plugin.path or require("librimela/ui").path
-    Home.current = Home.open(plugin)
-    return Home.current
+Glue.SCREENS = { home = "librimela/standalone/home", library = "librimela/standalone/library" }
+
+--- The LibriMela screen currently shown (at most one), or nil.
+function Glue.current()
+    local c = Glue._current
+    if c and c._shown then return c end
+    return nil
 end
+
+--- Show a LibriMela screen ("home" | "library") above the FileManager.
+function Glue.openScreen(plugin, id)
+    local c = Glue.current()
+    if c and c._lm_screen == id then return c end
+    if c then UIManager:close(c) end
+    require("librimela/ui").path = plugin.path or require("librimela/ui").path
+    local Screen = require(Glue.SCREENS[id] or Glue.SCREENS.home)
+    Glue._current = Screen.open(plugin)
+    if Glue._current then Glue._current._lm_screen = Glue.SCREENS[id] and id or "home" end
+    return Glue._current
+end
+
+function Glue.openHome(plugin) return Glue.openScreen(plugin, "home") end
 
 --- Called by LibriMela:initFileManager (nextTick) for every new FileManager.
 function Glue.onFileManager(plugin)
     local fm = plugin.ui
     local sui = Glue.simpleUIActive(fm)
     if Router.isStandalone() and not sui then Glue.hookHomeIcon(plugin) end
-    local show, reason = Router.decideOnFileManager(sui)
+    local show, reason, screen = Router.decideOnFileManager(sui)
     if show then
         if reason == "start" then Router.bootBegin() end
-        Glue.openHome(plugin)
+        Glue.openScreen(plugin, screen)
     elseif reason == "guard" then
         notify("La Home di LibriMela non si era aperta: questa volta la libreria di KOReader.")
     elseif reason == "simpleui" and not Settings.read("standalone_sui_warned") then
@@ -107,8 +122,8 @@ function Glue.setMode(plugin, mode)
         end
     else
         Glue.unhookHomeIcon(plugin)
-        local Home = require("librimela/standalone/home")
-        if Home.current and Home.current._shown then UIManager:close(Home.current) end
+        local c = Glue.current()
+        if c then UIManager:close(c) end
     end
 end
 

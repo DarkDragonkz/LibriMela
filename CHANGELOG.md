@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.2 — 06/12/2026 (prova, non stabile)
+La Libreria di LibriMela.
+- **Libreria**: tutti i libri della cartella home (anche nelle sottocartelle) come griglia di copertine con titolo, tipo e percentuale; filtri Tutti · Libri · Fumetti · PDF; ordine Recenti · Titolo · Aggiunti; pagine con le frecce o scorrendo a destra e sinistra.
+- Chiudendo un libro aperto dalla Libreria si torna alla stessa pagina, con lo stesso filtro e lo stesso ordine.
+- La libreria di KOReader resta in Altro > «File manager di KOReader» e con l'icona casa.
+
 ## 4.0.0-alpha.1 — 06/12/2026 (prova, non stabile)
 Prima Home autonoma: LibriMela funziona anche senza SimpleUI.
 - **Home e interfaccia** (menu LibriMela): Home LibriMela autonoma, Home di SimpleUI con i moduli LibriMela (come la 3.x) o interfaccia nativa di KOReader. Predefinita: nativa, quindi aggiornando non cambia nulla.

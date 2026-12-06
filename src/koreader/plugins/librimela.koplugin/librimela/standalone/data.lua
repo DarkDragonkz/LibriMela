@@ -157,6 +157,105 @@ function Data.isIndexing()
 end
 
 --------------------------------------------------------------------------
+-- Local library: scan of the home folder (read only, rebuilt on demand)
+--------------------------------------------------------------------------
+Data.SCAN_MAX_FILES = 3000
+Data.SCAN_MAX_DEPTH = 8
+
+--- Books under `root`: { { file, mtime }, ... } (no order).
+-- env (tests): { dir = iterator(path), attr = function(path) -> {mode, modification}, has_provider = fn }
+function Data.scanBooks(root, env)
+    env = env or {}
+    local lfs = req("libs/libkoreader-lfs")
+    local dir = env.dir or (lfs and lfs.dir)
+    local attr = env.attr or (lfs and function(p) return lfs.attributes(p) end)
+    local has_provider = env.has_provider
+    if not has_provider then
+        local DR = req("document/documentregistry")
+        has_provider = DR and function(p) return DR:hasProvider(p) end or function() return false end
+    end
+    local out = {}
+    if not (dir and attr and type(root) == "string") then return out end
+    local function walk(path, depth)
+        if depth > Data.SCAN_MAX_DEPTH or #out >= Data.SCAN_MAX_FILES then return end
+        local ok, iter, state = pcall(dir, path)
+        if not ok or not iter then return end
+        for name in iter, state do
+            if #out >= Data.SCAN_MAX_FILES then break end
+            if name ~= "." and name ~= ".." and name:sub(1, 1) ~= "." then
+                local full = path .. "/" .. name
+                local a = attr(full)
+                if a and a.mode == "directory" then
+                    -- sidecar folders are KOReader's, not books
+                    if not name:match("%.sdr$") then walk(full, depth + 1) end
+                elseif a and a.mode == "file" and has_provider(full) then
+                    table.insert(out, { file = full, mtime = tonumber(a.modification) or 0 })
+                end
+            end
+        end
+    end
+    walk(root:gsub("/$", ""), 0)
+    return out
+end
+
+Data.FILTERS = { "all", "books", "comics", "pdf" }
+Data.FILTER_LABELS = { all = "Tutti", books = "Libri", comics = "Fumetti", pdf = "PDF" }
+Data.SORTS = { "recent", "title", "added" }
+Data.SORT_LABELS = { recent = "Recenti", title = "Titolo", added = "Aggiunti" }
+
+local FILTER_KIND = { books = "Libro", comics = "Fumetto", pdf = "PDF" }
+
+--- Filter by kind and sort. `last_read` = { [file] = time } from the history.
+function Data.arrange(items, filter, sort, last_read)
+    local out = {}
+    for _, it in ipairs(items) do
+        if filter == "all" or not FILTER_KIND[filter] or Data.kind(it.file) == FILTER_KIND[filter] then
+            table.insert(out, it)
+        end
+    end
+    last_read = last_read or {}
+    local function title(it) return Data.fileTitle(it.file):lower() end
+    if sort == "title" then
+        table.sort(out, function(a, b) return title(a) < title(b) end)
+    elseif sort == "added" then
+        table.sort(out, function(a, b)
+            if a.mtime ~= b.mtime then return a.mtime > b.mtime end
+            return title(a) < title(b)
+        end)
+    else -- recent: read books first (most recent), then the others by date added
+        table.sort(out, function(a, b)
+            local ra, rb = last_read[a.file] or 0, last_read[b.file] or 0
+            if ra ~= rb then return ra > rb end
+            if a.mtime ~= b.mtime then return a.mtime > b.mtime end
+            return title(a) < title(b)
+        end)
+    end
+    return out
+end
+
+--- { [file] = last read time } from ReadHistory.
+function Data.lastReadMap()
+    local RH = req("readhistory")
+    local map = {}
+    if RH and type(RH.hist) == "table" then
+        for _, item in ipairs(RH.hist) do
+            if type(item) == "table" and item.file then map[item.file] = tonumber(item.time) or 0 end
+        end
+    end
+    return map
+end
+
+--- Home folder of the library (KOReader setting), or nil.
+function Data.homeDir()
+    local s = rawget(_G, "G_reader_settings")
+    local home = s and s.readSetting and s:readSetting("home_dir")
+    if type(home) == "string" and home ~= "" then return home end
+    local Device = req("device")
+    if Device and type(Device.home_dir) == "string" then return Device.home_dir end
+    return nil
+end
+
+--------------------------------------------------------------------------
 -- Reading statistics (statistics plugin database, read only)
 --------------------------------------------------------------------------
 

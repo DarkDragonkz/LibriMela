@@ -10,7 +10,7 @@
 | Libri recenti | tessere «Recenti» | ✅ A |
 | Obiettivo giornaliero / giorni di fila | anello + streak da statistics.sqlite3 | ✅ A |
 | Da leggere (TBR) | — | ⏳ B |
-| Library a copertine, filtri, ordinamento | FileManager nativo (Cover Browser) | ⏳ B |
+| Library a copertine, filtri, ordinamento | Libreria LibriMela (griglia, tipo, ordine, pagine) | 🟡 B1 (mancano stato, elenco, serie) |
 | Ricerca | FileSearcher nativo | 🟡 A (nativo) |
 | Contenuti esterni (Tascabile) | Esplora apre Tascabile | 🟡 A; unificazione ⏳ C |
 | Statistiche estese, heatmap | — | ⏳ D |

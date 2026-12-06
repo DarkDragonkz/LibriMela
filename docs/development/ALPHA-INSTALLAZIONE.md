@@ -1,4 +1,4 @@
-# LibriMela 4.0.0-alpha.1 — installazione, prova e ritorno alla 3.4.2
+# LibriMela 4.0 alpha — installazione, prova e ritorno alla 3.4.2
 
 Versione di prova: funzioni incomplete, mai provata su un Kindle reale.
 
@@ -10,8 +10,8 @@ statistiche, libreria di Tascabile, plugin). Annota la cartella
 
 ## Installazione
 
-1. Controlla l'hash: `Get-FileHash LibriMela-v4.0.0-alpha.1.zip -Algorithm SHA256`
-   deve dare `741f9dc34712c3a146a470e6a05f47b942b2ace66bed26ebae14dbc52614568a`.
+1. Controlla l'hash: `Get-FileHash LibriMela-v4.0.0-alpha.N.zip -Algorithm SHA256` deve
+   coincidere con il valore nel file `.sha256` consegnato insieme allo ZIP.
 2. Estrai lo ZIP e trascina la sua cartella `koreader` nella radice del Kindle
    («Unisci cartelle»).
 3. Avvia KOReader. Disattiva SimpleUI: Strumenti > Gestione plugin > togli la spunta a
@@ -22,8 +22,9 @@ statistiche, libreria di Tascabile, plugin). Annota la cartella
 ## Da provare
 
 Home con i libri recenti · tocco su un libro · lettura · ✕ al centro pagina (chiude e
-salva) · ritorno alla Home · Libreria (file manager nativo) · icona casa (torna alla
-Home) · Altro > Impostazioni · Altro > Torna all'interfaccia nativa.
+salva) · ritorno alla Home · Libreria (griglia, filtri, ordine, pagine; dalla 4.0.0-alpha.2)
+· ritorno alla stessa pagina della Libreria · Altro > File manager di KOReader · icona
+casa (torna alla Home) · Altro > Impostazioni · Altro > Torna all'interfaccia nativa.
 
 ## Se qualcosa non va
 

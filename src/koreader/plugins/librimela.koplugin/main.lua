@@ -56,13 +56,14 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.0.0-alpha.1"
+local VERSION = "4.0.0-alpha.2"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
                   "panel", "personalize", "ribbon", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
-                  "standalone/data", "standalone/glue", "standalone/home", "standalone/router", "standalone/widgets" }
+                  "standalone/data", "standalone/glue", "standalone/home", "standalone/library", "standalone/nav",
+                  "standalone/router", "standalone/widgets" }
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",

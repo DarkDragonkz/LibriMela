@@ -12,7 +12,9 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
 | `router.lua` | modalità `ui_mode`, ritorno dal lettore, decisione all'avvio, guardia d'avvio, scheda e cronologia | `settings` |
 | `data.lua` | dati reali: ReadHistory, BookInfoManager, BookList/DocSettings, statistics.sqlite3 (sola lettura) | API KOReader (tutte opzionali) |
 | `widgets.lua` | componenti: anello, scheda «Continua», tessera copertina, segnaposto, barra di stato, barra di navigazione | `librimela/ui` |
-| `home.lua` | finestra Home a schermo intero sopra il FileManager | data, router, widgets |
+| `nav.lua` | schede della barra, cambio scheda, foglio «Altro», apertura libro con ritorno | router, glue |
+| `home.lua` | finestra Home a schermo intero sopra il FileManager | data, router, widgets, nav |
+| `library.lua` | Libreria: scansione della cartella home, griglia paginata, filtri, ordine | data, router, widgets, nav |
 | `glue.lua` | collegamento con `main.lua`: init FileManager, icona casa, azione Home, menu | router, home |
 
 ## Ciclo di vita
@@ -21,13 +23,13 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
    `Glue.onFileManager` → `Router.decideOnFileManager(simpleui_attivo)`.
 2. Se la Home va mostrata: `Home.open` (pcall; in errore InfoMessage e libreria nativa).
    All'avvio `Router.bootBegin()`; `Home:onShow` → `bootDone()`.
-3. Apertura libro dalla Home: `Router.markReturnHome()`, chiusura Home,
+3. Apertura libro da Home/Libreria: `Router.markReturn("home"|"library")`, chiusura Home,
    `FileManager:openFile` (o `ReaderUI:showReader`).
 4. ReaderUI trasmette `ShowingReader` a tutte le finestre: la Home si chiude e segna il
    ritorno (vale anche per Tascabile aperto sopra la Home).
 5. Chiusura libro (✕ dei controlli = evento `Home`, oppure menu): `ReaderUI:onHome` →
    `onClose` (salva avanzamento, statistiche, cronologia) → nuovo FileManager → punto 1
-   → `return_to == "home"` → Home.
+   → `return_to` → stessa schermata (Libreria: pagina/filtro/ordine in `Router.state.library`).
 
 Ordine dei plugin: PluginLoader ordina per percorso, quindi `librimela` si inizializza
 prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sopra la Home.
@@ -54,5 +56,5 @@ sparisce comunque con l'istanza. Mai installato con SimpleUI caricato o fuori da
 
 ## Prossimi moduli previsti
 
-`screens/library.lua` (B), `content/registry.lua` + `content/local.lua` (C),
+`content/registry.lua` + `content/local.lua` (C),
 `stats` e pannello rapido (D). Vedi `ROADMAP_4.0.md`.

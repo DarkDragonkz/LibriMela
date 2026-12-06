@@ -36,6 +36,23 @@ disattivato, Tascabile attivo). Screenshot reali in `screenshots/` (ridotti al 5
 | 13 | Avvio diretto nella Home in modalità notte | OK | 16 |
 | — | Errori Lua nel registro durante tutte le prove | nessuno | — |
 
+## B1 — Libreria (4.0.0-alpha.2)
+
+Automatici: 279/279 · `test_standalone.lua` 66/66 (scansione con .sdr/nascosti/limite,
+filtri, ordini, ritorno alla Libreria, una schermata alla volta) · sintassi 27 file.
+
+Emulatore (stesso profilo, 15 libri: Dune + 4 di prova + 10 copie in `Books/Prova`):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| B1 | Home → Libreria: 15 titoli, griglia 4×2, «Pagina 1 di 2» | OK | 20 |
+| B2 | Freccia › → pagina 2 | OK | 21 |
+| B3 | Filtro Fumetti → 1 titolo; copertina indicizzata in background | OK | 22 |
+| B4 | Ordina: Recenti → Titolo | OK | — |
+| B5 | Fumetto aperto dalla Libreria → ✕ → Libreria con filtro e ordine, 17% | OK | 25 |
+| B6 | Libreria → Home: il fumetto è primo in «Continua a leggere» | OK | 26 |
+| — | Errori Lua nel registro | nessuno | — |
+
 ### Non ancora provato
 
 - Kindle Colorsoft reale (da fare: installazione dello ZIP, punti 1–10 dei criteri).

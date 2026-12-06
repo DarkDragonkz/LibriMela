@@ -23,9 +23,10 @@ Router.TABS = { "home", "library", "explore", "search", "more" }
 -- session state (reset only by a KOReader restart)
 Router.state = {
     started = false,       -- a FileManager has already been shown in this session
-    return_to = nil,       -- "home" when the reader was opened from the Home
+    return_to = nil,       -- "home" | "library": screen the reader was opened from
     tab = "home",          -- active tab
     history = {},          -- previous tabs (most recent last), bounded
+    library = { page = 1, filter = "all", sort = "recent" }, -- Library screen position
 }
 
 local HISTORY_MAX = 10
@@ -47,7 +48,8 @@ function Router.isStandalone() return Router.mode() == "standalone" end
 
 --- The reader was opened from the Home (or from a screen above it):
 -- closing the book comes back to the Home instead of the file list.
-function Router.markReturnHome() Router.state.return_to = "home" end
+function Router.markReturn(screen) Router.state.return_to = screen or "home" end
+function Router.markReturnHome() Router.markReturn("home") end
 
 --- Read and clear the return target.
 function Router.consumeReturn()
@@ -58,14 +60,14 @@ end
 
 --- Should a freshly created FileManager show the Home on top?
 -- @param simpleui_active  SimpleUI is loaded in this FileManager (it owns the start screen)
--- @return show (bool), reason (string)
+-- @return show (bool), reason (string), screen ("home" | "library")
 function Router.decideOnFileManager(simpleui_active)
     local first = not Router.state.started
     Router.state.started = true
     local ret = Router.consumeReturn()
     if not Router.isStandalone() then return false, "mode" end
     if simpleui_active then return false, "simpleui" end
-    if ret == "home" then return true, "return" end
+    if ret then return true, "return", ret end
     if first then
         if Settings.read("home_boot_pending") then
             -- the Home did not finish showing last time: native library once
@@ -73,7 +75,7 @@ function Router.decideOnFileManager(simpleui_active)
             Settings.flush()
             return false, "guard"
         end
-        if Settings.isOn("home_at_start") then return true, "start" end
+        if Settings.isOn("home_at_start") then return true, "start", "home" end
     end
     return false, "none"
 end
@@ -110,7 +112,8 @@ end
 
 --- Test helper: forget the session state.
 function Router._reset()
-    Router.state = { started = false, return_to = nil, tab = "home", history = {} }
+    Router.state = { started = false, return_to = nil, tab = "home", history = {},
+                     library = { page = 1, filter = "all", sort = "recent" } }
 end
 
 return Router

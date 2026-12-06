@@ -16,7 +16,6 @@ Sections (real data only, librimela/standalone/data):
   · Recenti (cover tiles) · bottom bar Home · Libreria · Esplora · Cerca · Altro
 --]]
 local Device = require("device")
-local Event = require("ui/event")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
@@ -36,27 +35,7 @@ local Home = InputContainer:extend{
 
 Home.MARGIN = 28
 
-local function fm()
-    local ok, FileManager = pcall(require, "apps/filemanager/filemanager")
-    return ok and FileManager.instance or nil
-end
-
---- Tascabile installed and loaded in this FileManager?
-function Home.hasTascabile()
-    local f = fm()
-    return f ~= nil and type(f.tascabile) == "table"
-end
-
-function Home.tabs()
-    local tabs = {
-        { id = "home", label = "Home", icon = "home" },
-        { id = "library", label = "Libreria", icon = "library" },
-    }
-    if Home.hasTascabile() then table.insert(tabs, { id = "explore", label = "Esplora", icon = "explore" }) end
-    table.insert(tabs, { id = "search", label = "Cerca", icon = "search" })
-    table.insert(tabs, { id = "more", label = "Altro", icon = "more" })
-    return tabs
-end
+Home.tabs = function() return require("librimela/standalone/nav").tabs() end
 
 function Home:init()
     local sw, sh = Screen:getWidth(), Screen:getHeight()
@@ -236,82 +215,11 @@ function Home:tile(fp, tw)
 end
 
 --------------------------------------------------------------------------
--- Actions
+-- Actions (librimela/standalone/nav)
 --------------------------------------------------------------------------
-function Home:openBook(fp)
-    if not Data._fileExists(fp) then
-        local InfoMessage = require("ui/widget/infomessage")
-        UIManager:show(InfoMessage:new{ text = "Il file non esiste più:\n" .. fp, timeout = 4 })
-        return
-    end
-    Router.markReturnHome()
-    UIManager:close(self)
-    local f = fm()
-    if f and type(f.openFile) == "function" then
-        f:openFile(fp)
-    else
-        require("apps/reader/readerui"):showReader(fp)
-    end
-end
-
-function Home:showInFolder(fp)
-    UIManager:close(self)
-    local f = fm()
-    if f and f.file_chooser then
-        local dir = fp:match("(.*)/") or "/"
-        f.file_chooser:changeToPath(dir, fp)
-    end
-end
-
-function Home:onTab(id)
-    if id == "home" then
-        self:refresh()
-    elseif id == "library" then
-        Router.go("library")
-        UIManager:close(self)
-        local f = fm()
-        -- the native library at the home folder (Cover Browser grid if enabled)
-        if f and type(f._lm_orig_onHome) == "function" then f:_lm_orig_onHome() end
-    elseif id == "explore" then
-        local f = fm()
-        if f then f:handleEvent(Event:new("TascabileOpen")) end
-    elseif id == "search" then
-        local f = fm()
-        if f and f.filesearcher and type(f.filesearcher.onShowFileSearch) == "function" then
-            f.filesearcher:onShowFileSearch()
-        end
-    elseif id == "more" then
-        self:showMore()
-    end
-end
-
-function Home:showMore()
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local dialog
-    local function act(fn) return function() UIManager:close(dialog); fn() end end
-    local f = fm()
-    local buttons = {
-        { { text = "Impostazioni di KOReader", callback = act(function()
-            if f and f.menu then f.menu:onShowMenu() end end) } },
-        { { text = "Cronologia", callback = act(function()
-            if f and f.history then f.history:onShowHist() end end) },
-          { text = "Raccolte", callback = act(function()
-            if f and f.collections then f.collections:onShowColl() end end) } },
-        { { text = "File manager di KOReader", callback = act(function() UIManager:close(self) end) } },
-        { { text = "Spegni, riavvia, sospendi (⏻)", callback = act(function()
-            require("librimela/ui").path = self.plugin and self.plugin.path or require("librimela/ui").path
-            UIManager:show(require("librimela/controls").PowerSheet:new{})
-        end) } },
-        { { text = "Torna all'interfaccia nativa", callback = act(function()
-            Router.setMode("native")
-            UIManager:close(self)
-            local Notification = require("ui/widget/notification")
-            UIManager:show(Notification:new{ text = "Interfaccia nativa di KOReader. Per tornare: LibriMela > Home e interfaccia." })
-        end) } },
-    }
-    dialog = ButtonDialog:new{ title = "Altro", title_align = "center", buttons = buttons }
-    UIManager:show(dialog)
-end
+function Home:openBook(fp) require("librimela/standalone/nav").openBook(fp, self, "home") end
+function Home:showInFolder(fp) require("librimela/standalone/nav").showInFolder(fp, self) end
+function Home:onTab(id) require("librimela/standalone/nav").go(self.plugin, id, self, "home") end
 
 --------------------------------------------------------------------------
 -- Life cycle
