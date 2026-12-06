@@ -703,9 +703,21 @@ local function orig(Class, name) return RT._orig and RT._orig[Class] and RT._ori
 
 local function pluginPath() return RT.plugin and RT.plugin.path end
 
+local installAll
+
+--- Install once (later calls only change the plugin instance). D4.11: all or
+-- nothing; an error half-way puts back every method already wrapped.
 function RT.install(plugin, RM, TM, CD)
     RT.plugin = plugin
     if RT._orig then return true end -- already installed: only the instance changes
+    local ok, err = pcall(installAll, plugin, RM, TM, CD)
+    if ok then return true end
+    RT.uninstall()
+    logger.warn("LibriMela reader tab: not installed, KOReader's menus kept:", err)
+    return false
+end
+
+installAll = function(plugin, RM, TM, CD)
     if not RM then -- real classes (tests pass their own, and a ConfigDialog only if they want it)
         RM = require("apps/reader/modules/readermenu")
         TM = require("ui/widget/touchmenu")
@@ -831,8 +843,12 @@ function RT.install(plugin, RM, TM, CD)
             local next_tab = self.tab_item_table and self.tab_item_table[idx + 1]
             if next_tab and not self._lm_rt_fallback then
                 self._lm_rt_fallback = true
-                self.bar:switchToTab(idx + 1)
+                local okS, errS = pcall(self.bar.switchToTab, self.bar, idx + 1)
                 self._lm_rt_fallback = nil
+                if not okS then error(errS, 0) end
+            else
+                -- D4.11: no other tab (or already falling back): KOReader's own drawing
+                return orig(TM, "updateItems")(self, target_page, target_item_id)
             end
         end
     end)

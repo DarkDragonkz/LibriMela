@@ -1978,5 +1978,58 @@ do
     TMR.uninstall()
     check("uninstall: Menu.updateItems restored", Menu.updateItems == upd)
 end
+
+print("== Hook installs: all or nothing (D4.11)")
+do
+    -- a class whose method can be read but not replaced (another patch, a frozen table)
+    local function frozen(name)
+        return setmetatable({}, {
+            __index = function(_, k) if k == name then return function() return "native" end end end,
+            __newindex = function() error("frozen class") end })
+    end
+
+    local TMR = require("librimela/touch_menu")
+    TMR.uninstall()
+    local TM = { updateItems = function() return "tm" end }
+    local tm_upd = TM.updateItems
+    local Menu = { init = function() end, updateItems = function() end }
+    local m_init, m_upd = Menu.init, Menu.updateItems
+    local ok = TMR.install(TM, { Menu = Menu, Toc = frozen("onShowToc") })
+    check("menus: an error half-way -> not installed", ok == false and not TMR.installed())
+    check("menus: methods already hooked put back", TM.updateItems == tm_upd
+        and Menu.init == m_init and Menu.updateItems == m_upd)
+    check("menus: a later install works", TMR.install(TM, { Menu = Menu }) == true and TM.updateItems ~= tm_upd)
+    TMR.uninstall()
+
+    local DL = require("librimela/dialogs")
+    DL.uninstall()
+    local IW = { init = function() end }
+    local iw_init = IW.init
+    local okD = DL.install({ IconWidget = IW, windows = { { frozen("init"), "init" } } })
+    check("windows: an error half-way -> not installed", okD == false and not DL.installed())
+    check("windows: IconWidget.init put back", IW.init == iw_init)
+    DL.uninstall()
+
+    local RT = require("librimela/reader_tab")
+    RT.uninstall()
+    local RM = { setUpdateItemTable = function() end, onShowMenu = function() end,
+                 onReadSettings = function() end, onSaveSettings = function() end }
+    local saved = {}
+    for k, v in pairs(RM) do saved[k] = v end
+    local okR = RT.install({}, RM, frozen("updateItems"))
+    local same = true
+    for k, v in pairs(saved) do if RM[k] ~= v then same = false end end
+    check("drawer: an error half-way -> not installed", okR == false and not RT.installed())
+    check("drawer: reader menu methods put back", same)
+
+    -- drawer panel failing with no other tab: KOReader draws the menu
+    local drawn = false
+    local TM3 = { updateItems = function() drawn = true end }
+    check("drawer: installs with plain classes", RT.install({}, RM, TM3) == true)
+    TM3.updateItems({ item_table = { _lm_reader_tab = true }, tab_item_table = {} })
+    check("drawer: panel error and no next tab -> KOReader's drawing", drawn)
+    RT.uninstall()
+    check("drawer: uninstall restores", TM3.updateItems ~= nil and RM.onShowMenu == saved.onShowMenu)
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

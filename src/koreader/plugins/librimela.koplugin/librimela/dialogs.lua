@@ -327,10 +327,21 @@ local function hook(Class, name, make)
     return true
 end
 
+local installAll
+
 --- Install once. `classes` (tests): { IconWidget = C, windows = { { C, method }, ... } }.
+-- D4.11: all or nothing; an error half-way puts back every method already hooked.
 function DL.install(classes)
     if DL._hooks then return true end
     DL._hooks = {}
+    local ok, err = pcall(installAll, classes)
+    if ok then return true end
+    DL.uninstall()
+    logger.warn("LibriMela windows: not installed, KOReader's look kept:", err)
+    return false
+end
+
+installAll = function(classes)
     if classes == nil then
         classes = { windows = {} }
         for k, path in pairs({ IconWidget = "ui/widget/iconwidget", InputText = "ui/widget/inputtext",

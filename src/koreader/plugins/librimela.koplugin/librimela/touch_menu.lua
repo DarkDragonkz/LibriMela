@@ -445,11 +445,22 @@ end
 
 --- Install the hooks (once): TouchMenu always; Menu, ReaderToc, ReaderBookmark
 -- when given or loadable (reader). Tests pass their own classes.
+local installAll
+
+-- D4.11: all or nothing; an error half-way puts back every method already hooked.
 function TMR.install(TM, classes)
     if TMR._hooks then return true end
     TM = TM or require("ui/widget/touchmenu")
     if type(TM.updateItems) ~= "function" then return false end
     TMR._hooks = {}
+    local ok, err = pcall(installAll, TM, classes)
+    if ok then return true end
+    TMR.uninstall()
+    logger.warn("LibriMela menus: not installed, KOReader's look kept:", err)
+    return false
+end
+
+installAll = function(TM, classes)
     hook(TM, "updateItems", function(orig) return function(self, ...)
         local r = orig(self, ...)
         -- the reader drawer (reader_tab) draws its own panel: only the bar there
