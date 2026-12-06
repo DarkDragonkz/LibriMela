@@ -1900,5 +1900,83 @@ do
     package.loaded["readcollection"] = saved_rc
 end
 
+
+print("== ToC and bookmarks (D4.10): colours")
+do
+    local TMR = require("librimela/touch_menu")
+    local Blitbuffer = require("ffi/blitbuffer")
+    -- a MenuItem as KOReader's MenuItem:init builds it (menu.lua)
+    local function row(opts)
+        local number = { text = opts.number or "12" }
+        local right = number
+        local dots
+        if opts.dots then
+            dots = { text = "......" }
+            right = { dots, { width = 4 }, number }
+        end
+        local item = { bold = opts.bold, entry = opts.entry or {},
+            _underline_container = { { { { "state" }, { "text" }, { right } } } } }
+        return item, number, dots
+    end
+    local it, num, dots = row({ dots = true })
+    local p = TMR.itemParts(it)
+    check("parts: dots and page number found", p and p.dots == dots and p.number == num)
+    local it2, num2 = row({})
+    local p2 = TMR.itemParts(it2)
+    check("parts: no dots (setting off) -> number only", p2 and p2.dots == nil and p2.number == num2)
+    check("parts: unknown tree -> nil (row left as KOReader built it)",
+        TMR.itemParts({}) == nil and TMR.itemParts({ _underline_container = { {} } }) == nil
+        and TMR.itemParts(nil) == nil)
+
+    check("toc: colours applied", TMR.listItemColors("toc", it))
+    check("toc: dot leaders light grey", dots.fgcolor == Blitbuffer.colorFromString(TMR.COLOR.group))
+    check("toc: other chapters' page in dark grey", num.fgcolor == Blitbuffer.colorFromString(TMR.COLOR.number))
+    local cur, cnum = row({ dots = true, bold = true })
+    TMR.listItemColors("toc", cur)
+    check("toc: current chapter (bold) keeps black page number", cnum.fgcolor == nil)
+    local bm, bnum = row({})
+    bnum.fgcolor = "kodim"
+    TMR.listItemColors("bookmarks", bm)
+    check("bookmarks: KOReader's grey for later pages kept", bnum.fgcolor == "kodim")
+    local empty, enum = row({ number = "" })
+    TMR.listItemColors("toc", empty)
+    check("toc: no number -> nothing to colour", enum.fgcolor == nil)
+
+    -- whole page of rows, only in LibriMela's lists
+    local a, an = row({ dots = true })
+    local b, bn = row({ dots = true })
+    check("restyle: toc page of rows", TMR.restyleListItems({ _lm_list = "toc", item_group = { a, b } }) == 2
+        and an.fgcolor ~= nil and bn.fgcolor ~= nil)
+    local c, cn = row({})
+    check("restyle: other lists untouched",
+        TMR.restyleListItems({ _lm_list = "collection", item_group = { c } }) == 0
+        and TMR.restyleListItems({ item_group = { c } }) == 0 and cn.fgcolor == nil)
+
+    -- the Menu.updateItems hook
+    local Menu = {}
+    local calls = 0
+    function Menu.init(self) end
+    function Menu.updateItems(self) calls = calls + 1; return "updated" end
+    local upd = Menu.updateItems
+    TMR.install({ updateItems = function() end }, { Menu = Menu })
+    local d, dn = row({ dots = true })
+    local m = { _lm_list = "toc", item_group = { d } }
+    check("updateItems: KOReader's result, then colours", Menu.updateItems(m) == "updated"
+        and calls == 1 and dn.fgcolor ~= nil)
+    local e, en = row({ dots = true })
+    Menu.updateItems({ item_group = { e } })
+    check("updateItems: other menus (file browser...) untouched", en.fgcolor == nil)
+    Settings.save("menu_restyle", false)
+    local f, fn = row({ dots = true })
+    Menu.updateItems({ _lm_list = "toc", item_group = { f } })
+    check("updateItems: switch off -> KOReader's colours", fn.fgcolor == nil)
+    Settings.save("menu_restyle", nil)
+    local real = TMR.restyleListItems
+    TMR.restyleListItems = function() error("colour boom") end
+    check("updateItems: an error is contained", Menu.updateItems({ _lm_list = "toc", item_group = {} }) == "updated")
+    TMR.restyleListItems = real
+    TMR.uninstall()
+    check("uninstall: Menu.updateItems restored", Menu.updateItems == upd)
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
