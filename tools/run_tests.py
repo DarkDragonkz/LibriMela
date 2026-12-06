@@ -1,4 +1,7 @@
-"""Run tools/test_librimela.lua on LuaJIT 2.1 (KOReader's VM) through lupa.
+"""Run a test file of tools/ on LuaJIT 2.1 (KOReader's VM) through lupa.
+
+test_librimela.lua (3.x, default) or test_standalone.lua (4.0). Both end with
+error() when a check failed: the exit code is then 1, so CI fails.
 
 Usage: python -I tools/run_tests.py <folder containing lupa> <plugin_dir> [test file in tools/, default test_librimela.lua]
 """
@@ -19,5 +22,8 @@ with open(os.path.join(here, os.path.basename(test)), encoding="utf-8") as f:
 try:
     L.execute(src)
 except lupa.LuaError as e:
-    print("LUA ERROR:", e)
+    # Lua's print buffers in C: flush it first, or this line lands in the middle
+    # of the test output in the CI log.
+    L.execute("io.stdout:flush()")
+    print("LUA ERROR:", e, flush=True)
     sys.exit(1)
