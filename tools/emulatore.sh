@@ -33,7 +33,7 @@ REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 OUT="${OUT:-$KODEV/out/librimela}"
 SHOTS="${SHOTS:-}"
 # KOReader on the Colorsoft: "framebuffer resolution: { h = 1696, w = 1272 }" (crash.log)
-W=1272 H=1696 DPI=300
+W=${W:-1272} H=${H:-1696} DPI=${DPI:-300}  # Paperwhite 5: W=1236 H=1648
 KO_HOME_LM="${KO_HOME_LM:-$KODEV/ko_home_librimela}"
 BOOKS="${BOOKS:-$KODEV/books_librimela}"
 DISP=:78
@@ -69,7 +69,7 @@ profile() {
     mkdir -p "$KO_HOME_LM" "$BOOKS"
     local s="$KO_HOME_LM/settings.reader.lua"
     if [ ! -e "$s" ]; then
-        printf 'return {\n    ["quickstart_shown_version"] = 999999999999,\n    ["language"] = "it",\n    ["color_rendering"] = true,\n    ["auto_suspend_timeout_seconds"] = -1,\n    ["home_dir"] = "%s",\n    ["lastdir"] = "%s",\n    ["plugins_disabled"] = { ["applebooks-experience"] = true, ["tachikindle"] = true, ["kindlemtp"] = true },\n}\n' "$BOOKS" "$BOOKS" > "$s"
+        printf 'return {\n    ["quickstart_shown_version"] = 999999999999,\n    ["language"] = "it_IT",\n    ["color_rendering"] = true,\n    ["auto_suspend_timeout_seconds"] = -1,\n    ["home_dir"] = "%s",\n    ["lastdir"] = "%s",\n    ["plugins_disabled"] = { ["applebooks-experience"] = true, ["tachikindle"] = true, ["kindlemtp"] = true },\n}\n' "$BOOKS" "$BOOKS" > "$s"
     fi
 }
 
