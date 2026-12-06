@@ -3,7 +3,7 @@
 | Funzione SimpleUI | LibriMela 4 | Stato |
 |---|---|---|
 | Home all'avvio | Home autonoma, opzione «Avvia KOReader nella Home» | ✅ A |
-| Ritorno alla Home dopo la lettura | Router + `ShowingReader` | ✅ A |
+| Ritorno alla Home dopo la lettura | Router + `ShowingReader`; dopo un capitolo di Tascabile torna la sua scheda, poi la schermata di LibriMela | ✅ A + D4.6 |
 | Barra inferiore | Home · Libreria · Esplora · Cerca · Altro | ✅ A |
 | Barra superiore (ora, batteria, Wi-Fi) | barra di stato testuale | ✅ A (aggiornata a ogni ridisegno) |
 | Continua a leggere | 2 schede con copertina e % | ✅ A |
@@ -17,6 +17,6 @@
 | Statistiche estese, heatmap | schermata «Lettura» (barre, calendario, più letti, obiettivi, giorno) | ✅ D1/D3 |
 | Pannello rapido (Wi-Fi, luce, notte) | foglio dalla barra di stato | ✅ D2 + D4.2 (foglio LibriMela con slider e tutti i livelli di calore) |
 | **Tendina nel lettore** (scheda Quick Settings nel menu superiore) | prima scheda del TouchMenu: libro, avanzamento, azioni, sistema, luce/calore (`reader_tab.lua`) | ✅ D4.1 (alpha.10) |
-| Aspetto uniforme dei menu nativi (incl. menu inferiore) | menu inferiore ridisegnato (`config_panel.lua`) | ⏳ D4.4: menu inferiore fatto; ⋯, Altro, Obiettivi, conferme, indice ancora nativi (`NATIVE_MENUS.md`): **parità grafica non raggiunta** |
+| Aspetto uniforme dei menu nativi (incl. menu inferiore) | menu inferiore ridisegnato (`config_panel.lua`), fogli d'azioni per ⋯, Altro e Raccolte | ⏳ D4.4–D4.6: menu inferiore, ⋯, Altro e Raccolte fatti; altre schede del menu superiore, Indice, Segnalibri, impostazioni, Obiettivi e conferme ancora nativi (`VISUAL_REVIEW_D4.md`): **parità grafica non raggiunta** |
 | ⏻ spegni/riavvia/sospendi | PowerSheet di LibriMela | ✅ A |
 | Editor della Home, wallpaper, icone | — | ✖ non prioritario |

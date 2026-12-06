@@ -113,13 +113,26 @@ end
 function W.cover(bb, title, authors, w, h)
     if bb then
         local ImageWidget = require("ui/widget/imagewidget")
-        local img = ImageWidget:new{ image = bb, image_disposable = true, width = bb:getWidth(), height = bb:getHeight() }
+        local bw, bh = bb:getWidth(), bb:getHeight()
+        local maxw, maxh = w - 2 * px(1), h - 2 * px(1)
+        local img
+        if bw > maxw or bh > maxh then
+            -- not scaled by the caller (e.g. scaling failed): fit it here, never past the box
+            img = ImageWidget:new{ image = bb, image_disposable = true, width = maxw, height = maxh, scale_factor = 0 }
+        else
+            img = ImageWidget:new{ image = bb, image_disposable = true, width = bw, height = bh }
+        end
         -- thin border like the 3.x cards, bottom-aligned in the w x h box
         local framed = FrameContainer:new{ padding = 0, margin = 0, bordersize = px(1), color = hex(W.C.card_border), img }
         local BottomContainer = require("ui/widget/container/bottomcontainer")
         return BottomContainer:new{ dimen = Geom:new{ w = w, h = h }, framed }
     end
     return W.placeholder(title, authors, w, h)
+end
+
+--- True for a non-blank string (authors line shown only then).
+function W.hasText(s)
+    return type(s) == "string" and s:find("%S") ~= nil
 end
 
 --------------------------------------------------------------------------
@@ -140,12 +153,14 @@ function W.continueCard(o)
         align = "left",
         TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 },
         VerticalSpan:new{ width = px(3) },
-        TextWidget:new{ text = (o.authors and o.authors ~= "") and o.authors or " ", face = UI.face(15),
-            max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 },
-        VerticalSpan:new{ width = px(3) },
         TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(14),
             fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
     }
+    if W.hasText(o.authors) then
+        table.insert(info, 3, TextWidget:new{ text = o.authors, face = UI.face(15),
+            max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
+        table.insert(info, 4, VerticalSpan:new{ width = px(3) })
+    end
     if pct then
         table.insert(info, VerticalSpan:new{ width = px(8) })
         table.insert(info, LeftContainer:new{ dimen = Geom:new{ w = text_w, h = px(4) },
@@ -193,12 +208,14 @@ function W.listRow(o)
         align = "left",
         TextWidget:new{ text = o.title, face = UI.face(16), bold = true, max_width = text_w, padding = 0 },
         VerticalSpan:new{ width = px(2) },
-        TextWidget:new{ text = (o.authors and o.authors ~= "") and o.authors or " ", face = UI.face(14),
-            max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 },
-        VerticalSpan:new{ width = px(2) },
         TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(13),
             fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
     }
+    if W.hasText(o.authors) then -- no blank line for books without an author (the row stays centred)
+        table.insert(info, 3, TextWidget:new{ text = o.authors, face = UI.face(14),
+            max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
+        table.insert(info, 4, VerticalSpan:new{ width = px(2) })
+    end
     local main = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
         LeftContainer:new{ dimen = Geom:new{ w = o.width - more_w, h = row_h - px(1) },
             HorizontalGroup:new{ align = "center", o.cover(cover_w, cover_h), HorizontalSpan:new{ width = px(16) }, info } } }

@@ -66,6 +66,7 @@ Negli altri casi l'ospite resta com'è.
 | `tab` | no | scheda da accendere: `"home"`, `"library"`, `"explore"` (predefinita), `"search"`, `"more"` |
 | `on_tab(id)` | no | l'ospite gestisce da sé quella scheda e restituisce `true` (Tascabile: «Esplora») |
 | `on_reselect()` | no | tocco sulla scheda già accesa |
+| `on_refresh()` | no | (MINOR 1) LibriMela ha cambiato qualcosa con cui l'ospite disegna (modalità notte dal pannello rapido): l'ospite rilegge `tokens()`, ricarica il tema e si ridisegna |
 
 `attach` sostituisce `window[1]` con le barre più `root`. Un ospite che ricostruisce la
 schermata deve riempire `root`, non sostituire `window[1]`.
@@ -79,6 +80,11 @@ Cosa succede con un tocco su una scheda:
    schermata di LibriMela o il file manager chiudono prima l'ospite.
 3. **Scheda già accesa**: si chiama `on_reselect`.
 4. **Altre schede**: LibriMela chiude l'ospite (`close`) e mostra la sua schermata.
+
+Ritorno dal lettore (D4.6): se l'ospite ha aperto un libro e alla chiusura si riapre da
+sé prima della schermata di LibriMela, resta in cima. La schermata di LibriMela (Home o
+Libreria) torna quando l'ospite si chiude. LibriMela se ne accorge con un involucro su
+`onCloseWidget` della sola istanza agganciata, che chiama sempre il metodo originale.
 
 ### `tokens()`
 

@@ -74,8 +74,7 @@ function Nav.moreItems(plugin, current, leave)
             require("librimela/standalone/quick").show(plugin) end },
         { text = "Cronologia", callback = function()
             if f and f.history then f.history:onShowHist() end end },
-        { text = "Raccolte", callback = function()
-            if f and f.collections then f.collections:onShowColl() end end },
+        { text = "Raccolte", callback = function() Nav.showCollections(plugin, current, leave) end },
         { text = "File manager di KOReader", callback = away(function()
             if current then UIManager:close(current) end end) },
         { text = "Spegni, riavvia, sospendi (⏻)", callback = function()
@@ -89,6 +88,46 @@ function Nav.moreItems(plugin, current, leave)
             UIManager:show(Notification:new{ text = "Interfaccia nativa di KOReader. Per tornare: LibriMela > Home e interfaccia." })
         end) },
     }
+end
+
+--- KOReader's native collections screen (create, rename, sort the collections).
+function Nav.nativeCollections()
+    local f = Nav.fm()
+    local c = f and f.collections
+    if not c then return end
+    if type(c.onShowCollList) == "function" then c:onShowCollList() else c:onShowColl() end
+end
+
+--- Items of the «Raccolte» sheet (pure order, tested): KOReader's collections, each
+-- opening the Libreria filtered on it (D4.6), then KOReader's screen to manage them.
+function Nav.collectionItems(plugin, current, leave)
+    local Data = require("librimela/standalone/data")
+    local items = {}
+    for _, c in ipairs(Data.collections()) do
+        items[#items + 1] = { text = c.label, callback = function()
+            if leave then pcall(leave) end
+            Nav.openCollection(plugin, current, c.id)
+        end }
+    end
+    items[#items + 1] = { text = "Gestisci le raccolte (KOReader)", callback = Nav.nativeCollections }
+    return items
+end
+
+--- Libreria on every kind of book, filtered on one collection (the filter shows in its summary row).
+function Nav.openCollection(plugin, current, id)
+    local st = Router.state.library
+    if type(st) ~= "table" then return end
+    -- read the saved preferences first, so the restore does not overwrite this choice
+    local okL, Library = pcall(require, "librimela/standalone/library")
+    if okL and Library.state then pcall(Library.state, Library) end
+    st.filter, st.collection, st.page = "all", id, 1
+    Nav.go(plugin, "library", current, current and current._lm_screen)
+end
+
+function Nav.showCollections(plugin, current, leave)
+    local items = Nav.collectionItems(plugin, current, leave)
+    if #items == 1 then return Nav.nativeCollections() end -- no collection yet: KOReader's screen
+    return require("librimela/actions").show{ title = "Raccolte", items = items }
 end
 
 function Nav.showMore(plugin, current, leave)

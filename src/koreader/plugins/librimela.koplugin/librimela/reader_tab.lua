@@ -320,6 +320,19 @@ end
 function RT.labelledButton(o) return require("librimela/ui").labelledButton(o) end
 function RT.buttonRow(list, width, size) return require("librimela/ui").buttonRow(list, width, size) end
 
+--- Icon and label of an action. "home" is named after where closing the book goes
+-- (D4.6): the Libreria when the book was opened from there, else the Home.
+function RT.actionLook(id)
+    local a = RT.ACTIONS[id]
+    if id == "home" then
+        local ok, Router = pcall(require, "librimela/standalone/router")
+        if ok and Router.isStandalone() and Router.state.return_to == "library" then
+            return "library", "Libreria"
+        end
+    end
+    return a.icon, a.label
+end
+
 --- The quick actions (Indice, Segnalibri, Cerca, Vai a, Aa, Home) as one row: it
 -- lives in KOReader's bottom menu (ConfigDialog), above its own panel - the menu
 -- that slides up together with the top menu (user's choice, 06/12/2026).
@@ -333,7 +346,8 @@ function RT.actionRow(plugin, width)
     for _, id in ipairs(RT.actions()) do
         local a = RT.ACTIONS[id]
         if not (a.cre_only and not is_cre) then
-            table.insert(list, RT.labelledButton{ icon = a.icon, label = a.label, name = "rt_" .. id, size = 48,
+            local icon, label = RT.actionLook(id)
+            table.insert(list, RT.labelledButton{ icon = icon, label = label, name = "rt_" .. id, size = 48,
                 callback = function() runAction(plugin, id) end })
         end
     end

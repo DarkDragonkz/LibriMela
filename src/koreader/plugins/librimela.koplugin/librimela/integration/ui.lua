@@ -19,7 +19,7 @@ is protected: a failure returns nil/false and the guest keeps its own look.
 
 local API = {
     API_VERSION = 1,
-    MINOR = 0,        -- additions within version 1
+    MINOR = 1,        -- additions within version 1 (1: on_refresh)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -187,14 +187,76 @@ function API.attach(window, o)
     end
     window._lm_ui = { root = o.root, tab = o.tab or "explore", close = o.close,
         on_tab = type(o.on_tab) == "function" and o.on_tab or nil,
-        on_reselect = type(o.on_reselect) == "function" and o.on_reselect or nil }
+        on_reselect = type(o.on_reselect) == "function" and o.on_reselect or nil,
+        on_refresh = type(o.on_refresh) == "function" and o.on_refresh or nil }
     local ok, err = pcall(build, window)
     if not ok then
         require("logger").warn("LibriMela UI API: attach", err)
         window._lm_ui = nil
         return nil
     end
+    API._watch(window)
     return API.area()
+end
+
+--- The guest window attached last, while it is open (internal: the way back from the reader).
+API._guest = nil
+
+--- Remember `window` and notice when it closes (one wrapper on the instance, never on its class).
+function API._watch(window)
+    API._guest = window
+    if window._lm_close_watched then return end
+    window._lm_close_watched = true
+    local orig = window.onCloseWidget
+    window.onCloseWidget = function(w, ...)
+        if API._guest == w then
+            API._guest = nil
+            pcall(API._guestClosed)
+        end
+        if type(orig) == "function" then return orig(w, ...) end
+    end
+end
+
+--- LibriMela changed something the guest draws with (night mode from its quick
+-- panel, MINOR 1): the open guest rebuilds itself through `on_refresh`.
+function API._hostChanged()
+    local g = API._guest
+    local o = g and g._lm_ui
+    if not (o and o.on_refresh) then return false end
+    local ok, err = pcall(o.on_refresh)
+    if not ok then require("logger").warn("LibriMela UI API: on_refresh", err) end
+    return ok
+end
+
+--- Is a guest window on top of everything (it came back first after the reader)?
+function API.guestOnTop()
+    local g = API._guest
+    if not g then return false end
+    local UIManager = require("ui/uimanager")
+    local ok, top = pcall(UIManager.getTopmostVisibleWidget, UIManager)
+    return ok and top == g or false
+end
+
+--- A guest closed: show the LibriMela screen kept for it (Router.state.pending_screen,
+-- set when the guest came back from the reader before LibriMela's screen, D4.6).
+function API._guestClosed()
+    local Router = require("librimela/standalone/router")
+    if not Router.state.pending_screen then return end
+    local UIManager = require("ui/uimanager")
+    UIManager:nextTick(function()
+        local screen = Router.state.pending_screen
+        if not screen then return end
+        Router.state.pending_screen = nil
+        local Glue = require("librimela/standalone/glue")
+        if Glue.current() or not Router.isStandalone() or not API._plugin then return end
+        local okR, ReaderUI = pcall(require, "apps/reader/readerui")
+        if okR and ReaderUI.instance then
+            -- the guest closed to open a book: back to that screen after the book
+            Router.markReturn(screen)
+            return
+        end
+        Glue.openScreen(API._plugin, screen)
+    end)
 end
 
 --- Rebuild the bars (clock, battery, Wi-Fi), for example when the guest redraws.

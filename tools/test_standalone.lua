@@ -361,6 +361,24 @@ Router._reset(); shown = {}
 Glue.onFileManager({ ui = setmetatable({ simpleui = {} }, FMClass) })
 check("warning shown only once", #shown == 0)
 
+do -- D4.6: switches for the reader drawer and the redesigned bottom menu
+    Router.setMode("standalone")
+    local items = Glue.menu({})
+    local byText = {}
+    for _, it in ipairs(items) do byText[it.text] = it end
+    local rt = byText["Tendina del libro nel menu in alto"]
+    local cp = byText["Menu inferiore del lettore ridisegnato"]
+    check("Home e interfaccia: both switches listed", rt ~= nil and cp ~= nil)
+    Settings.save("config_restyle", nil)
+    check("switch: on by default", cp.checked_func() == true and cp.enabled_func() == true)
+    cp.callback()
+    check("switch: off saves false", Settings.read("config_restyle") == false and cp.checked_func() == false)
+    cp.callback()
+    check("switch: on again", Settings.read("config_restyle") ~= false and cp.checked_func() == true)
+    Settings.save("config_restyle", nil)
+    Settings.save("reader_tab", nil)
+end
+
 print("== Glue: home action from the reader")
 Router._reset()
 local sent
@@ -735,6 +753,20 @@ Settings.save("reader_tab_actions", { "home", "bogus", "toc", "home" })
 check("actions: unknown and repeated dropped", table.concat(RT.actions(), ",") == "home,toc")
 Settings.save("reader_tab_actions", nil)
 check("actions: defaults", #RT.actions() == #RT.DEFAULT_ACTIONS)
+do
+    local saved_mode, saved_ret = Router.mode(), Router.state.return_to
+    Router.setMode("standalone")
+    Router.state.return_to = "library"
+    local icon, label = RT.actionLook("home")
+    check("home action named after the Libreria when the book came from there", icon == "library" and label == "Libreria")
+    Router.state.return_to = "home"
+    icon, label = RT.actionLook("home")
+    check("home action: Home otherwise", icon == "home" and label == "Home")
+    icon, label = RT.actionLook("toc")
+    check("other actions unchanged", icon == "toc" and label == "Indice")
+    Router.state.return_to = saved_ret
+    Router.setMode(saved_mode)
+end
 
 print("== Reader drawer: hooks")
 Router.setMode("standalone")
@@ -1041,6 +1073,25 @@ do
     over[4].callback() -- Cronologia: a window on top, the plugin window stays
     check("Altro over a plugin window: Cronologia keeps it", left == 1)
 
+    -- Raccolte (D4.6): KOReader's collections as a sheet, each opens the filtered Libreria
+    local saved_rc = package.loaded["readcollection"]
+    package.loaded["readcollection"] = { coll = { favorites = {}, ["Zeta"] = {}, ["Manga da finire"] = {} } }
+    local colls = Nav.collectionItems(p0, nil, function() left = left + 1 end)
+    local ct = {}
+    for _, it in ipairs(colls) do table.insert(ct, it.text) end
+    check("Raccolte: Preferiti first, then by name, then KOReader's screen",
+        table.concat(ct, "|") == "Preferiti|Manga da finire|Zeta|Gestisci le raccolte (KOReader)")
+    Router.state.library.filter, Router.state.library.page = "manga", 3
+    pcall(colls[2].callback)
+    check("Raccolte: a collection closes the plugin window first", left == 2)
+    check("Raccolte: Libreria on all books, filtered on the collection, page 1",
+        Router.state.library.collection == "Manga da finire" and Router.state.library.filter == "all"
+        and Router.state.library.page == 1)
+    Router.state.library.collection = nil
+    package.loaded["readcollection"] = { coll = {} }
+    check("Raccolte: no collection -> only KOReader's screen", #Nav.collectionItems(p0, nil) == 1)
+    package.loaded["readcollection"] = saved_rc
+
     local API = require("librimela/integration/ui")
     check("UI API: version 1", API.API_VERSION == 1 and type(API.MINOR) == "number")
     check("UI API: separate from the Content API", API ~= require("librimela/content/registry")
@@ -1074,6 +1125,57 @@ do
         check("UI API colour token: " .. k, type(API.COLORS[k]) == "string" and API.COLORS[k]:match("^#%x%x%x%x%x%x$") ~= nil)
     end
     check("UI API: lengths and font sizes", API.LENGTHS.status_h > 0 and API.LENGTHS.nav_h == 74 and API.FONT_SIZES.body > 0)
+
+    -- D4.6: a guest back from the reader before LibriMela's screen stays on top;
+    -- the screen comes back when the guest closes
+    local UIM = package.loaded["ui/uimanager"]
+    local top
+    UIM.getTopmostVisibleWidget = function() return top end
+    API._setPlugin({ path = "." })
+    local guest = { onCloseWidget = function(self) self.class_close = (self.class_close or 0) + 1 end }
+    API._watch(guest)
+    top = guest
+    check("return: guest on top", API.guestOnTop())
+    Router._reset()
+    Router.state.started = true
+    Router.markReturn("library")
+    Glue._current = nil
+    lib_opens = 0
+    Glue.onFileManager({ ui = setmetatable({}, FMClass) })
+    check("return under a guest: the screen waits", lib_opens == 0 and Router.state.pending_screen == "library")
+    top = nil
+    guest:onCloseWidget()
+    check("guest closed: the screen comes back, the guest's own close still runs",
+        lib_opens == 1 and Router.state.pending_screen == nil and guest.class_close == 1)
+    check("guest closed: no longer on top", not API.guestOnTop())
+    API._watch(guest) -- shown again (one wrapper only)
+    Router.state.pending_screen = "home"
+    Glue._current = nil
+    package.loaded["apps/reader/readerui"] = { instance = {} }
+    home_opens = 0
+    guest:onCloseWidget()
+    check("guest closed to open a book: the screen comes after the book",
+        home_opens == 0 and Router.consumeReturn() == "home" and guest.class_close == 2)
+    package.loaded["apps/reader/readerui"] = nil
+    Router.markReturn("library")
+    Glue._current = nil
+    lib_opens = 0
+    Glue.onFileManager({ ui = setmetatable({}, FMClass) })
+    check("return without a guest on top: the screen opens at once", lib_opens == 1 and Router.state.pending_screen == nil)
+    -- MINOR 1: on_refresh after a change of the host (night mode from the quick panel)
+    check("UI API: MINOR 1 (on_refresh)", API.MINOR >= 1)
+    local refreshed = 0
+    local g2 = { _lm_ui = { on_refresh = function() refreshed = refreshed + 1 end } }
+    API._watch(g2)
+    check("on_refresh: called for the open guest", API._hostChanged() == true and refreshed == 1)
+    g2._lm_ui.on_refresh = function() error("boom") end
+    check("on_refresh: an error is contained", API._hostChanged() == false)
+    g2:onCloseWidget()
+    check("on_refresh: nothing when no guest is open", API._hostChanged() == false and refreshed == 1)
+    UIM.getTopmostVisibleWidget = nil
+    Glue._current = nil
+    Router._reset()
+    Router.setMode("standalone")
     API._setPlugin(saved_plugin)
 end
 

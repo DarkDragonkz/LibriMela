@@ -19,7 +19,7 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
 | `insights.lua` | schermata «Lettura» (D1, D3: obiettivi `chooseGoal`/`showGoals`, finiti con `Data.historyStatuses` + `Data.countFinished`, giorno con `Data.dayDetail` da barre e `Data.heatCellAt`): `Data.readingInsights` (SQL per giorno, libri distinti, più letti) + `Data.summarize` (pura, testata); barre `W.barChart`, calendario `W.heatmap` (pittori `paintRect`), altezza del calendario calcolata sullo spazio restante | data, widgets, nav |
 | `quick.lua` | pannello rapido (D2): ButtonDialog nativo; luce/calore via `Device:getPowerDevice()` (come `DeviceListener`), notte e aggiornamento come eventi `ToggleNightMode`/`FullRefresh` al FileManager, Wi-Fi con `NetworkMgr:toggleWifiOn/Off`; funzioni pure `percent`, `nextIntensity`, `nextWarmth`, `state`, `labels` testate | nav, widgets, controls |
 | `glue.lua` | collegamento con `main.lua`: init FileManager, icona casa, azione Home, menu | router, home |
-| `../integration/ui.lua` | **UI Integration API 1** (`UI_API.md`, D4.5): barre attorno alla finestra di un ospite, `tokens`, `menu`, `quickPanel` | widgets, nav, glue, actions |
+| `../integration/ui.lua` | **UI Integration API 1** (`UI_API.md`, D4.5): barre attorno alla finestra di un ospite, `tokens`, `menu`, `quickPanel`; MINOR 1 (D4.6): `on_refresh`, e ritorno dal lettore con l'ospite in cima (`Router.state.pending_screen`) | widgets, nav, glue, actions |
 | `../actions.lua` | foglio d'azioni (menu contestuale unico: ⋯, Altro, fornitori, ospiti) | sheet, ui |
 | `../content/registry.lua` | **Content Provider API 1** (`CONTENT_API.md`): fornitori, voci in cache, `owns`, `changed` → schermate aperte ridisegnate | logger |
 

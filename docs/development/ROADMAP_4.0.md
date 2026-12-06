@@ -31,7 +31,10 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
     hook reversibili con ripiego al ConfigDialog originale; prove EPUB/PDF/CBZ prima/dopo.
   - [x] D4.5 — UI Integration API pubblica e versionata per Tascabile (separata dalla
     Content API).
-  - [ ] D4.6 — Revisione visiva: 15 schermate nell'emulatore, prima e dopo.
+  - [x] D4.6 — Revisione visiva: 15 schermate nell'emulatore, prima e dopo
+    (`VISUAL_REVIEW_D4.md`).
+  - [ ] D4.7 — (proposta) Schermate native rimaste: altre schede del menu superiore,
+    Indice, Segnalibri, impostazioni.
 - [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino
   completo, ottimizzazioni, compatibilità (Bookshelf, ProjectTitle), documentazione, RC.
 

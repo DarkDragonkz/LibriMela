@@ -370,3 +370,34 @@ Non provati:
 - Paperwhite e Kindle reale;
 - ricerca nelle fonti e download (serve la rete);
 - ritorno dal lettore dopo un capitolo: la scheda accesa diventa «Libreria».
+
+## D4.6 — Revisione visiva (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 388/388 (+21: Raccolte, nome del pulsante, interruttori, ritorno
+  sotto un ospite, `on_refresh`);
+- `test_librimela.lua` 279/279; sintassi 35 file;
+- Tascabile 172 + 2 noti su Windows (nuovi casi: icone di notte, `on_refresh`).
+
+Revisione delle 15 schermate: `VISUAL_REVIEW_D4.md` (prima e dopo, osservazioni, schermate
+native rimaste).
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.6.1 | Home con Prova-2col (PDF) prima card: copertina dentro il riquadro, niente riga vuota senza autore | OK | 160 |
+| D4.6.2 | Libreria, elenco: Prova-2col senza riga vuota; ⋯ allineati | OK | 161 |
+| D4.6.3 | Libreria, griglia 4 dal foglio «Ordina e filtra» | OK | 162, 163 |
+| D4.6.4 | «Altro › Raccolte»: foglio con Preferiti e «Gestisci le raccolte (KOReader)»; Preferiti apre la Libreria filtrata con «Azzera» | OK | 164, 166, 167 (prima: 165) |
+| D4.6.5 | Tendina EPUB (Dune) e manga (capitolo di One Piece) | OK | 168, 174 |
+| D4.6.6 | Menu inferiore EPUB e manga; pulsante «Libreria» quando il libro viene dalla Libreria | OK | 170, 176 |
+| D4.6.7 | Capitolo di Tascabile chiuso: torna la scheda della serie con «Libreria» accesa; ‹ riporta alla Libreria di LibriMela (prima: la Libreria copriva la scheda) | OK | 175 |
+| D4.6.8 | Pannello rapido dalla barra di stato | OK | 177 |
+| D4.6.9 | Notte: Home; Tascabile aperto e «Notte» dal pannello rapido, icone senza quadrato chiaro (prima versione: quadrati, corretta) | OK | 178, 179 |
+| D4.6.10 | «LibriMela › Home e interfaccia»: i due interruttori, accesi | OK | 181 |
+| D4.6.11 | Schermate native rimaste: altre schede del menu superiore, Indice, Segnalibri, impostazioni | native | 169, 171, 172, 180, 182 |
+| D4.6.12 | Errori Lua nel log; `history.lua` e libreria di Tascabile intatti | nessuno; intatti | — |
+
+Non provati:
+- Kindle reale e Paperwhite;
+- interruttori spenti nell'emulatore (solo test automatici);
+- ricerca e download di Tascabile (serve la rete).

@@ -223,7 +223,11 @@ function Quick.show(plugin)
             table.insert(buttons, UI.labelledButton{ icon = "moon", label = "Notte", selected = st.night,
                 name = "quick_night", callback = function()
                     fmEvent("ToggleNightMode")
-                    UIManager:nextTick(function() if sheet then sheet:rebuild() end end)
+                    UIManager:nextTick(function()
+                        if sheet then sheet:rebuild() end
+                        -- a plugin window under the sheet (Tascabile) redraws with the new mode
+                        pcall(function() require("librimela/integration/ui")._hostChanged() end)
+                    end)
                 end })
             table.insert(buttons, UI.labelledButton{ icon = "restart", label = "Aggiorna", name = "quick_refresh",
                 callback = closeThen(function() fmEvent("FullRefresh") end) })

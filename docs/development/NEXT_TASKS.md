@@ -28,10 +28,14 @@
       finestre native restano da adattare: ⋯ della Libreria, Altro, Obiettivi, conferme).
     - ~~D4.5 — UI Integration API~~ fatto (non ancora in prerelease): `UI_API.md`,
       `integration/ui.lua`, foglio d'azioni; Tascabile `ui/librimela.lua` sul suo ramo.
-    - **D4.6 — Revisione visiva**: 15 schermate nell'emulatore, prima e dopo; correggere le
-      card «Continua a leggere» sovrapposte quando una copertina è una pagina PDF larga;
-      voce di menu per `config_restyle`; riga vuota dell'autore nell'elenco (Prova-2col);
-      scheda accesa dopo la lettura di un capitolo di Tascabile (`host_origin` nel lettore).
+    - ~~D4.6 — Revisione visiva~~ fatto (non ancora in prerelease): 15 schermate
+      nell'emulatore, prima e dopo, in `VISUAL_REVIEW_D4.md`; sette correzioni (copertine,
+      autore vuoto, Raccolte, pulsante «Libreria», interruttori, ritorno da Tascabile, notte
+      con Tascabile).
+    - **D4.7 — Schermate native rimaste** (proposta, da approvare): altre schede del menu
+      superiore (`TouchMenu`), Indice e Segnalibri (`ReaderToc`, `ReaderBookmark`),
+      impostazioni di KOReader. Finché restano native, la parità grafica con SimpleUI non è
+      raggiunta.
 13. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
 
 Comandi utili: vedi `CLAUDE.md` (test, emulatore, build).

@@ -80,7 +80,14 @@ function Glue.onFileManager(plugin)
     local show, reason, screen = Router.decideOnFileManager(sui)
     if show then
         if reason == "start" then Router.bootBegin() end
-        Glue.openScreen(plugin, screen)
+        local okA, API = pcall(require, "librimela/integration/ui")
+        if reason == "return" and okA and API.guestOnTop() then
+            -- a plugin window (Tascabile's series page) came back from the reader
+            -- first: it stays on top, this screen comes back when it closes (D4.6)
+            Router.state.pending_screen = screen
+        else
+            Glue.openScreen(plugin, screen)
+        end
     elseif reason == "guard" then
         notify("La Home di LibriMela non si era aperta: questa volta la libreria di KOReader.")
     elseif reason == "simpleui" and not Settings.read("standalone_sui_warned") then
@@ -129,6 +136,19 @@ function Glue.setMode(plugin, mode)
 end
 
 --- "Home e interfaccia" submenu.
+--- On/off item for a LibriMela setting that is on unless set to false (standalone only).
+function Glue.toggle(label, key, help, sep)
+    return {
+        text = label, help_text = help, separator = sep,
+        enabled_func = function() return Router.isStandalone() end,
+        checked_func = function() return Settings.read(key) ~= false end,
+        callback = function()
+            Settings.save(key, Settings.read(key) == false)
+            Settings.flush()
+        end,
+    }
+end
+
 function Glue.menu(plugin)
     local function mode(label, id, help, sep)
         return {
@@ -161,10 +181,16 @@ function Glue.menu(plugin)
         mode("Interfaccia nativa di KOReader", "native",
             "Nessuna Home: la libreria di KOReader come sempre. Le funzioni di lettura di LibriMela restano attive.",
             true),
-        { text = "Avvia KOReader nella Home", separator = true,
+        { text = "Avvia KOReader nella Home",
           enabled_func = function() return Router.isStandalone() end,
           checked_func = function() return Settings.isOn("home_at_start") end,
           callback = function() Settings.toggle("home_at_start"); Settings.flush() end },
+        -- D4.6: the two reader restylings can be switched off (KOReader's own menus come back)
+        Glue.toggle("Tendina del libro nel menu in alto", "reader_tab",
+            "Prima scheda del menu in alto: copertina, avanzamento, luce e azioni rapide. Spenta: il menu in alto di KOReader com'è."),
+        Glue.toggle("Menu inferiore del lettore ridisegnato", "config_restyle",
+            "Il menu in basso del lettore (carattere, margini, pagina) con l'aspetto di LibriMela, con le stesse opzioni di KOReader. Spento: il pannello nativo.",
+            true),
         { text = "Obiettivo di lettura giornaliero", sub_item_table = goals },
         { text = "Obiettivo di libri all'anno", sub_item_table = yearly },
     }

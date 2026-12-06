@@ -28,6 +28,7 @@ Router.state = {
     history = {},          -- previous tabs (most recent last), bounded
     library = { page = 1, filter = "all", sort = "recent", status = "any", query = nil, view = "grid" }, -- Library screen position
     home_shelf = "recent", -- Home shelf: "recent" | "unread" | "added"
+    pending_screen = nil,  -- screen to show when a plugin window on top closes (integration/ui, D4.6)
 }
 
 local HISTORY_MAX = 10
