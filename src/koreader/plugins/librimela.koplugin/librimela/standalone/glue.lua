@@ -191,8 +191,9 @@ function Glue.menu(plugin)
         Glue.toggle("Menu inferiore del lettore ridisegnato", "config_restyle",
             "Il menu in basso del lettore (carattere, margini, pagina) con l'aspetto di LibriMela, con le stesse opzioni di KOReader. Spento: il pannello nativo."),
         -- D4.7: the other tabs of the top menu (reader and library), KOReader's settings included
-        Glue.toggle("Menu di KOReader ridisegnati", "menu_restyle",
-            "Le schede del menu in alto (lettore e libreria, comprese le impostazioni di KOReader) con righe, interruttori e icone di LibriMela; Indice e Segnalibri con titolo, linee e icone di LibriMela. Le voci e le azioni restano quelle di KOReader. Spento: l'aspetto nativo.",
+        -- D4.8: also KOReader's windows (dialogs, confirms, messages, numbers) and generic icons
+        Glue.toggle("Menu e finestre di KOReader ridisegnati", "menu_restyle",
+            "Le schede del menu in alto (lettore e libreria, comprese le impostazioni di KOReader) con righe, interruttori e icone di LibriMela; Indice e Segnalibri con titolo, linee e icone di LibriMela; finestre di KOReader (scelte, conferme, messaggi, numeri) con angoli, bordi e linee di LibriMela e frecce di LibriMela. Le voci e le azioni restano quelle di KOReader. Spento: l'aspetto nativo.",
             true),
         { text = "Obiettivo di lettura giornaliero", sub_item_table = goals },
         { text = "Obiettivo di libri all'anno", sub_item_table = yearly },

@@ -220,37 +220,55 @@ Insights.GOALS = {
     yearly = { key = "home_yearly_goal_books", title = "Libri all'anno" },
 }
 
---- Choice of a goal (radio list); saved in LibriMela's settings, screen rebuilt.
-function Insights:chooseGoal(kind)
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local g = Insights.GOALS[kind]
-    local cur = tonumber(Settings.read(g.key)) or 0
-    local dialog
-    local buttons = {}
-    for _, v in ipairs(kind == "daily" and Data.DAILY_GOALS or Data.YEARLY_GOALS) do
-        table.insert(buttons, { { text = (v == cur and "✓ " or "") .. Data.goalLabel(kind, v), callback = function()
-            UIManager:close(dialog)
-            Settings.save(g.key, v)
-            Settings.flush()
-            if self._shown then self:refresh() end
-        end } })
-    end
-    dialog = ButtonDialog:new{ title = g.title, title_align = "center", buttons = buttons }
-    UIManager:show(dialog)
+--- Short text of a goal value in the sheet's segmented choices.
+function Insights.goalChoice(kind, v)
+    if not v or v == 0 then return "Nessuno" end
+    return kind == "daily" and (v .. " min") or tostring(v)
 end
 
+--- Goals sheet (D4.8): the LibriMela bottom sheet with both goals as segmented
+-- choices (was KOReader's ButtonDialog). A choice is saved at once and shown
+-- selected; the screen underneath is rebuilt when the sheet closes.
 function Insights:showGoals()
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local daily = tonumber(Settings.read("home_daily_goal_min")) or 0
-    local yearly = tonumber(Settings.read("home_yearly_goal_books")) or 0
-    local dialog
-    local function pick(kind) return function() UIManager:close(dialog); self:chooseGoal(kind) end end
-    dialog = ButtonDialog:new{ title = "Obiettivi", title_align = "center", buttons = {
-        { { text = "Ogni giorno: " .. (daily > 0 and (daily .. " minuti") or "nessuno"), callback = pick("daily") } },
-        { { text = "Ogni anno: " .. (yearly > 0 and (yearly .. " libri") or "nessuno"), callback = pick("yearly") } },
-    } }
-    UIManager:show(dialog)
+    local Sheet = require("librimela/sheet")
+    local changed = false
+    UIManager:show(Sheet:new{
+        title = "Obiettivi",
+        name = "librimela_goals",
+        build = function(sheet, w)
+            local VerticalGroup = require("ui/widget/verticalgroup")
+            local VerticalSpan = require("ui/widget/verticalspan")
+            local vg = VerticalGroup:new{ align = "left" }
+            for _, kind in ipairs({ "daily", "yearly" }) do
+                local g = Insights.GOALS[kind]
+                local cur = tonumber(Settings.read(g.key)) or 0
+                local items = {}
+                for _, v in ipairs(kind == "daily" and Data.DAILY_GOALS or Data.YEARLY_GOALS) do
+                    table.insert(items, {
+                        text = Insights.goalChoice(kind, v), selected = v == cur,
+                        name = "goal:" .. kind .. ":" .. v,
+                        callback = function()
+                            Settings.save(g.key, v)
+                            Settings.flush()
+                            changed = true
+                            sheet:rebuild()
+                        end,
+                    })
+                end
+                table.insert(vg, Sheet.section(g.title .. " · " .. Data.goalLabel(kind, cur), w))
+                table.insert(vg, Sheet.choices{ width = w, items = items, max = kind == "daily" and 4 or 6 })
+                table.insert(vg, VerticalSpan:new{ width = UI.px(16) })
+            end
+            return vg
+        end,
+        on_close = function()
+            if changed and self._shown then self:refresh() end
+        end,
+    })
 end
+
+--- A tap on one goal (today's minutes, books of the year) opens the same sheet.
+function Insights:chooseGoal() self:showGoals() end
 
 --- Text of one day: date, minutes, pages, books with their minutes.
 function Insights.dayText(day, detail)

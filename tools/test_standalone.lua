@@ -1303,7 +1303,7 @@ do
     local Glue = require("librimela/standalone/glue")
     local found
     for _, it in ipairs(Glue.menu({})) do
-        if it.text == "Menu di KOReader ridisegnati" then found = it end
+        if it.text == "Menu e finestre di KOReader ridisegnati" then found = it end
     end
     check("switch: listed", found ~= nil and found.checked_func() == true)
     found.callback()
@@ -1311,6 +1311,136 @@ do
     found.callback()
     check("switch: on again", Settings.read("menu_restyle") ~= false)
     Settings.save("menu_restyle", nil)
+end
+
+print("== KOReader windows and icons (D4.8)")
+do
+    local DL = require("librimela/dialogs")
+    check("icon: expand/collapse triangles -> chevrons",
+        DL.icon("control.expand") == "chevron-right" and DL.icon("control.collapse") == "chevron-down")
+    check("icon: list page arrows, close, menu",
+        DL.icon("chevron.left") == "chevron-left" and DL.icon("chevron.last") == "chevron-last"
+        and DL.icon("chevron.up") == "chevron-up" and DL.icon("close") == "close" and DL.icon("appbar.menu") == "menu")
+    check("icon: unknown or not a name -> KOReader's", DL.icon("star.full") == nil and DL.icon(nil) == nil)
+    for _, name in pairs(DL.ICONS) do
+        local f = io.open("src/koreader/plugins/librimela.koplugin/icons/lm-" .. name .. ".svg", "r")
+        check("icon file exists: lm-" .. name, f ~= nil)
+        if f then f:close() end
+    end
+
+    -- the frame of a window: first rounded, bordered FrameContainer (breadth first)
+    local function paint() end
+    local GRAY, BLACK = { "gray" }, { "black" }
+    local sep = { style = "solid", background = GRAY, dimen = { w = 300, h = 1 } }
+    local title_line = { style = "solid", background = BLACK, dimen = { w = 300, h = 2 } }
+    local bar = { style = "solid", background = BLACK, dimen = { w = 300, h = 40 } }
+    local text = { background = GRAY, dimen = { w = 10, h = 1 } } -- not a LineWidget
+    local inner = { radius = 3, bordersize = 1, paintTo = paint } -- an input box, deeper
+    local buttontable = { container = { { sep }, sep } }
+    local frame = { radius = 8, bordersize = 2, paintTo = paint,
+        { { title_line }, inner, buttontable, bar, text } }
+    local win = { movable = { frame } }
+    check("findFrame: the window frame (not the input box inside)", DL.findFrame(win.movable) == frame)
+    check("findFrame: radius 0 (full screen) -> none",
+        DL.findFrame({ { radius = 0, bordersize = 1, paintTo = paint } }) == nil)
+    check("findFrame: no border -> none", DL.findFrame({ { radius = 5, bordersize = 0, paintTo = paint } }) == nil)
+    check("findFrame: depth limit", DL.findFrame({ { { { frame } } } }, 2) == nil and DL.findFrame({ { { { frame } } } }, 4) == frame)
+    local loop = {}; loop[1] = loop
+    check("findFrame: cycles are safe", DL.findFrame(loop) == nil)
+    local n = DL.recolorLines(frame, { GRAY, BLACK }, "new", 4)
+    check("recolorLines: separators and the title line, the same separator once",
+        n == 2 and sep.background == "new" and title_line.background == "new")
+    check("recolorLines: thick bars and non-lines untouched", bar.background == BLACK and text.background == GRAY)
+
+    -- restyleWindow with KOReader's modules stubbed
+    local saved_bb, saved_dev = package.loaded["ffi/blitbuffer"], package.loaded["device"]
+    package.loaded["ffi/blitbuffer"] = { COLOR_GRAY = GRAY, COLOR_BLACK = BLACK,
+        colorFromString = function(c) return "hex" .. c end }
+    package.loaded["device"] = { screen = { scaleBySize = function(_, v) return v * 2 end } }
+    sep.background, title_line.background = GRAY, BLACK
+    check("restyleWindow: restyled", DL.restyleWindow(win) == true)
+    check("restyleWindow: card radius, grey border", frame.radius == 44 and frame.color == "hex#BDBDBD"
+        and frame.bordersize == 2)
+    check("restyleWindow: light lines", sep.background == "hex#D6D6D6" and title_line.background == "hex#D6D6D6")
+    check("restyleWindow: no frame -> false", DL.restyleWindow({ movable = { {} } }) == false
+        and DL.restyleWindow(nil) == false)
+
+    -- hooks (fake classes)
+    local IconWidget = { init = function(self) self.resolved = self.file or ("ko:" .. tostring(self.icon)) end }
+    local inits = 0
+    local Dialog = { init = function(self) inits = inits + 1; self.movable = { { radius = 8, bordersize = 2, paintTo = paint } } end }
+    local Spin = { update = function(self) self.movable = { { radius = 8, bordersize = 2, paintTo = paint } } end }
+    local icon_init, dialog_init = IconWidget.init, Dialog.init
+    DL.uninstall()
+    Router.setMode("standalone")
+    Settings.save("enabled", true)
+    Settings.save("menu_restyle", nil)
+    check("install", DL.install({ IconWidget = IconWidget, windows = { { Dialog, "init" }, { Spin, "update" } } }))
+    check("install: idempotent", DL.install({ IconWidget = IconWidget, windows = { { Dialog, "init" } } })
+        and #DL._hooks == 3)
+    local iw = { icon = "control.expand" }
+    IconWidget.init(iw)
+    check("icon hook: LibriMela svg", iw.resolved == "./icons/lm-chevron-right.svg" and iw.alpha == true)
+    iw = { icon = "star.full" }
+    IconWidget.init(iw)
+    check("icon hook: unmapped icon -> KOReader's", iw.resolved == "ko:star.full")
+    iw = { icon = "close", file = "mine.svg" }
+    IconWidget.init(iw)
+    check("icon hook: an explicit file is kept", iw.resolved == "mine.svg")
+    local d = {}
+    Dialog.init(d)
+    check("window hook: frame restyled after init", inits == 1 and d.movable[1].radius == 44)
+    local sp = {}
+    Spin.update(sp)
+    check("window hook: picker restyled after update", sp.movable[1].color == "hex#BDBDBD")
+    Settings.save("menu_restyle", false)
+    d = {}; Dialog.init(d)
+    iw = { icon = "control.expand" }; IconWidget.init(iw)
+    check("switch off: KOReader's window and icon", d.movable[1].radius == 8 and iw.resolved == "ko:control.expand")
+    Settings.save("menu_restyle", nil)
+    Router.setMode("classic")
+    d = {}; Dialog.init(d)
+    check("classic interface: KOReader's window", d.movable[1].radius == 8)
+    Router.setMode("standalone")
+    local real = DL.restyleWindow
+    DL.restyleWindow = function() error("boom") end
+    d = {}
+    check("window hook: an error keeps KOReader's look", pcall(Dialog.init, d) and d.movable[1].radius == 8)
+    DL.restyleWindow = real
+    DL.uninstall()
+    check("uninstall: classes restored", IconWidget.init == icon_init and Dialog.init == dialog_init
+        and not DL.installed())
+    package.loaded["ffi/blitbuffer"], package.loaded["device"] = saved_bb, saved_dev
+
+    -- Obiettivi sheet: short texts of the segmented choices
+    local saved_ins = package.loaded["librimela/standalone/insights"]
+    package.loaded["librimela/standalone/insights"] = nil
+    -- any KOReader module not loaded yet: a permissive stub, only for this require
+    local searchers = package.searchers or package.loaders
+    local before = {}
+    for k in pairs(package.loaded) do before[k] = true end
+    local function permissive()
+        local t = { extend = function(_, o) return o or {} end, new = function(_, o) return o or {} end }
+        return setmetatable(t, { __index = function() return function() end end })
+    end
+    table.insert(searchers, function(name)
+        if name:match("^ui/") or name:match("^ffi/") or name == "logger" or name == "device" then
+            return function() return permissive() end
+        end
+        return "no stub for " .. name
+    end)
+    local okI, Ins = pcall(require, "librimela/standalone/insights")
+    table.remove(searchers)
+    for k in pairs(package.loaded) do
+        if not before[k] and k ~= "librimela/standalone/insights" then package.loaded[k] = nil end
+    end
+    package.loaded["librimela/standalone/insights"] = saved_ins
+    check("goals: insights loads", okI and type(Ins) == "table", not okI and tostring(Ins) or nil)
+    if okI and type(Ins) == "table" then
+        check("goals: none", Ins.goalChoice("daily", 0) == "Nessuno" and Ins.goalChoice("yearly", nil) == "Nessuno")
+        check("goals: minutes / books", Ins.goalChoice("daily", 30) == "30 min" and Ins.goalChoice("yearly", 12) == "12")
+        check("goals: chooseGoal opens the goals sheet", Ins.chooseGoal ~= nil and Ins.showGoals ~= nil)
+    end
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

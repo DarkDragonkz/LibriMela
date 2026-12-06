@@ -28,7 +28,7 @@ If anything is not as expected (another version of KOReader, a plugin that
 changed the rows) the restyle gives up for that page and KOReader's rows stay
 (pcall in the hook). Right-to-left layouts keep KOReader's rows.
 Indice and Segnalibri (KOReader's Menu) get a lighter restyle, see below.
-Switch: "Menu di KOReader ridisegnati" (setting menu_restyle), standalone only.
+Switch: "Menu e finestre di KOReader ridisegnati" (setting menu_restyle), standalone only.
 ]]
 
 local logger = require("logger")
