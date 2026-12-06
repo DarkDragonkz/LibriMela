@@ -125,7 +125,8 @@ end
 --------------------------------------------------------------------------
 -- "Continua a leggere" card (same look as the 3.x SimpleUI module)
 --------------------------------------------------------------------------
--- o = { name, title, authors, kind, percent (0..1|nil), cover = function(cw, ch) -> widget,
+-- o = { name, title, authors, kind, percent (0..1|nil), caption (provider items: replaces
+--       "kind · %"), cover = function(cw, ch) -> widget,
 --       width, height, callback, hold_callback }
 function W.continueCard(o)
     local pad = px(12)
@@ -142,8 +143,8 @@ function W.continueCard(o)
         TextWidget:new{ text = (o.authors and o.authors ~= "") and o.authors or " ", face = UI.face(15),
             max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 },
         VerticalSpan:new{ width = px(3) },
-        TextWidget:new{ text = o.kind .. (pct and (" · " .. pct .. "%") or ""), face = UI.face(14),
-            fgcolor = hex(W.C.text2), padding = 0 },
+        TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(14),
+            fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
     }
     if pct then
         table.insert(info, VerticalSpan:new{ width = px(8) })
@@ -170,7 +171,7 @@ function W.coverTile(o)
         o.cover(o.width, cover_h),
         VerticalSpan:new{ width = px(6) },
         TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = o.width, padding = 0 },
-        TextWidget:new{ text = o.kind .. (pct and (" · " .. pct .. "%") or ""), face = UI.face(12),
+        TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(12),
             fgcolor = hex(W.C.text2), max_width = o.width, padding = 0 },
     }
     return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, vg }

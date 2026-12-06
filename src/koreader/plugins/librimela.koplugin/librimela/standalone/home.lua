@@ -74,7 +74,7 @@ function Home:build()
     add(self.status_slot, W.px(30))
     add(self:header(w), W.px(86))
 
-    local recent = Data.recentFiles(2 + 8)
+    local recent = Data.recentEntries(2 + 8, self.plugin and self.plugin.ui)
     if #recent == 0 then
         add(VerticalSpan:new{ width = W.px(40) }, W.px(40))
         add(W.text("Nessun libro letto di recente.", 18, { color = W.C.text2 }), W.px(30))
@@ -224,10 +224,10 @@ function Home:shelfFiles(recent_rest, n)
         return out, "Gli altri libri aperti di recente compariranno qui."
     end
     local root = Data.homeDir()
-    if not root then return {}, "Cartella home dei libri non impostata (Altro > File manager)." end
-    local items = Data.scanCached(root, Data.SCAN_TTL)
-    local files = Data.shelf(items, { n = n, unread_only = active == "unread",
-        last_read = Data.lastReadMap(), exclude = Data.externalFiles(self.plugin and self.plugin.ui) })
+    -- books of the home folder (provider files left out) + one entry per provider item
+    local items = Data.libraryItems(root, Data.SCAN_TTL, self.plugin and self.plugin.ui)
+    if not root and #items == 0 then return {}, "Cartella home dei libri non impostata (Altro > File manager)." end
+    local files = Data.shelf(items, { n = n, unread_only = active == "unread", last_read = Data.lastReadMap() })
     if active == "unread" then
         return files, "Nessun libro da leggere: tutti i libri della cartella home sono già stati aperti."
     end
@@ -254,7 +254,7 @@ function Home:card(fp, cw, ch)
     local info = Data.bookInfo(fp)
     return W.continueCard{
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
-        percent = info.percent, width = cw, height = ch, cover = self:coverFn(fp, info),
+        percent = info.percent, caption = info.caption, width = cw, height = ch, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showInFolder(fp) end,
     }
@@ -263,7 +263,7 @@ end
 function Home:tile(fp, tw)
     local info = Data.bookInfo(fp)
     return W.coverTile{
-        name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent,
+        name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
         width = tw, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showInFolder(fp) end,
@@ -274,7 +274,7 @@ end
 -- Actions (librimela/standalone/nav)
 --------------------------------------------------------------------------
 function Home:openBook(fp) require("librimela/standalone/nav").openBook(fp, self, "home") end
-function Home:showInFolder(fp) require("librimela/standalone/nav").showInFolder(fp, self) end
+function Home:showInFolder(fp) require("librimela/standalone/nav").showInFolder(fp, self, "home") end
 function Home:onTab(id) require("librimela/standalone/nav").go(self.plugin, id, self, "home") end
 
 --------------------------------------------------------------------------
@@ -321,7 +321,19 @@ function Home:onShowingReader()
     UIManager:close(self)
 end
 
+function Home:listen()
+    self._unlisten = require("librimela/content/registry").onChange(function()
+        if self._reload_pending then return end
+        self._reload_pending = true
+        UIManager:nextTick(function()
+            self._reload_pending = nil
+            if self._shown then self:refresh() end
+        end)
+    end)
+end
+
 function Home:onCloseWidget()
+    if self._unlisten then self._unlisten(); self._unlisten = nil end
     self._shown = false
     if self._poll then UIManager:unschedule(self._poll) end
     self:free()
@@ -348,6 +360,7 @@ function Home.open(plugin)
         return nil
     end
     home._shown = true
+    home:listen()
     UIManager:show(home)
     return home
 end

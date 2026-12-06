@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4.0
 
-Aggiornato: 06/12/2026, Milestone A completata, Milestone B al passo B3.
+Aggiornato: 06/12/2026, Milestone A e B (B1–B3) completate, Milestone C al passo C1+C2.
 
 ## Stato
 
@@ -8,18 +8,20 @@ Aggiornato: 06/12/2026, Milestone A completata, Milestone B al passo B3.
 |---|---|
 | Branch | `feature/librimela-4-standalone` (da `main` @ `ed94d5c`, 3.4.2) |
 | Commit di riferimento | vedi `git log -1` |
-| Versione | `4.0.0-alpha.4` (`_meta.lua`, `main.lua`, `tools/build.py`) |
-| Ultimo incremento | B3 — Home: scaffale Recenti · Da leggere · Aggiunti |
-| Ultima build | `dist/LibriMela-v4.0.0-alpha.4.zip` (5185 KiB, senza `docs/development`) |
-| SHA-256 | `dce0221e3caf710eb7bcb1493e3c35923d37afc2596e8c2317fd24a06b871c8f` (`dist/…zip.sha256`) |
-| Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.4.zip` (+ `.sha256`) |
-| Build precedenti | alpha.3 (B2, SHA `227f2b21…`), alpha.2 (B1), alpha.1 (Milestone A) |
+| Versione | `4.0.0-alpha.5` (`_meta.lua`, `main.lua`, `tools/build.py`) |
+| Ultimo incremento | C1+C2 — Content Provider API + fornitore Tascabile (ramo locale di Tascabile) |
+| Ultima build | `dist/LibriMela-v4.0.0-alpha.5.zip` (5190 KiB, senza `docs/development`) |
+| SHA-256 | `fdbf3811ba9c84d5819dac99f3b319126eb8d08dc88e1e58730e6afef13abb0b` (`dist/…zip.sha256`) |
+| Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.5.zip` (+ `.sha256`) |
+| Build precedenti | alpha.4 (B3, SHA `dce0221e…`), alpha.3 (B2), alpha.2 (B1), alpha.1 (A) |
+| Tascabile | ramo locale `feature/librimela-content` in `../tasc` (`b9d9f94`, `cad38ac` su v0.11.1 `539f1c3`), **non pubblicato** |
 
 `dist/` è ignorata da git: si rigenera con `python -I tools/build.py`.
 
 ## Moduli 4.0 (`librimela/standalone/`)
 
 router · data · widgets · nav · home · library · glue — vedi `ARCHITECTURE.md`.
+`librimela/content/registry.lua` — Content Provider API 1, vedi `CONTENT_API.md`.
 Modificati della 3.x: `main.lua` (init FileManager, azione Dispatcher, menu, versione,
 elenco moduli), `settings.lua` (3 chiavi), `updater.lua` (semver prerelease),
 `tools/build.py` (prerelease, niente `docs/development` nel pacchetto), `tools/run_tests.py`.
@@ -41,12 +43,19 @@ elenco moduli), `settings.lua` (3 chiavi), `updater.lua` (semver prerelease),
   avanzamento salvato.
 - Altro: impostazioni, cronologia, raccolte, file manager nativo, ⏻, ritorno al nativo.
 - Copertine mancanti indicizzate in background (Cover Browser).
+- Con il Tascabile del ramo: serie come voci singole in Home (Recenti), Libreria, Cerca;
+  didascalia «Cap. N · x%»; tocco → scheda della serie sopra la Home; indietro → Home
+  aggiornata da `changed()`; pressione → azioni di Tascabile; riga «Cerca nelle fonti».
 
 ## Manca / problemi noti
 
-- Capitoli di Tascabile mostrati per file nella Home (nome = hash, duplicati «(2)»):
-  Content Provider API (Milestone C).
-- Capitolo aperto da Tascabile → si torna alla Home, non alla schermata di Tascabile.
+- Il Tascabile pubblicato (v0.11.1) non si registra: servono il ramo
+  `feature/librimela-content` e una sua release (decisione dell'utente). Senza, vale il
+  ripiego D14 (solo scaffali Da leggere/Aggiunti).
+- Non provati nell'emulatore (richiedono la rete): lettura di un capitolo dalla voce
+  («Riprendi») con ritorno, «Cerca nelle fonti di Tascabile».
+- Profilo dell'emulatore: `simpleui_library.lua` del ramo installato nella copia di
+  Tascabile; originale in `~/koreader-dev/backup/tascabile.koplugin-pre-lm-content`.
 - Libreria: niente vista elenco (solo griglia), niente ordine per autore, niente
   raggruppamento per serie/autori; la ricerca non guarda dentro il testo dei libri.
 - Stato «Da leggere» = mai aperto (`new`); i libri abbandonati compaiono solo in «Ogni stato».
@@ -55,11 +64,12 @@ elenco moduli), `settings.lua` (3 chiavi), `updater.lua` (semver prerelease),
 
 ## Test
 
-- `test_librimela.lua` 279/279 · `test_standalone.lua` 91/91 · sintassi 27 file OK.
-- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6).
+- `test_librimela.lua` 279/279 · `test_standalone.lua` 126/126 · Tascabile 169 + 2 noti su Windows · sintassi 27 file OK.
+- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6, C.1–C.7).
 
 ## Prossimo task preciso
 
-C1 — Content Provider API (`librimela/content/registry.lua`, `CONTENT_API.md`), poi C2
-adattatore Tascabile in un ramo di Tascabile. In alternativa B2-bis (vista elenco, ordine
-per autore). Vedi `NEXT_TASKS.md`.
+Decisione dell'utente: pubblicare il ramo di Tascabile (release 0.12.0?) per provare
+l'alpha.5 sul Kindle. Poi, in LibriMela: filtro «disponibili offline» (`offline`),
+ritorno dalla lettura di un capitolo alla schermata di partenza (C3), B2-bis (elenco,
+ordine per autore). Vedi `NEXT_TASKS.md`.

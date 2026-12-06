@@ -52,7 +52,7 @@ end
 function Library:load()
     local root = Data.homeDir()
     self.root = root
-    self.all = root and Data.scanCached(root, 0) or {}
+    self.all = Data.libraryItems(root, 0, self.plugin and self.plugin.ui)
     self.last_read = Data.lastReadMap()
 end
 
@@ -240,7 +240,7 @@ end
 function Library:tile(fp, tw)
     local info = Data.bookInfo(fp)
     return W.coverTile{
-        name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent,
+        name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
         width = tw,
         cover = function(cw, ch)
             local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))
@@ -249,7 +249,7 @@ function Library:tile(fp, tw)
             return W.cover(bb, info.title, info.authors, cw, ch)
         end,
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
-        hold_callback = function() require("librimela/standalone/nav").showInFolder(fp, self) end,
+        hold_callback = function() require("librimela/standalone/nav").showInFolder(fp, self, "library") end,
     }
 end
 
@@ -284,27 +284,37 @@ end
 function Library:showSearch()
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
+    local buttons = { {
+        { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
+        { text = "Nei file (KOReader)", callback = function()
+            local q = dialog:getInputText()
+            UIManager:close(dialog)
+            local f = require("librimela/standalone/nav").fm()
+            if f and f.filesearcher and type(f.filesearcher.onShowFileSearch) == "function" then
+                UIManager:close(self)
+                f.filesearcher:onShowFileSearch(q ~= "" and q or nil)
+            end
+        end },
+        { text = "Cerca", is_enter_default = true, callback = function()
+            local q = dialog:getInputText()
+            UIManager:close(dialog)
+            self:setQuery(q)
+        end },
+    } }
+    -- providers that search their online sources (Tascabile…): one row each,
+    -- only on request, never while typing
+    for _, o in ipairs(require("librimela/content/registry").onlineSearches(nil)) do
+        table.insert(buttons, { { text = o.label, callback = function()
+            local q = dialog:getInputText()
+            UIManager:close(dialog)
+            if q ~= "" then pcall(o.provider.search_online, q) end
+        end } })
+    end
     dialog = InputDialog:new{
         title = "Cerca nella Libreria",
         input = self:state().query or "",
         input_hint = "titolo o autore",
-        buttons = { {
-            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
-            { text = "Nei file (KOReader)", callback = function()
-                local q = dialog:getInputText()
-                UIManager:close(dialog)
-                local f = require("librimela/standalone/nav").fm()
-                if f and f.filesearcher and type(f.filesearcher.onShowFileSearch) == "function" then
-                    UIManager:close(self)
-                    f.filesearcher:onShowFileSearch(q ~= "" and q or nil)
-                end
-            end },
-            { text = "Cerca", is_enter_default = true, callback = function()
-                local q = dialog:getInputText()
-                UIManager:close(dialog)
-                self:setQuery(q)
-            end },
-        } },
+        buttons = buttons,
     }
     UIManager:show(dialog)
     dialog:onShowKeyboard()
@@ -378,7 +388,22 @@ function Library:onShowingReader()
     UIManager:close(self)
 end
 
+--- Provider items changed (a download, a chapter read…): reload once.
+function Library:listen()
+    self._unlisten = require("librimela/content/registry").onChange(function()
+        if self._reload_pending then return end
+        self._reload_pending = true
+        UIManager:nextTick(function()
+            self._reload_pending = nil
+            if not self._shown then return end
+            self:load()
+            self:refresh()
+        end)
+    end)
+end
+
 function Library:onCloseWidget()
+    if self._unlisten then self._unlisten(); self._unlisten = nil end
     self._shown = false
     if self._poll then UIManager:unschedule(self._poll) end
     self:free()

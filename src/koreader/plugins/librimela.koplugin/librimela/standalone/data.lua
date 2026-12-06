@@ -32,7 +32,47 @@ end
 Data._fileExists = fileExists
 
 --- "Libro" | "Fumetto" | "PDF" from the extension.
+-- Content providers (librimela/content/registry): items get a pseudo path
+-- "librimela-ext://<provider>/<key>" so the lists can mix them with files.
+-- Nothing is ever written at that path.
+Data.EXT = "librimela-ext://"
+local function registry() return req("librimela/content/registry") end
+local function encodeKey(k)
+    return (tostring(k):gsub("[^%w%-_.:]", function(c) return string.format("%%%02X", c:byte()) end))
+end
+function Data.isExt(f) return type(f) == "string" and f:sub(1, #Data.EXT) == Data.EXT end
+function Data.extPath(pid, key) return Data.EXT .. pid .. "/" .. encodeKey(key) end
+
+--- provider, item of a pseudo path (nil when the provider or the item is gone).
+function Data.extLookup(f)
+    if not Data.isExt(f) then return nil end
+    local R = registry()
+    if not R then return nil end
+    local pid, enc = f:sub(#Data.EXT + 1):match("^([^/]+)/(.*)$")
+    local p = pid and R.get(pid)
+    if not p then return nil end
+    for _, it in ipairs(R.items(pid)) do
+        if encodeKey(it.key) == enc then return p, it end
+    end
+end
+
+--- Library entries of every provider: { file, mtime, ext = { provider, item } }.
+function Data.externalEntries()
+    local R = registry()
+    local out = {}
+    if not R then return out end
+    for _, e in ipairs(R.allItems()) do
+        table.insert(out, { file = Data.extPath(e.provider.id, e.item.key),
+            mtime = tonumber(e.item.added_time) or 0, ext = e })
+    end
+    return out
+end
+
 function Data.kind(fp)
+    if Data.isExt(fp) then
+        local _, it = Data.extLookup(fp)
+        return (it and (it.kind == "manga" or it.kind == "comic")) and "Fumetto" or "Libro"
+    end
     local ext = (tostring(fp):match("%.([^%./]+)$") or ""):lower()
     if ext == "cbz" or ext == "cbr" or ext == "cb7" or ext == "cbt" then return "Fumetto" end
     if ext == "pdf" or ext == "djvu" then return "PDF" end
@@ -40,6 +80,10 @@ function Data.kind(fp)
 end
 
 function Data.fileTitle(fp)
+    if Data.isExt(fp) then
+        local _, it = Data.extLookup(fp)
+        return it and it.title or ""
+    end
     return (tostring(fp):match("([^/]+)%.[^%./]+$")) or tostring(fp):match("([^/]+)$") or tostring(fp)
 end
 
@@ -70,6 +114,13 @@ Data._bim = bim
 
 --- Title, authors, percent (0..1 or nil), status, kind.
 function Data.bookInfo(fp)
+    if Data.isExt(fp) then
+        local _, it = Data.extLookup(fp)
+        it = it or {}
+        return { title = it.title or "", authors = it.authors, percent = nil, caption = it.caption,
+            status = it.unread and "new" or "reading", kind = Data.kind(fp), search_text = it.search_text,
+            has_cover = it.cover_file ~= nil, indexed = true, ext = true }
+    end
     local info = { file = fp, kind = Data.kind(fp) }
     local BIM = bim()
     if BIM and type(BIM.getBookInfo) == "function" then
@@ -119,6 +170,10 @@ end
 --- Cover blitbuffer scaled to fit w x h (caller owns it), or nil.
 -- Only the Cover Browser cache is used: no document is opened here.
 function Data.cover(fp, w, h)
+    if Data.isExt(fp) then
+        local _, it = Data.extLookup(fp)
+        return Data.imageFile(it and it.cover_file, w, h)
+    end
     local BIM = bim()
     if not (BIM and type(BIM.getBookInfo) == "function") then return nil end
     local ok, bi = pcall(BIM.getBookInfo, BIM, fp, true)
@@ -133,6 +188,21 @@ function Data.cover(fp, w, h)
         if ok2 and scaled then return scaled end
     end
     return bb
+end
+
+--- Image file (provider covers) scaled to fit w×h, or nil. Local files only.
+function Data.imageFile(path, w, h)
+    if type(path) ~= "string" or path == "" or not fileExists(path) then return nil end
+    local RenderImage = req("ui/renderimage")
+    if not RenderImage then return nil end
+    local ok, bb = pcall(RenderImage.renderImageFile, RenderImage, path, false)
+    if not (ok and bb) then return nil end
+    local bw, bh = bb:getWidth(), bb:getHeight()
+    if bw <= 0 or bh <= 0 then return bb end
+    local s = math.min(w / bw, h / bh)
+    local nw, nh = math.max(1, math.floor(bw * s)), math.max(1, math.floor(bh * s))
+    local ok2, scaled = pcall(RenderImage.scaleBlitBuffer, RenderImage, bb, nw, nh, true)
+    return ok2 and scaled or bb
 end
 
 --- Ask the Cover Browser to index files not in its cache yet (background
@@ -223,8 +293,9 @@ function Data.arrange(items, filter, sort, last_read)
             return title(a) < title(b)
         end)
     else -- recent: read books first (most recent), then the others by date added
+        local function rt(it) return last_read[it.file] or (it.ext and tonumber(it.ext.item.recent_time)) or 0 end
         table.sort(out, function(a, b)
-            local ra, rb = last_read[a.file] or 0, last_read[b.file] or 0
+            local ra, rb = rt(a), rt(b)
             if ra ~= rb then return ra > rb end
             if a.mtime ~= b.mtime then return a.mtime > b.mtime end
             return title(a) < title(b)
@@ -239,6 +310,10 @@ Data.STATUSES = { "any", "reading", "new", "complete" }
 Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere", complete = "Terminati" }
 
 function Data.status(fp)
+    if Data.isExt(fp) then
+        local _, it = Data.extLookup(fp)
+        return (it and it.unread) and "new" or "reading"
+    end
     local BookList = req("ui/widget/booklist")
     if BookList and type(BookList.getBookStatus) == "function" then
         local ok, st = pcall(BookList.getBookStatus, fp)
@@ -284,7 +359,8 @@ function Data.select(items, opts)
         if status ~= "any" then ok = status_of(it.file) == status end
         if ok and #words > 0 then
             local info = info_of(it.file) or {}
-            local hay = Data.fold(table.concat({ info.title or "", info.authors or "", Data.fileTitle(it.file) }, " "))
+            local hay = Data.fold(table.concat({ info.title or "", info.authors or "", info.search_text or "",
+                Data.fileTitle(it.file) }, " "))
             for _, w in ipairs(words) do
                 if not hay:find(w, 1, true) then ok = false; break end
             end
@@ -348,6 +424,59 @@ function Data.externalFiles(fm)
     if not ok or type(dir) ~= "string" or dir == "" then return nil end
     local prefix = dir:gsub("/+$", "") .. "/"
     return function(f) return f:sub(1, #prefix) == prefix end
+end
+
+--- fn(file) -> true for files that belong to a provider's item, or nil.
+-- A registered "tascabile" provider decides with `owns` (by registered path);
+-- an older Tascabile without LibriMela support falls back to its download folder.
+function Data.hiddenFn(fm)
+    local R = registry()
+    local any = R and R.hasProviders()
+    local dl = not (R and R.get("tascabile")) and Data.externalFiles(fm) or nil
+    if not any and not dl then return nil end
+    return function(f) return (any and R.owns(f)) or (dl and dl(f)) or false end
+end
+
+--- Scanned books minus provider files, plus one entry per provider item.
+function Data.libraryItems(root, max_age, fm)
+    local out = {}
+    local hide = Data.hiddenFn(fm)
+    if root then
+        for _, it in ipairs(Data.scanCached(root, max_age)) do
+            if not (hide and hide(it.file)) then table.insert(out, it) end
+        end
+    end
+    for _, e in ipairs(Data.externalEntries()) do table.insert(out, e) end
+    return out
+end
+
+--- Most recently read first: ReadHistory files (provider files left out) merged
+-- with provider items by their `recent_time`. Returns up to n paths.
+function Data.recentEntries(n, fm)
+    local RH = req("readhistory")
+    local hide = Data.hiddenFn(fm)
+    local list = {}
+    if RH and type(RH.hist) == "table" then
+        for _, item in ipairs(RH.hist) do
+            if #list >= n then break end
+            local fp = type(item) == "table" and item.file
+            if type(fp) == "string" and not item.dim and not (hide and hide(fp)) and fileExists(fp) then
+                table.insert(list, { file = fp, time = tonumber(item.time) or 0, order = #list })
+            end
+        end
+    end
+    local base = #list
+    for i, e in ipairs(Data.externalEntries()) do
+        local t = tonumber(e.ext.item.recent_time)
+        if t and t > 0 then table.insert(list, { file = e.file, time = t, order = base + i }) end
+    end
+    table.sort(list, function(a, b)
+        if a.time ~= b.time then return a.time > b.time end
+        return a.order < b.order
+    end)
+    local out = {}
+    for i = 1, math.min(n, #list) do out[i] = list[i].file end
+    return out
 end
 
 --- { [file] = last read time } from ReadHistory.

@@ -94,6 +94,31 @@ Emulatore:
 | B3.5 | Capitolo finto in `Books/Tascabile/…` (il più recente): la Libreria lo mostra (16 titoli), «Aggiunti» no | OK (file poi tolto dal profilo) | 44 |
 | B3.6 | Errori Lua nel registro | nessuno | — |
 
+## C1+C2 — Content Provider API e Tascabile (4.0.0-alpha.5)
+
+Automatici LibriMela: 279/279 · `test_standalone.lua` 126/126 (registro: validazione,
+cache, `changed`, ascoltatori, `owns`, azioni filtrate, errori del fornitore isolati,
+etichetta della ricerca online anche con `%`; liste: percorso codificato, voce in
+Libreria al posto dei capitoli, ricerca su `search_text`, filtro Fumetti, ordine Recenti
+con `recent_time`, Da leggere con `unread`, cronologia senza capitoli, ripiego D14).
+Automatici Tascabile (ramo): 169 superati; 2 falliti già noti con lupa su Windows
+(`test_downloads`, rinomina), non toccati. Due test nuovi hanno trovato un errore vero
+(`ipairs` con il primo ospite `nil`).
+
+Emulatore (copia del Kindle: 3 serie in libreria, capitoli letti online in cronologia):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| C.1 | Home → Recenti: Berserk ×2 e One Piece come voci con «Cap. N · x%», niente file a codice | OK (prima di D17: file a codice visibili) | 50 |
+| C.2 | Libreria → Fumetti: 4 di 18 (1 CBZ + 3 serie) con copertine dalla cache di Tascabile | OK | 51 |
+| C.3 | Tocco su One Piece → scheda della serie di Tascabile sopra la Home | OK | 52 |
+| C.4 | Indietro → Home; didascalia aggiornata da sola («1 nuovo · Cap. 180…») | OK | 56 |
+| C.5 | Pressione lunga → Riprendi · Cap. 180 · 25% / Apri la scheda / Mostra le novità (1) | OK | 53 |
+| C.6 | Cerca: riga «Cerca nelle fonti di Tascabile»; «berserk» → 2 risultati | OK (riga non toccata: rete) | 54, 55 |
+| C.7 | Errori Lua nel registro | nessuno | — |
+
+Non provati (richiedono la rete): «Riprendi» con lettura e ritorno; ricerca online.
+
 ### Non ancora provato
 
 - Kindle Colorsoft reale (da fare: installazione dello ZIP, punti 1–10 dei criteri).

@@ -91,6 +91,19 @@ end
 --- Open a book from a LibriMela screen; closing the book comes back to `screen`.
 function Nav.openBook(fp, current, screen)
     local Data = require("librimela/standalone/data")
+    if Data.isExt(fp) then
+        -- a provider's item (a series of Tascabile…): the provider shows it over
+        -- this screen, which stays underneath for the way back
+        local p, it = Data.extLookup(fp)
+        if p and it then
+            require("librimela/content/registry").open(p, it.key, screen)
+        else
+            local InfoMessage = require("ui/widget/infomessage")
+            UIManager:show(InfoMessage:new{ text = "Questo contenuto non è più disponibile.", timeout = 3 })
+            if current and current.refresh then current:refresh() end
+        end
+        return
+    end
     if not Data._fileExists(fp) then
         local InfoMessage = require("ui/widget/infomessage")
         UIManager:show(InfoMessage:new{ text = "Il file non esiste più:\n" .. fp, timeout = 4 })
@@ -106,8 +119,36 @@ function Nav.openBook(fp, current, screen)
     end
 end
 
---- Close the screen and show the file in the native file browser.
-function Nav.showInFolder(fp, current)
+--- Long press on a provider item: its own actions ("Continua cap. 12"…).
+function Nav.showActions(fp, screen)
+    local Data = require("librimela/standalone/data")
+    local R = require("librimela/content/registry")
+    local p, it = Data.extLookup(fp)
+    if not (p and it) then return end
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local dialog
+    local buttons = {}
+    local function row(text, fn)
+        table.insert(buttons, { { text = text, align = "left", callback = function()
+            UIManager:close(dialog)
+            fn()
+        end } })
+    end
+    for _, r in ipairs(R.actions(p, it.key, screen)) do
+        row(r.text, function() pcall(r.callback) end)
+    end
+    if #buttons == 0 then row("Apri", function() R.open(p, it.key, screen) end) end
+    dialog = ButtonDialog:new{ title = it.title .. ((p.label and p.label ~= "") and (" · " .. p.label) or ""),
+        title_align = "left", buttons = buttons }
+    UIManager:show(dialog)
+end
+
+--- Close the screen and show the file in the native file browser
+-- (provider items: their actions instead).
+function Nav.showInFolder(fp, current, screen)
+    if require("librimela/standalone/data").isExt(fp) then
+        return Nav.showActions(fp, screen or (current and current._lm_screen))
+    end
     if current then UIManager:close(current) end
     local f = Nav.fm()
     if f and f.file_chooser then

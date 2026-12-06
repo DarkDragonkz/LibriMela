@@ -319,6 +319,112 @@ local reader = { document = {}, handleEvent = function(_, ev) sent = ev.name end
 Glue.homeAction({ ui = reader })
 check("in a book: Home event sent and return marked", sent == "Home" and Router.state.return_to == "home")
 
+print("== Content Provider API: registry")
+local R = require("librimela/content/registry")
+R._reset()
+check("API version 1", R.API_VERSION == 1)
+check("refused: no id", R.register({ items = function() return {} end, open = function() end }) == nil)
+check("refused: bad id", R.register({ id = "a b", items = function() return {} end, open = function() end }) == nil)
+check("refused: no open", R.register({ id = "x", items = function() return {} end }) == nil)
+check("refused: owns not a function", R.register({ id = "x", items = function() return {} end, open = function() end, owns = 1 }) == nil)
+local calls, opened, heard = 0, nil, {}
+local chapters = { ["/b/Tascabile/op/1.cbz"] = true }
+local fake = {
+    id = "tascabile", label = "Tascabile", search_label = "Cerca «%1» nelle fonti di Tascabile",
+    items = function()
+        calls = calls + 1
+        return {
+            { key = "mangaworld:one piece/1", title = "One Piece", authors = "Eiichiro Oda", kind = "manga",
+              caption = "Cap. 181 · 10%", recent_time = 500, added_time = 50, unread = false, search_text = "ワンピース" },
+            { key = "rco:batman", title = "Batman", kind = "comic", caption = "Da leggere", added_time = 70, unread = true },
+            { title = "senza chiave" }, { key = "k" },
+        }
+    end,
+    open = function(key, ctx) opened = key .. "@" .. ctx.origin end,
+    owns = function(path) return chapters[path] == true end,
+    actions = function(key) return { { text = "Continua cap. 181", callback = function() end }, { text = 3 } } end,
+    search_online = function() end,
+}
+local unlisten = R.onChange(function(id) table.insert(heard, id or "*") end)
+check("registered", R.register(fake) == true and R.hasProviders() and R.get("tascabile") == fake)
+check("listeners told on register", heard[#heard] == "tascabile")
+local its = R.items("tascabile")
+check("items without key or title dropped", #its == 2)
+R.items("tascabile")
+check("items cached", calls == 1)
+R.changed("tascabile")
+R.items("tascabile")
+check("changed: items asked again", calls == 2)
+check("owns by path", R.owns("/b/Tascabile/op/1.cbz") and not R.owns("/b/dune.epub"))
+check("owner", R.owner("/b/Tascabile/op/1.cbz") == fake)
+check("actions: invalid rows dropped", #R.actions(fake, "x", "home") == 1)
+R.open(fake, "rco:batman", "library")
+check("open with origin", opened == "rco:batman@library")
+check("online search label before typing", R.onlineSearches(nil)[1].label == "Cerca nelle fonti di Tascabile",
+    R.onlineSearches(nil)[1].label)
+check("online search label with %", R.onlineSearches("50% off")[1].label == "Cerca «50% off» nelle fonti di Tascabile")
+local bad = { id = "rotto", items = function() error("boom") end, open = function() error("boom") end,
+    owns = function() error("boom") end }
+R.register(bad)
+check("failing provider: no items, no crash", #R.items("rotto") == 0 and not R.owns("/x") and R.open(bad, "k", "home") == false)
+R.unregister("rotto")
+unlisten()
+local before = #heard
+R.changed()
+check("listener removed", #heard == before)
+
+print("== Content Provider API: lists")
+do
+    local p1 = Data.extPath("tascabile", "mangaworld:one piece/1")
+    check("pseudo path encodes the key", p1 == "librimela-ext://tascabile/mangaworld:one%20piece%2F1", p1)
+    local pp, it = Data.extLookup(p1)
+    check("pseudo path found again", pp == fake and it and it.title == "One Piece")
+    check("unknown item: nil", Data.extLookup("librimela-ext://tascabile/zzz") == nil and Data.extLookup("/b/a.epub") == nil)
+    check("kind manga/comic: Fumetto", Data.kind(p1) == "Fumetto")
+    check("title from the provider", Data.fileTitle(p1) == "One Piece")
+    local info = Data.bookInfo(p1)
+    check("info: caption from the provider, no percentage", info.caption == "Cap. 181 · 10%" and info.percent == nil)
+    check("status: unread item is Da leggere", Data.status(Data.extPath("tascabile", "rco:batman")) == "new"
+        and Data.status(p1) == "reading")
+    -- library: scanned files minus the provider's chapters + one entry per series
+    Data._scan = { root = "/b", at = os.time(), items = {
+        { file = "/b/dune.epub", mtime = 60 }, { file = "/b/Tascabile/op/1.cbz", mtime = 90 } } }
+    local lib = Data.libraryItems("/b", 300)
+    local set = {}
+    for _, e in ipairs(lib) do set[e.file] = true end
+    check("Libreria: chapter file hidden, one entry per series", #lib == 3 and not set["/b/Tascabile/op/1.cbz"]
+        and set[p1] and set["/b/dune.epub"])
+    local found = Data.select(lib, { query = "ワンピース" })
+    check("search: provider search_text", #found == 1 and found[1].file == p1)
+    check("search: by author", #Data.select(lib, { query = "oda" }) == 1)
+    check("filter comics: both series", #Data.arrange(lib, "comics", "title") == 2)
+    local rec = Data.arrange(lib, "all", "recent", { ["/b/dune.epub"] = 400 })
+    check("sort recent: provider recent_time counts", rec[1].file == p1 and rec[2].file == "/b/dune.epub")
+    local tbr = Data.shelf(lib, { n = 8, unread_only = true, last_read = {},
+        status_of = function(f) return Data.isExt(f) and Data.status(f) or "reading" end })
+    check("Da leggere: unread series included", #tbr == 1 and tbr[1] == Data.extPath("tascabile", "rco:batman"))
+    -- recent: history without the chapter, merged with the series by time
+    package.loaded["readhistory"] = { hist = {
+        { file = "/b/Tascabile/op/1.cbz", time = 600 }, { file = "/b/dune.epub", time = 400 } } }
+    package.loaded["libs/libkoreader-lfs"] = { attributes = function() return "file" end }
+    local recent = Data.recentEntries(5)
+    check("Continua/Recenti: series instead of its chapter, by time", #recent == 2 and recent[1] == p1
+        and recent[2] == "/b/dune.epub", table.concat(recent, ","))
+    package.loaded["readhistory"] = nil
+    package.loaded["libs/libkoreader-lfs"] = nil
+    -- registered Tascabile: its owns decides, not the download folder
+    local fmT = { tascabile = { _shared = { ctx = { download_dir = function() return "/b/Tascabile" end } } } }
+    local hide = Data.hiddenFn(fmT)
+    check("registered provider: owns decides (series removed from its library = local file)",
+        hide("/b/Tascabile/op/1.cbz") and not hide("/b/Tascabile/old/2.cbz"))
+    R.unregister("tascabile")
+    local hide2 = Data.hiddenFn(fmT)
+    check("older Tascabile (not registered): download folder", hide2 and hide2("/b/Tascabile/old/2.cbz"))
+    check("no provider, no Tascabile: nothing hidden", Data.hiddenFn({}) == nil)
+    Data._scan = nil
+end
+R._reset()
+
 print("== Updater: prerelease order")
 local U = require("librimela/updater")
 check("4.0.0-alpha.1 parsed", U.parseVersion("4.0.0-alpha.1") and U.parseVersion("4.0.0-alpha.1").pre == "alpha.1")

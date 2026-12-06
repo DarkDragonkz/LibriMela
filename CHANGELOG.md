@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.5 — 06/12/2026 (prova, non stabile)
+Tascabile dentro LibriMela, una voce per serie.
+- **Contenuti di altri plugin**: LibriMela offre la stessa interfaccia dei contenuti esterni di SimpleUI (API 1). Un plugin che la usa mostra le sue voci nella Home (Continua a leggere, Recenti, Da leggere, Aggiunti), nella Libreria e in Cerca.
+- **Serie di Tascabile**: una sola voce per serie, con la sua copertina e la riga «Cap. 180 · 25%» (percentuale del capitolo, mai della serie). I capitoli scaricati o letti online non compaiono più come file con nomi a codice. Tocco: scheda della serie; pressione lunga: Riprendi, scheda, novità. Nel dialogo Cerca c'è «Cerca nelle fonti di Tascabile», solo su richiesta.
+- Richiede la versione di Tascabile con il supporto a LibriMela (in preparazione); con le versioni precedenti tutto resta come nella alpha.4.
+
 ## 4.0.0-alpha.4 — 06/12/2026 (prova, non stabile)
 Scaffali nella Home.
 - **Recenti · Da leggere · Aggiunti**: sotto «Continua a leggere» lo scaffale ha tre viste; si sceglie toccando il nome. «Da leggere» mostra i libri della cartella home mai aperti, i più nuovi prima; «Aggiunti» gli ultimi arrivati. La vista scelta resta dopo la lettura.

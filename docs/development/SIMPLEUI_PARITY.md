@@ -12,7 +12,7 @@
 | Da leggere (TBR) | scaffale «Da leggere» (mai aperti) + «Aggiunti» | ✅ B3 |
 | Library a copertine, filtri, ordinamento | Libreria LibriMela (griglia, tipo, ordine, pagine) | 🟡 B2 (stato e ricerca ✅; mancano elenco, serie, autore) |
 | Ricerca | Cerca locale (titolo/autore) + FileSearcher nativo | ✅ B2 |
-| Contenuti esterni (Tascabile) | Esplora apre Tascabile | 🟡 A; unificazione ⏳ C |
+| Contenuti esterni (Tascabile) | Content Provider API 1: serie come voci in Home, Libreria, Cerca | ✅ C1/C2 (con il Tascabile del ramo) |
 | Statistiche estese, heatmap | — | ⏳ D |
 | Pannello rapido (Wi-Fi, luce, notte) | — | ⏳ D |
 | ⏻ spegni/riavvia/sospendi | PowerSheet di LibriMela | ✅ A |
