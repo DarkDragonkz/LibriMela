@@ -13,7 +13,7 @@ closing the Home). Nothing of KOReader is patched:
 
 Sections (real data only, librimela/standalone/data):
   status bar · "Home" + daily goal ring + streak · Continua a leggere (2 cards)
-  · Recenti (cover tiles) · bottom bar Home · Libreria · Esplora · Cerca · Altro
+  · one shelf Recenti | Da leggere | Aggiunti (cover tiles) · bottom bar Home · Libreria · Esplora · Cerca · Altro
 --]]
 local Device = require("device")
 local Geom = require("ui/geometry")
@@ -94,7 +94,7 @@ function Home:build()
         end
         add(row, ch)
 
-        -- Recenti: cover tiles, as many rows as fit
+        -- one shelf, three views (Recenti · Da leggere · Aggiunti), as many rows as fit
         local rest = {}
         for i = 3, #recent do table.insert(rest, recent[i]) end
         local cols = 4
@@ -102,14 +102,20 @@ function Home:build()
         local tw = math.floor((w - (cols - 1) * tgap) / cols)
         local th = W.tileHeight(tw)
         local title_h = W.px(20) + W.px(46)
-        if #rest > 0 and avail >= title_h + th then
+        if avail >= title_h + W.px(30) then
             add(VerticalSpan:new{ width = W.px(20) }, W.px(20))
-            add(W.sectionTitle("Recenti", w), W.px(46))
-            local rows = math.min(math.ceil(#rest / cols), math.floor(avail / (th + tgap)))
+            add(self:shelfTabs(w), W.px(46))
+            local max_rows = math.max(0, math.floor((avail + tgap) / (th + tgap)))
+            local files, empty = self:shelfFiles(rest, max_rows * cols)
+            if #files == 0 then
+                add(VerticalSpan:new{ width = W.px(12) }, W.px(12))
+                add(W.text(empty, 16, { color = W.C.text2, max_width = w }), W.px(26))
+            end
+            local rows = math.min(math.ceil(#files / cols), max_rows)
             for r = 1, rows do
                 local hg = HorizontalGroup:new{ align = "top" }
                 for c = 1, cols do
-                    local fp = rest[(r - 1) * cols + c]
+                    local fp = files[(r - 1) * cols + c]
                     if not fp then break end
                     if c > 1 then table.insert(hg, HorizontalSpan:new{ width = tgap }) end
                     table.insert(hg, self:tile(fp, tw))
@@ -185,6 +191,56 @@ end
 
 --- Cover provider for a card/tile: cached cover or placeholder; remembers
 -- files the Cover Browser has not indexed yet.
+Home.SHELVES = { "recent", "unread", "added" }
+Home.SHELF_LABELS = { recent = "Recenti", unread = "Da leggere", added = "Aggiunti" }
+
+--- "Recenti  Da leggere  Aggiunti": the active one in black, the others grey.
+function Home:shelfTabs(w)
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local UI = require("librimela/ui")
+    local active = Router.state.home_shelf or "recent"
+    local row = HorizontalGroup:new{ align = "center" }
+    for i, id in ipairs(Home.SHELVES) do
+        if i > 1 then table.insert(row, HorizontalSpan:new{ width = W.px(30) }) end
+        local on = id == active
+        local label = W.text(Home.SHELF_LABELS[id], nil, { face = W.serifFace(26, on), bold = on,
+            color = on and W.C.ink or W.C.text2 })
+        -- full-height target (46 px), not just the glyphs
+        local target = CenterContainer:new{ dimen = Geom:new{ w = label:getSize().w, h = W.px(46) }, label }
+        table.insert(row, UI.Tap:new{ name = "shelf:" .. id, callback = function() self:setShelf(id) end, target })
+    end
+    return LeftContainer:new{ dimen = Geom:new{ w = w, h = W.px(46) }, row }
+end
+
+--- Files of the active shelf (at most n) and the message when it is empty.
+function Home:shelfFiles(recent_rest, n)
+    local active = Router.state.home_shelf or "recent"
+    if active == "recent" then
+        local out = {}
+        for i = 1, math.min(n, #recent_rest) do out[i] = recent_rest[i] end
+        return out, "Gli altri libri aperti di recente compariranno qui."
+    end
+    local root = Data.homeDir()
+    if not root then return {}, "Cartella home dei libri non impostata (Altro > File manager)." end
+    local items = Data.scanCached(root, Data.SCAN_TTL)
+    local files = Data.shelf(items, { n = n, unread_only = active == "unread",
+        last_read = Data.lastReadMap(), exclude = Data.externalFiles(self.plugin and self.plugin.ui) })
+    if active == "unread" then
+        return files, "Nessun libro da leggere: tutti i libri della cartella home sono già stati aperti."
+    end
+    return files, "Nessun libro nella cartella home."
+end
+
+function Home:setShelf(id)
+    if Router.state.home_shelf == id then return end
+    Router.state.home_shelf = id
+    self:refresh()
+    self:indexMissing()
+end
+
 function Home:coverFn(fp, info)
     return function(cw, ch)
         local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))

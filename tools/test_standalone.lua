@@ -191,6 +191,48 @@ do
     check("fold", Data.fold("Perché È") == "perche e")
 end
 
+print("== Data: Home shelves")
+do
+    local items = {
+        { file = "/b/old.epub", mtime = 10 }, { file = "/b/read.epub", mtime = 50 },
+        { file = "/b/new.epub", mtime = 40 }, { file = "/b/done.epub", mtime = 30 },
+        { file = "/dl/Tascabile/abc123.cbz", mtime = 60 }, { file = "/b/b.epub", mtime = 40 },
+    }
+    local st = { ["/b/old.epub"] = "new", ["/b/read.epub"] = "reading", ["/b/new.epub"] = "new",
+        ["/b/done.epub"] = "complete", ["/dl/Tascabile/abc123.cbz"] = "new", ["/b/b.epub"] = "new" }
+    local ext = function(f) return f:sub(1, 4) == "/dl/" end
+    local added = Data.shelf(items, { n = 8, exclude = ext })
+    check("Aggiunti: newest first, title on ties, Tascabile chapters left out",
+        added[1] == "/b/read.epub" and added[2] == "/b/b.epub" and added[3] == "/b/new.epub" and #added == 5,
+        table.concat(added, ","))
+    local unread = Data.shelf(items, { n = 8, unread_only = true, exclude = ext,
+        status_of = function(f) return st[f] end, last_read = { ["/b/b.epub"] = 99 } })
+    check("Da leggere: never opened only (status new, not in history)",
+        #unread == 2 and unread[1] == "/b/new.epub" and unread[2] == "/b/old.epub", table.concat(unread, ","))
+    check("shelf: at most n", #Data.shelf(items, { n = 2 }) == 2)
+    check("shelf: list not reordered in place", items[1].file == "/b/old.epub")
+    check("shelf: nothing to show", #Data.shelf({}, { n = 4, unread_only = true }) == 0)
+
+    local calls = 0
+    local env = { dir = function() calls = calls + 1; return function() return nil end end,
+        attr = function() return nil end, has_provider = function() return true end }
+    Data._scan = nil
+    Data.scanCached("/r", 300, env); Data.scanCached("/r", 300, env)
+    check("scan cache: reused within its age", calls == 1)
+    Data.scanCached("/r", 0, env)
+    check("scan cache: age 0 rescans (Libreria)", calls == 2)
+    Data.scanCached("/other", 300, env)
+    check("scan cache: other folder rescans", calls == 3)
+    Data._scan = nil
+
+    local fm = { tascabile = { _shared = { ctx = { download_dir = function() return "/mnt/us/Tascabile/" end } } } }
+    local own = Data.externalFiles(fm)
+    check("Tascabile download folder recognised", own and own("/mnt/us/Tascabile/op/1.cbz") and not own("/mnt/us/books/a.epub"))
+    check("no Tascabile: nothing excluded", Data.externalFiles({}) == nil)
+    local bad = { tascabile = { _shared = { ctx = { download_dir = function() error("boom") end } } } }
+    check("Tascabile error: ignored", Data.externalFiles(bad) == nil)
+end
+
 print("== Router: return to the Libreria")
 Router.setMode("standalone"); Router._reset()
 Router.decideOnFileManager(false)
@@ -226,6 +268,7 @@ check("Cerca inside the Libreria: same screen, dialog again", lib_opens == 1 and
 Router._reset()
 check("library state: no status filter and no query after reset",
     Router.state.library.status == "any" and Router.state.library.query == nil)
+check("Home shelf: Recenti by default", Router.state.home_shelf == "recent")
 Glue._current = nil
 
 print("== Glue: house icon hook (instance only, reversible)")

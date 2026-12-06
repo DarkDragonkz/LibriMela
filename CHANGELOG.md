@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.4 — 06/12/2026 (prova, non stabile)
+Scaffali nella Home.
+- **Recenti · Da leggere · Aggiunti**: sotto «Continua a leggere» lo scaffale ha tre viste; si sceglie toccando il nome. «Da leggere» mostra i libri della cartella home mai aperti, i più nuovi prima; «Aggiunti» gli ultimi arrivati. La vista scelta resta dopo la lettura.
+- Un libro aperto da «Da leggere» passa in «Continua a leggere» ed esce dallo scaffale.
+- I capitoli scaricati da Tascabile restano fuori da questi scaffali (si trovano in Esplora).
+- La cartella dei libri viene letta al massimo ogni 5 minuti dalla Home; la Libreria la rilegge sempre.
+
 ## 4.0.0-alpha.3 — 06/12/2026 (prova, non stabile)
 Cercare e filtrare nella Libreria.
 - **Cerca**: la scheda Cerca (da qualsiasi schermata) apre la Libreria e chiede titolo o autore; tutte le parole devono comparire, maiuscole e accenti non contano. Il bottone «Nei file (KOReader)» passa la stessa ricerca al cercatore di file di KOReader.

@@ -294,6 +294,62 @@ function Data.select(items, opts)
     return out
 end
 
+--- Scan of `root`, reused for `max_age` seconds (0 = always fresh; the Libreria
+-- rescans on every open, the Home reuses that result).
+Data.SCAN_TTL = 300
+function Data.scanCached(root, max_age, env)
+    local now = os.time()
+    local c = Data._scan
+    if c and c.root == root and max_age and max_age > 0 and now - c.at <= max_age then return c.items end
+    local items = Data.scanBooks(root, env)
+    Data._scan = { root = root, at = now, items = items }
+    return items
+end
+
+--- Home shelves: newest additions first (file date), optionally only books never
+-- opened. opts = { n, unread_only, last_read, status_of, exclude = fn(file) -> bool }
+function Data.shelf(items, opts)
+    opts = opts or {}
+    local n = opts.n or 8
+    local last_read = opts.last_read or {}
+    local status_of = opts.status_of or Data.status
+    local sorted = {}
+    for i, it in ipairs(items or {}) do sorted[i] = it end
+    local function title(it) return Data.fileTitle(it.file):lower() end
+    table.sort(sorted, function(a, b)
+        if a.mtime ~= b.mtime then return a.mtime > b.mtime end
+        return title(a) < title(b)
+    end)
+    local out = {}
+    for _, it in ipairs(sorted) do
+        if #out >= n then break end
+        local ok = not (opts.exclude and opts.exclude(it.file))
+        if ok and opts.unread_only then
+            ok = not last_read[it.file] and status_of(it.file) == "new"
+        end
+        if ok then table.insert(out, it.file) end
+    end
+    return out
+end
+
+--- Files managed by another plugin, kept out of the Home shelves: today the
+-- chapters Tascabile downloads (its download folder, read only). Replaced by
+-- the Content Provider API's `owns` in Milestone C. Returns fn(file) or nil.
+function Data.externalFiles(fm)
+    local ok, dir = pcall(function()
+        if not fm then
+            local FM = req("apps/filemanager/filemanager")
+            fm = FM and FM.instance
+        end
+        local t = fm and fm.tascabile
+        local ctx = t and t._shared and t._shared.ctx
+        return ctx and type(ctx.download_dir) == "function" and ctx:download_dir() or nil
+    end)
+    if not ok or type(dir) ~= "string" or dir == "" then return nil end
+    local prefix = dir:gsub("/+$", "") .. "/"
+    return function(f) return f:sub(1, #prefix) == prefix end
+end
+
 --- { [file] = last read time } from ReadHistory.
 function Data.lastReadMap()
     local RH = req("readhistory")

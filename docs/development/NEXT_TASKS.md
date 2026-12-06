@@ -1,12 +1,11 @@
 # Prossimi task (in ordine)
 
-1. **Prova sul Kindle** dello ZIP alpha.3 (utente): criteri 1–10, con `crash.log` se
+1. **Prova sul Kindle** dello ZIP alpha.4 (utente): criteri 1–10, con `crash.log` se
    qualcosa non va.
 2. ~~B1 — Libreria LibriMela~~ fatto (alpha.2).
 3. ~~B2 — Filtri per stato e ricerca locale~~ fatto (alpha.3). Restano (B2-bis):
    ordine per autore, vista elenco (riga con copertina piccola).
-4. **B3 — Home**: sezioni «Da leggere» (status new/abandoned? da definire) e «Aggiunti
-   di recente» (mtime), solo se c'è spazio.
+4. ~~B3 — Home: Da leggere / Aggiunti~~ fatto (alpha.4, scaffale a tre viste, D12–D14).
 5. **C1 — Content Provider API**: `librimela/content/registry.lua` (API_VERSION 1,
    campi del contratto SimpleUI `sui_external_content`: id, items, owns, open, actions,
    search_online), documento `docs/development/CONTENT_API.md`.

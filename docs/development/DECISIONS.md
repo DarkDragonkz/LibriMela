@@ -13,3 +13,6 @@
 | D9 | 06/12/2026 | Versione `4.0.0-alpha.1`; updater con ordine semver dei prerelease | l'alpha non viene «aggiornata» alla 3.4.x; la 4.0.0 stabile sarà proposta |
 | D10 | 06/12/2026 | Nessun codice SimpleUI copiato | le API native bastano; attribuzioni non necessarie |
 | D11 | 06/12/2026 | Skill esterne (Superpowers, Karpathy, Pocock, Caveman, UI/UX Pro Max) non installate | non presenti nell'ambiente; principi applicati a mano (TDD sui moduli puri, verifica prima della consegna, modifiche chirurgiche); installarle richiede la revisione degli script remoti |
+| D12 | 06/12/2026 | Home: un solo scaffale con tre viste (Recenti · Da leggere · Aggiunti) invece di più scaffali impilati | a 1272×1696, sotto «Continua a leggere» c'è posto per una sola riga di copertine leggibili; niente scorrimento su E-Ink |
+| D13 | 06/12/2026 | «Da leggere» = mai aperto (status `new` e assente dalla cronologia), i più recenti per data del file | dato reale di KOReader; nessuna lista TBR inventata |
+| D14 | 06/12/2026 | Provvisorio: i capitoli di Tascabile sono riconosciuti dalla sua cartella di download (`fm.tascabile._shared.ctx:download_dir()`, in sola lettura, protetto da pcall) | evita che i CBZ dei capitoli riempiano gli scaffali; sarà sostituito da `owns` della Content Provider API (C1/C2) |

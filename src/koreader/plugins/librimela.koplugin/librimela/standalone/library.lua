@@ -52,7 +52,7 @@ end
 function Library:load()
     local root = Data.homeDir()
     self.root = root
-    self.all = root and Data.scanBooks(root) or {}
+    self.all = root and Data.scanCached(root, 0) or {}
     self.last_read = Data.lastReadMap()
 end
 

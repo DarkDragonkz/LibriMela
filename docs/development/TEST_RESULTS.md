@@ -76,6 +76,24 @@ Emulatore (stesso profilo, 15 libri):
 Correzioni nate dalle prove: griglia adattiva (B2.1); il chip con la query si
 sovrapponeva a «Terminati» → query mostrata accanto al titolo, chip ridotto a ✕.
 
+## B3 — Scaffale della Home (4.0.0-alpha.4)
+
+Automatici: 279/279 · `test_standalone.lua` 91/91 (ordine per data con pareggi per titolo,
+solo mai aperti, esclusione dei capitoli di Tascabile, limite n, cache della scansione con
+età 0/300 s e cartella diversa, Tascabile assente o in errore) · sintassi 27 file.
+Un test ha trovato un errore vero: con età 0 la cache veniva riusata nello stesso secondo.
+
+Emulatore:
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| B3.1 | Home all'avvio: scaffale «Recenti» attivo, etichette Da leggere · Aggiunti in grigio | OK | 40 |
+| B3.2 | Tocco «Da leggere» → libri mai aperti, più nuovi prima | OK | 41 |
+| B3.3 | Tocco «Aggiunti» → ultimi arrivati con percentuale se iniziati | OK | 42 |
+| B3.4 | Romeo aperto da «Da leggere» → ✕ → in «Continua a leggere», fuori da «Da leggere», vista mantenuta | OK | 43 |
+| B3.5 | Capitolo finto in `Books/Tascabile/…` (il più recente): la Libreria lo mostra (16 titoli), «Aggiunti» no | OK (file poi tolto dal profilo) | 44 |
+| B3.6 | Errori Lua nel registro | nessuno | — |
+
 ### Non ancora provato
 
 - Kindle Colorsoft reale (da fare: installazione dello ZIP, punti 1–10 dei criteri).

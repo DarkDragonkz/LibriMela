@@ -9,7 +9,7 @@
 | Continua a leggere | 2 schede con copertina e % | ✅ A |
 | Libri recenti | tessere «Recenti» | ✅ A |
 | Obiettivo giornaliero / giorni di fila | anello + streak da statistics.sqlite3 | ✅ A |
-| Da leggere (TBR) | — | ⏳ B |
+| Da leggere (TBR) | scaffale «Da leggere» (mai aperti) + «Aggiunti» | ✅ B3 |
 | Library a copertine, filtri, ordinamento | Libreria LibriMela (griglia, tipo, ordine, pagine) | 🟡 B2 (stato e ricerca ✅; mancano elenco, serie, autore) |
 | Ricerca | Cerca locale (titolo/autore) + FileSearcher nativo | ✅ B2 |
 | Contenuti esterni (Tascabile) | Esplora apre Tascabile | 🟡 A; unificazione ⏳ C |

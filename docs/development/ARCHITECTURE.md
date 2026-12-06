@@ -14,6 +14,7 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
 | `widgets.lua` | componenti: anello, scheda «Continua», tessera copertina, segnaposto, barra di stato, barra di navigazione | `librimela/ui` |
 | `nav.lua` | schede della barra, cambio scheda, foglio «Altro», apertura libro con ritorno | router, glue |
 | `home.lua` | finestra Home a schermo intero sopra il FileManager | data, router, widgets, nav |
+| `home.lua` (scaffale) | Recenti · Da leggere · Aggiunti: `Data.shelf` + `Data.scanCached` (5 min); vista in `Router.state.home_shelf`; capitoli di Tascabile esclusi con `Data.externalFiles` (cartella di download, in sola lettura, provvisorio fino a C) | data, router |
 | `library.lua` | Libreria: scansione della cartella home, griglia paginata adattiva, filtri tipo/stato, ordine, ricerca locale (`Data.select`) | data, router, widgets, nav |
 | `glue.lua` | collegamento con `main.lua`: init FileManager, icona casa, azione Home, menu | router, home |
 
