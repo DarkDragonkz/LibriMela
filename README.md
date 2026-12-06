@@ -66,7 +66,7 @@ I dettagli sono in [CHANGELOG.md](CHANGELOG.md).
 - Controlli automatici (sintassi + 156 test) in `.github/workflows/ci.yml`.
 
 ## Novità 2.1.0
-- Barra di stato: **pagine alla fine del capitolo** invece dei minuti ("7 pagine alla fine del capitolo · 45 di 312").
+- Barra di stato come su iPhone: a controlli chiusi **solo il numero di pagina**; con un tocco al centro compaiono le pagine alla fine del capitolo e «X di Y». In alternativa la riga completa "7 pagine alla fine del capitolo · 45 di 312".
 - Pannello «Aa» ripulito: Indice e Segnalibri, A−/A+ e font (solo quelli installati), temi, Calore (con Seppia), luce, interlinea e margini con gli stessi valori dei profili (il ✓ ora segue il valore in uso), profili e impostazioni. Tolti «Giustifica» (KOReader giustifica già di serie) e «Pagine/Scorrimento»; su PDF e fumetti restano solo i comandi che valgono lì.
 
 ## Novità 2.0.0 — sicura per il refresh del Colorsoft

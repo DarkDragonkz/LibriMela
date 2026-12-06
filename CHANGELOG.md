@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 3.4.2 — 06/12/2026
+Correzioni dalle prove sul Kindle.
+- **Copertine nella Home**: in «Continua a leggere» si vedevano il nome del file, nessuna copertina e 0 %. Con la versione di SimpleUI pubblicata (3.1.1) tornano copertina, titolo, autore e percentuale.
+- **✕ e ☰ staccati dal bordo**: toccavano quasi il bordo dello schermo. Ora hanno spazio dal bordo, e le strisce in alto e in basso non coprono più testo di prima.
+- **Niente più informazioni ripetute**: a controlli chiusi in basso c'è solo il numero di pagina, come su iPhone. Le pagine rimanenti nel capitolo e «X di Y» compaiono con il tocco al centro. Chi preferisce la riga completa la ritrova in LibriMela > «Barra di stato e intestazione»; se il tocco al centro è spento resta la riga completa.
+- Per chi prova il plugin sul PC: l'emulatore usa la risoluzione vera del Colorsoft (1272×1696) e può copiare impostazioni, font e libri del Kindle, così le pagine vengono uguali.
+
 ## 3.4.1 — 06/12/2026
 Correzioni trovate provando tutto su KOReader per PC (emulatore, schermo del Colorsoft).
 - **Personalizza tema scorre**: con «Personalizza» attivo, Colonne, Giustifica il testo e Ripristina tema erano fuori dallo schermo. Ora le opzioni scorrono sotto l'anteprima, che resta ferma.

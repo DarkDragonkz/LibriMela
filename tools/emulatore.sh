@@ -4,7 +4,7 @@
 # Uso (dentro WSL):
 #   emulatore.sh sync              copia plugin, font e style tweak di questo repository
 #   emulatore.sh start             sync + avvia l'emulatore senza finestra (Xvfb :78),
-#                                  schermo del Kindle Colorsoft (1264x1680, 300 dpi, colori);
+#                                  schermo del Kindle Colorsoft (1272x1696 come lo riporta KOReader, 300 dpi, colori);
 #                                  resta in primo piano finché l'emulatore gira
 #   emulatore.sh stop              chiude emulatore e Xvfb
 #   emulatore.sh tap X Y           tocco (clic) alle coordinate dello schermo
@@ -17,6 +17,12 @@
 #   emulatore.sh log [N]           ultime N righe del registro (predefinito 40)
 #   emulatore.sh errors            righe di errore Lua nel registro
 #   emulatore.sh reset             cancella il profilo di prova (riparte da zero)
+#   emulatore.sh kindle DIR        importa una copia del Kindle: DIR/ko = cartella koreader
+#                                  (settings, styletweaks, settings.reader.lua, history.lua,
+#                                  fonts/applebooks, plugins/simpleui e tascabile, git-rev),
+#                                  DIR/Books = libri con le cartelle .sdr
+#   KINDLE=1 emulatore.sh start    usa la copia del Kindle: stesse impostazioni, stessi font,
+#                                  stessi SimpleUI e Tascabile, stessi libri e posizioni
 #
 # Profilo separato ($KO_HOME_LM): Apple Books Experience 2.x, TachiKindle e kindlemtp
 # disattivati; SimpleUI e Tascabile restano attivi per provare l'integrazione.
@@ -26,10 +32,17 @@ source "$HOME/koreader-dev/env.sh"
 REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
 OUT="${OUT:-$KODEV/out/librimela}"
 SHOTS="${SHOTS:-}"
-W=1264 H=1680 DPI=300
+# KOReader on the Colorsoft: "framebuffer resolution: { h = 1696, w = 1272 }" (crash.log)
+W=1272 H=1696 DPI=300
 KO_HOME_LM="${KO_HOME_LM:-$KODEV/ko_home_librimela}"
 BOOKS="${BOOKS:-$KODEV/books_librimela}"
 DISP=:78
+# copy of the Kindle: /mnt/us becomes $KINDLE_US (koreader = data folder, Books)
+KINDLE_US="${KINDLE_US:-$KODEV/kindle_us}"
+if [ "${KINDLE:-0}" = 1 ]; then
+    KO_HOME_LM="$KINDLE_US/koreader"
+    BOOKS="$KINDLE_US/Books"
+fi
 mkdir -p "$OUT"
 
 sync_plugin() {
@@ -60,13 +73,63 @@ profile() {
     fi
 }
 
+# Mirror of the Kindle for the emulator. Read-only on the source: DIR is a copy
+# taken off the device. Paths /mnt/us/... in settings, history and sidecars are
+# rewritten; plugins that only make sense on one side are disabled.
+kindle_import() {
+    local src="$1"
+    [ -d "$src/ko" ] || { echo "manca $src/ko (copia della cartella koreader del Kindle)"; exit 1; }
+    rm -rf "$KINDLE_US"
+    mkdir -p "$KINDLE_US/koreader" "$KINDLE_US/Books"
+    rsync -a "$src/ko/" "$KINDLE_US/koreader/"
+    [ -d "$src/Books" ] && rsync -a "$src/Books/" "$KINDLE_US/Books/"
+    grep -rlZ --include='*.lua' "/mnt/us/" "$KINDLE_US" | xargs -0 -r sed -i "s#/mnt/us/#$KINDLE_US/#g"
+    local s="$KINDLE_US/koreader/settings.reader.lua"
+    # kindlemtp needs the Kindle's USB stack; Apple Books Experience and helloworld exist only in the emulator
+    if grep -q '\["plugins_disabled"\] = {' "$s"; then
+        sed -i '/\["plugins_disabled"\] = {/a\        ["kindlemtp"] = true, ["applebooks-experience"] = true, ["helloworld"] = true,' "$s"
+    else
+        sed -i '0,/^return {/s//return {\n    ["plugins_disabled"] = { ["kindlemtp"] = true, ["applebooks-experience"] = true, ["helloworld"] = true },/' "$s"
+    fi
+    sed -i 's/\["auto_suspend_timeout_seconds"\] = [0-9]*/["auto_suspend_timeout_seconds"] = -1/' "$s"
+    # the Kindle's KOReader takes its language from the system (Italian here) when
+    # settings.reader.lua has none; the emulator would fall back to English
+    grep -q '\["language"\]' "$s" || sed -i "0,/^return {/s//return {\n    [\"language\"] = \"${KINDLE_LANG:-it}\",/" "$s"
+    kindle_rev
+    echo "copia del Kindle pronta in $KINDLE_US"
+}
+
+# KOReader of the emulator vs the Kindle's (git-rev, e.g. v2026.07.2-359-gb32d91a_...)
+kindle_rev() {
+    local f="$KINDLE_US/koreader/git-rev" want have
+    [ -e "$f" ] || return 0
+    want="$(sed -n 's/.*-g\([0-9a-f]\{7,\}\).*/\1/p' "$f")"
+    have="$(git -C "$KOREADER" rev-parse --short=7 HEAD)"
+    if [ -n "$want" ] && [ "${have:0:7}" != "${want:0:7}" ]; then
+        echo "ATTENZIONE: KOReader dell'emulatore $have, del Kindle $want (cd $KOREADER && git checkout --detach $want)"
+    fi
+}
+
+# the Kindle's own SimpleUI and Tascabile instead of the development copies
+kindle_plugins() {
+    local p
+    for p in simpleui tascabile; do
+        [ -d "$KINDLE_US/koreader/plugins/$p.koplugin" ] && ln -sfn "$KINDLE_US/koreader/plugins/$p.koplugin" "$KOREADER/plugins/$p.koplugin"
+    done
+}
+
 x() { DISPLAY=$DISP "$@"; }
 
 case "${1:-}" in
     sync) sync_plugin ;;
     start)
         [ "${NOSYNC:-0}" = 1 ] || sync_plugin
-        profile
+        if [ "${KINDLE:-0}" = 1 ]; then
+            [ -e "$KO_HOME_LM/settings.reader.lua" ] || { echo "prima: emulatore.sh kindle DIR"; exit 1; }
+            kindle_plugins; kindle_rev
+        else
+            profile
+        fi
         pkill -f "Xvfb $DISP" 2>/dev/null; sleep 0.5
         Xvfb $DISP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 &
         echo $! > "$OUT/xvfb.pid"
@@ -84,6 +147,7 @@ case "${1:-}" in
         pkill -f "Xvfb $DISP" 2>/dev/null
         true ;;
     reset) rm -rf "$KO_HOME_LM" ;;
+    kindle) kindle_import "${2:?cartella con ko/ e Books/}" ;;
     tap) x xdotool mousemove "$2" "$3" click 1 ;;
     hold) x xdotool mousemove "$2" "$3" mousedown 1 sleep 1.2 mouseup 1 ;;
     swipe) x xdotool mousemove "$2" "$3" mousedown 1 mousemove --sync "$4" "$5" mouseup 1 ;;
@@ -97,5 +161,5 @@ case "${1:-}" in
         echo "$OUT/$2.png" ;;
     log) tail -n "${2:-40}" "$OUT/emulator.log" ;;
     errors) grep -nE 'ERROR|stack traceback|attempt to (index|call|compare|perform|concatenate)|\.lua:[0-9]+: ' "$OUT/emulator.log" || echo "(nessun errore)" ;;
-    *) sed -n '2,21p' "$0"; exit 64 ;;
+    *) sed -n '2,27p' "$0"; exit 64 ;;
 esac

@@ -60,6 +60,16 @@ end
 Footer.pageOfTotal = pageOfTotal
 Footer.chapterPagesLeftText = chapterPagesLeft
 
+--- "page" (iOS: only the page number at rest) or "full" (pages left · X di Y).
+-- Default iOS: the controls (tap in the middle) already show the pages left in
+-- the chapter and "X di Y", so the full line repeated them. Without the
+-- controls the full line stays, or that information would be nowhere.
+function Footer.style()
+    local s = Settings.read("footer_style")
+    if s == "page" or s == "full" then return s end
+    return Settings.feature("center_controls") and "page" or "full"
+end
+
 function Footer.makeContentFunc(plugin)
     return function()
         if not Settings.feature("footer") then return nil end
@@ -67,7 +77,7 @@ function Footer.makeContentFunc(plugin)
         if not footer then return nil end
         -- "page": as iOS with the controls hidden, only the page number (the
         -- pages left and "X di Y" appear with a tap in the middle)
-        if Settings.read("footer_style") == "page" then
+        if Footer.style() == "page" then
             local ui = footer.ui
             if ui and ui.pagemap and ui.pagemap.wantsPageLabels and ui.pagemap:wantsPageLabels() then
                 local label = ui.pagemap:getCurrentPageLabel(true)

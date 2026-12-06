@@ -60,7 +60,7 @@ UI.COLOR = {
     border = "#BDBDBD",
     rule = "#E2E2E2",
 }
-UI.SIZE = { pill_h = 56, round = 56, round_small = 48, gap = 10, band_h = 60, pad = 22, radius_card = 22 }
+UI.SIZE = { pill_h = 56, round = 56, round_small = 48, gap = 10, band_h = 60, edge = 10, pad = 22, radius_card = 22 }
 
 function UI.px(v) return Screen:scaleBySize(v) end
 
@@ -195,7 +195,12 @@ end
 --- Full-width strip: centred grey text, optional round button on the right.
 -- `bg` = the page colour (so the strip hides the running header / footer).
 function UI.band(o)
-    local w, h = o.width, UI.px(o.height or UI.SIZE.band_h)
+    -- `edge` = the screen edge the strip sits on: room there, so ✕ and ☰ don't
+    -- touch the bezel (iOS keeps them inside the safe area). The strip keeps its
+    -- total height (it must not cover the first or last line of text): the
+    -- buttons in it use the small round size.
+    local edge = o.edge and UI.px(UI.SIZE.edge) or 0
+    local w, h = o.width, UI.px(o.height or UI.SIZE.band_h) - edge
     local pad = UI.px(UI.SIZE.pad)
     local OverlapGroup = require("ui/widget/overlapgroup")
     local group = OverlapGroup:new{
@@ -218,8 +223,10 @@ function UI.band(o)
         })
     end
     return FrameContainer:new{
-        width = w, height = h,
+        width = w, height = h + edge,
         padding = 0, margin = 0, bordersize = 0,
+        padding_top = o.edge == "top" and edge or 0,
+        padding_bottom = o.edge == "bottom" and edge or 0,
         background = o.bg or Blitbuffer.COLOR_WHITE,
         group,
     }

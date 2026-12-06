@@ -49,6 +49,14 @@ local function req(name)
     return nil
 end
 
+-- SimpleUI's shared book helpers (title, progress, covers). Released SimpleUI
+-- (3.1.1 on the Kindle) names the file modules/sui_module_books_shared; some
+-- development builds call it modules/module_books_shared. Without it the
+-- "Continua a leggere" cards showed the file name, no cover and 0 %.
+function SUI.booksShared()
+    return req("modules/sui_module_books_shared") or req("modules/module_books_shared")
+end
+
 function SUI.registry() return req("modules/moduleregistry") end
 function SUI.store() return req("infra/sui_store") end
 
@@ -225,7 +233,7 @@ function Continue.card(fp, cw, chh, ctx)
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
     local UI = require("librimela/ui")
-    local SH = req("modules/module_books_shared")
+    local SH = SUI.booksShared()
     local pad = Screen:scaleBySize(12)
     local cover_h = chh - 2 * pad
     local cover_w = math.floor(cover_h * 2 / 3)

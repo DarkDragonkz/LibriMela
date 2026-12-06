@@ -56,7 +56,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "3.4.1"
+local VERSION = "3.4.2"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
@@ -849,15 +849,15 @@ function LibriMela:barsMenu()
         {
             text = "Stile: pagine alla fine del capitolo · X di Y",
             radio = true,
-            checked_func = function() return Settings.read("footer_style") ~= "page" end,
-            callback = function() Settings.save("footer_style", nil); Settings.flush(); self:refreshFooter() end,
+            checked_func = function() return Footer.style() == "full" end,
+            callback = function() Settings.save("footer_style", "full"); Settings.flush(); self:refreshFooter() end,
         },
         {
             text = "Stile iOS: solo il numero di pagina",
             radio = true,
-            checked_func = function() return Settings.read("footer_style") == "page" end,
+            checked_func = function() return Footer.style() == "page" end,
             callback = function() Settings.save("footer_style", "page"); Settings.flush(); self:refreshFooter() end,
-            help_text = "Come Apple Books a controlli nascosti: in basso solo il numero di pagina. Le pagine rimanenti nel capitolo e «X di Y» compaiono con un tocco al centro.",
+            help_text = "Come Apple Books a controlli nascosti: in basso solo il numero di pagina. Le pagine rimanenti nel capitolo e «X di Y» compaiono con un tocco al centro. È lo stile predefinito se il tocco al centro è attivo.",
             separator = true,
         },
         featureToggle("Mostra pagine alla fine del capitolo", "footer_show_time", function() self:refreshFooter() end),

@@ -20,7 +20,7 @@ M.DEFAULTS = {
     -- Independent features (each can be switched off on its own)
     feature_themes = true,          -- page/text colours for EPUB/FB2/TXT/HTML (CRe)
     feature_typography_css = true,  -- editorial CSS (paragraphs, headings, images...)
-    feature_footer = true,          -- "7 pagine alla fine del capitolo · 45 di 312" text
+    feature_footer = true,          -- page number (iOS) or "7 pagine alla fine del capitolo · 45 di 312" (librimela/footer Footer.style)
     feature_selection_menu = true,  -- Apple-like order of the selection menu
     feature_comic_guard = true,     -- comics keep their real colours in night mode (native "Invert Document")
     feature_center_controls = true, -- tap in the middle: reading controls as on iPhone (librimela/controls)

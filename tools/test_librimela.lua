@@ -512,6 +512,12 @@ do
 end
 
 print("== Footer text")
+check("default footer = iOS, only the page number (the controls show pages left and X di Y: no repetition)",
+    ui._footer_funcs[1]() == "45", tostring(ui._footer_funcs[1]()))
+Settings.save("feature_center_controls", false)
+check("without the tap-in-the-middle controls the full line stays the default", (ui._footer_funcs[1]() or ""):find("45 di 312", 1, true) ~= nil)
+Settings.save("feature_center_controls", nil)
+Settings.save("footer_style", "full")
 local txt = ui._footer_funcs[1]()
 check("footer: pages to the end of the chapter + page (no minutes)", txt == "7 pagine alla fine del capitolo  \u{00B7}  45 di 312", txt)
 ui.statistics = nil
@@ -524,8 +530,9 @@ ui.statistics = { settings = { is_enabled = true }, avg_time = 60 }
 Settings.save("footer_style", "page")
 txt = ui._footer_funcs[1]()
 check("footer style iOS: only the page number", txt == "45", txt)
-Settings.save("footer_style", nil)
+Settings.save("footer_style", "full")
 check("footer style back to the full line", ui._footer_funcs[1]():find("45 di 312", 1, true) ~= nil)
+Settings.save("footer_style", nil)
 do
     local Footer = require("librimela/footer")
     local Themes = require("librimela/themes")
@@ -1331,6 +1338,13 @@ do
     rui.link.hit = false
     check("tap in the middle: controls shown", z.handler({ pos = {} }) == true and shown[#shown] and shown[#shown].mode == "chrome")
     local ctl = shown[#shown]
+    do -- ✕ and ☰ keep a margin from the screen edge (on the Kindle they touched the bezel)
+        local U = require("librimela/ui")
+        local e, h = U.px(U.SIZE.edge), U.px(U.SIZE.band_h)
+        check("top strip: margin above ✕, same total height (covers no more text)", ctl.top.padding_top == e and (ctl.top.padding_bottom or 0) == 0 and ctl.top.height == h)
+        check("bottom strip: margin below ☰, same total height", ctl.bottom.padding_bottom == e and (ctl.bottom.padding_top or 0) == 0 and ctl.bottom.height == h)
+        check("small round buttons fit with the margin", U.px(U.SIZE.round_small) <= h - e)
+    end
     local C = require("librimela/controls")
     local info = C.info(rui)
     check("top strip: pages left in the chapter", info.left_text == "7 pagine rimanenti nel capitolo", info.left_text)
@@ -1495,6 +1509,29 @@ do
     local card = ok2 and findTap(cw, "book:/mnt/us/Books/Dune.epub")
     if card then card.callback() end
     check("tap on a card opens the book (SimpleUI open_fn)", opened == "/mnt/us/Books/Dune.epub")
+    do -- released SimpleUI (the Kindle's 3.1.1) names the helper sui_module_books_shared
+        local function hasText(w, t, depth)
+            if type(w) ~= "table" or (depth or 0) > 14 then return false end
+            if w.text == t then return true end
+            for _, c in ipairs(w) do if hasText(c, t, (depth or 0) + 1) then return true end end
+            return false
+        end
+        local function hasCover(w, fp, depth)
+            if type(w) ~= "table" or (depth or 0) > 14 then return false end
+            if w.cover == fp then return true end
+            for _, c in ipairs(w) do if hasCover(c, fp, (depth or 0) + 1) then return true end end
+            return false
+        end
+        local dev = package.loaded["modules/module_books_shared"]
+        package.loaded["modules/sui_module_books_shared"], package.loaded["modules/module_books_shared"] = dev, nil
+        local fp = "/mnt/us/Books/Dune.epub"
+        local okc, card2 = pcall(S.Continue.card, fp, 300, 150, ctx)
+        check("Continua a leggere with the released SimpleUI: title, cover and progress (not the file name and 0 %)",
+            okc and hasText(card2, "Dune") and hasCover(card2, fp) and hasText(card2, "Libro · 40%"), card2)
+        package.loaded["modules/sui_module_books_shared"], package.loaded["modules/module_books_shared"] = nil, dev
+        okc, card2 = pcall(S.Continue.card, fp, 300, 150, ctx)
+        check("…and with the development name", okc and hasText(card2, "Dune") and hasCover(card2, fp))
+    end
     check("no books yet: nothing drawn", S.Continue.build(600, { recent_fps = {} }) == nil)
     local ok3, err3 = S.apply()
     check("apply: done", ok3, err3)

@@ -87,8 +87,8 @@ Libreria
 
 LibriMela 3.4 (rifiniture)
 - ☐ Selezionando del testo il menu è nell'ordine Evidenzia, Nota, Traduci, Dizionario, Copia, Cerca, Condividi, Seleziona
-- ☐ «Stile iOS: solo il numero di pagina»: in basso c'è solo il numero; con il tocco al centro compaiono pagine al capitolo e «X di Y»
-- ☐ Tornando allo stile predefinito la barra mostra di nuovo «7 pagine alla fine del capitolo · 45 di 312»
+- ☐ Stile predefinito (iOS, «solo il numero di pagina»): in basso c'è solo il numero; con il tocco al centro compaiono pagine al capitolo e «X di Y», senza ripetizioni
+- ☐ Con «Stile: pagine alla fine del capitolo · X di Y» la barra mostra «7 pagine alla fine del capitolo · 45 di 312»; senza il tocco al centro questa è la riga predefinita
 
 Sicurezza
 - ☐ "Ripristina tutto" → dopo il riavvio KOReader identico a prima (font predefinito, barra, colori)
@@ -119,7 +119,7 @@ Se i colori vanno corretti, inviami le foto con i valori di luce/calore: i codic
 
 ## Prova sull'emulatore di KOReader (v3.4.1)
 
-`tools/emulatore.sh` (dentro WSL, ambiente `~/koreader-dev`) avvia KOReader per PC con lo schermo del Colorsoft (1264×1680, 300 dpi, colori) e un profilo di prova separato. Comandi: `sync`, `start [libro]`, `tap`, `hold`, `swipe`, `type`, `shot`, `errors` (istruzioni in testa al file).
+`tools/emulatore.sh` (dentro WSL, ambiente `~/koreader-dev`) avvia KOReader per PC con lo schermo del Colorsoft (1272×1696, la risoluzione che KOReader legge sul Kindle; 300 dpi, colori) e un profilo di prova separato. Comandi: `sync`, `start [libro]`, `tap`, `hold`, `swipe`, `type`, `shot`, `errors` (istruzioni in testa al file).
 
 Esito del 06/12/2026, provato a schermo: benvenuto, controlli al centro, menu a pillole, Indice e freccia ↶, segnalibro, ricerca, vai a pagina, rotazione, ⏻, Temi e impostazioni (6 temi, Scuro giorno/notte), Personalizza (font, grassetto, cursori, colonne, giustifica, scorrimento), barra di stato iOS, menu di selezione, fumetto (direzione, zoom, vista, contrasto, notte a colori reali e invertita, barra), Home SimpleUI (Continua a leggere, Da leggere, anello, Power, ripristino della Home di prima), aggiornamenti. 12 difetti trovati e corretti (CHANGELOG 3.4.1); nessun errore Lua nel registro.
 
