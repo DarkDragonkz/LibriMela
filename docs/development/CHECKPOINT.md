@@ -14,7 +14,7 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 | SHA-256 | `876218e35b0e09a98f3e30b21910baa173ba38912ba2e2b3696a8d93afb59f00` (`dist/…zip.sha256`) |
 | Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.9.zip` (+ `.sha256`) |
 | Build precedenti | alpha.8 (D2, SHA `411a42ca…`), alpha.7 (D1, SHA `ffabcf70…`), alpha.6 (B2-bis, SHA `10f82f00…`), alpha.5 (C1+C2, SHA `fdbf3811…`), alpha.4 (B3), alpha.3 (B2), alpha.2 (B1), alpha.1 (A) |
-| Tascabile | ramo `feature/librimela-content` in `../tasc` (`b9d9f94`, `cad38ac` su v0.11.1 `539f1c3`), pubblicato su GitHub (nessuna release) |
+| Tascabile | ramo `feature/librimela-content` in `../tasc` (`5b9bdb8`), **prerelease `v0.12.0-alpha.1`** (06/12/2026, autorizzata): https://github.com/DarkDragonkz/Tascabile-E-Ink/releases/tag/v0.12.0-alpha.1 — SHA-256 dello ZIP `63a683025731…` (file `.sha256` nella release); «latest» resta v0.11.1; updater di Tascabile ora consapevole delle versioni di prova |
 | Release GitHub | **prerelease `v4.0.0-alpha.9`** (06/12/2026, autorizzata dall'utente): https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.0.0-alpha.9 — ZIP della CI SHA-256 `47c93c753d176c73169c6b7b546ed136fd787a5bc519f82fa126a0917e43ea2c`; «latest» resta v3.4.2 (l'aggiornamento in-app non propone le alpha) |
 | Push | automatico a fine sessione, solo dei due rami di lavoro (decisione dell'utente, 06/12/2026) |
 
@@ -64,9 +64,8 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 
 ## Manca / problemi noti
 
-- Il Tascabile pubblicato (v0.11.1) non si registra: servono il ramo
-  `feature/librimela-content` e una sua release (decisione dell'utente). Senza, vale il
-  ripiego D14 (solo scaffali Da leggere/Aggiunti).
+- Il Tascabile stabile (v0.11.1) non si registra: serve la prerelease v0.12.0-alpha.1
+  (o successiva). Senza, vale il ripiego D14 (solo scaffali Da leggere/Aggiunti).
 - Non provati nell'emulatore (richiedono la rete): lettura di un capitolo dalla voce
   («Riprendi») con ritorno, «Cerca nelle fonti di Tascabile».
 - Profilo dell'emulatore: `simpleui_library.lua` del ramo installato nella copia di
