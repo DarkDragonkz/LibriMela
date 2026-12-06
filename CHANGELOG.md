@@ -2,6 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.1 — 06/12/2026 (prova, non stabile)
+Prima Home autonoma: LibriMela funziona anche senza SimpleUI.
+- **Home e interfaccia** (menu LibriMela): Home LibriMela autonoma, Home di SimpleUI con i moduli LibriMela (come la 3.x) o interfaccia nativa di KOReader. Predefinita: nativa, quindi aggiornando non cambia nulla.
+- **Home**: ora, Wi-Fi e batteria; «Home» con i minuti letti oggi, i giorni di fila e l'anello dell'obiettivo (se lo scegli); «Continua a leggere» e «Recenti» con copertine, titolo, autore e percentuale veri.
+- **Barra in basso**: Home · Libreria (la libreria di KOReader) · Esplora (Tascabile, se installato) · Cerca · Altro (impostazioni, cronologia, raccolte, file manager, ⏻, ritorno all'interfaccia nativa).
+- Chiudendo un libro aperto dalla Home si torna alla Home; l'icona casa della libreria riporta alla Home. Opzione «Avvia KOReader nella Home».
+- Se la Home non riesce ad aprirsi, al riavvio successivo si apre la libreria di KOReader.
+- Limiti noti: i capitoli di Tascabile compaiono come file singoli (nome del file); manca ancora la Libreria di LibriMela.
+
 ## 3.4.2 — 06/12/2026
 Correzioni dalle prove sul Kindle.
 - **Copertine nella Home**: in «Continua a leggere» si vedevano il nome del file, nessuna copertina e 0 %. Con la versione di SimpleUI pubblicata (3.1.1) tornano copertina, titolo, autore e percentuale.

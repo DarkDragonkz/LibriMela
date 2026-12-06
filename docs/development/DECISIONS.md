@@ -1,0 +1,15 @@
+# Decisioni — LibriMela 4.0
+
+| # | Data | Decisione | Motivo |
+|---|---|---|---|
+| D1 | 06/12/2026 | La Home è una finestra sopra il FileManager nativo, non un suo sostituto | FileManager sempre raggiungibile, niente patch del core, ritorno dal lettore con il flusso nativo (`ReaderUI:onHome`) |
+| D2 | 06/12/2026 | Modalità predefinita `native` | aggiornando dalla 3.x non cambia nulla finché l'utente non sceglie la Home |
+| D3 | 06/12/2026 | Unico hook: `onHome` sull'istanza del FileManager | reversibile, idempotente, muore con l'istanza; classi KOReader intatte |
+| D4 | 06/12/2026 | Con SimpleUI caricato la Home autonoma non parte | nessun hook concorrente; avviso una volta |
+| D5 | 06/12/2026 | Nessun database proprio: ReadHistory, BookInfoManager, DocSettings/BookList, statistics.sqlite3 in sola lettura | fonte autorevole = KOReader |
+| D6 | 06/12/2026 | Copertine solo dalla cache del Cover Browser; mancanti → `extractInBackground` (sottoprocesso) | `extractBookInfo` nel processo principale altererebbe la cache di crengine |
+| D7 | 06/12/2026 | Anello obiettivo disegnato da LibriMela (paintCircle + paintRect) | niente dipendenza da `infra/sui_aa_paint` di SimpleUI |
+| D8 | 06/12/2026 | Obiettivo giornaliero predefinito 0 (solo minuti di oggi) | nessun valore inventato; l'utente lo sceglie |
+| D9 | 06/12/2026 | Versione `4.0.0-alpha.1`; updater con ordine semver dei prerelease | l'alpha non viene «aggiornata» alla 3.4.x; la 4.0.0 stabile sarà proposta |
+| D10 | 06/12/2026 | Nessun codice SimpleUI copiato | le API native bastano; attribuzioni non necessarie |
+| D11 | 06/12/2026 | Skill esterne (Superpowers, Karpathy, Pocock, Caveman, UI/UX Pro Max) non installate | non presenti nell'ambiente; principi applicati a mano (TDD sui moduli puri, verifica prima della consegna, modifiche chirurgiche); installarle richiede la revisione degli script remoti |

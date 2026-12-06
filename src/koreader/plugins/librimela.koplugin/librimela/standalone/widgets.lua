@@ -96,6 +96,7 @@ function W.placeholder(title, authors, w, h)
     local vg = VerticalGroup:new{ align = "center",
         TextBoxWidget:new{ text = title or "", face = W.serifFace(math.max(10, math.floor(h / px(14))), true),
             width = inner_w, alignment = "center", height = math.floor(h * 0.6), height_adjust = true,
+            bgcolor = hex(W.C.placeholder),
             height_overflow_show_ellipsis = true },
     }
     if authors and authors ~= "" and h > px(120) then

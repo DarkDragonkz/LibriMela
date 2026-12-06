@@ -1,0 +1,19 @@
+# Parità con SimpleUI (uso quotidiano)
+
+| Funzione SimpleUI | LibriMela 4 | Stato |
+|---|---|---|
+| Home all'avvio | Home autonoma, opzione «Avvia KOReader nella Home» | ✅ A |
+| Ritorno alla Home dopo la lettura | Router + `ShowingReader` | ✅ A |
+| Barra inferiore | Home · Libreria · Esplora · Cerca · Altro | ✅ A |
+| Barra superiore (ora, batteria, Wi-Fi) | barra di stato testuale | ✅ A (aggiornata a ogni ridisegno) |
+| Continua a leggere | 2 schede con copertina e % | ✅ A |
+| Libri recenti | tessere «Recenti» | ✅ A |
+| Obiettivo giornaliero / giorni di fila | anello + streak da statistics.sqlite3 | ✅ A |
+| Da leggere (TBR) | — | ⏳ B |
+| Library a copertine, filtri, ordinamento | FileManager nativo (Cover Browser) | ⏳ B |
+| Ricerca | FileSearcher nativo | 🟡 A (nativo) |
+| Contenuti esterni (Tascabile) | Esplora apre Tascabile | 🟡 A; unificazione ⏳ C |
+| Statistiche estese, heatmap | — | ⏳ D |
+| Pannello rapido (Wi-Fi, luce, notte) | — | ⏳ D |
+| ⏻ spegni/riavvia/sospendi | PowerSheet di LibriMela | ✅ A |
+| Editor della Home, wallpaper, icone | — | ✖ non prioritario |
