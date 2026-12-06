@@ -1,0 +1,558 @@
+--[[--
+LibriMela 4 - the reader's bottom menu (KOReader's ConfigDialog) redrawn (D4.4).
+
+KOReader builds the bottom menu from declarative tables (frontend/ui/data/
+creoptions.lua for EPUB/FB2/..., koptoptions.lua for PDF/DjVu/CBZ): every tab
+has an icon and a list of options; every option is one of four kinds:
+  * item_text   letters (font sizes)            -> segmented capsule
+  * item_icons  pictures (columns, alignment)    -> segmented capsule of icons
+  * toggle      words (+ "⋮" for more options)   -> segmented capsule
+  * buttonprogress  N steps (+ −/+ fine tune, ⋮) -> slider with − / + and ⋮
+This module draws the same options from the same tables, at every update,
+and acts through ConfigDialog's OWN methods, exactly as KOReader's widgets do:
+  tap           -> dialog:onConfigChoose(values, name, event, args, pos, hide_on_apply)
+  − / +         -> dialog:onConfigFineTuneChoose(...)
+  ⋮             -> dialog:onConfigMoreChoose(...)
+  long press    -> dialog:onMakeDefault(...) / onMakeFineTuneDefault(...)
+  name, long press -> option.name_text_hold_callback (the value help)
+So events, per-document saving (ReaderConfig), defaults and enabled/visible
+rules stay KOReader's. New or unknown options are drawn by kind; anything this
+module cannot draw makes the whole restyle give up and KOReader's own panel
+stays (the caller wraps restyle() in pcall and keeps the native frame).
+
+Looks: card with rounded top corners and a grab handle, LibriMela tab icons with
+labels, uniform typography (cfont), segmented selectors with the choice in white,
+draggable sliders, small previews for margins and line spacing. Night mode is
+KOReader's inversion (decision D36).
+]]
+
+local CP = {}
+
+CP.TABS = {
+    ["appbar.rotation"] = { icon = "rotate",   label = "Schermo" },
+    ["appbar.crop"]     = { icon = "crop",     label = "Margini" },
+    ["appbar.pagefit"]  = { icon = "fit",      label = "Adatta" },
+    ["appbar.pageview"] = { icon = "page",     label = "Pagina" },
+    ["appbar.textsize"] = { icon = "text",     label = "Testo" },
+    ["appbar.contrast"] = { icon = "contrast", label = "Contrasto" },
+    ["appbar.settings"] = { icon = "gear",     label = "Altro" },
+}
+
+-- options with a small drawn preview (fraction of the range -> picture)
+CP.PREVIEWS = {
+    line_spacing = "lines", h_page_margins = "hmargin", t_page_margin = "tmargin",
+    b_page_margin = "bmargin", page_margin = "hmargin", word_spacing = "words",
+}
+
+--------------------------------------------------------------------------
+-- Pure helpers (tested): the same rules as ConfigOption:init
+--------------------------------------------------------------------------
+local function value_diff(val1, val2)
+    if type(val1) == "number" and type(val2) == "number" then
+        return math.abs(val1 - val2)
+    elseif type(val1) == "string" then
+        return val1 == val2 and 0 or 1
+    end
+    return 1
+end
+
+local function nearest(val, values)
+    local current, min_diff
+    if type(val) == "table" then
+        min_diff = value_diff(val[1], type(values[1]) == "table" and values[1][1] or values[1])
+    else
+        min_diff = value_diff(val, values[1])
+    end
+    for index, val_ in ipairs(values) do
+        local diff
+        if type(val) == "table" then
+            diff = value_diff(val[1], type(val_) == "table" and val_[1] or val_)
+        else
+            diff = value_diff(val, val_)
+        end
+        if val == val_ then return index end
+        if diff <= min_diff then
+            min_diff = diff
+            current = index
+        end
+    end
+    return current
+end
+
+--- Index of the current choice (nil = none), as KOReader computes it.
+function CP.currentItem(opt, configurable)
+    if not opt.name then return nil end
+    configurable = configurable or {}
+    if opt.values then
+        if #opt.values == 0 then return nil end
+        local val = opt.current_func and opt.current_func() or configurable[opt.name]
+        return nearest(val, opt.values)
+    elseif opt.args then
+        local arg = opt.current_func and opt.current_func() or configurable[opt.name]
+        for idx, arg_ in ipairs(opt.args) do
+            if arg_ == arg then return idx end
+        end
+    end
+    return nil
+end
+
+--- Index of the saved default (G_reader_settings "<prefix>_<name>"), or default_pos.
+function CP.defaultItem(opt, prefix, read)
+    local item = opt.default_pos
+    if not (opt.name and opt.values and #opt.values > 0 and read) then return item end
+    local val = read((prefix or "") .. "_" .. opt.name)
+    if val == nil then return item end
+    return nearest(val, opt.values) or item
+end
+
+--- "text" | "icons" | "toggle" | "progress" | nil (nothing we can draw).
+function CP.kind(opt, icons)
+    if opt.buttonprogress then return "progress" end
+    if opt.toggle then return "toggle" end
+    if icons or opt.item_icons then return "icons" end
+    if opt.item_text then return "text" end
+    return nil
+end
+
+--- Shown? (show / show_func / advanced, as ConfigOption:init).
+function CP.visible(opt, configurable, document)
+    local show = opt.show
+    if opt.show_func then show = opt.show_func(configurable, document) end
+    return show ~= false
+end
+
+function CP.nameText(opt, configurable, document)
+    if opt.name_text_func then return opt.name_text_func(configurable, document) end
+    return opt.name_text
+end
+
+--- Fraction 0..1 of a choice, for the previews.
+function CP.fraction(pos, n)
+    if not pos or not n or n <= 1 then return 0.5 end
+    return (math.max(1, math.min(n, pos)) - 1) / (n - 1)
+end
+
+--- Tab description: { icon = LibriMela icon or nil, native = KOReader icon, label }.
+function CP.tab(icon)
+    local t = CP.TABS[icon]
+    if t then return { icon = t.icon, label = t.label } end
+    return { native = icon, label = "" }
+end
+
+--- Is the restyle on? (standalone interface, setting not turned off)
+function CP.enabled()
+    local okS, Settings = pcall(require, "librimela/settings")
+    if not okS then return false end
+    if not Settings.read("enabled") then return false end
+    if Settings.read("config_restyle") == false then return false end
+    local okR, Router = pcall(require, "librimela/standalone/router")
+    return okR and Router.isStandalone() or false
+end
+
+--------------------------------------------------------------------------
+-- Widgets
+--------------------------------------------------------------------------
+local function req(name) return require(name) end
+
+--- Segmented capsule with arbitrary content per item, hold callbacks, rows.
+-- items = { { widget, selected, callback, hold_callback, name }, ... }
+local function segmented(o)
+    local UI = req("librimela/ui")
+    local Blitbuffer = req("ffi/blitbuffer")
+    local CenterContainer = req("ui/widget/container/centercontainer")
+    local FrameContainer = req("ui/widget/container/framecontainer")
+    local Geom = req("ui/geometry")
+    local HorizontalGroup = req("ui/widget/horizontalgroup")
+    local HorizontalSpan = req("ui/widget/horizontalspan")
+    local VerticalGroup = req("ui/widget/verticalgroup")
+    local VerticalSpan = req("ui/widget/verticalspan")
+    local n = #o.items
+    local rows = math.max(1, o.rows or 1)
+    local per_row = math.ceil(n / rows)
+    local pad = UI.px(4)
+    local ih = UI.px(o.item_height or 40)
+    local w = o.width
+    local iw = math.floor((w - 2 * pad - (per_row - 1) * pad) / per_row)
+    local vg = VerticalGroup:new{ align = "left" }
+    local taps = {}
+    for r = 1, rows do
+        local hg = HorizontalGroup:new{ align = "center" }
+        for i = (r - 1) * per_row + 1, math.min(n, r * per_row) do
+            local it = o.items[i]
+            local cell = FrameContainer:new{
+                width = iw, height = ih, padding = 0, margin = 0, bordersize = 0,
+                radius = math.floor(math.min(ih, iw) / 2),
+                background = it.selected and Blitbuffer.COLOR_WHITE or nil,
+                CenterContainer:new{ dimen = Geom:new{ w = iw, h = ih }, it.widget },
+            }
+            local tap = UI.Tap:new{ name = it.name, callback = it.callback, hold_callback = it.hold_callback, cell }
+            table.insert(taps, tap)
+            table.insert(hg, tap)
+            if i < math.min(n, r * per_row) then table.insert(hg, HorizontalSpan:new{ width = pad }) end
+        end
+        table.insert(vg, hg)
+        if r < rows then table.insert(vg, VerticalSpan:new{ width = pad }) end
+    end
+    local h = rows * ih + (rows - 1) * pad + 2 * pad
+    local frame = FrameContainer:new{
+        width = w, height = h, padding = pad, margin = 0, bordersize = 0,
+        radius = math.floor(math.min(h, UI.px(48)) / 2),
+        background = Blitbuffer.colorFromString("#E2E2E2"),
+        vg,
+    }
+    return frame, taps
+end
+
+--- Small drawn preview: a page with lines (line spacing / margins / word spacing).
+local function preview(kind, frac)
+    local UI = req("librimela/ui")
+    local Blitbuffer = req("ffi/blitbuffer")
+    local FrameContainer = req("ui/widget/container/framecontainer")
+    local Geom = req("ui/geometry")
+    local LineWidget = req("ui/widget/linewidget")
+    local OverlapGroup = req("ui/widget/overlapgroup")
+    local w, h = UI.px(30), UI.px(38)
+    local bs = UI.px(1)
+    local inner_w, inner_h = w - 2 * bs, h - 2 * bs
+    local group = OverlapGroup:new{ dimen = Geom:new{ w = inner_w, h = inner_h } }
+    local ink = Blitbuffer.COLOR_BLACK
+    local lh = math.max(1, UI.px(2))
+    local side = UI.px(3)
+    local top = UI.px(4)
+    local gap = UI.px(5)
+    local bottom = UI.px(4)
+    if kind == "lines" then
+        gap = UI.px(3) + math.floor(frac * UI.px(6))
+    elseif kind == "hmargin" then
+        side = UI.px(2) + math.floor(frac * UI.px(9))
+    elseif kind == "tmargin" then
+        top = UI.px(2) + math.floor(frac * UI.px(14))
+    elseif kind == "bmargin" then
+        bottom = UI.px(2) + math.floor(frac * UI.px(14))
+    end
+    local y = top
+    local i = 0
+    while y + lh <= inner_h - bottom do
+        i = i + 1
+        local lw = inner_w - 2 * side
+        if kind == "words" then
+            -- two "words" per line, the space between them grows
+            local space = UI.px(2) + math.floor(frac * UI.px(8))
+            local a = math.floor((lw - space) / 2)
+            local l1 = LineWidget:new{ background = ink, dimen = Geom:new{ w = a, h = lh } }
+            local l2 = LineWidget:new{ background = ink, dimen = Geom:new{ w = lw - a - space, h = lh } }
+            l1.overlap_offset = { side, y }
+            l2.overlap_offset = { side + a + space, y }
+            table.insert(group, l1)
+            table.insert(group, l2)
+        else
+            if i % 3 == 0 then lw = math.floor(lw * 0.6) end
+            local line = LineWidget:new{ background = ink, dimen = Geom:new{ w = lw, h = lh } }
+            line.overlap_offset = { side, y }
+            table.insert(group, line)
+        end
+        y = y + lh + gap
+    end
+    return FrameContainer:new{
+        width = w, height = h, padding = 0, margin = 0, bordersize = bs,
+        color = Blitbuffer.colorFromString("#9C9C9C"), background = Blitbuffer.COLOR_WHITE,
+        radius = UI.px(3), group,
+    }
+end
+
+--- One option row: name (left, long press = help) + control. Returns widget, taps.
+function CP.optionRow(dialog, opt, width)
+    local UI = req("librimela/ui")
+    local Blitbuffer = req("ffi/blitbuffer")
+    local CenterContainer = req("ui/widget/container/centercontainer")
+    local Font = req("ui/font")
+    local Geom = req("ui/geometry")
+    local HorizontalGroup = req("ui/widget/horizontalgroup")
+    local HorizontalSpan = req("ui/widget/horizontalspan")
+    local IconWidget = req("ui/widget/iconwidget")
+    local LeftContainer = req("ui/widget/container/leftcontainer")
+    local TextWidget = req("ui/widget/textwidget")
+    local cfg, doc = dialog.configurable, dialog.document
+    local name_text = CP.nameText(opt, cfg, doc)
+    local enabled = true
+    if opt.enabled_func then enabled = opt.enabled_func(cfg, doc) and true or false end
+    local item_icons = opt.item_icons_func and opt.item_icons_func(cfg, doc) or opt.item_icons
+    local kind = CP.kind(opt, item_icons)
+    if not kind then error("unknown option kind: " .. tostring(opt.name)) end
+    local cur = CP.currentItem(opt, cfg)
+    local prefix = dialog.config_options and dialog.config_options.prefix
+    local label_text = name_text or opt.alt_name_text
+    local ink = enabled and Blitbuffer.COLOR_BLACK or Blitbuffer.COLOR_DARK_GRAY
+    local taps = {}
+
+    local has_name = name_text ~= nil and name_text ~= ""
+    local name_w = has_name and math.floor(width * 0.30) or 0
+    local gap = has_name and UI.px(12) or 0
+    local ctrl_w = width - name_w - gap
+    local preview_kind = CP.PREVIEWS[opt.name]
+    local prev_w = preview_kind and UI.px(42) or 0
+    ctrl_w = ctrl_w - prev_w
+
+    local control
+    local function choose(pos)
+        return function()
+            dialog:onConfigChoose(opt.values, opt.name, opt.event, opt.args, pos, opt.hide_on_apply)
+        end
+    end
+    local function moreOptions(arg)
+        if opt.show_true_value_func and opt.more_options_param and not opt.more_options_param.show_true_value_func then
+            opt.more_options_param.show_true_value_func = opt.show_true_value_func
+        end
+        local default_value_original
+        if opt.more_options_param and opt.more_options_param.names then
+            local o1 = dialog:findOptionByName(opt.more_options_param.names[1])
+            local o2 = dialog:findOptionByName(opt.more_options_param.names[2])
+            default_value_original = { o1 and o1.default_value, o2 and o2.default_value }
+        else
+            default_value_original = opt.default_value
+        end
+        dialog:onConfigMoreChoose(opt.values, default_value_original, opt.name, opt.event, arg, name_text,
+            opt.more_options_param)
+    end
+
+    if kind == "text" or kind == "icons" or kind == "toggle" then
+        local labels = kind == "toggle" and opt.toggle or opt.item_text
+        local list = {}
+        local count = kind == "icons" and #item_icons or #labels
+        local selectable = not (opt.values and #opt.values == 0) -- "decrease / increase" toggles
+        for d = 1, count do
+            local widget
+            if kind == "icons" then
+                local s = UI.px(32)
+                widget = IconWidget:new{ icon = item_icons[d], width = s, height = s, dim = not enabled, alpha = true }
+            else
+                local size = 16
+                if type(opt.item_font_size) == "table" then
+                    size = math.max(12, math.min(26, math.floor((opt.item_font_size[d] or 16) * 0.6)))
+                end
+                widget = TextWidget:new{ text = tostring(labels[d]), face = Font:getFace("cfont", size),
+                    bold = d == cur, fgcolor = ink, padding = 0,
+                    max_width = math.floor(ctrl_w / count) - UI.px(8) }
+            end
+            local hold
+            if opt.name and (opt.values or opt.args) and selectable then
+                if kind == "toggle" and opt.name == "font_fine_tune" then
+                    hold = nil
+                elseif kind == "icons" then
+                    hold = function() dialog:onMakeDefault(opt.name, name_text, opt.values, opt.labels or opt.values, d) end
+                elseif kind == "toggle" then
+                    hold = function() dialog:onMakeDefault(opt.name, name_text, opt.values or opt.args, opt.toggle, d) end
+                else
+                    hold = function() dialog:onMakeDefault(opt.name, label_text, opt.values or opt.args,
+                        opt.values or opt.item_text, d) end
+                end
+            end
+            table.insert(list, {
+                widget = widget,
+                selected = selectable and d == cur,
+                name = "cfg_" .. tostring(opt.name) .. "_" .. d,
+                callback = enabled and choose(d) or nil,
+                hold_callback = enabled and hold or nil,
+            })
+        end
+        if kind == "toggle" and opt.more_options then
+            local pos = #list + 1
+            table.insert(list, { widget = TextWidget:new{ text = "⋮", face = Font:getFace("cfont", 20), bold = true,
+                fgcolor = ink, padding = 0 }, name = "cfg_" .. tostring(opt.name) .. "_more",
+                callback = enabled and function() moreOptions(pos) end or nil })
+        end
+        local rows = kind == "toggle" and opt.row_count or 1
+        control, taps = segmented{ width = ctrl_w, items = list, rows = rows,
+            item_height = kind == "icons" and 44 or 40 }
+    else -- progress
+        local n = #opt.values
+        local pos = cur or opt.default_pos or 1
+        local more_w = opt.more_options and UI.px(52) or 0
+        local slider = UI.slider{
+            width = ctrl_w - more_w, name = "cfg_" .. tostring(opt.name), min = 1, max = math.max(2, n), step = 1,
+            value = pos, enabled = enabled,
+            on_change = function(v) choose(v)() end,
+            hold_callback = enabled and function(v)
+                dialog:onMakeDefault(opt.name, name_text, opt.values, opt.labels or opt.args, v)
+            end or nil,
+            on_less = opt.fine_tune and function()
+                dialog:onConfigFineTuneChoose(opt.values, opt.name, opt.event, opt.args, "-", opt.hide_on_apply,
+                    opt.fine_tune_param)
+            end or nil,
+            on_more = opt.fine_tune and function()
+                dialog:onConfigFineTuneChoose(opt.values, opt.name, opt.event, opt.args, "+", opt.hide_on_apply,
+                    opt.fine_tune_param)
+            end or nil,
+            hold_less = opt.fine_tune and enabled and function()
+                dialog:onMakeFineTuneDefault(opt.name, name_text, opt.values, opt.labels or opt.args, "-")
+            end or nil,
+            hold_more = opt.fine_tune and enabled and function()
+                dialog:onMakeFineTuneDefault(opt.name, name_text, opt.values, opt.labels or opt.args, "+")
+            end or nil,
+        }
+        control = HorizontalGroup:new{ align = "center", slider }
+        if opt.more_options then
+            local more = UI.Tap:new{ name = "cfg_" .. tostring(opt.name) .. "_more",
+                callback = enabled and function() moreOptions("⋮") end or nil,
+                CenterContainer:new{ dimen = Geom:new{ w = more_w, h = UI.px(44) },
+                    TextWidget:new{ text = "⋮", face = Font:getFace("cfont", 22), bold = true, fgcolor = ink, padding = 0 } } }
+            table.insert(control, more)
+            table.insert(taps, more)
+        end
+        table.insert(taps, 1, slider)
+    end
+
+    local h = math.max(control:getSize().h, UI.px(44))
+    local row = HorizontalGroup:new{ align = "center" }
+    if has_name then
+        local name_widget = TextWidget:new{ text = name_text, face = Font:getFace("cfont", 15),
+            fgcolor = enabled and Blitbuffer.colorFromString(UI.COLOR.text2) or Blitbuffer.COLOR_DARK_GRAY,
+            max_width = name_w, padding = 0 }
+        local name_tap = UI.Tap:new{ name = "cfg_name_" .. tostring(opt.name),
+            hold_callback = opt.name_text_hold_callback and function()
+                opt.name_text_hold_callback(cfg, opt, prefix, doc)
+            end or nil,
+            LeftContainer:new{ dimen = Geom:new{ w = name_w, h = h }, name_widget } }
+        table.insert(row, name_tap)
+        table.insert(row, HorizontalSpan:new{ width = gap })
+    end
+    if preview_kind then
+        local n = opt.values and #opt.values or 0
+        table.insert(row, LeftContainer:new{ dimen = Geom:new{ w = prev_w, h = h },
+            preview(preview_kind, CP.fraction(cur or opt.default_pos, n)) })
+    end
+    table.insert(row, control)
+    return row, taps
+end
+
+--- Tab bar: LibriMela icons + labels, the open tab in white.
+function CP.tabBar(dialog, width)
+    local UI = req("librimela/ui")
+    local Blitbuffer = req("ffi/blitbuffer")
+    local Event = req("ui/event")
+    local Font = req("ui/font")
+    local IconWidget = req("ui/widget/iconwidget")
+    local TextWidget = req("ui/widget/textwidget")
+    local VerticalGroup = req("ui/widget/verticalgroup")
+    local VerticalSpan = req("ui/widget/verticalspan")
+    local list = {}
+    for c, tab in ipairs(dialog.config_options) do
+        local t = CP.tab(tab.icon)
+        local icon = t.icon and UI.icon(t.icon, 26)
+            or IconWidget:new{ icon = t.native, width = UI.px(26), height = UI.px(26), alpha = true }
+        local content = VerticalGroup:new{ align = "center", icon }
+        if t.label ~= "" then
+            table.insert(content, VerticalSpan:new{ width = UI.px(2) })
+            table.insert(content, TextWidget:new{ text = t.label, face = Font:getFace("cfont", 11),
+                bold = c == dialog.panel_index, padding = 0,
+                fgcolor = c == dialog.panel_index and Blitbuffer.COLOR_BLACK or Blitbuffer.colorFromString(UI.COLOR.text2) })
+        end
+        table.insert(list, {
+            widget = content, selected = c == dialog.panel_index, name = "cfg_tab_" .. c,
+            callback = function() dialog:handleEvent(Event:new("ShowConfigPanel", c)) end,
+        })
+    end
+    return segmented{ width = width, items = list, item_height = 52 }
+end
+
+--- Rebuild dialog.dialog_frame after KOReader's update(). Raises on failure
+-- (the caller keeps KOReader's frame).
+function CP.restyle(dialog, plugin, action_row)
+    local UI = req("librimela/ui")
+    local Blitbuffer = req("ffi/blitbuffer")
+    local BottomContainer = req("ui/widget/container/bottomcontainer")
+    local CenterContainer = req("ui/widget/container/centercontainer")
+    local Device = req("device")
+    local FrameContainer = req("ui/widget/container/framecontainer")
+    local Geom = req("ui/geometry")
+    local LineWidget = req("ui/widget/linewidget")
+    local OverlapGroup = req("ui/widget/overlapgroup")
+    local VerticalGroup = req("ui/widget/verticalgroup")
+    local VerticalSpan = req("ui/widget/verticalspan")
+    local Screen = Device.screen
+    if plugin and plugin.path then UI.path = plugin.path end
+
+    local tabs = dialog.config_options
+    local tab = tabs and tabs[dialog.panel_index or 1]
+    if not (tab and type(tab.options) == "table") then error("no options") end
+    local sw = Screen:getWidth()
+    local bs = Screen:scaleBySize(1)
+    local pad = UI.px(22)
+    local inner = sw - 2 * pad - 2 * bs
+    local r = pad -- corner radius = side padding: the corner patches never touch the content
+
+    local vg = VerticalGroup:new{ align = "left" }
+    local layout = {}
+    local function add(w, gap)
+        table.insert(vg, w)
+        if gap then table.insert(vg, VerticalSpan:new{ width = gap }) end
+    end
+    -- grab handle
+    add(CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(14) },
+        FrameContainer:new{ width = UI.px(46), height = UI.px(5), padding = 0, margin = 0, bordersize = 0,
+            radius = UI.px(3), background = Blitbuffer.colorFromString("#BDBDBD"), VerticalSpan:new{ width = 0 } } },
+        UI.px(4))
+    if action_row then
+        local row = action_row(inner)
+        if row then
+            add(row, UI.px(4))
+            add(LineWidget:new{ background = Blitbuffer.colorFromString(UI.COLOR.rule),
+                dimen = Geom:new{ w = inner, h = UI.px(1) } }, UI.px(10))
+        end
+    end
+    local shown = 0
+    for _, opt in ipairs(tab.options) do
+        if CP.visible(opt, dialog.configurable, dialog.document) then
+            local row, taps = CP.optionRow(dialog, opt, inner)
+            add(row, UI.px(10))
+            if #taps > 0 then table.insert(layout, taps) end
+            shown = shown + 1
+        end
+    end
+    if shown == 0 then
+        add(CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(44) },
+            UI.text("Nessuna opzione per questo documento.", 15, { color = UI.COLOR.text2 }) }, UI.px(10))
+    end
+    local bar, tab_taps = CP.tabBar(dialog, inner)
+    add(bar, UI.px(6))
+    table.insert(layout, tab_taps)
+
+    local card = FrameContainer:new{
+        background = Blitbuffer.COLOR_WHITE, bordersize = bs, color = Blitbuffer.colorFromString("#C4C4C4"),
+        radius = r, padding = pad, padding_top = UI.px(8), padding_bottom = UI.px(8), margin = 0,
+        width = sw, vg,
+    }
+    local size = card:getSize()
+    -- square bottom corners (the card sits on the bottom edge of the screen):
+    -- a white r x r square and the side border over each bottom corner
+    local group = OverlapGroup:new{ dimen = Geom:new{ w = size.w, h = size.h }, card }
+    local border = Blitbuffer.colorFromString("#C4C4C4")
+    for _, x in ipairs({ 0, size.w - r }) do
+        local sq = FrameContainer:new{ width = r, height = r, padding = 0, margin = 0, bordersize = 0,
+            background = Blitbuffer.COLOR_WHITE, VerticalSpan:new{ width = 0 } }
+        sq.overlap_offset = { x, size.h - r }
+        table.insert(group, sq)
+        local line = LineWidget:new{ background = border, dimen = Geom:new{ w = bs, h = r } }
+        line.overlap_offset = { x == 0 and 0 or size.w - bs, size.h - r }
+        table.insert(group, line)
+    end
+    local frame = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0, group }
+    frame._lm_config = true
+
+    -- KOReader repaints what is behind the menu only when it gets shorter in rows
+    -- (ConfigDialog:onShowConfigPanel); our rows differ in height, so when the
+    -- new frame is lower than the one on screen, repaint that area ourselves
+    local prev = dialog._lm_prev_frame
+    local old = prev and prev.dimen and prev.dimen.h and prev.dimen:copy()
+    if old and size.h < old.h then
+        req("ui/uimanager"):setDirty("all", function() return "ui", old end)
+    end
+    dialog._lm_prev_frame = frame
+
+    dialog.dialog_frame = frame
+    dialog.layout = layout
+    dialog[1] = BottomContainer:new{ dimen = Screen:getSize(), frame }
+    return true
+end
+
+return CP

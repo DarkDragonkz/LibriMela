@@ -599,7 +599,19 @@ function RT.install(plugin, RM, TM, CD)
         wrap(CD, "update", function(self, ...)
             local r = orig(CD, "update")(self, ...)
             local p = RT.plugin
-            if p and p.ui and self.ui == p.ui and RT.enabled() then
+            if not (p and p.ui and self.ui == p.ui) then return r end
+            -- D4.4: LibriMela's bottom menu, drawn from the same native options;
+            -- on any error KOReader's own frame (built above) stays
+            local okCP, CP = pcall(require, "librimela/config_panel")
+            if okCP and CP.enabled() then
+                local native = { frame = self.dialog_frame, layout = self.layout, top = self[1] }
+                local row = RT.enabled() and function(w) return RT.actionRow(p, w) end or nil
+                local ok, err = pcall(CP.restyle, self, p, row)
+                if ok then return r end
+                logger.warn("LibriMela bottom menu: native panel kept:", err)
+                self.dialog_frame, self.layout, self[1] = native.frame, native.layout, native.top
+            end
+            if RT.enabled() then
                 local ok, err = pcall(RT.decorateConfig, self, p)
                 if not ok then logger.warn("LibriMela reader tab: bottom row failed:", err) end
             end

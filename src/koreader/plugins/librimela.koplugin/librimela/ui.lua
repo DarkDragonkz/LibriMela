@@ -310,7 +310,10 @@ local function capsule(w, h, bg, border, child)
 end
 
 --- Horizontal slider: tap anywhere on the track (or on − / +) to set the
--- value; no dragging, so E-Ink redraws once per change.
+-- value, or drag the knob (applied where the finger lifts).
+-- Options: on_change(v); on_less / on_more replace the − / + steps (fine tune);
+-- hold_callback(v) = long press on the track (the value under the finger),
+-- hold_less / hold_more = long press on − / +; enabled = false greys it out.
 function UI.slider(o)
     local w = o.width
     local h = UI.px(44)
@@ -326,19 +329,25 @@ function UI.slider(o)
     local track = OverlapGroup:new{
         dimen = Geom:new{ w = tw, h = h },
         capsule(tw, th, "#D2D2D2", nil, VerticalSpan:new{ width = 0 }),
-        capsule(fill_w, th, o.fill or UI.COLOR.ink, nil, VerticalSpan:new{ width = 0 }),
+        capsule(fill_w, th, o.enabled == false and "#9C9C9C" or (o.fill or UI.COLOR.ink), nil, VerticalSpan:new{ width = 0 }),
         capsule(knob_w, knob_h, UI.COLOR.card, "#9C9C9C", VerticalSpan:new{ width = 0 }),
     }
     -- vertical centring and knob position
     track[1].overlap_offset = { 0, math.floor((h - th) / 2) }
     track[2].overlap_offset = { 0, math.floor((h - th) / 2) }
     track[3].overlap_offset = { math.max(0, math.min(tw - knob_w, math.floor(tw * frac - knob_w / 2))), math.floor((h - knob_h) / 2) }
+    local track_tap
     local function set(nv)
         nv = math.floor((nv - min) / step + 0.5) * step + min
         nv = math.max(min, math.min(max, nv))
-        if nv ~= v and o.on_change then o.on_change(nv) end
+        if nv ~= v and o.on_change and o.enabled ~= false then o.on_change(nv) end
     end
-    local track_tap
+    local function valueAt(abs_x)
+        local x = (abs_x and track_tap and track_tap.dimen and track_tap.dimen.x)
+            and (abs_x - track_tap.dimen.x) or tw / 2
+        local nv = min + (max - min) * math.max(0, math.min(1, x / tw))
+        return math.max(min, math.min(max, math.floor((nv - min) / step + 0.5) * step + min))
+    end
     local function setAt(abs_x)
         local x = (abs_x and track_tap.dimen and track_tap.dimen.x) and (abs_x - track_tap.dimen.x) or tw / 2
         set(min + (max - min) * math.max(0, math.min(1, x / tw)))
@@ -350,7 +359,15 @@ function UI.slider(o)
     local function range() return track_tap.dimen end
     track_tap.ges_events.SlideSwipe = { GestureRange:new{ ges = "swipe", range = range } }
     track_tap.ges_events.SlidePan = { GestureRange:new{ ges = "pan_release", range = range } }
-    track_tap.ges_events.SlideHold = { GestureRange:new{ ges = "hold_release", range = range } }
+    if o.hold_callback then
+        -- long press = "set as default" (KOReader's bottom menu): no press-and-drag then
+        function track_tap:onHoldSelect(_, ges)
+            o.hold_callback(valueAt(ges and ges.pos and ges.pos.x))
+            return true
+        end
+    else
+        track_tap.ges_events.SlideHold = { GestureRange:new{ ges = "hold_release", range = range } }
+    end
     function track_tap:onSlideSwipe(_, ges)
         local e = ges and ges.end_pos
         if not (e and ges.pos) or math.abs(e.x - ges.pos.x) < math.abs(e.y - ges.pos.y) then
@@ -360,17 +377,23 @@ function UI.slider(o)
     end
     function track_tap:onSlidePan(_, ges) return setAt(ges and ges.pos and ges.pos.x) end
     function track_tap:onSlideHold(_, ges) return setAt(ges and ges.pos and ges.pos.x) end
-    local function sideButton(content, delta, name)
-        return Tap:new{ name = name, callback = function() set(v + delta) end,
+    local function sideButton(content, delta, name, action, hold)
+        return Tap:new{ name = name, hold_callback = hold,
+            callback = function()
+                if o.enabled == false then return end
+                if action then action() else set(v + delta) end
+            end,
             CenterContainer:new{ dimen = Geom:new{ w = side, h = h }, content } }
     end
     return HorizontalGroup:new{
         align = "center",
-        sideButton(o.left_icon and UI.icon(o.left_icon, 18) or UI.text("−", 20), -step, o.name and (o.name .. "_less")),
+        sideButton(o.left_icon and UI.icon(o.left_icon, 18) or UI.text("−", 20), -step, o.name and (o.name .. "_less"),
+            o.on_less, o.hold_less),
         HorizontalSpan:new{ width = gap },
         track_tap,
         HorizontalSpan:new{ width = gap },
-        sideButton(o.right_icon and UI.icon(o.right_icon, 24) or UI.text("+", 20), step, o.name and (o.name .. "_more")),
+        sideButton(o.right_icon and UI.icon(o.right_icon, 24) or UI.text("+", 20), step, o.name and (o.name .. "_more"),
+            o.on_more, o.hold_more),
     }
 end
 

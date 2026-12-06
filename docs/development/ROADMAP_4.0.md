@@ -20,7 +20,7 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
     con slider trascinabili e tutti i livelli di calore; servizi condivisi con la tendina.
   - [x] D4.3 — Libreria: Tutti · Libri · Manga · Comics, filtri secondari in un foglio,
     righe con ⋯, griglia 3/4/5 colonne, raccolte native, persistenza.
-  - [ ] D4.4 — Menu nativi: matrice per schermata (componente, integrazione, stile,
+  - [x] D4.4 — Menu nativi (menu inferiore fatto; matrice in `NATIVE_MENUS.md`): matrice per schermata (componente, integrazione, stile,
     modifiche, rischi, test), adapter con fallback. **Obbligatorio: menu inferiore
     (ConfigDialog/ConfigOption/ReaderConfig)** — angoli superiori arrotondati, maniglia,
     icone LibriMela, schede, tipografia uniforme, slider trascinabili, selettori a

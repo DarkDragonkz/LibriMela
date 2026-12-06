@@ -64,7 +64,7 @@ local VERSION = "4.0.0-alpha.10"
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
-                  "panel", "personalize", "reader_tab", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
+                  "panel", "personalize", "reader_tab", "config_panel", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
                   "content/registry", "standalone/data", "standalone/glue", "standalone/home", "standalone/insights", "standalone/library", "standalone/nav", "standalone/quick",
                   "standalone/router", "standalone/widgets" }
 

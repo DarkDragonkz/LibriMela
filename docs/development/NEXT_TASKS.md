@@ -23,14 +23,14 @@
     - ~~D4.2 — Design system + pannello rapido~~ fatto (non ancora in prerelease): foglio
       «Controlli», interruttori neri, livelli nativi del calore, servizi condivisi; vedi
       `docs/03-design-system.md` §7.
-    - **D4.4 — Menu nativi** con matrice schermata/componente/integrazione/stile/modifiche/
-      rischi/test e adapter con fallback; **obbligatorio: ridisegno del menu inferiore
-      (ConfigDialog)** con tutte le opzioni native generate dinamicamente, layout EPUB/PDF/
-      fumetti/capitoli di Tascabile, hook reversibili e ripiego al ConfigDialog originale,
-      prove EPUB/PDF/CBZ con screenshot prima/dopo.
+    - ~~D4.4 — Menu nativi~~ fatto (non ancora in prerelease): menu inferiore ridisegnato
+      da `config_panel.lua` con ripiego nativo; matrice in `NATIVE_MENUS.md` (le altre
+      finestre native restano da adattare: ⋯ della Libreria, Altro, Obiettivi, conferme).
     - **D4.5 — UI Integration API** pubblica e versionata per Tascabile (separata dalla
       Content API).
-    - **D4.6 — Revisione visiva**: 15 schermate nell'emulatore, prima e dopo.
+    - **D4.6 — Revisione visiva**: 15 schermate nell'emulatore, prima e dopo; correggere le
+      card «Continua a leggere» sovrapposte quando una copertina è una pagina PDF larga;
+      voce di menu per `config_restyle`.
 13. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
 
 Comandi utili: vedi `CLAUDE.md` (test, emulatore, build).

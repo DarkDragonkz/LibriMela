@@ -12,7 +12,8 @@ Architettura 4.0: `docs/development/ARCHITECTURE.md`; decisioni: `DECISIONS.md`.
 ## Regole permanenti
 
 - Nessuna modifica a firmware, jailbreak o core di KOReader; hook solo reversibili e
-  idempotenti (oggi: `fm.onHome` sull'istanza e la tendina `reader_tab.lua` su ReaderMenu/TouchMenu, vedi ARCHITECTURE.md).
+  idempotenti (oggi: `fm.onHome` sull'istanza e la tendina `reader_tab.lua` su ReaderMenu/TouchMenu/ConfigDialog, con il menu inferiore
+  di `config_panel.lua`, vedi ARCHITECTURE.md e `docs/development/NATIVE_MENUS.md`).
 - Mai perdere libri, avanzamento, note, segnalibri, statistiche, libreria di Tascabile.
 - Solo API KOReader verificate nel sorgente; niente dati inventati nella UI.
 - SimpleUI = riferimento, non dipendenza. Tascabile resta un repository indipendente.

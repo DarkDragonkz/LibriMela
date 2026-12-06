@@ -286,3 +286,43 @@ calore su 24 livelli nativi con conversione, valori limitati, dispositivi senza 
 Nessun errore nel log. L'emulatore ha il calore 0–100 (nessuna scala nativa): i 24 livelli del
 Colorsoft sono provati solo dai test automatici, **da verificare sul Kindle**. Trascinamento
 dello slider non provato nell'emulatore (lo strumento fa solo tocchi).
+
+## D4.4 — Menu inferiore del lettore (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici: `test_standalone.lua` 329/329. I test coprono:
+- scelta corrente come in KOReader: valore più vicino, parità → il successivo, stringhe,
+  tabelle, `current_func`, `args`;
+- default salvato con la chiave `<prefix>_<name>`;
+- tipo di opzione, visibilità, nome, frazione delle anteprime, schede;
+- `enabled()` per modalità e impostazione;
+- l'hook: menu LibriMela al posto di quello nativo; dopo un errore, menu nativo con la riga
+  di azioni; impostazione spenta; dialog di un altro lettore.
+
+`test_librimela.lua` 279/279, sintassi 33 file OK.
+
+| # | Prova | Esito | Screenshot (dopo / prima) |
+|---|---|---|---|
+| D4.4.1 | EPUB, scheda Testo: dimensioni come segmenti; tocco su una dimensione → testo ridisegnato | OK | 130 / 135 |
+| D4.4.2 | EPUB, scheda Margini: trascinamento dello slider → margini applicati, messaggio nativo «Margins set to…» | OK | — / 136 |
+| D4.4.3 | Pressione lunga su un'opzione: conferma nativa «Set default … ?» | OK | 131 |
+| D4.4.4 | EPUB: schede Pagina, Contrasto, Altro e Schermo aperte e usate | OK | — |
+| D4.4.5 | CBZ: sette schede, tra cui Adatta; opzioni disabilitate in grigio | OK | 132 / 137 |
+| D4.4.6 | CBZ, scheda Contrasto: slider e segmenti | OK | 134 / 139 |
+| D4.4.7 | PDF, scheda Pagina | OK | 133 / 138 |
+| D4.4.8 | Passaggio a una scheda più corta: nessun bordo rimasto sullo schermo (prima versione: bordo fantasma, corretto) | OK | — |
+| D4.4.9 | Icone native trasparenti (prima versione: riquadri bianchi, corretto con `alpha`) | OK | — |
+| D4.4.10 | `config_restyle = false`: menu nativo con la riga di azioni (screenshot «prima») | OK | 135–139 |
+
+Nessun errore nel log di KOReader. L'emulatore ha KOReader in inglese, quindi i nomi delle
+opzioni sono in inglese; sul Kindle sono tradotti da KOReader.
+
+Non provati:
+- modalità notte nel menu ridisegnato;
+- ⋮ (altre opzioni), −/+ e pressione lunga sul nome;
+- capitolo di Tascabile (usa le stesse tabelle dei CBZ);
+- Kindle reale e risoluzione Paperwhite.
+
+Incidente: `tools/emulatore.sh stop` chiudeva KOReader a metà scrittura e `history.lua` è
+rimasto vuoto (solo nel profilo di prova). Avanzamento e note nei sidecar erano intatti; la
+cronologia è stata ricostruita dai sidecar. `stop` ora attende fino a 15 s l'uscita di
+KOReader. Dopo la correzione la cronologia viene salvata (613 byte).

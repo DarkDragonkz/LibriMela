@@ -856,6 +856,31 @@ local dn = { ui = the_ui }
 CD.update(dn)
 check("native mode: bottom menu untouched", #dn.dialog_frame[1] == 2)
 Router.setMode("standalone")
+do -- D4.4: LibriMela's panel replaces KOReader's; on error KOReader's stays
+    local real_cp = package.loaded["librimela/config_panel"]
+    package.loaded["librimela/config_panel"] = { enabled = function() return true end,
+        restyle = function(d, _, row) d.dialog_frame = "CARD"; d.got_row = row ~= nil end }
+    local d1 = { ui = the_ui }
+    CD.update(d1)
+    check("restyle on: LibriMela panel in place of KOReader's", d1.dialog_frame == "CARD" and d1.got_row)
+    package.loaded["librimela/config_panel"] = { enabled = function() return true end,
+        restyle = function(d) d.dialog_frame = "HALF"; d.layout = "X"; error("boom") end }
+    local d2 = { ui = the_ui }
+    CD.update(d2)
+    check("restyle error: KOReader's panel restored, with the action row",
+        type(d2.dialog_frame) == "table" and d2.dialog_frame[1][2] == "ROW" and d2.layout == nil)
+    package.loaded["librimela/config_panel"] = { enabled = function() return false end,
+        restyle = function() error("must not run") end }
+    local d3 = { ui = the_ui }
+    CD.update(d3)
+    check("restyle off: KOReader's panel with the action row", d3.dialog_frame[1][2] == "ROW")
+    local d4 = { ui = {} }
+    package.loaded["librimela/config_panel"] = { enabled = function() return true end,
+        restyle = function(d) d.dialog_frame = "CARD" end }
+    CD.update(d4)
+    check("restyle: another reader's dialog untouched", d4.dialog_frame ~= "CARD")
+    package.loaded["librimela/config_panel"] = real_cp
+end
 check("decorate twice: one row", RT.decorateConfig(dlg, { ui = the_ui }) == false)
 RT.uninstall()
 check("uninstall restores ConfigDialog", CD.update ~= nil and not RT.installed())
@@ -929,6 +954,60 @@ do
         for _, kk in ipairs(Lib.PREF_KEYS) do if kk == k then found = true end end
         check("pref key saved: " .. k, found)
     end
+end
+
+print("== Bottom menu (D4.4): option tables")
+do
+    local CP = require("librimela/config_panel")
+    local fs = { name = "font_size", values = { 12, 16, 20 } }
+    check("current: exact value", CP.currentItem(fs, { font_size = 16 }) == 2)
+    check("current: nearest value", CP.currentItem(fs, { font_size = 17 }) == 2)
+    check("current: tie -> later value (as KOReader)", CP.currentItem(fs, { font_size = 18 }) == 3)
+    check("current: strings", CP.currentItem({ name = "m", values = { "a", "b" } }, { m = "b" }) == 2)
+    check("current: table values by first element",
+        CP.currentItem({ name = "t", values = { { 1, 2 }, { 3, 4 } } }, { t = { 3, 9 } }) == 2)
+    check("current: current_func wins", CP.currentItem({ name = "font_size", values = { 12, 16, 20 },
+        current_func = function() return 20 end }, { font_size = 12 }) == 3)
+    check("current: args", CP.currentItem({ name = "a", args = { "x", "y" } }, { a = "y" }) == 2)
+    check("current: args, no match -> nil", CP.currentItem({ name = "a", args = { "x" } }, { a = "z" }) == nil)
+    check("current: no name / empty values -> nil", CP.currentItem({ values = { 1 } }, {}) == nil
+        and CP.currentItem({ name = "e", values = {} }, {}) == nil)
+    local asked
+    local read = function(k) asked = k; return k == "copt_font_size" and 20 or nil end
+    check("default: saved value, KOReader key", CP.defaultItem(fs, "copt", read) == 3 and asked == "copt_font_size")
+    check("default: nothing saved -> default_pos", CP.defaultItem({ name = "x", values = { 1, 2 }, default_pos = 2 }, "copt", read) == 2)
+    check("default: no reader -> default_pos", CP.defaultItem({ name = "x", values = { 1 }, default_pos = 1 }) == 1)
+    check("kind: progress", CP.kind({ buttonprogress = true, toggle = { "a" } }) == "progress")
+    check("kind: toggle", CP.kind({ toggle = { "a" }, item_text = { "a" } }) == "toggle")
+    check("kind: icons", CP.kind({ item_icons = { "i" } }) == "icons" and CP.kind({}, { "i" }) == "icons")
+    check("kind: text", CP.kind({ item_text = { "a" } }) == "text")
+    check("kind: unknown -> nil (native panel kept)", CP.kind({}) == nil)
+    check("visible: default", CP.visible({}) == true)
+    check("visible: show = false", CP.visible({ show = false }) == false)
+    check("visible: show_func wins", CP.visible({ show = false, show_func = function(c) return c.ok end }, { ok = true }) == true
+        and CP.visible({ show_func = function() return false end }, {}) == false)
+    check("name: name_text_func", CP.nameText({ name_text = "A", name_text_func = function() return "B" end }) == "B"
+        and CP.nameText({ name_text = "A" }) == "A")
+    check("fraction: ends and middle", CP.fraction(1, 5) == 0 and CP.fraction(5, 5) == 1 and CP.fraction(3, 5) == 0.5)
+    check("fraction: clamped, degenerate -> 0.5", CP.fraction(9, 5) == 1 and CP.fraction(nil, 5) == 0.5
+        and CP.fraction(1, 1) == 0.5)
+    local t = CP.tab("appbar.textsize")
+    check("tab: LibriMela icon and label", t.icon == "text" and t.label == "Testo")
+    t = CP.tab("appbar.future")
+    check("tab: unknown -> KOReader's icon", t.native == "appbar.future" and t.icon == nil)
+    for _, ic in ipairs({ "appbar.rotation", "appbar.crop", "appbar.pagefit", "appbar.pageview",
+        "appbar.textsize", "appbar.contrast", "appbar.settings" }) do
+        check("tab mapped: " .. ic, CP.TABS[ic] ~= nil)
+    end
+    Router.setMode("standalone")
+    Settings.save("enabled", true)
+    check("enabled: standalone", CP.enabled() == true)
+    Settings.save("config_restyle", false)
+    check("enabled: setting off", CP.enabled() == false)
+    Settings.save("config_restyle", nil)
+    Router.setMode("native")
+    check("enabled: native mode -> off", CP.enabled() == false)
+    Router.setMode("standalone")
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

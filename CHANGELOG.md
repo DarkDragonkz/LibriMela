@@ -3,6 +3,12 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non ancora pubblicato
+Menu inferiore del lettore ridisegnato.
+- Una scheda con gli angoli arrotondati e la maniglia; schede con icona e nome (Schermo, Margini, Adatta, Pagina, Testo, Contrasto, Altro).
+- Scelte a segmenti e barre da trascinare, con − e + per i passi fini; piccole anteprime per margini, interlinea e spaziatura.
+- Tutte le opzioni di KOReader restano, con gli stessi effetti: salvataggio per libro, pressione lunga per il predefinito, ⋮ per altre opzioni.
+- Se qualcosa non si può disegnare, compare il menu originale di KOReader.
+
 Libreria ridisegnata.
 - **Tutti · Libri · Manga · Comics** in alto; i PDF sono tra i Libri.
 - Pulsante **filtri** (tre righe): un foglio dal basso con ordine, vista (griglia a 3, 4 o 5 colonne, oppure elenco), stato, formato (EPUB, PDF, altri), raccolta di KOReader e «Solo offline» per Tascabile.

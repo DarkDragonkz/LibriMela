@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4.0
 
-Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completata, **D4 (Full UI Overhaul) in corso: D4.1 tendina, D4.3 Libreria e D4.2 design system/pannello rapido fatti** (D4.2 e D4.3 non ancora in prerelease).
+Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completata, **D4 (Full UI Overhaul) in corso: D4.1 tendina, D4.3 Libreria, D4.2 design system/pannello rapido e D4.4 menu inferiore fatti** (D4.2–D4.4 non ancora in prerelease).
 
 ## Stato
 
@@ -9,8 +9,8 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 | Branch | `feature/librimela-4-standalone` (da `main` @ `ed94d5c`, 3.4.2) |
 | Commit di riferimento | vedi `git log -1` |
 | Versione | `4.0.0-alpha.10` (`_meta.lua`, `main.lua`, `tools/build.py`) |
-| Ultimo incremento | D4.2 — design system e pannello rapido (non pubblicato): `UI.labelledButton`/`UI.buttonRow` condivisi, stile «acceso» nero con icone `-on`, foglio «Controlli» al posto del ButtonDialog, servizi `lightRange`/`setLight`/`warmthRange`/`setWarmth` (calore sui livelli nativi) usati anche dalla tendina; regole in `docs/03-design-system.md` §7. Prima: D4.3 — Libreria (dopo alpha.10, non pubblicata): filtri principali Tutti · Libri · Manga · Comics (manga = cartella «manga» o lettura da destra; PDF ora tra i Libri con il formato nei filtri), pulsanti tondi ricerca e filtri, foglio «Ordina e filtra» (`librimela/sheet.lua`: ordine, vista Griglia 3/4/5 o Elenco, stato, formato, raccolta di KOReader, solo offline, Azzera), riga di riepilogo con «Azzera», ⋯ nelle righe (e pressione) con Apri/Informazioni/Preferiti/Mostra nella cartella, scelte salvate in `library_prefs`. Prima: D4.1 — tendina del lettore: prima scheda del menu superiore di KOReader (copertina, titolo, autore, capitolo e pagine al fine capitolo, pagina/%/barra sottile e stato nella colonna del libro, tempo letto e rimasto, Wi-Fi/notte/aggiorna/⏻, luce e calore affiancati); azioni rapide in cima al menu inferiore; menu in alto e in basso separati; `describe(path)` facoltativo nella Content API |
-| Ultima build | `dist/LibriMela-v4.0.0-alpha.10.zip` rifatta in locale con D4.3 (5219 KiB, stessa versione, non pubblicata); la prerelease alpha.10 pubblicata era di 5214 KiB |
+| Ultimo incremento | D4.4 — menu inferiore del lettore ridisegnato (non pubblicato): `librimela/config_panel.lua` disegna il ConfigDialog di KOReader dalle sue tabelle di opzioni (scheda arrotondata con maniglia, riga di azioni, schede con icone ed etichette, segmenti, slider trascinabili con −/+ e ⋮, anteprime di margini/interlinea/spaziatura) e agisce con i metodi nativi (`onConfigChoose`, `onConfigFineTuneChoose`, `onConfigMoreChoose`, `onMakeDefault`); errore → menu nativo; `config_restyle` per spegnerlo; matrice in `NATIVE_MENUS.md`; `tools/emulatore.sh stop` ora attende l'uscita di KOReader. Prima: D4.2 — design system e pannello rapido: `UI.labelledButton`/`UI.buttonRow` condivisi, stile «acceso» nero con icone `-on`, foglio «Controlli» al posto del ButtonDialog, servizi `lightRange`/`setLight`/`warmthRange`/`setWarmth` (calore sui livelli nativi) usati anche dalla tendina; regole in `docs/03-design-system.md` §7. Prima: D4.3 — Libreria (dopo alpha.10, non pubblicata): filtri principali Tutti · Libri · Manga · Comics (manga = cartella «manga» o lettura da destra; PDF ora tra i Libri con il formato nei filtri), pulsanti tondi ricerca e filtri, foglio «Ordina e filtra» (`librimela/sheet.lua`: ordine, vista Griglia 3/4/5 o Elenco, stato, formato, raccolta di KOReader, solo offline, Azzera), riga di riepilogo con «Azzera», ⋯ nelle righe (e pressione) con Apri/Informazioni/Preferiti/Mostra nella cartella, scelte salvate in `library_prefs`. Prima: D4.1 — tendina del lettore: prima scheda del menu superiore di KOReader (copertina, titolo, autore, capitolo e pagine al fine capitolo, pagina/%/barra sottile e stato nella colonna del libro, tempo letto e rimasto, Wi-Fi/notte/aggiorna/⏻, luce e calore affiancati); azioni rapide in cima al menu inferiore; menu in alto e in basso separati; `describe(path)` facoltativo nella Content API |
+| Ultima build | `dist/LibriMela-v4.0.0-alpha.10.zip` rifatta in locale con D4.2–D4.4 (5231 KiB, stessa versione, non pubblicata); la prerelease alpha.10 pubblicata era di 5214 KiB |
 | SHA-256 | `68b68bf642d4e896dbd5e53d7b57aa7de24c0ef2b51240caf71d3588f8641845` (calcolato con `sha256sum`; la build locale scrive il `.sha256` solo per l'aggiornamento in-app) |
 | Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.10.zip` (+ `.sha256`) |
 | Build precedenti | alpha.9 (D3, SHA `876218e3…`, pubblicata come prerelease), alpha.8 (D2, SHA `411a42ca…`), alpha.7 (D1, SHA `ffabcf70…`), alpha.6 (B2-bis, SHA `10f82f00…`), alpha.5 (C1+C2, SHA `fdbf3811…`), alpha.4 (B3), alpha.3 (B2), alpha.2 (B1), alpha.1 (A) |
@@ -75,13 +75,15 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 ## Manca / problemi noti
 
 - **D4 non conclusa**: la sostituzione di SimpleUI non è completa sul piano grafico
-  (D4.4 menu nativi **incluso il
-  ridisegno obbligatorio del menu inferiore ConfigDialog**, D4.5 API UI per Tascabile,
-  D4.6 revisione visiva). Piano in `ROADMAP_4.0.md`.
+  (menu nativi ancora nativi: vedi la matrice in `NATIVE_MENUS.md`; D4.5 API UI per
+  Tascabile, D4.6 revisione visiva). Piano in `ROADMAP_4.0.md`.
+- Menu inferiore ridisegnato (D4.4): nomi delle opzioni provati solo in inglese
+  nell'emulatore; non provati notte, ⋮, −/+, capitoli di Tascabile e Kindle reale;
+  `config_restyle` senza voce di menu.
 - Tendina: azioni rapide (`reader_tab_actions`), apertura sulla tendina
   (`reader_tab_open_first`) e menu separati (`reader_tab_separate_menus`) solo da
-  `settings/librimela.lua`, niente voce di menu ancora; la riga di azioni nel menu
-  inferiore è un primo passo di D4.4 (il menu inferiore non è ancora ridisegnato); «Wi-Fi sì/no» acceso dalla tendina
+  `settings/librimela.lua`, niente voce di menu ancora; la riga di azioni resta anche
+  con il menu inferiore nativo; «Wi-Fi sì/no» acceso dalla tendina
   non provato con una rete vera; luce/calore sul Colorsoft da provare sul Kindle.
 
 - Il Tascabile stabile (v0.11.1) non si registra: serve la prerelease v0.12.0-alpha.1
@@ -91,8 +93,7 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 - Profilo dell'emulatore: `simpleui_library.lua` del ramo installato nella copia di
   Tascabile; originale in `~/koreader-dev/backup/tascabile.koplugin-pre-lm-content`.
 - Libreria: niente raggruppamento per serie/autori (solo ordine); la ricerca non guarda
-  dentro il testo dei libri. Il menu ⋯ è ancora un ButtonDialog nativo (da ridisegnare in
-  D4.2/D4.4). Manga e Comics per i file locali: cartella con «manga» nel percorso o lettura
+  dentro il testo dei libri. Il menu ⋯ è ancora un ButtonDialog nativo (vedi `NATIVE_MENUS.md`). Manga e Comics per i file locali: cartella con «manga» nel percorso o lettura
   da destra salvata nel sidecar (letto, mai scritto); un manga mai aperto fuori da una
   cartella «manga» finisce in Comics. Raccolte: solo «Preferiti» e quelle create in KOReader;
   aggiunta solo ai Preferiti dal menu ⋯.
@@ -113,11 +114,12 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 
 ## Test
 
-- `test_librimela.lua` 279/279 · `test_standalone.lua` 290/290 · Tascabile 170 + 2 noti su Windows · sintassi 32 file OK (Tascabile 76).
-- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6, C.1–C.7, D.1–D.4, D1.1–D1.5, D2.1–D2.7, D3.1–D3.7, D4.1.1–D4.1.16, D4.3.1–D4.3.10, D4.2.1–D4.2.5).
+- `test_librimela.lua` 279/279 · `test_standalone.lua` 329/329 · Tascabile 170 + 2 noti su Windows · sintassi 33 file OK (Tascabile 76).
+- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6, C.1–C.7, D.1–D.4, D1.1–D1.5, D2.1–D2.7, D3.1–D3.7, D4.1.1–D4.1.16, D4.3.1–D4.3.10, D4.2.1–D4.2.5, D4.4.1–D4.4.10).
 
 ## Prossimo task preciso
 
-D4.4 — matrice dei menu nativi e ridisegno obbligatorio del menu inferiore (ConfigDialog):
-opzioni generate dalle definizioni native, layout EPUB/PDF/fumetti/Tascabile, hook reversibili
-con ripiego, prove EPUB/PDF/CBZ prima/dopo. Poi D4.5, D4.6. Restano C3 ed E. Vedi `NEXT_TASKS.md`.
+D4.5 — UI Integration API pubblica e versionata per Tascabile, separata dalla Content API
+(nei due repository; push anche di `feature/librimela-content`). Poi D4.6 (15 schermate
+prima/dopo, con le card sovrapposte della Home quando una copertina è una pagina PDF larga).
+Restano C3 ed E. Vedi `NEXT_TASKS.md`.

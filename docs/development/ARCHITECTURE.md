@@ -54,7 +54,9 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   una volta da `LibriMela:initReader` su `ReaderMenu` (`setUpdateItemTable`,
   `onShowMenu`, `_getTabIndexFromLocation`, `onReadSettings`, `onSaveSettings`,
   `onTapShowMenu`, `onSwipeShowMenu`, `onPressMenu` — menu separati, D32),
-  `TouchMenu.updateItems` e `ConfigDialog.update` (riga di azioni nel menu inferiore). Originali in `reader_tab._orig`; `uninstall()` rimette solo
+  `TouchMenu.updateItems` e `ConfigDialog.update` (riga di azioni nel menu inferiore e,
+  da D4.4, menu inferiore ridisegnato da `librimela/config_panel.lua`, in `pcall` con
+  ripiego al pannello nativo; vedi `NATIVE_MENUS.md`). Originali in `reader_tab._orig`; `uninstall()` rimette solo
   quelli ancora nostri. La scheda compare solo in modalità standalone e senza la scheda
   di SimpleUI; un errore nel pannello mostra la scheda nativa successiva (D27–D29).
 
@@ -75,5 +77,5 @@ Nessuna modifica ai file di KOReader.
 
 ## Prossimi moduli previsti
 
-D4: design system condiviso e pannello rapido (D4.2), Libreria (D4.3), adapter dei menu
-nativi e del menu inferiore ConfigDialog (D4.4), UI Integration API (D4.5). Vedi `ROADMAP_4.0.md`.
+D4: UI Integration API per Tascabile (D4.5), adapter delle altre finestre native
+(matrice in `NATIVE_MENUS.md`). Vedi `ROADMAP_4.0.md`.
