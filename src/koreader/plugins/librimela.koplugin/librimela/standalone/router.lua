@@ -26,7 +26,7 @@ Router.state = {
     return_to = nil,       -- "home" | "library": screen the reader was opened from
     tab = "home",          -- active tab
     history = {},          -- previous tabs (most recent last), bounded
-    library = { page = 1, filter = "all", sort = "recent" }, -- Library screen position
+    library = { page = 1, filter = "all", sort = "recent", status = "any", query = nil }, -- Library screen position
 }
 
 local HISTORY_MAX = 10
@@ -113,7 +113,7 @@ end
 --- Test helper: forget the session state.
 function Router._reset()
     Router.state = { started = false, return_to = nil, tab = "home", history = {},
-                     library = { page = 1, filter = "all", sort = "recent" } }
+                     library = { page = 1, filter = "all", sort = "recent", status = "any", query = nil } }
 end
 
 return Router

@@ -14,7 +14,7 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
 | `widgets.lua` | componenti: anello, scheda «Continua», tessera copertina, segnaposto, barra di stato, barra di navigazione | `librimela/ui` |
 | `nav.lua` | schede della barra, cambio scheda, foglio «Altro», apertura libro con ritorno | router, glue |
 | `home.lua` | finestra Home a schermo intero sopra il FileManager | data, router, widgets, nav |
-| `library.lua` | Libreria: scansione della cartella home, griglia paginata, filtri, ordine | data, router, widgets, nav |
+| `library.lua` | Libreria: scansione della cartella home, griglia paginata adattiva, filtri tipo/stato, ordine, ricerca locale (`Data.select`) | data, router, widgets, nav |
 | `glue.lua` | collegamento con `main.lua`: init FileManager, icona casa, azione Home, menu | router, home |
 
 ## Ciclo di vita
@@ -29,7 +29,7 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
    ritorno (vale anche per Tascabile aperto sopra la Home).
 5. Chiusura libro (✕ dei controlli = evento `Home`, oppure menu): `ReaderUI:onHome` →
    `onClose` (salva avanzamento, statistiche, cronologia) → nuovo FileManager → punto 1
-   → `return_to` → stessa schermata (Libreria: pagina/filtro/ordine in `Router.state.library`).
+   → `return_to` → stessa schermata (Libreria: pagina/filtro/ordine/stato/ricerca in `Router.state.library`).
 
 Ordine dei plugin: PluginLoader ordina per percorso, quindi `librimela` si inizializza
 prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sopra la Home.

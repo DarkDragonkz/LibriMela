@@ -35,7 +35,7 @@ end
 --- Tap on a tab. `current` = the screen widget showing the bar, `here` = its tab id.
 function Nav.go(plugin, id, current, here)
     local Glue = require("librimela/standalone/glue")
-    if id == here then
+    if id == here and id ~= "search" then
         if current and current.refresh then current:refresh() end
         return
     end
@@ -47,10 +47,13 @@ function Nav.go(plugin, id, current, here)
         local f = Nav.fm()
         if f then f:handleEvent(Event:new("TascabileOpen")) end
     elseif id == "search" then
-        local f = Nav.fm()
-        if f and f.filesearcher and type(f.filesearcher.onShowFileSearch) == "function" then
-            f.filesearcher:onShowFileSearch()
+        -- local search in the Libreria (KOReader's file search is one button away)
+        local lib = current
+        if here ~= "library" then
+            if current then UIManager:close(current) end
+            lib = Glue.openScreen(plugin, "library")
         end
+        if lib and lib.showSearch then lib:showSearch() end
     elseif id == "more" then
         Nav.showMore(plugin, current)
     end

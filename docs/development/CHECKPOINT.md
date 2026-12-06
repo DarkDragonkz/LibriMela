@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4.0
 
-Aggiornato: 06/12/2026, Milestone A completata, Milestone B al passo B1.
+Aggiornato: 06/12/2026, Milestone A completata, Milestone B al passo B2.
 
 ## Stato
 
@@ -8,12 +8,12 @@ Aggiornato: 06/12/2026, Milestone A completata, Milestone B al passo B1.
 |---|---|
 | Branch | `feature/librimela-4-standalone` (da `main` @ `ed94d5c`, 3.4.2) |
 | Commit di riferimento | vedi `git log -1` |
-| Versione | `4.0.0-alpha.2` (`_meta.lua`, `main.lua`, `tools/build.py`) |
-| Ultimo incremento | B1 — Libreria LibriMela (griglia, filtri, ordine, pagine, ritorno) |
-| Ultima build | `dist/LibriMela-v4.0.0-alpha.2.zip` (5182 KiB, senza `docs/development`) |
-| SHA-256 | `d914b3092b1875354bf839c6161846520fec5d03727771f1b5b5144e98115c21` (`dist/…zip.sha256`) |
-| Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.2.zip` (+ `.sha256`) |
-| Build precedente | alpha.1 (solo Milestone A) |
+| Versione | `4.0.0-alpha.3` (`_meta.lua`, `main.lua`, `tools/build.py`) |
+| Ultimo incremento | B2 — Libreria: filtri per stato, ricerca locale, scheda Cerca |
+| Ultima build | `dist/LibriMela-v4.0.0-alpha.3.zip` (5183 KiB, senza `docs/development`) |
+| SHA-256 | `227f2b21d083fbebae40da4d0f763f13ce9c70d141fc2d96910af028ec7e3e52` (`dist/…zip.sha256`) |
+| Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.3.zip` (+ `.sha256`) |
+| Build precedenti | alpha.2 (B1, SHA `d914b309…`), alpha.1 (Milestone A) |
 
 `dist/` è ignorata da git: si rigenera con `python -I tools/build.py`.
 
@@ -31,7 +31,11 @@ elenco moduli), `settings.lua` (3 chiavi), `updater.lua` (semver prerelease),
 - Home: stato, minuti di oggi, giorni di fila, obiettivo (se scelto), Continua a leggere,
   Recenti, barra Home · Libreria · Esplora · Cerca · Altro.
 - Libreria: libri della cartella home (ricorsiva, max 3000 file), griglia paginata,
-  filtri Tutti/Libri/Fumetti/PDF, ordine Recenti/Titolo/Aggiunti, frecce e swipe.
+  filtri Tutti/Libri/Fumetti/PDF, ordine Recenti/Titolo/Aggiunti, frecce e swipe;
+  filtri per stato (Ogni stato/In lettura/Da leggere/Terminati), ricerca locale per
+  titolo/autore (senza accenti né maiuscole), sempre 2 righe per pagina.
+- Scheda Cerca (da Home o Libreria) → Libreria + dialogo; «Nei file (KOReader)» →
+  FileSearcher nativo con la stessa query.
 - Libro aperto da Home o Libreria → chiusura → stessa schermata (pagina, filtro, ordine);
   avanzamento salvato.
 - Altro: impostazioni, cronologia, raccolte, file manager nativo, ⏻, ritorno al nativo.
@@ -42,18 +46,19 @@ elenco moduli), `settings.lua` (3 chiavi), `updater.lua` (semver prerelease),
 - Capitoli di Tascabile mostrati per file nella Home (nome = hash, duplicati «(2)»):
   Content Provider API (Milestone C).
 - Capitolo aperto da Tascabile → si torna alla Home, non alla schermata di Tascabile.
-- Libreria: niente elenco (solo griglia), niente filtri per stato (in lettura/terminati/da
-  leggere), niente ricerca locale propria (Cerca = FileSearcher nativo), niente serie/autori.
+- Libreria: niente vista elenco (solo griglia), niente ordine per autore, niente
+  raggruppamento per serie/autori; la ricerca non guarda dentro il testo dei libri.
+- Stato «Da leggere» = mai aperto (`new`); i libri abbandonati compaiono solo in «Ogni stato».
 - Home: «Da leggere» e «Aggiunti di recente» non ancora presenti.
 - Nessuna prova su Kindle reale né in risoluzione Paperwhite.
 
 ## Test
 
-- `test_librimela.lua` 279/279 · `test_standalone.lua` 66/66 · sintassi 27 file OK.
-- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6).
+- `test_librimela.lua` 279/279 · `test_standalone.lua` 79/79 · sintassi 27 file OK.
+- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8).
 
 ## Prossimo task preciso
 
-B2: nella Libreria, filtri per stato (In lettura · Terminati · Da leggere) da
-`BookList.getBookStatus` (sidecar letto una volta per file, in cache di BookList),
-poi ricerca locale per titolo/autore. Vedi `NEXT_TASKS.md`.
+B3 — Home: sezione «Da leggere» (status `new`, ordinati per aggiunta) sotto i Recenti,
+solo se c'è spazio; poi vista elenco e ordine per autore nella Libreria (B2-bis).
+Vedi `NEXT_TASKS.md`.

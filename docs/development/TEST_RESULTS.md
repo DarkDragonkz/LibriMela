@@ -53,9 +53,32 @@ Emulatore (stesso profilo, 15 libri: Dune + 4 di prova + 10 copie in `Books/Prov
 | B6 | Libreria → Home: il fumetto è primo in «Continua a leggere» | OK | 26 |
 | — | Errori Lua nel registro | nessuno | — |
 
+## B2 — Stato e ricerca (4.0.0-alpha.3)
+
+Automatici: 279/279 · `test_standalone.lua` 79/79 (stato con ripiego sul sidecar,
+ricerca a più parole senza accenti/maiuscole, combinazione con i filtri, scheda Cerca
+da Home e da Libreria, reset dello stato) · sintassi 27 file.
+
+Emulatore (stesso profilo, 15 libri):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| B2.1 | Libreria con la seconda riga di chip: ancora 4×2 (copertine ridotte ~5 %) | OK (prima della correzione: 1 riga) | 30 |
+| B2.2 | Da leggere → 13 di 15 · In lettura → 2 di 15 (Fumetto 17 %, Dune 25 %) | OK | 31 |
+| B2.3 | Chip Cerca → dialogo «Cerca nella Libreria» con tastiera, «romeo» → 1 risultato | OK | 32 |
+| B2.4 | Scheda Cerca dalla Home → Libreria + dialogo; «leaves of grass» → 11 risultati, query nel titolo | OK | 33 |
+| B2.5 | Chip ✕ → 15 titoli, ricerca annullata | OK | — |
+| B2.6 | «zzz» → «Nessun risultato per «zzz».» | OK | 35 |
+| B2.7 | In lettura + «dune» → 1 risultato | OK | 34 |
+| B2.8 | Dune aperto dal risultato → ✕ → Libreria con stato e ricerca intatti; sidecar scritto | OK (registro) | — |
+| — | Errori Lua nel registro | nessuno | — |
+
+Correzioni nate dalle prove: griglia adattiva (B2.1); il chip con la query si
+sovrapponeva a «Terminati» → query mostrata accanto al titolo, chip ridotto a ✕.
+
 ### Non ancora provato
 
 - Kindle Colorsoft reale (da fare: installazione dello ZIP, punti 1–10 dei criteri).
-- Risoluzione Paperwhite, Cerca (FileSearcher), Cronologia/Raccolte dalla Home,
+- Risoluzione Paperwhite, bottone «Nei file (KOReader)» del dialogo Cerca, Cronologia/Raccolte dalla Home,
   libreria vuota (nessuna cronologia), assenza di Tascabile (barra a 4 schede: coperta
   solo dal codice e dal test di `Home.tabs`).

@@ -58,11 +58,12 @@ end
 
 function Library:state() return Router.state.library end
 
-local function chip(label, on, callback, name)
+local function chip(label, on, callback, name, max_w)
     local FrameContainer = require("ui/widget/container/framecontainer")
     local TextWidget = require("ui/widget/textwidget")
     local h = W.px(44)
     local t = TextWidget:new{ text = label, face = UI.face(14), bold = on, padding = 0,
+        max_width = max_w and math.max(W.px(40), max_w - 2 * W.px(18) - 2 * W.px(1)) or nil,
         fgcolor = on and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK }
     local frame = FrameContainer:new{
         padding = 0, padding_left = W.px(18), padding_right = W.px(18),
@@ -94,7 +95,9 @@ function Library:build()
     local w = sw - 2 * m
     local nav_h = W.px(W.NAV_H)
     self.missing = {}
-    self.items = Data.arrange(self.all, st.filter, st.sort, self.last_read)
+    local selected = Data.select(self.all, { status = st.status, query = st.query })
+    self.items = Data.arrange(selected, st.filter, st.sort, self.last_read)
+    local narrowed = (st.status ~= "any") or (st.query ~= nil) or (st.filter ~= "all")
 
     local content = VerticalGroup:new{ align = "left" }
     local used = 0
@@ -103,12 +106,20 @@ function Library:build()
     add(W.statusBar(w), W.px(30))
 
     -- title + count
-    local th = W.px(86)
-    local count = #self.items == 1 and "1 titolo" or (#self.items .. " titoli")
+    local th = W.px(72)
+    local count
+    if st.query then
+        count = (#self.items == 1 and "1 risultato" or (#self.items .. " risultati"))
+            .. " per «" .. st.query .. "»"
+    elseif narrowed then
+        count = #self.items .. " di " .. #self.all .. " titoli"
+    else
+        count = #self.items == 1 and "1 titolo" or (#self.items .. " titoli")
+    end
     add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = th },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
             W.text("Libreria", nil, { face = W.serifFace(40, true), bold = true }) },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = th }, W.text(count, 14, { color = W.C.text2 }) },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = th }, W.text(count, 14, { color = W.C.text2, max_width = math.floor(w * 0.6) }) },
     }, th)
 
     -- filters left, sort right
@@ -123,27 +134,62 @@ function Library:build()
         LeftContainer:new{ dimen = Geom:new{ w = w, h = ch }, chips },
         RightContainer:new{ dimen = Geom:new{ w = w, h = ch }, sort_chip },
     }, ch)
-    add(VerticalSpan:new{ width = W.px(24) }, W.px(24))
+    add(VerticalSpan:new{ width = W.px(10) }, W.px(10))
+
+    -- reading status left, search right
+    local srow = HorizontalGroup:new{ align = "center" }
+    for i, k in ipairs(Data.STATUSES) do
+        if i > 1 then table.insert(srow, HorizontalSpan:new{ width = W.px(10) }) end
+        local label = k == "any" and "Ogni stato" or Data.STATUS_LABELS[k]
+        table.insert(srow, chip(label, st.status == k, function() self:setStatus(k) end, "status:" .. k))
+    end
+    local search_chip
+    if st.query then
+        -- the query itself is shown next to the title; the chip only clears it
+        search_chip = chip("  ✕  ", true, function() self:setQuery(nil) end, "search:clear",
+            w - srow:getSize().w - W.px(10))
+    else
+        search_chip = chip("Cerca", false, function() self:showSearch() end, "search")
+    end
+    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = ch },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = ch }, srow },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = ch }, search_chip },
+    }, ch)
+    add(VerticalSpan:new{ width = W.px(14) }, W.px(14))
 
     -- grid
     local cols = Library.COLS
     local gap = W.px(18)
     local tw = math.floor((w - (cols - 1) * gap) / cols)
     local tile_h = W.tileHeight(tw)
-    local pager_h = W.px(56)
-    local rows = math.max(1, math.floor((sh - nav_h - pager_h - used + gap) / (tile_h + gap)))
+    local pager_h = W.px(50)
+    local avail = sh - nav_h - pager_h - used
+    local rows = math.max(1, math.floor((avail + gap) / (tile_h + gap)))
+    -- One full row would waste half the page: shrink the covers a little
+    -- (never below 80 %) so that a second row fits, widening the column gap.
+    local col_gap = gap
+    if rows < 2 then
+        local fit_w = math.floor((math.floor((avail - gap) / 2) - W.tileHeight(0)) * 2 / 3)
+        if fit_w >= math.floor(tw * 0.8) then
+            tw = fit_w
+            tile_h = W.tileHeight(tw)
+            rows = 2
+            col_gap = math.floor((w - cols * tw) / (cols - 1))
+        end
+    end
     local per_page = rows * cols
     self.pages = math.max(1, math.ceil(#self.items / per_page))
     st.page = math.max(1, math.min(st.page or 1, self.pages))
 
     if #self.items == 0 then
         add(VerticalSpan:new{ width = W.px(30) }, W.px(30))
-        local msg = self.root and ("Nessun libro in " .. self.root) or "Cartella home dei libri non impostata."
-        add(W.text(msg, 16, { color = W.C.text2, max_width = w }), W.px(26))
-        if st.filter ~= "all" then
-            add(VerticalSpan:new{ width = W.px(12) }, W.px(12))
-            add(W.text("Prova il filtro «Tutti».", 16, { color = W.C.text2 }), W.px(26))
+        local msg
+        if narrowed and #self.all > 0 then
+            msg = st.query and ("Nessun risultato per «" .. st.query .. "».") or "Nessun libro con questi filtri."
+        else
+            msg = self.root and ("Nessun libro in " .. self.root) or "Cartella home dei libri non impostata."
         end
+        add(W.text(msg, 16, { color = W.C.text2, max_width = w }), W.px(26))
     else
         local first = (st.page - 1) * per_page
         for r = 1, rows do
@@ -153,7 +199,7 @@ function Library:build()
                 local it = self.items[first + (r - 1) * cols + c]
                 if not it then break end
                 any = true
-                if c > 1 then table.insert(hg, HorizontalSpan:new{ width = gap }) end
+                if c > 1 then table.insert(hg, HorizontalSpan:new{ width = col_gap }) end
                 table.insert(hg, self:tile(it.file, tw))
             end
             if not any then break end
@@ -215,6 +261,53 @@ function Library:setFilter(f)
     if st.filter == f then return end
     st.filter, st.page = f, 1
     self:refresh()
+end
+
+function Library:setStatus(k)
+    local st = self:state()
+    if st.status == k then return end
+    st.status, st.page = k, 1
+    self:refresh()
+end
+
+function Library:setQuery(q)
+    local st = self:state()
+    if q then
+        q = q:gsub("^%s+", ""):gsub("%s+$", "")
+        if q == "" then q = nil end
+    end
+    st.query, st.page = q, 1
+    self:refresh()
+end
+
+--- Local search (title, author, file name), with a way to KOReader's file search.
+function Library:showSearch()
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    dialog = InputDialog:new{
+        title = "Cerca nella Libreria",
+        input = self:state().query or "",
+        input_hint = "titolo o autore",
+        buttons = { {
+            { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
+            { text = "Nei file (KOReader)", callback = function()
+                local q = dialog:getInputText()
+                UIManager:close(dialog)
+                local f = require("librimela/standalone/nav").fm()
+                if f and f.filesearcher and type(f.filesearcher.onShowFileSearch) == "function" then
+                    UIManager:close(self)
+                    f.filesearcher:onShowFileSearch(q ~= "" and q or nil)
+                end
+            end },
+            { text = "Cerca", is_enter_default = true, callback = function()
+                local q = dialog:getInputText()
+                UIManager:close(dialog)
+                self:setQuery(q)
+            end },
+        } },
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
 end
 
 function Library:nextSort()

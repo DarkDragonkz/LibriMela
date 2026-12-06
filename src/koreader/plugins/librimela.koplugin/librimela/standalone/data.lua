@@ -233,6 +233,67 @@ function Data.arrange(items, filter, sort, last_read)
     return out
 end
 
+-- Reading status, as KOReader's BookList: "new" (never opened, no sidecar),
+-- "reading", "abandoned" (on hold), "complete".
+Data.STATUSES = { "any", "reading", "new", "complete" }
+Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere", complete = "Terminati" }
+
+function Data.status(fp)
+    local BookList = req("ui/widget/booklist")
+    if BookList and type(BookList.getBookStatus) == "function" then
+        local ok, st = pcall(BookList.getBookStatus, fp)
+        if ok and type(st) == "string" then return st end
+    end
+    local DS = req("docsettings")
+    if DS and type(DS.hasSidecarFile) == "function" then
+        if not DS:hasSidecarFile(fp) then return "new" end
+        local ok, ds = pcall(DS.open, DS, fp)
+        local summary = ok and ds and ds:readSetting("summary")
+        return type(summary) == "table" and summary.status or "reading"
+    end
+    return "new"
+end
+
+--- Lower-case text without accents, for searching ("Città" matches "citta").
+local ACCENTS = { ["à"] = "a", ["á"] = "a", ["â"] = "a", ["ä"] = "a", ["è"] = "e", ["é"] = "e", ["ê"] = "e",
+    ["ë"] = "e", ["ì"] = "i", ["í"] = "i", ["î"] = "i", ["ï"] = "i", ["ò"] = "o", ["ó"] = "o", ["ô"] = "o",
+    ["ö"] = "o", ["ù"] = "u", ["ú"] = "u", ["û"] = "u", ["ü"] = "u", ["ç"] = "c", ["ñ"] = "n",
+    ["À"] = "a", ["Á"] = "a", ["È"] = "e", ["É"] = "e", ["Ì"] = "i", ["Í"] = "i", ["Ò"] = "o", ["Ó"] = "o",
+    ["Ù"] = "u", ["Ú"] = "u" }
+function Data.fold(s)
+    s = tostring(s or ""):lower()
+    for k, v in pairs(ACCENTS) do s = s:gsub(k, v) end
+    return s
+end
+
+--- Items matching a reading status and a text query (title, authors, file name).
+-- opts = { status = "any"|..., query = string|nil,
+--          status_of = fn(file) (default Data.status), info_of = fn(file) (default Data.bookInfo) }
+function Data.select(items, opts)
+    opts = opts or {}
+    local status = opts.status or "any"
+    local query = opts.query and Data.fold(opts.query):gsub("^%s+", ""):gsub("%s+$", "") or ""
+    if status == "any" and query == "" then return items end
+    local status_of = opts.status_of or Data.status
+    local info_of = opts.info_of or Data.bookInfo
+    local words = {}
+    for w in query:gmatch("%S+") do table.insert(words, w) end
+    local out = {}
+    for _, it in ipairs(items) do
+        local ok = true
+        if status ~= "any" then ok = status_of(it.file) == status end
+        if ok and #words > 0 then
+            local info = info_of(it.file) or {}
+            local hay = Data.fold(table.concat({ info.title or "", info.authors or "", Data.fileTitle(it.file) }, " "))
+            for _, w in ipairs(words) do
+                if not hay:find(w, 1, true) then ok = false; break end
+            end
+        end
+        if ok then table.insert(out, it) end
+    end
+    return out
+end
+
 --- { [file] = last read time } from ReadHistory.
 function Data.lastReadMap()
     local RH = req("readhistory")

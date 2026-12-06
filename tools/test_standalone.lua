@@ -43,7 +43,9 @@ package.loaded["librimela/standalone/home"] = {
 }
 local lib_opens = 0
 package.loaded["librimela/standalone/library"] = {
-    open = function() lib_opens = lib_opens + 1; return { _shown = true } end,
+    open = function() lib_opens = lib_opens + 1
+        return { _shown = true, showSearch = function(self) self.searched = (self.searched or 0) + 1 end }
+    end,
 }
 
 local Settings = require("librimela/settings")
@@ -170,6 +172,25 @@ do
     check("scan without root: empty", #Data.scanBooks(nil, env) == 0)
 end
 
+print("== Data: status and search")
+do
+    local items = { { file = "/b/Il Nome della Rosa.epub" }, { file = "/b/dune.epub" }, { file = "/b/Città.epub" }, { file = "/b/x.cbz" } }
+    local st = { ["/b/Il Nome della Rosa.epub"] = "complete", ["/b/dune.epub"] = "reading", ["/b/x.cbz"] = "new", ["/b/Città.epub"] = "new" }
+    local inf = { ["/b/dune.epub"] = { title = "Dune", authors = "Frank Herbert" }, ["/b/x.cbz"] = { title = "One Piece 1", authors = "Eiichirō Oda" } }
+    local o = { status_of = function(f) return st[f] end, info_of = function(f) return inf[f] or { title = Data.fileTitle(f) } end }
+    local function sel(status, query) o.status, o.query = status, query; return Data.select(items, o) end
+    check("no status, no query: same list", sel("any", nil) == items)
+    check("status reading", #sel("reading") == 1 and sel("reading")[1].file == "/b/dune.epub")
+    check("status new (Da leggere)", #sel("new") == 2)
+    check("status complete", #sel("complete") == 1)
+    check("search by author, case-insensitive", #sel("any", "herbert") == 1)
+    check("search all words", #sel("any", "nome rosa") == 1 and #sel("any", "nome dune") == 0)
+    check("search ignores accents", #sel("any", "citta") == 1 and #sel("any", "CITTÀ") == 1)
+    check("search + status combined", #sel("new", "one piece") == 1 and #sel("complete", "one piece") == 0)
+    check("blank query ignored", #sel("any", "   ") == 4)
+    check("fold", Data.fold("Perché È") == "perche e")
+end
+
 print("== Router: return to the Libreria")
 Router.setMode("standalone"); Router._reset()
 Router.decideOnFileManager(false)
@@ -189,6 +210,22 @@ check("same screen not opened twice", home_opens == 1)
 Glue.openScreen(p0, "library")
 check("switch: Home closed, Libreria opened", lib_opens == 1 and closed[#closed] == h)
 check("current screen is the Libreria", Glue.current()._lm_screen == "library")
+Glue._current = nil
+
+print("== Nav: Cerca tab")
+local Nav = require("librimela/standalone/nav")
+Glue._current = nil
+home_opens, lib_opens = 0, 0
+local hs = Glue.openScreen(p0, "home")
+Nav.go(p0, "search", hs, "home")
+local ls = Glue.current()
+check("Cerca from the Home: Libreria opened with the search dialog",
+    lib_opens == 1 and ls and ls._lm_screen == "library" and ls.searched == 1)
+Nav.go(p0, "search", ls, "library")
+check("Cerca inside the Libreria: same screen, dialog again", lib_opens == 1 and ls.searched == 2)
+Router._reset()
+check("library state: no status filter and no query after reset",
+    Router.state.library.status == "any" and Router.state.library.query == nil)
 Glue._current = nil
 
 print("== Glue: house icon hook (instance only, reversible)")

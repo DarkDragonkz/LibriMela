@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.3 — 06/12/2026 (prova, non stabile)
+Cercare e filtrare nella Libreria.
+- **Cerca**: la scheda Cerca (da qualsiasi schermata) apre la Libreria e chiede titolo o autore; tutte le parole devono comparire, maiuscole e accenti non contano. Il bottone «Nei file (KOReader)» passa la stessa ricerca al cercatore di file di KOReader.
+- **Stato di lettura**: nuova riga di filtri Ogni stato · In lettura · Da leggere · Terminati, combinabile con tipo, ordine e ricerca. In alto si vede quanti titoli restano («11 risultati per «…»», «2 di 15 titoli»); il chip ✕ annulla la ricerca.
+- La griglia resta di due righe per pagina: se lo spazio non basta le copertine si riducono un poco (al massimo del 20 %).
+
 ## 4.0.0-alpha.2 — 06/12/2026 (prova, non stabile)
 La Libreria di LibriMela.
 - **Libreria**: tutti i libri della cartella home (anche nelle sottocartelle) come griglia di copertine con titolo, tipo e percentuale; filtri Tutti · Libri · Fumetti · PDF; ordine Recenti · Titolo · Aggiunti; pagine con le frecce o scorrendo a destra e sinistra.
