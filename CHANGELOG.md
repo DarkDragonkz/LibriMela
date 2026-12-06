@@ -6,7 +6,10 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 I menu di KOReader con l'aspetto di LibriMela.
 - Il menu in alto (nel libro e nella libreria, comprese le impostazioni di KOReader) ha interruttori, frecce › e le icone di LibriMela.
 - Indice e Segnalibri hanno il titolo, le linee e le icone di LibriMela.
-- Si può tornare all'aspetto di KOReader da «LibriMela › Home e interfaccia › Menu di KOReader ridisegnati».
+- Le finestre di KOReader (scelte, conferme, messaggi, «Vai a pagina», numeri e orari) hanno gli angoli, il bordo grigio e le linee chiare di LibriMela.
+- Nell'Indice e negli elenchi le frecce sono quelle di LibriMela.
+- «Obiettivi» (schermata Lettura) è un foglio con le scelte dei minuti al giorno e dei libri all'anno.
+- Si può tornare all'aspetto di KOReader da «LibriMela › Home e interfaccia › Menu e finestre di KOReader ridisegnati».
 
 ## 4.0.0-alpha.11 — 06/12/2026 (prova, non stabile)
 Revisione delle schermate.

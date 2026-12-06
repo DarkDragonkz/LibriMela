@@ -36,10 +36,14 @@
       tutte le schede del menu in alto (lettore e libreria, impostazioni di KOReader
       comprese); Indice e Segnalibri con titolo, linee e icone di LibriMela; interruttore
       «Menu di KOReader ridisegnati». Screenshot 183–202.
-    - **D4.8 — Finestre native rimaste** (proposta, da approvare): righe di Indice e
-      Segnalibri (triangoli, puntini, numeri), finestre aperte dai menu (scelte numeriche,
-      «Book map», «Page browser»), Obiettivi, conferme e messaggi, «Altre regolazioni della
-      luce», informazioni sul libro, gestione delle raccolte. Finché restano native, la parità
+    - ~~D4.8 — Finestre di KOReader e Obiettivi~~ fatto (non pubblicato): `dialogs.lua`,
+      scelte, conferme, messaggi, testo e numeri con angoli, bordo e linee di LibriMela;
+      triangoli dell'Indice e frecce di pagina come chevron LibriMela; Obiettivi come foglio;
+      interruttore «Menu e finestre di KOReader ridisegnati». Screenshot 203–217.
+    - **D4.9 — Schermate native rimaste** (proposta, da approvare): «Altre regolazioni della
+      luce» (`FrontLightWidget`), informazioni sul libro (`BookInfo`), gestione delle
+      raccolte, dizionario (`DictQuickLookup`), «Book map» e «Page browser», pulsanti ▲▼ dei
+      selettori numerici e campo di testo con bordo nero. Finché restano native, la parità
       grafica con SimpleUI non è raggiunta.
 13. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
 

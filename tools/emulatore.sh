@@ -144,6 +144,9 @@ case "${1:-}" in
         # KOReader turns SIGTERM into a normal quit and then writes history.lua,
         # settings and sidecars: wait for it before killing anything else
         # (killing it or the X server mid-write left a 0-byte history.lua, 06/12/2026)
+        # and keep a copy: if history.lua still ends up empty, the copy goes back
+        H="$KO_HOME_LM/history.lua"
+        [ -s "$H" ] && cp "$H" "$OUT/history.lua.before-stop"
         pkill -TERM -f "KO_HOME=$KO_HOME_LM" 2>/dev/null
         pkill -TERM -f "luajit.*reader" 2>/dev/null
         for _ in $(seq 1 30); do
@@ -153,6 +156,9 @@ case "${1:-}" in
         pkill -KILL -f "luajit.*reader" 2>/dev/null
         [ -e "$OUT/xvfb.pid" ] && kill "$(cat "$OUT/xvfb.pid")" 2>/dev/null
         pkill -f "Xvfb $DISP" 2>/dev/null
+        if [ -e "$H" ] && [ ! -s "$H" ] && [ -s "$OUT/history.lua.before-stop" ]; then
+            cp "$OUT/history.lua.before-stop" "$H"; echo "history.lua vuoto: ripristinato dalla copia"
+        fi
         true ;;
     reset) rm -rf "$KO_HOME_LM" ;;
     kindle) kindle_import "${2:?cartella con ko/ e Books/}" ;;

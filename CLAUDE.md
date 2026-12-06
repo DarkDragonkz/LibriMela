@@ -13,7 +13,8 @@ Architettura 4.0: `docs/development/ARCHITECTURE.md`; decisioni: `DECISIONS.md`.
 
 - Nessuna modifica a firmware, jailbreak o core di KOReader; hook solo reversibili e
   idempotenti (oggi: `fm.onHome` sull'istanza e la tendina `reader_tab.lua` su ReaderMenu/TouchMenu/ConfigDialog, con il menu inferiore
-  di `config_panel.lua`, e `touch_menu.lua` su TouchMenu/Menu/ReaderToc/ReaderBookmark,
+  di `config_panel.lua`, `touch_menu.lua` su TouchMenu/Menu/ReaderToc/ReaderBookmark e
+  `dialogs.lua` su IconWidget e sulle finestre di KOReader (ButtonDialog, ConfirmBox…),
   vedi ARCHITECTURE.md e `docs/development/NATIVE_MENUS.md`).
 - Mai perdere libri, avanzamento, note, segnalibri, statistiche, libreria di Tascabile.
 - Solo API KOReader verificate nel sorgente; niente dati inventati nella UI.

@@ -97,13 +97,13 @@ Non sono adattate. La sostituzione di SimpleUI e la parità grafica **non** sono
 
 - ~~Altre schede del menu superiore e impostazioni di KOReader~~: ridisegnate in D4.7
   (sezione sotto).
-- Indice e Segnalibri: ridisegno leggero in D4.7 (titolo, linee, icone); le righe
-  (puntini, numeri, triangoli espandi/comprimi) restano quelle di KOReader.
-- Finestre aperte dalle voci dei menu (finestre di scelta numerica, dialoghi, elenchi
-  di KOReader come «Book map» o «Page browser»).
+- Indice e Segnalibri: ridisegno leggero in D4.7 (titolo, linee, icone); in D4.8 i
+  triangoli espandi/comprimi diventano chevron; puntini e numeri restano di KOReader.
+- ~~Finestre di scelta, conferme, messaggi, scelte numeriche, Obiettivi~~: D4.8 (sezione
+  sotto). Restano di KOReader i pulsanti ▲▼ dei numeri e il bordo nero del campo di testo.
+- Elenchi di KOReader come «Book map» o «Page browser».
 - Gestione delle raccolte (`FileManagerCollection`).
-- Obiettivi, conferme e messaggi, «Altre regolazioni della luce», informazioni sul libro,
-  dizionario: vedi `NATIVE_MENUS.md`.
+- «Altre regolazioni della luce», informazioni sul libro, dizionario: vedi `NATIVE_MENUS.md`.
 
 Nell'emulatore, l'indice nativo mostra a sinistra le lettere della tastiera (Q W E…).
 Le aggiunge KOReader per i Kindle con tastiera; sul Colorsoft non ci sono.
@@ -135,6 +135,29 @@ Due difetti trovati e corretti durante la prova: le linee sottili partivano a me
 (KOReader misura la colonna delle righe prima del ridisegno: ora `resetLayout()`), e la
 casella di una riga, più alta del contenuto nativo, faceva coprire la linea di separazione
 dalla sottolineatura bianca della riga (ora la riga ha l'altezza del contenuto nativo).
+
+## D4.8 — Finestre di KOReader, frecce e Obiettivi (emulatore, 06/12/2026)
+
+| Schermata | Prima | Dopo |
+|---|---|---|
+| Obiettivi (schermata Lettura) | 203, 204 (due ButtonDialog) | 207 (foglio), 208 (scelta 15 min) |
+| «Vai a pagina» (InputDialog) | 205 | 210 |
+| Scelta di un tempo (DateTimeWidget, «Autoturn») | 206 | 211 |
+| Indice: triangoli e frecce di pagina | 195 | 212, 213 (voce espansa) |
+| Menu in alto: freccia ↑ in basso | 200 | 209 |
+| Scelte dell'evidenziazione (ButtonDialog) | — | 215 |
+| Dizionario (resta nativo, icone LibriMela) | — | 214 |
+| Interruttore rinominato; spento: finestra di KOReader | — | 216, 217 |
+
+Cosa cambia: la cornice delle finestre prende il raggio delle schede di LibriMela, un bordo
+grigio al posto del nero e linee chiare tra i pulsanti e sotto il titolo; triangoli e frecce
+diventano i chevron di LibriMela; «Obiettivi» apre un foglio con le scelte segmentate (la
+scelta si salva subito e la schermata Lettura si aggiorna alla chiusura). Pulsanti, testi,
+tasti e azioni restano quelli di KOReader.
+
+Restano native: pulsanti ▲▼ dei numeri, campo di testo con bordo nero, dizionario, «Altre
+regolazioni della luce», informazioni sul libro, gestione delle raccolte, «Book map»,
+«Page browser». **La parità grafica con SimpleUI non è raggiunta.**
 
 ## Non provato
 

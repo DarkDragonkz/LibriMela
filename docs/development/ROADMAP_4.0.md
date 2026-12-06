@@ -35,8 +35,11 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
     (`VISUAL_REVIEW_D4.md`).
   - [x] D4.7 — Menu in alto (tutte le schede, impostazioni di KOReader comprese), Indice e
     Segnalibri (ridisegno leggero), interruttore «Menu di KOReader ridisegnati».
-  - [ ] D4.8 — (proposta) Finestre native rimaste: righe di Indice e Segnalibri, finestre
-    aperte dai menu, Obiettivi, conferme, regolazioni della luce, informazioni sul libro.
+  - [x] D4.8 — Finestre di KOReader (scelte, conferme, messaggi, testo, numeri) con angoli,
+    bordo e linee di LibriMela; chevron LibriMela al posto dei triangoli e delle frecce;
+    Obiettivi come foglio; interruttore «Menu e finestre di KOReader ridisegnati».
+  - [ ] D4.9 — (proposta) Schermate native rimaste: regolazioni della luce, informazioni sul
+    libro, gestione delle raccolte, dizionario, «Book map», «Page browser».
 - [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino
   completo, ottimizzazioni, compatibilità (Bookshelf, ProjectTitle), documentazione, RC.
 

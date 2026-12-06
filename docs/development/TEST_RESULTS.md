@@ -432,3 +432,38 @@ Non provati:
 - Kindle reale e Paperwhite (bianco e nero);
 - lingue da destra a sinistra (le righe restano native per scelta);
 - menu con molte pagine di plugin di terze parti.
+
+## D4.8 — Finestre di KOReader, frecce e Obiettivi (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 475/475 (+38: mappa delle icone e file svg presenti, cornice della
+  finestra con ricerca in ampiezza, limite di profondità e cicli, linee sottili grigie e
+  nere ricolorate una volta sola, barre e non-linee intatte, `restyleWindow`, hook di
+  `IconWidget.init` con file esplicito rispettato, hook dopo `init` e `update`, interruttore
+  spento, modalità classica, errore contenuto, `uninstall`, testi delle scelte degli Obiettivi);
+- `test_librimela.lua` 279/279; sintassi 37 file.
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.8.1 | Obiettivi: foglio con minuti al giorno e libri all'anno; scelta 15 min salvata, «oggi · obiettivo 15 min» dopo la chiusura; poi rimesso 30 | OK | 207, 208 (prima: 203, 204) |
+| D4.8.2 | «Vai a pagina»: angoli, bordo grigio, linee chiare; «Cancel» chiude | OK | 210 (prima: 205) |
+| D4.8.3 | «Autoturn» (DateTimeWidget): cornice e linee | OK | 211 (prima: 206) |
+| D4.8.4 | Indice: chevron al posto dei triangoli e delle frecce di pagina; tocco su «DUNE» espande la voce (chevron giù) | OK | 212, 213 (prima: 195) |
+| D4.8.5 | Selezione di testo: scelte dell'evidenziazione con cornice e linee; chiuse senza evidenziare | OK | 215 |
+| D4.8.6 | Dizionario (nessun dizionario installato): finestra nativa con icone LibriMela | OK (resta nativa) | 214 |
+| D4.8.7 | Interruttore «Menu e finestre di KOReader ridisegnati» spento: «Vai a pagina» di KOReader; riacceso | OK | 216, 217 |
+| D4.8.8 | Errori Lua nel log | nessuno | — |
+
+Profilo di prova dell'emulatore: lo `stop` alla fine delle schermate «prima» (lettore
+aperto) ha lasciato `history.lua` vuoto (0 byte) nel profilo `kindle_us_lm4a`, nonostante
+l'attesa di KOReader. Ricostruito dai sidecar dei libri (4 voci; avanzamento e statistiche
+intatti, sono nei sidecar e nel database). `tools/emulatore.sh stop` ora copia
+`history.lua` prima di fermare KOReader e lo rimette se resta vuoto; allo stop successivo
+`history.lua` è rimasto pieno (613 byte). Riguarda solo l'emulatore, non il Kindle.
+
+Non provati:
+- conferme (`ConfirmBox`, `MultiConfirmBox`) e messaggi (`InfoMessage`) nell'emulatore:
+  solo test automatici (stessa cornice delle finestre provate);
+- `SpinWidget`, `DoubleSpinWidget`, `RadioButtonWidget` nell'emulatore (provato il
+  `DateTimeWidget`);
+- Kindle reale e Paperwhite (bianco e nero).

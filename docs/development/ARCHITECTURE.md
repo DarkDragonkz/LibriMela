@@ -68,6 +68,15 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   creazione) e `Menu.init` (opzioni e icone solo per quell'elenco). Originali in
   `touch_menu._hooks`; `uninstall()` rimette solo quelli ancora nostri. Attivo solo in
   standalone con `menu_restyle` acceso (D51–D55).
+- Finestre di KOReader (`librimela/dialogs.lua`, D4.8): hook **di classe** installati
+  una volta da `LibriMela:init`, dopo il metodo di KOReader che costruisce la cornice:
+  `init` di ButtonDialog, ConfirmBox, MultiConfirmBox, InfoMessage, InputDialog; `update`
+  di SpinWidget, DoubleSpinWidget, RadioButtonWidget; `createLayout` di DateTimeWidget.
+  Cambiano solo raggio e colore della cornice e il colore delle linee sottili (in `pcall`).
+  `IconWidget.init`: per i nomi di `dialogs.ICONS` (triangoli, frecce di pagina, chiudi,
+  menu) dà il file svg di LibriMela prima che KOReader cerchi l'icona. Originali in
+  `dialogs._hooks`; `uninstall()` rimette solo quelli ancora nostri. Stessa condizione di
+  `touch_menu` (standalone, `menu_restyle`) (D56–D59).
 
 Nessuna modifica ai file di KOReader.
 
