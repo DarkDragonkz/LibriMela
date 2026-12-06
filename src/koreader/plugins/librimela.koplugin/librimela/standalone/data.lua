@@ -575,4 +575,155 @@ function Data.readingStats()
     return res
 end
 
+--------------------------------------------------------------------------
+-- Reading Insights (statistics.sqlite3 of KOReader's Statistics plugin, read only)
+--------------------------------------------------------------------------
+local function parseDay(d)
+    local y, m, dd = tostring(d):match("^(%d+)-(%d+)-(%d+)$")
+    if not y then return nil end
+    return os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 }
+end
+local function dayAfter(d) return os.date("%Y-%m-%d", parseDay(d) + 86400) end
+--- 1 = Monday … 7 = Sunday
+function Data.weekday(d)
+    local w = os.date("*t", parseDay(d)).wday
+    return w == 1 and 7 or w - 1
+end
+Data.WEEKDAY_LETTERS = { "L", "M", "M", "G", "V", "S", "D" }
+
+--- Pure aggregation of per-day rows { { day = "YYYY-MM-DD", secs, books }, ... }.
+-- Returns { today_secs, week = { {day, secs, letter, today}, x7 }, week_secs,
+-- month_secs, month_days, year_secs, streak, best_streak,
+-- heat = { weeks = n, cells = { [col][row] = { day, secs } | false } } }.
+function Data.summarize(rows, today, weeks)
+    weeks = weeks or 12
+    local by = {}
+    for _, r in ipairs(rows or {}) do
+        local d = tostring(r.day)
+        if parseDay(d) then by[d] = (by[d] or 0) + (tonumber(r.secs) or 0) end
+    end
+    local out = { today_secs = by[today] or 0, week = {}, week_secs = 0,
+        month_secs = 0, month_days = 0, year_secs = 0 }
+    -- last 7 days, oldest first
+    local d = today
+    local list = {}
+    for _ = 1, 7 do
+        table.insert(list, 1, d)
+        d = dayBefore(d)
+    end
+    for _, day in ipairs(list) do
+        local secs = by[day] or 0
+        out.week_secs = out.week_secs + secs
+        table.insert(out.week, { day = day, secs = secs, letter = Data.WEEKDAY_LETTERS[Data.weekday(day)],
+            today = day == today })
+    end
+    local ym, y = today:sub(1, 7), today:sub(1, 4)
+    local days = {}
+    for day, secs in pairs(by) do
+        if secs > 0 and day <= today then
+            table.insert(days, day)
+            if day:sub(1, 7) == ym then
+                out.month_secs = out.month_secs + secs
+                out.month_days = out.month_days + 1
+            end
+            if day:sub(1, 4) == y then out.year_secs = out.year_secs + secs end
+        end
+    end
+    out.streak = Data.streak(days, today, dayBefore)
+    -- best streak in the data
+    table.sort(days)
+    local best, run, prev = 0, 0, nil
+    for _, day in ipairs(days) do
+        run = (prev and dayAfter(prev) == day) and run + 1 or 1
+        if run > best then best = run end
+        prev = day
+    end
+    out.best_streak = best
+    -- calendar: `weeks` columns (Monday first), the last one holds today
+    local monday = today
+    for _ = 2, Data.weekday(today) do monday = dayBefore(monday) end
+    local start = monday
+    for _ = 1, (weeks - 1) * 7 do start = dayBefore(start) end
+    local cells = {}
+    d = start
+    for c = 1, weeks do
+        cells[c] = {}
+        for r = 1, 7 do
+            cells[c][r] = d <= today and { day = d, secs = by[d] or 0 } or false
+            d = dayAfter(d)
+        end
+    end
+    out.heat = { weeks = weeks, cells = cells }
+    return out
+end
+
+--- Shade of a calendar cell: 0 nothing, 1 < 15 min, 2 < 30, 3 < 60, 4 an hour or more.
+function Data.heatLevel(secs)
+    secs = tonumber(secs) or 0
+    if secs <= 0 then return 0 end
+    if secs < 15 * 60 then return 1 end
+    if secs < 30 * 60 then return 2 end
+    if secs < 3600 then return 3 end
+    return 4
+end
+
+--- "2 h 05 min", "45 min", "0 min"
+function Data.formatDuration(secs)
+    local m = math.floor((tonumber(secs) or 0) / 60 + 0.5)
+    if m < 60 then return m .. " min" end
+    return string.format("%d h %02d min", math.floor(m / 60), m % 60)
+end
+
+--- Everything the Statistics screen shows, or nil without the statistics database.
+-- { summary (Data.summarize), books_week, books_month, books_year,
+--   top = { { title, authors, secs }, ... } (last 7 days, at most 3) }
+function Data.readingInsights()
+    local DataStorage = req("datastorage")
+    if not DataStorage then return nil end
+    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+    if not fileExists(db) then return nil end
+    local SQ3 = req("lua-ljsqlite3/init")
+    if not SQ3 then return nil end
+    local ok, res = pcall(function()
+        local conn = SQ3.open(db)
+        local today = os.date("%Y-%m-%d")
+        local t = os.date("*t")
+        local start_today = os.time() - (t.hour * 3600 + t.min * 60 + t.sec)
+        local function count(since)
+            return tonumber(conn:rowexec(string.format(
+                "SELECT count(DISTINCT id_book) FROM page_stat_data WHERE start_time >= %d;", since))) or 0
+        end
+        local rows = {}
+        local r = conn:exec(string.format([[
+            SELECT date(start_time, 'unixepoch', 'localtime') AS d, sum(duration)
+            FROM page_stat_data WHERE start_time >= %d GROUP BY d;]], start_today - 400 * 86400))
+        if r and r[1] then
+            for i = 1, #r[1] do table.insert(rows, { day = tostring(r[1][i]), secs = tonumber(r[2][i]) or 0 }) end
+        end
+        local week_start = start_today - 6 * 86400
+        local month_start = os.time{ year = t.year, month = t.month, day = 1, hour = 0 }
+        local year_start = os.time{ year = t.year, month = 1, day = 1, hour = 0 }
+        local top = {}
+        local tr = conn:exec(string.format([[
+            SELECT b.title, b.authors, sum(p.duration) AS s FROM page_stat_data p
+            JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d
+            GROUP BY p.id_book ORDER BY s DESC LIMIT 3;]], week_start))
+        if tr and tr[1] then
+            for i = 1, #tr[1] do
+                table.insert(top, { title = tostring(tr[1][i] or ""), authors = tr[2][i] and tostring(tr[2][i]) or nil,
+                    secs = tonumber(tr[3][i]) or 0 })
+            end
+        end
+        local out = { summary = Data.summarize(rows, today), books_week = count(week_start),
+            books_month = count(month_start), books_year = count(year_start), top = top }
+        conn:close()
+        return out
+    end)
+    if not ok then
+        logger.warn("LibriMela: statistics not readable", res)
+        return nil
+    end
+    return res
+end
+
 return Data

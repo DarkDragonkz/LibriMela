@@ -140,3 +140,24 @@ Emulatore (copia del Kindle, 18 titoli con 3 serie di Tascabile):
 - Risoluzione Paperwhite, bottone «Nei file (KOReader)» del dialogo Cerca, Cronologia/Raccolte dalla Home,
   libreria vuota (nessuna cronologia), assenza di Tascabile (barra a 4 schede: coperta
   solo dal codice e dal test di `Home.tabs`).
+
+## D1 — Reading Insights (4.0.0-alpha.7)
+
+Automatici: 279/279 · `test_standalone.lua` 147/147 (aggregazione per giorno con fixture
+del 5/12/2026: oggi, 7 giorni con lettere, mese, anno, giorni di fila e record, calendario
+di 4 settimane dal lunedì, livelli dei grigi, durate, dati vuoti; voce di Altro, apertura
+della schermata, ritorno alla Home dalla barra) · sintassi 29 file.
+
+Emulatore (profilo con statistics.sqlite3 reale: 356 pagine in 8 giorni):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D1.1 | Tocco su «min oggi / giorni di fila» della Home → «Lettura» | OK | 70 |
+| D1.2 | Numeri: 1 min oggi, 2 h 30 min in 7 giorni, 2 giorni di fila · record 6 (verificati con SQL sul database) | OK | 70 |
+| D1.3 | Barre L…D con minuti, venerdì vuoto, oggi in nero; calendario 12 settimane con oggi bordato, legenda; più letti accanto; mese e anno sopra la barra | OK (prima versione: calendario sovrapposto ai totali, corretto) | 70 |
+| D1.4 | ‹ → Home; Altro → «Statistiche di lettura» → Lettura; scheda Libreria dalla Lettura | OK | 71 |
+| D1.5 | Errori Lua nel registro | nessuno | — |
+
+Non provati: database assente (schermata di spiegazione: solo codice), obiettivo
+giornaliero impostato (etichetta «oggi · obiettivo N min»), Kindle reale. Autore «N/A»
+del database nascosto dopo la prova (modifica di una riga, non rivista nell'emulatore).

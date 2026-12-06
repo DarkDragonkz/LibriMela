@@ -2,6 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.7 — 06/12/2026 (prova, non stabile)
+Statistiche di lettura.
+- **Schermata «Lettura»**: si apre toccando minuti e giorni di fila in alto nella Home, oppure da Altro > Statistiche di lettura. Mostra il tempo di oggi, degli ultimi 7 giorni e i giorni di fila (con il record).
+- **Ultimi 7 giorni**: un grafico a barre con i minuti di ogni giorno; oggi è in nero.
+- **Calendario**: le ultime 12 settimane, un quadratino per giorno, più scuro quanto più hai letto (meno di 15 minuti, 30, un'ora, oltre).
+- **Più letti** negli ultimi 7 giorni e i totali del mese e dell'anno con il numero di libri.
+- I dati sono quelli del plugin Statistiche di KOReader, solo in lettura: niente viene modificato. Senza statistiche la schermata spiega come attivarle.
+
 ## 4.0.0-alpha.6 — 06/12/2026 (prova, non stabile)
 Libreria a elenco e ordine per autore.
 - **Ordina e mostra**: il chip «Ordina» apre un piccolo menu con Recenti · Titolo · **Autore** · Aggiunti e **Vista a griglia / a elenco**.

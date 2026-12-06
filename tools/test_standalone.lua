@@ -47,6 +47,12 @@ package.loaded["librimela/standalone/library"] = {
         return { _shown = true, showSearch = function(self) self.searched = (self.searched or 0) + 1 end }
     end,
 }
+local ins_opens = 0
+package.loaded["librimela/standalone/insights"] = {
+    open = function() ins_opens = ins_opens + 1; return { _shown = true } end,
+}
+local last_dialog
+package.loaded["ui/widget/buttondialog"] = { new = function(_, o) last_dialog = o; return o end }
 
 local Settings = require("librimela/settings")
 local Router = require("librimela/standalone/router")
@@ -278,6 +284,25 @@ check("library state: no status filter and no query after reset",
 check("Home shelf: Recenti by default", Router.state.home_shelf == "recent")
 Glue._current = nil
 
+print("== Nav: Lettura (statistics)")
+Glue._current = nil
+home_opens, ins_opens = 0, 0
+closed = {}
+Nav.showMore(p0, nil)
+local stat_btn
+for _, row in ipairs(last_dialog and last_dialog.buttons or {}) do
+    for _, b in ipairs(row) do if b.text == "Statistiche di lettura" then stat_btn = b end end
+end
+check("Altro lists Statistiche di lettura", stat_btn ~= nil)
+if stat_btn then stat_btn.callback() end
+local is = Glue.current()
+check("Statistiche di lettura opens the Lettura screen", ins_opens == 1 and is and is._lm_screen == "insights")
+Nav.go(p0, "home", is, "insights")
+check("Home tab from Lettura: Lettura closed, Home opened",
+    home_opens == 1 and closed[#closed] == is and Glue.current()._lm_screen == "home")
+Router._reset()
+Glue._current = nil
+
 print("== Glue: house icon hook (instance only, reversible)")
 local FMClass = {}
 FMClass.__index = FMClass
@@ -325,6 +350,41 @@ local sent
 local reader = { document = {}, handleEvent = function(_, ev) sent = ev.name end }
 Glue.homeAction({ ui = reader })
 check("in a book: Home event sent and return marked", sent == "Home" and Router.state.return_to == "home")
+
+print("== Reading Insights: aggregation")
+do
+    -- Saturday 2026-12-05 is "today"
+    local rows = {
+        { day = "2026-12-05", secs = 1800 }, { day = "2026-12-04", secs = 600 }, { day = "2026-12-03", secs = 4000 },
+        { day = "2026-12-01", secs = 300 }, { day = "2026-11-30", secs = 1200 },
+        { day = "2026-11-10", secs = 100 }, { day = "2026-11-11", secs = 100 }, { day = "2026-11-12", secs = 100 },
+        { day = "2026-11-13", secs = 100 }, { day = "2025-12-31", secs = 9999 },
+        { day = "2026-12-05", secs = 60 }, { day = "boh", secs = 5 }, { day = "2026-12-09", secs = 77 },
+    }
+    local S = Data.summarize(rows, "2026-12-05", 4)
+    check("today: rows of the same day added", S.today_secs == 1860, S.today_secs)
+    check("week: 7 days, oldest first, today last", #S.week == 7 and S.week[1].day == "2026-11-29"
+        and S.week[7].day == "2026-12-05" and S.week[7].today)
+    check("week letters: Sunday..Saturday", S.week[1].letter == "D" and S.week[2].letter == "L" and S.week[7].letter == "S",
+        S.week[1].letter .. S.week[7].letter)
+    check("week total", S.week_secs == 1860 + 600 + 4000 + 300 + 1200, S.week_secs)
+    check("month: December only, days counted", S.month_secs == 1860 + 600 + 4000 + 300 and S.month_days == 4)
+    check("year: 2026 only", S.year_secs == 1860 + 600 + 4000 + 300 + 1200 + 400, S.year_secs)
+    check("streak: 3 days (Dec 3-5)", S.streak == 3, S.streak)
+    check("best streak: 4 days (Nov 10-13)", S.best_streak == 4, S.best_streak)
+    check("future days ignored", S.week_secs < 9999 and S.month_secs == 6760)
+    check("calendar: 4 weeks x 7, Monday first", S.heat.weeks == 4 and #S.heat.cells == 4 and #S.heat.cells[1] == 7)
+    check("calendar: first cell is a Monday 3 weeks before", S.heat.cells[1][1].day == "2026-11-09", S.heat.cells[1][1] and S.heat.cells[1][1].day)
+    check("calendar: today in the last column, Sunday after it empty",
+        S.heat.cells[4][6].day == "2026-12-05" and S.heat.cells[4][7] == false)
+    check("heat levels", Data.heatLevel(0) == 0 and Data.heatLevel(60) == 1 and Data.heatLevel(1200) == 2
+        and Data.heatLevel(2400) == 3 and Data.heatLevel(3600) == 4)
+    check("durations", Data.formatDuration(0) == "0 min" and Data.formatDuration(2700) == "45 min"
+        and Data.formatDuration(7500) == "2 h 05 min")
+    local E = Data.summarize({}, "2026-12-05")
+    check("no data: zeros, 12-week calendar", E.today_secs == 0 and E.streak == 0 and E.best_streak == 0 and E.heat.weeks == 12)
+    check("weekday: 2026-12-07 is Monday", Data.weekday("2026-12-07") == 1 and Data.weekday("2026-12-06") == 7)
+end
 
 print("== Content Provider API: registry")
 local R = require("librimela/content/registry")

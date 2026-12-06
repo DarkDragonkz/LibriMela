@@ -67,6 +67,8 @@ function Nav.showMore(plugin, current)
     local buttons = {
         { { text = "Impostazioni di KOReader", callback = act(function()
             if f and f.menu then f.menu:onShowMenu() end end) } },
+        { { text = "Statistiche di lettura", callback = act(function()
+            require("librimela/standalone/glue").openScreen(plugin, "insights") end) } },
         { { text = "Cronologia", callback = act(function()
             if f and f.history then f.history:onShowHist() end end) },
           { text = "Raccolte", callback = act(function()

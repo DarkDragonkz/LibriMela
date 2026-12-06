@@ -17,7 +17,9 @@ Architettura 4.0: `docs/development/ARCHITECTURE.md`; decisioni: `DECISIONS.md`.
 - Solo API KOReader verificate nel sorgente; niente dati inventati nella UI.
 - SimpleUI = riferimento, non dipendenza. Tascabile resta un repository indipendente.
 - Widget nativi di KOReader; regole E-Ink (grigi neutri, niente blur/animazioni).
-- Commit piccoli sul branch `feature/librimela-4-standalone`; niente push, tag o release
+- Commit piccoli sul branch `feature/librimela-4-standalone`. **Push automatico** (deciso
+  dall'utente il 06/12/2026) alla fine di ogni sessione di lavoro, solo dei rami di lavoro:
+  questo e `feature/librimela-content` di Tascabile. Mai `main`, tag, release o pull request
   senza autorizzazione esplicita.
 - Distinguere test automatici, emulatore e dispositivo reale; non dichiarare test mai eseguiti.
 - Aggiornare `CHECKPOINT.md` dopo ogni incremento.

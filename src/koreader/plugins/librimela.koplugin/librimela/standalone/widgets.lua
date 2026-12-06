@@ -276,4 +276,90 @@ function W.navBar(w, tabs, active, on_tap)
     }
 end
 
+--------------------------------------------------------------------------
+-- Reading charts (own painters: flat grey rectangles, E-Ink friendly)
+--------------------------------------------------------------------------
+-- Calendar shades, level 0 (no reading) to 4 (an hour or more).
+W.HEAT = { "#E6E6E6", "#BDBDBD", "#8C8C8C", "#555555", "#1C1C1C" }
+
+--- One bar of the 7-day chart: bottom-aligned, `frac` of the height.
+local function barCell(w, h, frac, color)
+    local cell = Widget:extend{ dimen = Geom:new{ w = w, h = h } }
+    function cell:getSize() return self.dimen end
+    function cell:paintTo(bb, x, y)
+        self.dimen.x, self.dimen.y = x, y
+        local bw = math.max(px(8), math.floor(w * 0.46))
+        local bh = frac > 0 and math.max(px(4), math.floor(h * math.min(1, frac))) or px(2)
+        bb:paintRect(x + math.floor((w - bw) / 2), y + h - bh, bw, bh, hex(frac > 0 and color or W.C.rule))
+    end
+    return cell:new{}
+end
+
+--- Bars of the last days. days = { { secs, letter, today }, ... }, oldest first.
+-- Today in black, the other days in grey; minutes over each bar that has some.
+function W.barChart(days, w, h)
+    local n = math.max(1, #days)
+    local slot = math.floor(w / n)
+    local top_h, label_h = px(22), px(26)
+    local bar_h = math.max(px(20), h - top_h - label_h)
+    local max = 0
+    for _, d in ipairs(days) do if (d.secs or 0) > max then max = d.secs end end
+    local row = HorizontalGroup:new{ align = "bottom" }
+    for _, d in ipairs(days) do
+        local secs = d.secs or 0
+        local mins = math.floor(secs / 60 + 0.5)
+        table.insert(row, VerticalGroup:new{ align = "center",
+            CenterContainer:new{ dimen = Geom:new{ w = slot, h = top_h },
+                text(mins > 0 and tostring(mins) or " ", 12, { bold = d.today, color = d.today and W.C.ink or W.C.text2 }) },
+            barCell(slot, bar_h, max > 0 and secs / max or 0, d.today and W.C.ink or "#9A9A9A"),
+            CenterContainer:new{ dimen = Geom:new{ w = slot, h = label_h },
+                text(d.letter or "", 14, { bold = d.today, color = d.today and W.C.ink or W.C.text2 }) },
+        })
+    end
+    return row
+end
+
+--- Calendar heatmap: heat = { weeks, cells[col][row] = { day, secs } | false },
+-- columns = weeks (Monday on top), `level_of(secs)` -> 0..4, `today` = "YYYY-MM-DD"
+-- gets a black outline. Returns the widget and its cell size.
+function W.heatmap(heat, w, max_h, level_of, today)
+    local weeks = math.max(1, heat.weeks or #heat.cells)
+    local gap = px(4)
+    local c = math.floor((w - gap * (weeks - 1)) / weeks)
+    c = math.max(px(8), math.min(c, math.floor((max_h - gap * 6) / 7)))
+    local gw, gh = weeks * c + (weeks - 1) * gap, 7 * c + 6 * gap
+    local grid = Widget:extend{ dimen = Geom:new{ w = gw, h = gh } }
+    function grid:getSize() return self.dimen end
+    function grid:paintTo(bb, x, y)
+        self.dimen.x, self.dimen.y = x, y
+        for col = 1, weeks do
+            local column = heat.cells[col] or {}
+            for r = 1, 7 do
+                local cell = column[r]
+                if cell then
+                    local cx, cy = x + (col - 1) * (c + gap), y + (r - 1) * (c + gap)
+                    bb:paintRect(cx, cy, c, c, hex(W.HEAT[(level_of(cell.secs) or 0) + 1]))
+                    if cell.day == today then bb:paintBorder(cx - px(2), cy - px(2), c + px(4), c + px(4), px(2), hex(W.C.ink)) end
+                end
+            end
+        end
+    end
+    return grid:new{}, c
+end
+
+--- "Meno ■■■■■ Più" legend for the heatmap.
+function W.heatLegend(c)
+    local row = HorizontalGroup:new{ align = "center", text("Meno", 12, { color = W.C.text2 }), HorizontalSpan:new{ width = px(8) } }
+    for i = 1, #W.HEAT do
+        local sq = Widget:extend{ dimen = Geom:new{ w = c, h = c } }
+        function sq:getSize() return self.dimen end
+        function sq:paintTo(bb, x, y) bb:paintRect(x, y, c, c, hex(W.HEAT[i])) end
+        table.insert(row, sq:new{})
+        table.insert(row, HorizontalSpan:new{ width = px(4) })
+    end
+    table.insert(row, HorizontalSpan:new{ width = px(4) })
+    table.insert(row, text("Più", 12, { color = W.C.text2 }))
+    return row
+end
+
 return W

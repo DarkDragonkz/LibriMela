@@ -24,6 +24,7 @@ local logger = require("logger")
 local Data = require("librimela/standalone/data")
 local Router = require("librimela/standalone/router")
 local Settings = require("librimela/settings")
+local UI = require("librimela/ui")
 local W = require("librimela/standalone/widgets")
 local Screen = Device.screen
 
@@ -184,7 +185,11 @@ function Home:header(w)
         table.insert(right, VerticalGroup:new{ align = "left",
             W.text(tostring(stats.streak), 20, { bold = true }),
             W.text(stats.streak == 1 and "giorno di fila" or "giorni di fila", 12, { color = W.C.text2 }) })
-        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = w, h = h }, right })
+        -- tap on minutes / streak: the "Lettura" statistics screen
+        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = w, h = h },
+            UI.Tap:new{ name = "insights", callback = function()
+                require("librimela/standalone/glue").openScreen(self.plugin, "insights")
+            end, right } })
     end
     return group
 end
@@ -200,7 +205,6 @@ function Home:shelfTabs(w)
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
     local LeftContainer = require("ui/widget/container/leftcontainer")
-    local UI = require("librimela/ui")
     local active = Router.state.home_shelf or "recent"
     local row = HorizontalGroup:new{ align = "center" }
     for i, id in ipairs(Home.SHELVES) do

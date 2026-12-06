@@ -48,7 +48,8 @@ function Glue.unhookHomeIcon(plugin)
     end
 end
 
-Glue.SCREENS = { home = "librimela/standalone/home", library = "librimela/standalone/library" }
+Glue.SCREENS = { home = "librimela/standalone/home", library = "librimela/standalone/library",
+    insights = "librimela/standalone/insights" }
 
 --- The LibriMela screen currently shown (at most one), or nil.
 function Glue.current()
@@ -57,7 +58,7 @@ function Glue.current()
     return nil
 end
 
---- Show a LibriMela screen ("home" | "library") above the FileManager.
+--- Show a LibriMela screen ("home" | "library" | "insights") above the FileManager.
 function Glue.openScreen(plugin, id)
     local c = Glue.current()
     if c and c._lm_screen == id then return c end
