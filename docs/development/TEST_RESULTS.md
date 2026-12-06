@@ -207,3 +207,44 @@ prova e poi ripristinato dal backup):
 
 Non provati: obiettivi dal menu LibriMela > Home e interfaccia (stesse funzioni, nei
 test), messaggio «Hai finito i libri recenti» (tutti terminati), Kindle reale.
+
+## D4.1 — Tendina del lettore (4.0.0-alpha.10)
+
+Automatici: `test_standalone.lua` 259/259 (anche: riga nel menu inferiore, menu separati) (dati del libro EPUB/PDF/CBZ/fornitore, righe
+di avanzamento, inserimento idempotente della scheda, indice ricordato, centro/terzi del
+bordo, hook installati una volta e tolti senza toccare quelli altrui, ripiego alla scheda
+nativa, `describe` del registro); `test_librimela.lua` 279/279; Tascabile 170 (+ 2 noti su
+Windows), nuovo test di `describe` (file scaricato, file online con il lettore, file non suo).
+
+Emulatore (profilo lm4, modalità standalone, Tascabile del ramo con `describe`):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.1.1 | Dune: tocco al centro del bordo superiore → menu aperto sulla tendina (prima scheda), menu inferiore nativo presente | OK | 100 |
+| D4.1.2 | Dati: copertina, Frank Herbert, «Capitolo 6», «In lettura», «Pagina 1764 di 7160 · 25%», letto 2 h 35 min, restano circa 80 h 56 min, 13 pagine al fine capitolo (come la barra di LibriMela) | OK | 100 |
+| D4.1.3 | Slider della luce: tocco sul binario → valore e cursore aggiornati, tendina aperta | OK | 104 |
+| D4.1.4 | Scheda nativa (segnalibri/navigazione) e ritorno alla tendina | OK | 104 |
+| D4.1.5 | «Indice» → indice nativo sul capitolo corrente | OK | — |
+| D4.1.6 | Tocco al centro della pagina → controlli Apple Books (invariati) | OK | — |
+| D4.1.7 | «Home» → Home di LibriMela | OK | — |
+| D4.1.8 | Fumetto CBZ: niente Cerca né capitolo, «Pagina 1 di 6 · 17%» | OK | 101 |
+| D4.1.9 | Capitolo di Tascabile: «One Piece», «Capitolo 180», «MangaWorld», copertina della serie, «Capitolo · pagina 5 di 20 · 25%» | OK | 102 |
+| D4.1.10 | Senza `describe` (Tascabile vecchio): titolo = nome del file (provato prima della modifica a Tascabile) | atteso | — |
+| D4.1.11 | «Notte» → modalità notte con la tendina aperta e ridisegnata; di nuovo → giorno | OK | 103 |
+| D4.1.12 | Errori Lua nel registro | nessuno | — |
+
+Seconda versione dopo le osservazioni dell'utente sugli screenshot (menu in alto troppo
+pieno, barra di avanzamento troppo grande, i due menu che si aprono insieme):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.1.13 | Tocco in alto → **solo** il menu in alto (KOReader aprirebbe anche quello in basso); avanzamento dentro la colonna del libro con barra sottile, capitolo con «13 pagine alla fine», tempi su una riga, slider affiancati | OK | 100 |
+| D4.1.14 | Tocco nella zona in basso → **solo** il menu inferiore, con la riga Indice · Segnalibri · Cerca · Vai a · Aa · Home sopra le opzioni native (intatte) | OK | 105 |
+| D4.1.15 | «Indice» dal menu inferiore → indice nativo | OK | — |
+| D4.1.16 | Fumetto: niente Cerca anche nella riga in basso | OK | — |
+
+Gli screenshot 101–103 mostrano la prima versione (azioni nella tendina, slider uno sotto
+l'altro): dati e comportamento sono gli stessi.
+
+Non provati: Wi-Fi dalla tendina con una rete vera, «Aggiorna» e ⏻, PDF con indice,
+slider del calore sul Colorsoft reale, Kindle reale, risoluzione Paperwhite.

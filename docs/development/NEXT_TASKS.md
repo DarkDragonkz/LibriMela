@@ -1,6 +1,6 @@
 # Prossimi task (in ordine)
 
-1. **Prova sul Kindle** delle prerelease LibriMela v4.0.0-alpha.9 + Tascabile v0.12.0-alpha.1 (utente), con il Tascabile del ramo: criteri 1–10, con `crash.log` se
+1. **Prova sul Kindle** delle prerelease LibriMela v4.0.0-alpha.9 (o alpha.10 se pubblicata) + Tascabile v0.12.0-alpha.1 (utente), con il Tascabile del ramo: criteri 1–10, con `crash.log` se
    qualcosa non va.
 2. ~~B1 — Libreria LibriMela~~ fatto (alpha.2).
 3. ~~B2 — Filtri per stato e ricerca locale~~ fatto (alpha.3); ~~B2-bis — elenco e
@@ -16,6 +16,20 @@
 10. ~~D2 — Pannello rapido~~ fatto (alpha.8): tocco sulla barra di stato o Altro.
 11. ~~D3 — Obiettivi e storico~~ fatto (alpha.9): minuti al giorno e libri all'anno (al posto
     dell'obiettivo settimanale, come Apple Books), finiti nell'anno, dettaglio del giorno.
-12. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
+12. **D4 — Full UI Overhaul** (piano in `ROADMAP_4.0.md`, priorità dell'utente: D4.1 poi D4.3):
+    - ~~D4.1 — Tendina del lettore~~ fatto (alpha.10): prima scheda del menu superiore.
+    - **D4.3 — Libreria**: Tutti · Libri · Manga · Comics, filtri secondari in un foglio,
+      righe con ⋯, griglia 3/4/5 colonne, raccolte native, persistenza al riavvio.
+    - **D4.2 — Design system + pannello rapido** (slider trascinabili, tutti i livelli di
+      calore del Colorsoft, servizi condivisi con la tendina; sostituisce il ButtonDialog).
+    - **D4.4 — Menu nativi** con matrice schermata/componente/integrazione/stile/modifiche/
+      rischi/test e adapter con fallback; **obbligatorio: ridisegno del menu inferiore
+      (ConfigDialog)** con tutte le opzioni native generate dinamicamente, layout EPUB/PDF/
+      fumetti/capitoli di Tascabile, hook reversibili e ripiego al ConfigDialog originale,
+      prove EPUB/PDF/CBZ con screenshot prima/dopo.
+    - **D4.5 — UI Integration API** pubblica e versionata per Tascabile (separata dalla
+      Content API).
+    - **D4.6 — Revisione visiva**: 15 schermate nell'emulatore, prima e dopo.
+13. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
 
 Comandi utili: vedi `CLAUDE.md` (test, emulatore, build).

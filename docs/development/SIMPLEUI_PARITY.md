@@ -13,7 +13,9 @@
 | Library a copertine, filtri, ordinamento | Libreria LibriMela (griglia, tipo, ordine, pagine) | ✅ B2 (stato, ricerca, elenco, autore; manca il raggruppamento per serie) |
 | Ricerca | Cerca locale (titolo/autore) + FileSearcher nativo | ✅ B2 |
 | Contenuti esterni (Tascabile) | Content Provider API 1: serie come voci in Home, Libreria, Cerca | ✅ C1/C2 (con il Tascabile del ramo) |
-| Statistiche estese, heatmap | — | ⏳ D |
-| Pannello rapido (Wi-Fi, luce, notte) | — | ⏳ D |
+| Statistiche estese, heatmap | schermata «Lettura» (barre, calendario, più letti, obiettivi, giorno) | ✅ D1/D3 |
+| Pannello rapido (Wi-Fi, luce, notte) | foglio dalla barra di stato | ✅ D2 (ButtonDialog: da ridisegnare in D4.2) |
+| **Tendina nel lettore** (scheda Quick Settings nel menu superiore) | prima scheda del TouchMenu: libro, avanzamento, azioni, sistema, luce/calore (`reader_tab.lua`) | ✅ D4.1 (alpha.10) |
+| Aspetto uniforme dei menu nativi (incl. menu inferiore) | — | ⏳ D4.2–D4.4: **parità grafica non raggiunta** |
 | ⏻ spegni/riavvia/sospendi | PowerSheet di LibriMela | ✅ A |
 | Editor della Home, wallpaper, icone | — | ✖ non prioritario |

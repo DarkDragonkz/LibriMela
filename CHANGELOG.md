@@ -2,6 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.10 — 06/12/2026 (prova, non stabile)
+Tendina del lettore.
+- **Nuova prima scheda nel menu in alto del lettore** (tocco al centro del bordo superiore): copertina, titolo, autore, capitolo, pagina e %, tempo letto e rimasto, pagine alla fine del capitolo, stato del libro.
+- Wi-Fi, notte, aggiorna lo schermo, ⏻, luce e calore nella stessa scheda.
+- **Menu separati**: il tocco in alto apre solo il menu in alto; il tocco in basso apre solo il menu inferiore, che ora ha in cima Indice, Segnalibri, Cerca, Vai a, Aa e Home.
+- Fumetti e PDF mostrano solo ciò che hanno; i capitoli di Tascabile mostrano serie, capitolo e fonte (con Tascabile aggiornato).
+- Le altre schede del menu di KOReader restano tutte come prima; il tocco al centro della pagina apre sempre i controlli di LibriMela.
+
 ## 4.0.0-alpha.9 — 06/12/2026 (prova, non stabile)
 Obiettivi e storico.
 - **Obiettivi**: nella schermata «Lettura» il pulsante «Obiettivi» (o un tocco sui minuti di oggi / sui libri finiti) sceglie i minuti al giorno e i **libri all'anno**. Anche da LibriMela > Home e interfaccia.

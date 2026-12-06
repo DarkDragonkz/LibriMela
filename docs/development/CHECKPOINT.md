@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4.0
 
-Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completata (D1 Reading Insights, D2 pannello rapido, D3 obiettivi e storico).
+Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completata, **D4 (Full UI Overhaul) in corso: D4.1 tendina del lettore fatta**.
 
 ## Stato
 
@@ -8,14 +8,14 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 |---|---|
 | Branch | `feature/librimela-4-standalone` (da `main` @ `ed94d5c`, 3.4.2) |
 | Commit di riferimento | vedi `git log -1` |
-| Versione | `4.0.0-alpha.9` (`_meta.lua`, `main.lua`, `tools/build.py`) |
-| Ultimo incremento | D3 — obiettivi (minuti al giorno, libri all'anno), libri finiti nell'anno, dettaglio del giorno da barre e calendario, «Continua a leggere» senza libri terminati |
-| Ultima build | `dist/LibriMela-v4.0.0-alpha.9.zip` (5203 KiB, senza `docs/development`) |
-| SHA-256 | `876218e35b0e09a98f3e30b21910baa173ba38912ba2e2b3696a8d93afb59f00` (`dist/…zip.sha256`) |
-| Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.9.zip` (+ `.sha256`) |
-| Build precedenti | alpha.8 (D2, SHA `411a42ca…`), alpha.7 (D1, SHA `ffabcf70…`), alpha.6 (B2-bis, SHA `10f82f00…`), alpha.5 (C1+C2, SHA `fdbf3811…`), alpha.4 (B3), alpha.3 (B2), alpha.2 (B1), alpha.1 (A) |
-| Tascabile | ramo `feature/librimela-content` in `../tasc` (`5b9bdb8`), **prerelease `v0.12.0-alpha.1`** (06/12/2026, autorizzata): https://github.com/DarkDragonkz/Tascabile-E-Ink/releases/tag/v0.12.0-alpha.1 — SHA-256 dello ZIP `63a683025731…` (file `.sha256` nella release); «latest» resta v0.11.1; updater di Tascabile ora consapevole delle versioni di prova |
-| Release GitHub | **prerelease `v4.0.0-alpha.9`** (06/12/2026, autorizzata dall'utente): https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.0.0-alpha.9 — ZIP della CI SHA-256 `47c93c753d176c73169c6b7b546ed136fd787a5bc519f82fa126a0917e43ea2c`; «latest» resta v3.4.2 (l'aggiornamento in-app non propone le alpha) |
+| Versione | `4.0.0-alpha.10` (`_meta.lua`, `main.lua`, `tools/build.py`) |
+| Ultimo incremento | D4.1 — tendina del lettore: prima scheda del menu superiore di KOReader (copertina, titolo, autore, capitolo e pagine al fine capitolo, pagina/%/barra sottile e stato nella colonna del libro, tempo letto e rimasto, Wi-Fi/notte/aggiorna/⏻, luce e calore affiancati); azioni rapide in cima al menu inferiore; menu in alto e in basso separati; `describe(path)` facoltativo nella Content API |
+| Ultima build | `dist/LibriMela-v4.0.0-alpha.10.zip` (5214 KiB, senza `docs/development`) |
+| SHA-256 | `68b68bf642d4e896dbd5e53d7b57aa7de24c0ef2b51240caf71d3588f8641845` (calcolato con `sha256sum`; la build locale scrive il `.sha256` solo per l'aggiornamento in-app) |
+| Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.10.zip` (+ `.sha256`) |
+| Build precedenti | alpha.9 (D3, SHA `876218e3…`, pubblicata come prerelease), alpha.8 (D2, SHA `411a42ca…`), alpha.7 (D1, SHA `ffabcf70…`), alpha.6 (B2-bis, SHA `10f82f00…`), alpha.5 (C1+C2, SHA `fdbf3811…`), alpha.4 (B3), alpha.3 (B2), alpha.2 (B1), alpha.1 (A) |
+| Tascabile | ramo `feature/librimela-content` in `../tasc` (dopo `5b9bdb8`: `describe(path)` per la tendina, non ancora in una release), **prerelease `v0.12.0-alpha.1`** (06/12/2026, autorizzata): https://github.com/DarkDragonkz/Tascabile-E-Ink/releases/tag/v0.12.0-alpha.1 — SHA-256 dello ZIP `63a683025731…` (file `.sha256` nella release); «latest» resta v0.11.1; updater di Tascabile ora consapevole delle versioni di prova |
+| Release GitHub | alpha.10 **non pubblicata** (serve l'autorizzazione dell'utente); ultima pubblicata: **prerelease `v4.0.0-alpha.9`** (06/12/2026, autorizzata dall'utente): https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.0.0-alpha.9 — ZIP della CI SHA-256 `47c93c753d176c73169c6b7b546ed136fd787a5bc519f82fa126a0917e43ea2c`; «latest» resta v3.4.2 (l'aggiornamento in-app non propone le alpha) |
 | Push | automatico a fine sessione, solo dei due rami di lavoro (decisione dell'utente, 06/12/2026) |
 
 `dist/` è ignorata da git: si rigenera con `python -I tools/build.py`.
@@ -23,6 +23,7 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 ## Moduli 4.0 (`librimela/standalone/`)
 
 router · data · widgets · nav · home · library · insights · quick · glue — vedi `ARCHITECTURE.md`.
+`librimela/reader_tab.lua` — tendina del lettore (D4.1): hook di classe reversibili su ReaderMenu e TouchMenu.
 `librimela/content/registry.lua` — Content Provider API 1, vedi `CONTENT_API.md`.
 Modificati della 3.x: `main.lua` (init FileManager, azione Dispatcher, menu, versione,
 elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
@@ -57,12 +58,30 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
   dei minuti al giorno e dei libri all'anno (`home_yearly_goal_books`), «Finiti nel 2026:
   1 di 12», anello della Home aggiornato; tocco su barra o quadratino → data, minuti,
   pagine e libri del giorno; libri terminati fuori da «Continua a leggere».
+- Tendina del lettore (D4.1, emulatore): tocco al centro del bordo superiore → menu di
+  KOReader aperto sulla nuova prima scheda; EPUB (Dune: copertina, «Capitolo 6», «Pagina
+  1764 di 7160 · 25%», letto/restano/pagine al fine capitolo, «In lettura»); CBZ (niente
+  Cerca né capitolo); capitolo di Tascabile (serie, «Capitolo 180», MangaWorld, copertina
+  della serie, «Capitolo · pagina 5 di 20»); cambio verso una scheda nativa e ritorno;
+  Indice; Home; luce; notte attiva/spenta con la tendina aperta; tocco al centro della
+  pagina = controlli Apple Books come prima. Dopo le osservazioni dell'utente: tocco in
+  alto = solo menu in alto, tocco in basso = solo menu inferiore con la riga di azioni.
 - Copertine mancanti indicizzate in background (Cover Browser).
 - Con il Tascabile del ramo: serie come voci singole in Home (Recenti), Libreria, Cerca;
   didascalia «Cap. N · x%»; tocco → scheda della serie sopra la Home; indietro → Home
   aggiornata da `changed()`; pressione → azioni di Tascabile; riga «Cerca nelle fonti».
 
 ## Manca / problemi noti
+
+- **D4 non conclusa**: la sostituzione di SimpleUI non è completa sul piano grafico
+  (D4.2 design system e pannello rapido, D4.3 Libreria, D4.4 menu nativi **incluso il
+  ridisegno obbligatorio del menu inferiore ConfigDialog**, D4.5 API UI per Tascabile,
+  D4.6 revisione visiva). Piano in `ROADMAP_4.0.md`.
+- Tendina: azioni rapide (`reader_tab_actions`), apertura sulla tendina
+  (`reader_tab_open_first`) e menu separati (`reader_tab_separate_menus`) solo da
+  `settings/librimela.lua`, niente voce di menu ancora; la riga di azioni nel menu
+  inferiore è un primo passo di D4.4 (il menu inferiore non è ancora ridisegnato); «Wi-Fi sì/no» acceso dalla tendina
+  non provato con una rete vera; luce/calore sul Colorsoft da provare sul Kindle.
 
 - Il Tascabile stabile (v0.11.1) non si registra: serve la prerelease v0.12.0-alpha.1
   (o successiva). Senza, vale il ripiego D14 (solo scaffali Da leggere/Aggiunti).
@@ -89,12 +108,13 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 
 ## Test
 
-- `test_librimela.lua` 279/279 · `test_standalone.lua` 180/180 · Tascabile 169 + 2 noti su Windows · sintassi 30 file OK.
-- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6, C.1–C.7, D.1–D.4, D1.1–D1.5, D2.1–D2.7, D3.1–D3.7).
+- `test_librimela.lua` 279/279 · `test_standalone.lua` 259/259 · Tascabile 170 + 2 noti su Windows · sintassi 31 file OK (Tascabile 76).
+- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6, C.1–C.7, D.1–D.4, D1.1–D1.5, D2.1–D2.7, D3.1–D3.7, D4.1.1–D4.1.16).
 
 ## Prossimo task preciso
 
-Milestone E — stabilizzazione: prova dello ZIP sul Kindle Colorsoft (utente, criteri
-1–10), poi correzioni; prestazioni con librerie grandi (scansione, ordine per autore,
-libri finiti); risoluzione Paperwhite. Restano da C: C3 (ritorno dai capitoli, con la
-rete) e C4 (filtro offline). Vedi `NEXT_TASKS.md`.
+D4.3 — ridisegno della Libreria (seconda priorità dell'utente dopo D4.1): filtri principali
+Tutti · Libri · Manga · Comics, secondari in un foglio, righe migliori con ⋯, griglia a
+3/4/5 colonne, raccolte native, scelte che sopravvivono al riavvio. Poi D4.2 (design
+system, pannello rapido con slider e tutti i livelli di calore), D4.4 (menu nativi e
+ConfigDialog), D4.5, D4.6. Restano anche C3, C4 ed E. Vedi `NEXT_TASKS.md`.

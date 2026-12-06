@@ -9,9 +9,29 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
 - [ ] **C — Unified Content** (alpha.3): Content Provider API versionata in LibriMela,
   adattatore in Tascabile (ramo separato di Tascabile), una voce per serie,
   deduplicazione CBZ per `library.paths`, «Continua» unificato, ritorno alla scheda serie.
-- [ ] **D — Reading Insights**: obiettivi, statistiche (giorno/settimana/mese/anno),
-  calendario/heatmap, cronologia, raccolte, pannello rapido (Wi-Fi, luce, calore,
-  notte, refresh), ⏻.
+- [x] **D — Reading Insights** (alpha.7–alpha.9): obiettivi, statistiche, calendario,
+  dettaglio del giorno, pannello rapido (Wi-Fi, luce, calore, notte, refresh), ⏻.
+- [ ] **D4 — Full UI Overhaul** (richiesta del 06/12/2026; non si dichiara completa la
+  sostituzione di SimpleUI né la parità grafica finché restano schermate native non adattate):
+  - [x] D4.1 — Tendina di SimpleUI nel lettore: prima scheda del TouchMenu di KOReader
+    (non un ButtonDialog), apribile per prima, dati reali o nascosti (alpha.10).
+  - [ ] D4.2 — Design system condiviso (palette giorno/notte, tipografia, pulsanti, slider,
+    switch, fogli) e pannello rapido globale al posto del ButtonDialog di `quick.lua`,
+    con slider trascinabili e tutti i livelli di calore; servizi condivisi con la tendina.
+  - [ ] D4.3 — Libreria: Tutti · Libri · Manga · Comics, filtri secondari in un foglio,
+    righe con ⋯, griglia 3/4/5 colonne, raccolte native, persistenza.
+  - [ ] D4.4 — Menu nativi: matrice per schermata (componente, integrazione, stile,
+    modifiche, rischi, test), adapter con fallback. **Obbligatorio: menu inferiore
+    (ConfigDialog/ConfigOption/ReaderConfig)** — angoli superiori arrotondati, maniglia,
+    icone LibriMela, schede, tipografia uniforme, slider trascinabili, selettori a
+    segmenti, anteprime (margini, interlinea, impaginazione), selezione evidenziata,
+    notte, applicazione immediata; **tutte** le opzioni native generate dinamicamente
+    (callback, eventi, default, pressione lunga, salvataggio per documento); layout per
+    EPUB, PDF, fumetti e capitoli di Tascabile; Aa resta il pannello semplificato;
+    hook reversibili con ripiego al ConfigDialog originale; prove EPUB/PDF/CBZ prima/dopo.
+  - [ ] D4.5 — UI Integration API pubblica e versionata per Tascabile (separata dalla
+    Content API).
+  - [ ] D4.6 — Revisione visiva: 15 schermate nell'emulatore, prima e dopo.
 - [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino
   completo, ottimizzazioni, compatibilità (Bookshelf, ProjectTitle), documentazione, RC.
 

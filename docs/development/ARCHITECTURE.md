@@ -46,10 +46,19 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
 
 ## Hook
 
-Unico hook: `fm.onHome` **sull'istanza** del FileManager (icona casa → Home LibriMela).
-Originale in `fm._lm_orig_onHome`; rimosso da `Glue.unhookHomeIcon` (cambio modalità);
-sparisce comunque con l'istanza. Mai installato con SimpleUI caricato o fuori da
-`standalone`. Nessuna modifica a classi o file di KOReader.
+- `fm.onHome` **sull'istanza** del FileManager (icona casa → Home LibriMela).
+  Originale in `fm._lm_orig_onHome`; rimosso da `Glue.unhookHomeIcon` (cambio modalità);
+  sparisce comunque con l'istanza. Mai installato con SimpleUI caricato o fuori da
+  `standalone`.
+- Tendina del lettore (`librimela/reader_tab.lua`, D4.1): hook **di classe** installati
+  una volta da `LibriMela:initReader` su `ReaderMenu` (`setUpdateItemTable`,
+  `onShowMenu`, `_getTabIndexFromLocation`, `onReadSettings`, `onSaveSettings`,
+  `onTapShowMenu`, `onSwipeShowMenu`, `onPressMenu` — menu separati, D32),
+  `TouchMenu.updateItems` e `ConfigDialog.update` (riga di azioni nel menu inferiore). Originali in `reader_tab._orig`; `uninstall()` rimette solo
+  quelli ancora nostri. La scheda compare solo in modalità standalone e senza la scheda
+  di SimpleUI; un errore nel pannello mostra la scheda nativa successiva (D27–D29).
+
+Nessuna modifica ai file di KOReader.
 
 ## Modalità esclusive
 
@@ -66,5 +75,5 @@ sparisce comunque con l'istanza. Mai installato con SimpleUI caricato o fuori da
 
 ## Prossimi moduli previsti
 
-`content/registry.lua` + `content/local.lua` (C),
-`stats` e pannello rapido (D). Vedi `ROADMAP_4.0.md`.
+D4: design system condiviso e pannello rapido (D4.2), Libreria (D4.3), adapter dei menu
+nativi e del menu inferiore ConfigDialog (D4.4), UI Integration API (D4.5). Vedi `ROADMAP_4.0.md`.

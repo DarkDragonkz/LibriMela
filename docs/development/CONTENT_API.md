@@ -41,6 +41,7 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `menu()` | `→ { { text, callback }, … }` | no | non usato da LibriMela 4.0.0-alpha.5 (riservato) |
 | `search_online(query)` | funzione | no | riga «Cerca nelle fonti di …» nel dialogo Cerca; chiamata solo su richiesta, mai mentre si scrive |
 | `search_label` | stringa con `%1` | no | testo di quella riga; prima della digitazione `«%1»` viene tolto |
+| `describe(path)` | `→ { series, chapter, source, cover_file }` | no | (alpha.10) cosa è un file del fornitore, per la tendina del lettore: titolo = serie, poi capitolo e fonte; campi non stringa scartati; **mai una percentuale** (LibriMela mostra solo l'avanzamento del file = capitolo). Solo dati locali |
 
 ## Voce
 
@@ -67,7 +68,7 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `unregister(id)` | toglie il fornitore |
 | `changed(id?)` | le voci sono cambiate (download, lettura, libreria): svuota la cache; le schermate aperte si ridisegnano una volta |
 | `keepLibrary(widget)` | compatibilità con SimpleUI: in LibriMela non serve (la schermata resta sotto) |
-| `hasProviders()`, `providers()`, `get(id)`, `items(id)`, `allItems()`, `owner(path)`, `owns(path)`, `onChange(fn)`, `onlineSearches(q)` | uso interno di LibriMela e test |
+| `hasProviders()`, `providers()`, `get(id)`, `items(id)`, `allItems()`, `owner(path)`, `owns(path)`, `describe(path)`, `onChange(fn)`, `onlineSearches(q)` | uso interno di LibriMela e test |
 
 Ogni chiamata al fornitore è protetta: un errore in `items`, `open`, `owns` o `actions`
 finisce nel registro di KOReader e la voce o l'azione semplicemente non compare.
