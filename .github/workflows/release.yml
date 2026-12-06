@@ -1,6 +1,8 @@
 # Publish a LibriMela release when a version tag (vX.Y.Z) is pushed.
 # The Kindle finds it through the GitHub API ("releases/latest") and installs
 # librimela-update-vX.Y.Z.zip after checking its .sha256 (librimela/updater.lua).
+# Tags with a "-" (v4.0.0-alpha.9) become GitHub prereleases: never "latest",
+# so the updater of the stable versions does not offer them.
 name: release
 
 on:
@@ -24,6 +26,8 @@ jobs:
         run: python -I tools/luacheck_syntax.py "$RUNNER_TEMP/lupa" src
       - name: Integration tests
         run: python -I tools/run_tests.py "$RUNNER_TEMP/lupa" src/koreader/plugins/librimela.koplugin
+      - name: Standalone (4.0) tests
+        run: python -I tools/run_tests.py "$RUNNER_TEMP/lupa" src/koreader/plugins/librimela.koplugin test_standalone.lua
       - name: Tag must match the plugin version
         run: |
           v=$(sed -n 's/^VERSION = "\(.*\)"$/\1/p' tools/build.py)
@@ -36,7 +40,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" \
+          pre=""
+          case "$GITHUB_REF_NAME" in *-*) pre="--prerelease" ;; esac
+          gh release create "$GITHUB_REF_NAME" $pre \
             "dist/LibriMela-$GITHUB_REF_NAME.zip" \
             "dist/librimela-update-$GITHUB_REF_NAME.zip" \
             "dist/librimela-update-$GITHUB_REF_NAME.zip.sha256" \
