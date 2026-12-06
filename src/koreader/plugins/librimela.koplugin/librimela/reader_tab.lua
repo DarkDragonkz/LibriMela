@@ -1,0 +1,758 @@
+--[[--
+LibriMela 4 (D4.1) - the reader drawer: the first tab of KOReader's top menu.
+
+What SimpleUI's quick-settings tab does, rebuilt for LibriMela without depending
+on it: KOReader's own TouchMenu (same tab bar, same footer, same closing and
+paging) gets one more tab, first in the bar, whose page is a panel instead of a
+list of items:
+
+  * the book: real cover, title, author, current chapter (Tascabile: series and
+    chapter, via the provider's optional describe(path));
+  * progress: page / total, %, bar, time read, time left, pages left in the
+    chapter, reading status - only data KOReader really has; missing = hidden;
+  * quick actions (configurable): Indice, Segnalibri, Cerca, Vai a, Aa, Home -
+    in KOReader's bottom menu (ConfigDialog), the one that slides up with it;
+  * system: Wi-Fi, night mode, screen refresh, power sheet; light and warmth
+    sliders (native warmth steps, Colorsoft 0-24).
+
+Every native tab, item, callback, long press and gesture stays as it is: the
+tab is only inserted in ReaderMenu's tab_item_table. The centre tap stays
+LibriMela's reading controls; the top gesture opens this menu.
+
+Hooks (reversible, idempotent, class level, originals kept in RT._orig):
+  ReaderMenu.setUpdateItemTable  -> insert/remove the tab after the original
+  ReaderMenu.onShowMenu          -> open on the drawer when it is the default tab
+  ReaderMenu._getTabIndexFromLocation -> centre of the top edge = drawer
+  ReaderMenu.onReadSettings / onSaveSettings -> the per-book "last tab" index is
+      kept in KOReader's numbering (without the drawer), so turning the drawer
+      off or uninstalling LibriMela never shifts the remembered tab
+  TouchMenu.updateItems          -> render the panel when the drawer tab is shown;
+      on any error it falls back to the next (native) tab
+  ConfigDialog.update            -> the quick-action row above the native panel
+      (only this book's dialog, only in standalone mode; error = native dialog)
+RT.uninstall() restores every original that is still ours.
+]]
+
+local logger = require("logger")
+
+local RT = {}
+
+RT.TAB_ID = "librimela_reader_tab"
+
+-- Quick actions: id -> { icon (icons/lm-*.svg), label, event (sent to the reader) }
+RT.ACTIONS = {
+    toc       = { icon = "toc",      label = "Indice",     event = "ShowToc" },
+    bookmarks = { icon = "bookmark", label = "Segnalibri", event = "ShowBookmark" },
+    search    = { icon = "search",   label = "Cerca",      event = "ShowFulltextSearchInput", cre_only = true },
+    ["goto"]  = { icon = "goto",     label = "Vai a",      event = "ShowGotoDialog" },
+    aa        = { icon = "themes",   label = "Aa",         panel = true },
+    home      = { icon = "home",     label = "Home",       event = "Home" },
+}
+RT.ACTION_ORDER = { "toc", "bookmarks", "search", "goto", "aa", "home" }
+RT.DEFAULT_ACTIONS = { "toc", "bookmarks", "search", "goto", "aa", "home" }
+
+RT.STATUS_LABEL = { reading = "In lettura", abandoned = "In pausa", complete = "Finito" }
+
+--------------------------------------------------------------------------
+-- Settings
+--------------------------------------------------------------------------
+local function Settings() return require("librimela/settings") end
+
+--- The drawer is part of the standalone interface (SimpleUI mode keeps SimpleUI's).
+function RT.enabled()
+    local S = Settings()
+    if not S.isOn("enabled") then return false end
+    if S.read("reader_tab") == false then return false end
+    local ok, Router = pcall(require, "librimela/standalone/router")
+    return ok and Router.isStandalone() or false
+end
+
+--- Top and bottom menus open separately (KOReader opens both on the top gesture).
+function RT.separateMenus()
+    return Settings().read("reader_tab_separate_menus") ~= false
+end
+
+function RT.openFirst()
+    return Settings().read("reader_tab_open_first") ~= false
+end
+
+--- Configured actions (unknown ids dropped; nil/invalid setting = defaults).
+function RT.actions()
+    local list = Settings().read("reader_tab_actions")
+    if type(list) ~= "table" then list = RT.DEFAULT_ACTIONS end
+    local out, seen = {}, {}
+    for _, id in ipairs(list) do
+        if RT.ACTIONS[id] and not seen[id] then
+            seen[id] = true
+            table.insert(out, id)
+        end
+    end
+    return out
+end
+
+--------------------------------------------------------------------------
+-- Book data (pure: everything read from the ui passed in; testable)
+--------------------------------------------------------------------------
+local function call(obj, name, ...)
+    if type(obj) ~= "table" or type(obj[name]) ~= "function" then return nil end
+    local ok, res = pcall(obj[name], obj, ...)
+    if ok then return res end
+    return nil
+end
+
+local function nonEmpty(s)
+    if type(s) ~= "string" then return nil end
+    s = s:gsub("^%s+", ""):gsub("%s+$", "")
+    return s ~= "" and s or nil
+end
+
+local COMIC_EXT = { cbz = true, cbr = true, cb7 = true, cbt = true }
+
+--- Everything the drawer shows, from KOReader's own modules; nil = hidden.
+-- { title, authors, chapter, series, source, kind ("book"|"pdf"|"comic"),
+--   page, pages, percent (0..1), chapter_left, read_secs, left_secs, status,
+--   status_label, provider (true for a provider's file: % is the chapter's) }
+function RT.bookData(ui, describe)
+    local doc = ui and ui.document
+    if not doc then return nil end
+    local file = doc.file
+    local d = {}
+    local ext = (tostring(file or ""):match("%.([^%./]+)$") or ""):lower()
+    if COMIC_EXT[ext] then d.kind = "comic"
+    elseif doc.provider == "crengine" or ui.rolling then d.kind = "book"
+    else d.kind = "pdf" end
+
+    local props = ui.doc_props or {}
+    d.title = nonEmpty(props.display_title) or nonEmpty(props.title)
+    local authors = nonEmpty(props.authors)
+    d.authors = authors and authors:gsub("\n", ", ") or nil
+
+    d.page = tonumber(call(ui, "getCurrentPage"))
+    d.pages = tonumber(call(doc, "getPageCount"))
+    if d.page and d.pages and d.pages > 0 then
+        d.percent = math.max(0, math.min(1, d.page / d.pages))
+    else
+        d.page, d.pages = nil, nil
+    end
+
+    -- chapter (TOC): books and PDFs that have one; comics only if they have one too
+    if d.page and ui.toc then
+        d.chapter = nonEmpty(call(ui.toc, "getTocTitleByPage", d.page))
+        if d.chapter then
+            local left = tonumber(call(ui.toc, "getChapterPagesLeft", d.page))
+            if left and left >= 0 then d.chapter_left = left end
+        end
+    end
+
+    -- provider (Tascabile): the file is one chapter of a series
+    local info = describe and describe(file)
+    if type(info) == "table" then
+        d.provider = true
+        d.series = nonEmpty(info.series)
+        d.source = nonEmpty(info.source)
+        d.cover_file = nonEmpty(info.cover_file)
+        d.chapter = nonEmpty(info.chapter) or d.chapter
+        -- the file's own title is a download name: the series is the title
+        if d.series then d.title = d.series end
+        d.chapter_left = nil -- the whole file is the chapter: "pages left" = pages - page
+    end
+
+    -- statistics plugin: only real numbers (no estimate before a page was read)
+    local st = ui.statistics
+    if st and call(st, "isEnabled") then
+        local secs = tonumber(st.book_read_time)
+        local read_pages = tonumber(st.book_read_pages)
+        if secs and secs > 0 then d.read_secs = secs end
+        local avg = tonumber(st.avg_time)
+        if avg and avg > 0 and read_pages and read_pages > 0 and d.page and d.pages then
+            d.left_secs = math.max(0, d.pages - d.page) * avg
+        end
+    end
+
+    local ds = ui.doc_settings
+    local summary = ds and call(ds, "readSetting", "summary")
+    local status = type(summary) == "table" and summary.status or nil
+    if RT.STATUS_LABEL[status] then
+        d.status = status
+        d.status_label = RT.STATUS_LABEL[status]
+    end
+    return d
+end
+
+local function duration(secs)
+    return require("librimela/standalone/data").formatDuration(secs)
+end
+
+--- Text of the book block (pure), all inside the column beside the cover.
+-- returns { main = "Pagina 12 di 300 · 4%", times = "Letto 1 h 05 min · restano circa 3 h 10 min",
+--           chapter = "Capitolo 3 · 7 pagine alla fine" }  (each nil when unknown)
+function RT.progressLines(d)
+    local out = {}
+    if d.page then
+        local pct = math.floor(d.percent * 100 + 0.5)
+        if d.provider then -- a provider's file is one chapter: never the series' progress
+            out.main = string.format("Capitolo · pagina %d di %d · %d%%", d.page, d.pages, pct)
+        else
+            out.main = string.format("Pagina %d di %d · %d%%", d.page, d.pages, pct)
+        end
+    end
+    local t = {}
+    if d.read_secs then table.insert(t, "Letto " .. duration(d.read_secs)) end
+    if d.left_secs and d.left_secs >= 60 then
+        table.insert(t, (#t > 0 and "restano circa " or "Restano circa ") .. duration(d.left_secs))
+    end
+    if #t > 0 then out.times = table.concat(t, " · ") end
+    if d.chapter then
+        out.chapter = d.chapter
+        if d.chapter_left and d.chapter_left > 0 then
+            out.chapter = out.chapter .. " · " .. (d.chapter_left == 1 and "1 pagina alla fine"
+                or (d.chapter_left .. " pagine alla fine"))
+        end
+    end
+    return out
+end
+
+--------------------------------------------------------------------------
+-- Tab descriptor
+--------------------------------------------------------------------------
+
+--- Icon of the tab: LibriMela's own svg (path relative to KOReader's icon dir),
+-- KOReader's book icon when the plugin folder can't be reached that way.
+function RT.tabIcon(plugin_path)
+    local ok, lfs = pcall(require, "libs/libkoreader-lfs")
+    if ok and type(plugin_path) == "string" then
+        local rel = plugin_path:gsub("^%./", "")
+        if rel:sub(1, 1) == "/" then
+            local cwd = lfs.currentdir()
+            if cwd and rel:sub(1, #cwd + 1) == cwd .. "/" then rel = rel:sub(#cwd + 2) else rel = nil end
+        end
+        if rel and lfs.attributes(rel .. "/icons/lm-library.svg", "mode") == "file" then
+            -- IconWidget looks in "resources/icons/mdlight/<name>.svg"
+            return "../../../" .. rel .. "/icons/lm-library"
+        end
+    end
+    return "book.opened"
+end
+
+function RT.newTab(plugin_path)
+    return { id = RT.TAB_ID, icon = RT.tabIcon(plugin_path), remember = false, _lm_reader_tab = true }
+end
+
+local function tabIndex(menu)
+    local t = menu and menu.tab_item_table
+    if type(t) ~= "table" then return nil end
+    for i, tab in ipairs(t) do
+        if type(tab) == "table" and tab._lm_reader_tab then return i end
+    end
+end
+RT.tabIndex = tabIndex
+
+local function hasSimpleUITab(t)
+    for _, tab in ipairs(t) do
+        if type(tab) == "table" and tab._sui_qs_panel then return true end
+    end
+    return false
+end
+
+--- Insert (enabled) or remove (disabled) the drawer tab; idempotent.
+-- Keeps last_tab_index pointing at the same native tab.
+function RT.prepare(menu, enabled, plugin_path)
+    local t = menu and menu.tab_item_table
+    if type(t) ~= "table" then return end
+    local idx = tabIndex(menu)
+    local want = enabled and not hasSimpleUITab(t)
+    if want and not idx then
+        table.insert(t, 1, RT.newTab(plugin_path))
+        if not menu._lm_rt_shifted then
+            menu._lm_rt_shifted = true
+            if tonumber(menu.last_tab_index) then menu.last_tab_index = menu.last_tab_index + 1 end
+        end
+    elseif not want and idx then
+        table.remove(t, idx)
+    end
+    if not want and menu._lm_rt_shifted then
+        menu._lm_rt_shifted = nil
+        if tonumber(menu.last_tab_index) then menu.last_tab_index = math.max(1, menu.last_tab_index - 1) end
+    end
+end
+
+--- The tab to open: the drawer when it is the default and no tab was asked for
+-- (tab_index nil: menu key, Dispatcher, centre of the top edge).
+function RT.resolve(menu, tab_index, open_first)
+    local idx = tabIndex(menu)
+    if idx and open_first and tab_index == nil then return idx end
+    return tab_index
+end
+
+--- A top-edge gesture in the middle third (KOReader opens the last tab there).
+function RT.isCentre(ges, screen_w)
+    if not (ges and ges.pos and screen_w) then return true end
+    return ges.pos.x >= screen_w / 3 and ges.pos.x <= screen_w * 2 / 3
+end
+
+--------------------------------------------------------------------------
+-- Panel
+--------------------------------------------------------------------------
+local function closeMenu(ui)
+    if ui and ui.menu and ui.menu.onTapCloseMenu then
+        ui.menu:onTapCloseMenu() -- top menu and bottom config, as KOReader does
+    end
+end
+
+local function runAction(plugin, id)
+    local a = RT.ACTIONS[id]
+    local ui = plugin and plugin.ui
+    if not (a and ui) then return end
+    closeMenu(ui)
+    local UIManager = require("ui/uimanager")
+    UIManager:nextTick(function()
+        if a.panel then
+            plugin:onABXShowPanel()
+        else
+            local Event = require("ui/event")
+            ui:handleEvent(Event:new(a.event))
+        end
+    end)
+end
+
+--- Round icon button with a label below (shared by the drawer and the bottom menu).
+function RT.labelledButton(o)
+    local UI = require("librimela/ui")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local VerticalSpan = require("ui/widget/verticalspan")
+    local btn = UI.round{ icon = o.icon, size = o.size or 52, selected = o.selected, name = o.name,
+        callback = o.callback }
+    return VerticalGroup:new{ align = "center", btn, VerticalSpan:new{ width = UI.px(3) },
+        UI.text(o.label, 12, { color = UI.COLOR.text2 }) }
+end
+
+--- Buttons spread evenly over `width`; nil for an empty list.
+function RT.buttonRow(list, width, size)
+    if #list == 0 then return nil end
+    local UI = require("librimela/ui")
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local Geom = require("ui/geometry")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local cell = math.floor(width / #list)
+    local hg = HorizontalGroup:new{ align = "top" }
+    for _, b in ipairs(list) do
+        table.insert(hg, CenterContainer:new{ dimen = Geom:new{ w = cell, h = UI.px(size or 52) + UI.px(3) + UI.px(22) }, b })
+    end
+    return hg
+end
+
+--- The quick actions (Indice, Segnalibri, Cerca, Vai a, Aa, Home) as one row: it
+-- lives in KOReader's bottom menu (ConfigDialog), above its own panel - the menu
+-- that slides up together with the top menu (user's choice, 06/12/2026).
+function RT.actionRow(plugin, width)
+    local ui = plugin and plugin.ui
+    if not (ui and ui.document) then return nil end
+    local UI = require("librimela/ui")
+    if plugin.path then UI.path = plugin.path end
+    local is_cre = ui.document.provider == "crengine"
+    local list = {}
+    for _, id in ipairs(RT.actions()) do
+        local a = RT.ACTIONS[id]
+        if not (a.cre_only and not is_cre) then
+            table.insert(list, RT.labelledButton{ icon = a.icon, label = a.label, name = "rt_" .. id, size = 48,
+                callback = function() runAction(plugin, id) end })
+        end
+    end
+    return RT.buttonRow(list, width, 48)
+end
+
+function RT.buildPanel(menu, plugin)
+    local Blitbuffer = require("ffi/blitbuffer")
+    local Device = require("device")
+    local Event = require("ui/event")
+    local FrameContainer = require("ui/widget/container/framecontainer")
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local Geom = require("ui/geometry")
+    local HorizontalGroup = require("ui/widget/horizontalgroup")
+    local HorizontalSpan = require("ui/widget/horizontalspan")
+    local LineWidget = require("ui/widget/linewidget")
+    local UIManager = require("ui/uimanager")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local VerticalSpan = require("ui/widget/verticalspan")
+    local UI = require("librimela/ui")
+    local W = require("librimela/standalone/widgets")
+    local Data = require("librimela/standalone/data")
+    local Quick = require("librimela/standalone/quick")
+    local Registry = package.loaded["librimela/content/registry"]
+    local px = UI.px
+    local function hex(c) return Blitbuffer.colorFromString(c) end
+
+    if plugin and plugin.path then UI.path = plugin.path end
+    local ui = plugin.ui
+    local width = menu.item_width or (menu.width - 2 * (menu.padding or 0))
+    local pad = px(24)
+    local inner = width - 2 * pad
+    local rows = VerticalGroup:new{ align = "left" }
+    local function add(w, space)
+        table.insert(rows, w)
+        if space then table.insert(rows, VerticalSpan:new{ width = space }) end
+    end
+    local function rule()
+        add(LineWidget:new{ background = hex(UI.COLOR.rule), dimen = Geom:new{ w = inner, h = px(1) } }, px(14))
+    end
+    local function rebuild()
+        if menu.item_table and menu.item_table._lm_reader_tab then menu:updateItems() end
+    end
+
+    add(VerticalSpan:new{ width = px(14) })
+
+    -- 1. the book: cover, and beside it title, author, chapter and the progress
+    --    (thin bar inside the text column: no separate block)
+    local d = RT.bookData(ui, Registry and Registry.describe) or {}
+    local p = RT.progressLines(d)
+    local cover_h = px(132)
+    local cover_w = math.floor(cover_h * 2 / 3)
+    local file = ui.document and ui.document.file
+    local bb = d.cover_file and Data.imageFile(d.cover_file, cover_w, cover_h)
+        or (file and Data.cover(file, cover_w, cover_h))
+    local cover = W.cover(bb, d.title, d.authors, cover_w, cover_h)
+    local text_w = inner - cover_w - px(18)
+    local info = VerticalGroup:new{ align = "left" }
+    local function line(t, size, opts)
+        if not t then return end
+        if #info > 0 then table.insert(info, VerticalSpan:new{ width = px(opts and opts.gap or 3) }) end
+        table.insert(info, UI.text(t, size, { bold = opts and opts.bold, color = opts and opts.color, max_width = text_w }))
+    end
+    line(d.title or "", 18, { bold = true })
+    if d.provider then
+        line(p.chapter, 14, { color = "#3C3C3C" })
+        line(d.source, 12, { color = UI.COLOR.text2 })
+    else
+        line(d.authors, 14, { color = "#3C3C3C" })
+        line(p.chapter, 13, { color = UI.COLOR.text2 })
+    end
+    if p.main then
+        local status = d.status_label and ("  ·  " .. d.status_label) or ""
+        line(p.main .. status, 13, { bold = true, gap = 10 })
+        local bar_h = px(3)
+        local done = math.max(1, math.floor(text_w * d.percent))
+        local track = HorizontalGroup:new{
+            LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = done, h = bar_h } } }
+        if text_w - done > 0 then
+            table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = text_w - done, h = bar_h } })
+        end
+        table.insert(info, VerticalSpan:new{ width = px(5) })
+        table.insert(info, track)
+    elseif d.status_label then
+        line(d.status_label, 13, { bold = true })
+    end
+    line(p.times, 12, { color = UI.COLOR.text2, gap = 5 })
+    local info_h = math.max(cover_h, info:getSize().h)
+    add(HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = px(18) },
+        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = info_h }, info } }, px(14))
+    rule()
+
+    local SYS = 44 -- compact: the bottom menu slides up under this one
+    local function labelled(o) o.size = SYS; return RT.labelledButton(o) end
+    local function buttonRow(list)
+        local row = RT.buttonRow(list, inner, SYS)
+        if row then add(row, px(10)) end
+    end
+
+    -- 4. system
+    local st = Quick.state()
+    local sys = {}
+    if st.wifi ~= nil then
+        table.insert(sys, labelled{ icon = "wifi", label = st.wifi and "Wi-Fi sì" or "Wi-Fi no",
+            selected = st.wifi, name = "rt_wifi",
+            callback = function() Quick.toggleWifi(function() UIManager:nextTick(rebuild) end) end })
+    end
+    table.insert(sys, labelled{ icon = "moon", label = "Notte", selected = st.night, name = "rt_night",
+        callback = function()
+            ui:handleEvent(Event:new("ToggleNightMode"))
+            UIManager:nextTick(rebuild)
+        end })
+    table.insert(sys, labelled{ icon = "restart", label = "Aggiorna", name = "rt_refresh",
+        callback = function()
+            closeMenu(ui)
+            UIManager:nextTick(function() ui:handleEvent(Event:new("FullRefresh")) end)
+        end })
+    table.insert(sys, labelled{ icon = "power", label = "Spegni", name = "rt_power",
+        callback = function()
+            closeMenu(ui)
+            UIManager:show(require("librimela/controls").PowerSheet:new{})
+        end })
+    buttonRow(sys)
+
+    -- light and warmth side by side (same native steps as the Aa panel)
+    local pd = Device.hasFrontlight and Device:hasFrontlight() and Device:getPowerDevice() or nil
+    if pd then
+        local warm = Device.hasNaturalLight and Device:hasNaturalLight()
+        local gap = px(24)
+        local sw = warm and math.floor((inner - gap) / 2) or inner
+        local fl_min, fl_max = pd.fl_min or 0, pd.fl_max or 24
+        local sliders = HorizontalGroup:new{ align = "center", UI.slider{
+            width = sw, name = "rt_brightness", min = fl_min, max = fl_max, step = 1,
+            value = pd:frontlightIntensity() or fl_min,
+            left_icon = "sun-low", right_icon = "sun",
+            on_change = function(v)
+                pd:setIntensity(v)
+                if pd.updateResumeFrontlightState then pd:updateResumeFrontlightState() end
+                rebuild()
+            end,
+        } }
+        if warm then
+            local nat_max = pd.fl_warmth_max or 100
+            local function native(v) return pd.toNativeWarmth and pd:toNativeWarmth(v) or v end
+            local function ko(v) return pd.fromNativeWarmth and pd:fromNativeWarmth(v) or v end
+            table.insert(sliders, HorizontalSpan:new{ width = gap })
+            table.insert(sliders, UI.slider{
+                width = sw, name = "rt_warmth", min = 0, max = nat_max, step = nat_max <= 50 and 1 or 5,
+                value = native(pd:frontlightWarmth() or 0),
+                left_icon = "cool", right_icon = "warm", fill = "#6A6A6A",
+                on_change = function(v)
+                    pd:setWarmth(ko(v))
+                    rebuild()
+                end,
+            })
+        end
+        add(sliders, px(4))
+    end
+    add(VerticalSpan:new{ width = px(8) })
+
+    return FrameContainer:new{ padding = 0, padding_left = pad, padding_right = pad, margin = 0,
+        bordersize = 0, width = width, rows }
+end
+
+--------------------------------------------------------------------------
+-- Bottom menu (ConfigDialog): the quick-action row above KOReader's own panel
+--------------------------------------------------------------------------
+--- Insert the action row at the top of the dialog frame built by ConfigDialog:update().
+-- Every native tab, option and callback below it is untouched.
+function RT.decorateConfig(dialog, plugin)
+    local frame = dialog.dialog_frame
+    local vg = frame and frame[1]
+    if type(vg) ~= "table" or vg._lm_rt_row then return false end
+    local Blitbuffer = require("ffi/blitbuffer")
+    local Geom = require("ui/geometry")
+    local LineWidget = require("ui/widget/linewidget")
+    local VerticalSpan = require("ui/widget/verticalspan")
+    local UI = require("librimela/ui")
+    if vg.resetLayout then vg:resetLayout() end
+    local w = vg:getSize().w
+    local row = RT.actionRow(plugin, w)
+    if not row then return false end
+    table.insert(vg, 1, VerticalSpan:new{ width = UI.px(10) })
+    table.insert(vg, 2, row)
+    table.insert(vg, 3, VerticalSpan:new{ width = UI.px(6) })
+    table.insert(vg, 4, LineWidget:new{ background = Blitbuffer.colorFromString(UI.COLOR.rule),
+        dimen = Geom:new{ w = w, h = UI.px(1) } })
+    vg._lm_rt_row = true
+    if vg.resetLayout then vg:resetLayout() end
+    return true
+end
+
+--------------------------------------------------------------------------
+-- TouchMenu: render the panel in place of the item list
+--------------------------------------------------------------------------
+local function renderPanel(self, plugin)
+    local Device = require("device")
+    local FocusManager = require("ui/widget/focusmanager")
+    local UIManager = require("ui/uimanager")
+    local BD = require("ui/bidi")
+    local datetime = require("datetime")
+
+    local panel = RT.buildPanel(self, plugin) -- may raise: nothing changed yet
+
+    self.item_group:clear()
+    self.layout = {}
+    table.insert(self.item_group, self.bar)
+    table.insert(self.layout, self.bar.icon_widgets)
+    self.page = 1
+    self.page_num = 1
+    table.insert(self.item_group, panel)
+    table.insert(self.item_group, self.footer_top_margin)
+    table.insert(self.item_group, self.footer)
+    self.page_info_text:setText("")
+    self.page_info_left_chev:showHide(false)
+    self.page_info_right_chev:showHide(false)
+
+    -- clock and battery, as TouchMenu:updateItems writes them
+    local txt = datetime.secondsToHour(os.time(), G_reader_settings:isTrue("twelve_hour_clock"))
+    if Device:hasBattery() then
+        local powerd = Device:getPowerDevice()
+        local lvl = powerd:getCapacity()
+        local sym = powerd:getBatterySymbol(powerd:isCharged(), powerd:isCharging(), lvl)
+        txt = BD.wrap(txt) .. " " .. BD.wrap("⌁") .. BD.wrap(sym) .. BD.wrap(lvl .. "%")
+    end
+    self.time_info:setText(txt)
+
+    local old_dimen = self.dimen:copy()
+    self.dimen.w = self.width
+    self.dimen.h = self.item_group:getSize().h + self.bordersize * 2 + self.padding
+    self:moveFocusTo(self.cur_tab, 1, FocusManager.NOT_FOCUS)
+    local keep_bg = old_dimen and self.dimen.h >= old_dimen.h
+    UIManager:setDirty((self.is_fresh or keep_bg) and self.show_parent or "all", function()
+        local refresh_dimen = old_dimen and old_dimen:combine(self.dimen) or self.dimen
+        local refresh_type = "ui"
+        if self.is_fresh then
+            refresh_type = "flashui"
+            self.is_fresh = false
+        end
+        return refresh_type, refresh_dimen
+    end)
+end
+
+--------------------------------------------------------------------------
+-- Install / uninstall
+--------------------------------------------------------------------------
+RT._orig = nil   -- { [Class] = { name = original } } while installed
+RT.plugin = nil  -- the LibriMela instance of the open book
+
+local function wrap(Class, name, fn)
+    RT._orig[Class] = RT._orig[Class] or {}
+    RT._orig[Class][name] = Class[name]
+    RT._mine = RT._mine or {}
+    RT._mine[Class] = RT._mine[Class] or {}
+    RT._mine[Class][name] = fn
+    Class[name] = fn
+end
+
+local function orig(Class, name) return RT._orig and RT._orig[Class] and RT._orig[Class][name] end
+
+local function pluginPath() return RT.plugin and RT.plugin.path end
+
+function RT.install(plugin, RM, TM, CD)
+    RT.plugin = plugin
+    if RT._orig then return true end -- already installed: only the instance changes
+    if not RM then -- real classes (tests pass their own, and a ConfigDialog only if they want it)
+        RM = require("apps/reader/modules/readermenu")
+        TM = require("ui/widget/touchmenu")
+        local okCD, ConfigDialog = pcall(require, "ui/widget/configdialog")
+        CD = okCD and type(ConfigDialog) == "table" and ConfigDialog or nil
+    end
+    RT._orig = {}
+
+    if CD and type(CD.update) == "function" then
+        wrap(CD, "update", function(self, ...)
+            local r = orig(CD, "update")(self, ...)
+            local p = RT.plugin
+            if p and p.ui and self.ui == p.ui and RT.enabled() then
+                local ok, err = pcall(RT.decorateConfig, self, p)
+                if not ok then logger.warn("LibriMela reader tab: bottom row failed:", err) end
+            end
+            return r
+        end)
+    end
+
+    wrap(RM, "setUpdateItemTable", function(self, ...)
+        local r = orig(RM, "setUpdateItemTable")(self, ...)
+        local ok, err = pcall(RT.prepare, self, RT.enabled(), pluginPath())
+        if not ok then logger.warn("LibriMela reader tab: prepare failed:", err) end
+        return r
+    end)
+
+    wrap(RM, "onShowMenu", function(self, tab_index, do_not_show)
+        if self.tab_item_table == nil then self:setUpdateItemTable() end
+        local ok, err = pcall(RT.prepare, self, RT.enabled(), pluginPath())
+        if not ok then logger.warn("LibriMela reader tab: prepare failed:", err) end
+        if not do_not_show then
+            local ok2, idx = pcall(RT.resolve, self, tab_index, RT.openFirst())
+            if ok2 then tab_index = idx end
+        end
+        return orig(RM, "onShowMenu")(self, tab_index, do_not_show)
+    end)
+
+    if RM._getTabIndexFromLocation then
+        wrap(RM, "_getTabIndexFromLocation", function(self, ges)
+            local idx = orig(RM, "_getTabIndexFromLocation")(self, ges)
+            -- the right and left thirds keep KOReader's meaning (last / first tab);
+            -- the centre ("last tab") becomes the drawer when it is the default
+            local Screen = require("device").screen
+            if RT.isCentre(ges, Screen:getWidth()) then
+                local ok, r = pcall(RT.resolve, self, nil, RT.openFirst())
+                if ok and r then return r end
+            end
+            return idx
+        end)
+    end
+
+    -- KOReader opens the bottom menu together with the top one (global setting
+    -- "show_bottom_menu"). With the drawer they stay separate (user's choice,
+    -- 06/12/2026): the top gesture opens only the top menu, the bottom gesture only
+    -- the bottom one. The setting itself is never changed: during the top-menu call
+    -- the reader's ReaderConfig ignores ShowConfigMenu (instance field, restored).
+    for _, name in ipairs({ "onTapShowMenu", "onSwipeShowMenu", "onPressMenu" }) do
+        if type(RM[name]) == "function" then
+            wrap(RM, name, function(self, ...)
+                local cfg = self.ui and self.ui.config
+                if not (cfg and RT.enabled() and RT.separateMenus()) then
+                    return orig(RM, name)(self, ...)
+                end
+                local had, saved = rawget(cfg, "onShowConfigMenu") ~= nil, rawget(cfg, "onShowConfigMenu")
+                cfg.onShowConfigMenu = function() end
+                local ok, r = pcall(orig(RM, name), self, ...)
+                if had then cfg.onShowConfigMenu = saved else cfg.onShowConfigMenu = nil end
+                if not ok then error(r, 0) end
+                return r
+            end)
+        end
+    end
+
+    wrap(RM, "onReadSettings", function(self, config, ...)
+        local r = orig(RM, "onReadSettings")(self, config, ...)
+        self._lm_rt_shifted = nil -- the stored index is KOReader's numbering
+        if tabIndex(self) then
+            self._lm_rt_shifted = true
+            if tonumber(self.last_tab_index) then self.last_tab_index = self.last_tab_index + 1 end
+        end
+        return r
+    end)
+
+    wrap(RM, "onSaveSettings", function(self, ...)
+        if not self._lm_rt_shifted then return orig(RM, "onSaveSettings")(self, ...) end
+        local li = self.last_tab_index
+        self.last_tab_index = math.max(1, (tonumber(li) or 2) - 1)
+        local ok, r = pcall(orig(RM, "onSaveSettings"), self, ...)
+        self.last_tab_index = li
+        if not ok then error(r) end
+        return r
+    end)
+
+    wrap(TM, "updateItems", function(self, target_page, target_item_id)
+        if not (self.item_table and self.item_table._lm_reader_tab) then
+            return orig(TM, "updateItems")(self, target_page, target_item_id)
+        end
+        local plugin_now = RT.plugin
+        local ok, err = false, "no reader"
+        if plugin_now and plugin_now.ui and plugin_now.ui.document then
+            ok, err = pcall(renderPanel, self, plugin_now)
+        end
+        if not ok then
+            logger.warn("LibriMela reader tab: panel failed, native tab shown:", err)
+            -- fallback: the next tab (KOReader's first native one)
+            local idx = 1
+            for i, tab in ipairs(self.tab_item_table or {}) do
+                if tab == self.item_table then idx = i; break end
+            end
+            local next_tab = self.tab_item_table and self.tab_item_table[idx + 1]
+            if next_tab and not self._lm_rt_fallback then
+                self._lm_rt_fallback = true
+                self.bar:switchToTab(idx + 1)
+                self._lm_rt_fallback = nil
+            end
+        end
+    end)
+    return true
+end
+
+--- Restore every original that is still ours (another patch wrapping on top of
+-- ours keeps working: we leave that slot alone).
+function RT.uninstall()
+    if not RT._orig then return end
+    for Class, names in pairs(RT._orig) do
+        for name, fn in pairs(names) do
+            if Class[name] == RT._mine[Class][name] then Class[name] = fn end
+        end
+    end
+    RT._orig, RT._mine, RT.plugin = nil, nil, nil
+end
+
+function RT.installed() return RT._orig ~= nil end
+
+return RT

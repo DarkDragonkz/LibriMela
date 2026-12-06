@@ -76,6 +76,11 @@ M.DEFAULTS = {
     home_at_start = true,           -- standalone: KOReader starts in the Home
     home_daily_goal_min = 0,        -- 0 = no goal ring, only today's minutes
     home_yearly_goal_books = 0,     -- 0 = no yearly goal, only the books finished (D3)
+    -- Reader drawer (librimela/reader_tab, D4.1): first tab of the top menu, standalone mode
+    reader_tab = true,
+    reader_tab_open_first = true,   -- the top menu opens on the drawer
+    reader_tab_separate_menus = true, -- top gesture = top menu only (KOReader opens both)
+    reader_tab_actions = nil,       -- nil = reader_tab.DEFAULT_ACTIONS
 }
 
 -- A build may ship librimela/defaults_override.lua (e.g. the "minimal" test build,

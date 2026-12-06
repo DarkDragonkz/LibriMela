@@ -616,6 +616,247 @@ do
 end
 check("goal settings have defaults", Settings.read("home_yearly_goal_books") == 0)
 
+print("== Reader drawer (D4.1): book data")
+local RT = require("librimela/reader_tab")
+local function fakeUi(o)
+    o = o or {}
+    local ui = {
+        document = { file = o.file or "/b/dune.epub", provider = o.provider or "crengine",
+            getPageCount = function() return o.pages or 200 end },
+        doc_props = o.props or { display_title = "Dune", authors = "Frank Herbert\nAltro" },
+        getCurrentPage = function() return o.page or 50 end,
+        toc = o.toc,
+        statistics = o.stats,
+        doc_settings = { readSetting = function(_, k) if k == "summary" then return o.summary end end },
+    }
+    return ui
+end
+local toc = { getTocTitleByPage = function(_, pn) return pn == 50 and "  Capitolo 3 " or "" end,
+    getChapterPagesLeft = function() return 7 end }
+local stats = { isEnabled = function() return true end, book_read_time = 3900, book_read_pages = 39, avg_time = 100 }
+local d = RT.bookData(fakeUi{ toc = toc, stats = stats, summary = { status = "reading" } })
+check("title from doc_props", d.title == "Dune", d.title)
+check("authors on one line", d.authors == "Frank Herbert, Altro", d.authors)
+check("page / pages / percent", d.page == 50 and d.pages == 200 and math.abs(d.percent - 0.25) < 1e-9)
+check("chapter trimmed", d.chapter == "Capitolo 3", d.chapter)
+check("pages left in chapter", d.chapter_left == 7)
+check("time read from statistics", d.read_secs == 3900)
+check("time left = pages left x avg", d.left_secs == 150 * 100, d.left_secs)
+check("status label", d.status_label == "In lettura")
+check("kind book", d.kind == "book")
+local p = RT.progressLines(d)
+check("main line", p.main == "Pagina 50 di 200 · 25%", p.main)
+check("times on one line", p.times == "Letto 1 h 05 min · restano circa 4 h 10 min", p.times)
+check("chapter with pages left", p.chapter == "Capitolo 3 · 7 pagine alla fine", p.chapter)
+check("no data: nothing", next(RT.progressLines({})) == nil)
+
+d = RT.bookData(fakeUi{ file = "/c/one.cbz", provider = "mupdf", props = { title = "" },
+    stats = { isEnabled = function() return true end, book_read_time = 0, book_read_pages = 0, avg_time = 45 } })
+check("comic kind from extension", d.kind == "comic")
+check("empty title hidden", d.title == nil)
+check("no TOC: no chapter", d.chapter == nil and d.chapter_left == nil)
+check("no pages read yet: no time estimate", d.left_secs == nil and d.read_secs == nil)
+check("no status: hidden", d.status_label == nil)
+d = RT.bookData(fakeUi{ file = "/p/a.pdf", provider = "mupdf",
+    stats = { isEnabled = function() return false end, book_read_time = 99, book_read_pages = 3, avg_time = 9 } })
+check("pdf kind", d.kind == "pdf")
+check("statistics off: nothing shown", d.read_secs == nil and d.left_secs == nil)
+check("statistics off: no times line", RT.progressLines(d).times == nil)
+check("no document: nil", RT.bookData({}) == nil)
+check("unknown status hidden", RT.bookData(fakeUi{ summary = { status = "weird" } }).status_label == nil)
+
+d = RT.bookData(fakeUi{ toc = toc, page = 5, pages = 20 }, function(path)
+    return path == "/b/dune.epub" and { series = "One Piece", chapter = "Cap. 1100", source = "MangaDex" } or nil end)
+check("provider: series", d.series == "One Piece")
+check("provider: the series is the title (not the download name)", d.title == "One Piece")
+check("provider: chapter replaces TOC", d.chapter == "Cap. 1100")
+check("provider: no chapter-pages line", d.chapter_left == nil)
+p = RT.progressLines(d)
+check("provider: progress is the chapter's", p.main == "Capitolo · pagina 5 di 20 · 25%", p.main)
+
+print("== Reader drawer: tab insertion")
+local function menuWith(n, last)
+    local t = {}
+    for i = 1, n do t[i] = { icon = "native" .. i } end
+    return { tab_item_table = t, last_tab_index = last }
+end
+local m = menuWith(5, 3)
+RT.prepare(m, true, ".")
+check("tab inserted first", m.tab_item_table[1]._lm_reader_tab and #m.tab_item_table == 6)
+check("tab not remembered", m.tab_item_table[1].remember == false)
+check("last tab still the same native tab", m.last_tab_index == 4)
+RT.prepare(m, true, ".")
+check("prepare idempotent", #m.tab_item_table == 6 and m.last_tab_index == 4)
+m.tab_item_table = menuWith(5).tab_item_table -- KOReader rebuilt the menu (onRebuildMenu)
+RT.prepare(m, true, ".")
+check("rebuilt table: tab again, index not shifted twice", #m.tab_item_table == 6 and m.last_tab_index == 4)
+RT.prepare(m, false, ".")
+check("disabled: tab removed", #m.tab_item_table == 5 and not m.tab_item_table[1]._lm_reader_tab)
+check("disabled: index back to KOReader's", m.last_tab_index == 3)
+local ms = menuWith(5, 2); table.insert(ms.tab_item_table, 1, { _sui_qs_panel = true })
+RT.prepare(ms, true, ".")
+check("SimpleUI panel tab present: ours not added", not RT.tabIndex(ms) and #ms.tab_item_table == 6)
+check("icon fallback when the plugin folder is unknown", RT.tabIcon(nil) == "book.opened")
+
+m = menuWith(5, 3); RT.prepare(m, true, ".")
+check("resolve: nothing asked -> drawer", RT.resolve(m, nil, true) == 1)
+check("resolve: explicit tab kept", RT.resolve(m, 6, true) == 6)
+check("resolve: not default -> KOReader's choice", RT.resolve(m, nil, false) == nil)
+check("centre third", RT.isCentre({ pos = { x = 600 } }, 1272) and not RT.isCentre({ pos = { x = 1100 } }, 1272)
+    and not RT.isCentre({ pos = { x = 100 } }, 1272) and RT.isCentre(nil, 1272))
+
+Settings.save("reader_tab_actions", { "home", "bogus", "toc", "home" })
+check("actions: unknown and repeated dropped", table.concat(RT.actions(), ",") == "home,toc")
+Settings.save("reader_tab_actions", nil)
+check("actions: defaults", #RT.actions() == #RT.DEFAULT_ACTIONS)
+
+print("== Reader drawer: hooks")
+Router.setMode("standalone")
+Settings.save("enabled", true)
+local saved_index
+local RM = {
+    setUpdateItemTable = function(self) self.tab_item_table = menuWith(4).tab_item_table end,
+    onShowMenu = function(self, tab_index) self.opened = tab_index; return true end,
+    _getTabIndexFromLocation = function(self, ges)
+        if ges and ges.pos.x > 848 then return #self.tab_item_table end
+        if ges and ges.pos.x < 424 then return 1 end
+        return self.last_tab_index
+    end,
+    onReadSettings = function(self, config) self.last_tab_index = config.index or 1 end,
+    onSaveSettings = function(self) saved_index = self.last_tab_index end,
+    onTapShowMenu = function(self)
+        self.ui.config:onShowConfigMenu() -- as KOReader: bottom menu first (show_bottom_menu)
+        self:onShowMenu(nil)
+        return true
+    end,
+}
+local orig_set, orig_show = RM.setUpdateItemTable, RM.onShowMenu
+local tm_native = 0
+local TM = { updateItems = function() tm_native = tm_native + 1 end }
+local orig_upd = TM.updateItems
+package.loaded["device"] = package.loaded["device"] or { screen = { getWidth = function() return 1272 end } }
+local dev_screen = package.loaded["device"].screen
+if not dev_screen then package.loaded["device"].screen = { getWidth = function() return 1272 end } end
+check("install", RT.install({ path = "." }, RM, TM))
+check("install twice: same hooks", RT.install({ path = "." }, RM, TM) and RT._orig[RM].setUpdateItemTable == orig_set)
+local menu = setmetatable({}, { __index = RM })
+menu:onReadSettings({ index = 3 })
+check("read: KOReader's index kept until the tab exists", menu.last_tab_index == 3)
+menu:onShowMenu(nil)
+check("menu built with the drawer first", RT.tabIndex(menu) == 1 and #menu.tab_item_table == 5)
+check("opens on the drawer", menu.opened == 1)
+check("remembered tab shifted", menu.last_tab_index == 4)
+menu:onShowMenu(menu:_getTabIndexFromLocation({ pos = { x = 600 } }))
+check("centre of the top edge: drawer", menu.opened == 1)
+menu:onShowMenu(menu:_getTabIndexFromLocation({ pos = { x = 1200 } }))
+check("right third: last tab (KOReader)", menu.opened == 5)
+menu:onShowMenu(menu:_getTabIndexFromLocation({ pos = { x = 100 } }))
+check("left third: first tab = drawer", menu.opened == 1)
+Settings.save("reader_tab_open_first", false)
+menu:onShowMenu(menu:_getTabIndexFromLocation({ pos = { x = 600 } }))
+check("drawer not default: centre opens the last tab", menu.opened == 4)
+Settings.save("reader_tab_open_first", nil)
+menu:onSaveSettings()
+check("saved in KOReader's numbering", saved_index == 3 and menu.last_tab_index == 4)
+local fresh = setmetatable({}, { __index = RM })
+fresh:setUpdateItemTable()
+fresh:onReadSettings({ index = 2 })
+check("read after the table exists: shifted", fresh.last_tab_index == 3)
+Router.setMode("native")
+menu:onShowMenu(nil)
+check("native mode: no drawer", not RT.tabIndex(menu) and menu.last_tab_index == 3)
+Router.setMode("standalone")
+
+local bottom_opened = 0
+local Cfg = { onShowConfigMenu = function() bottom_opened = bottom_opened + 1 end }
+local cfg_inst = setmetatable({}, { __index = Cfg })
+menu.ui = { config = cfg_inst }
+menu:onTapShowMenu()
+check("top gesture: top menu only (bottom menu not opened)", bottom_opened == 0 and menu.opened == 1)
+check("ReaderConfig instance restored", rawget(cfg_inst, "onShowConfigMenu") == nil)
+cfg_inst:onShowConfigMenu()
+check("bottom gesture still opens the bottom menu", bottom_opened == 1)
+Settings.save("reader_tab_separate_menus", false)
+menu:onTapShowMenu()
+check("separate menus off: KOReader's behaviour (both)", bottom_opened == 2)
+Settings.save("reader_tab_separate_menus", nil)
+Router.setMode("native")
+menu:onTapShowMenu()
+check("native mode: KOReader's behaviour (both)", bottom_opened == 3)
+Router.setMode("standalone")
+
+local tmenu = { item_table = { {} }, tab_item_table = {} }
+TM.updateItems(tmenu)
+check("native tab: original updateItems", tm_native == 1)
+local switched
+local tab_d, tab_n = RT.newTab("."), { {} }
+local tm2 = { item_table = tab_d, tab_item_table = { tab_d, tab_n }, bar = { switchToTab = function(_, i) switched = i end } }
+RT.plugin = { ui = {} } -- no document: the panel can't be built
+TM.updateItems(tm2)
+check("panel failure: falls back to the next native tab", switched == 2)
+RT.uninstall()
+check("uninstall restores ReaderMenu", RM.setUpdateItemTable == orig_set and RM.onShowMenu == orig_show)
+-- bottom menu: the action row goes above KOReader's panel, only for this book's dialog
+local CD = { update = function(self) self.dialog_frame = { { "panel", "menubar" } } end }
+local orig_cd = CD.update
+local row_built
+local saved_row = RT.actionRow
+RT.actionRow = function(_, w) row_built = w; return "ROW" end
+package.loaded["ffi/blitbuffer"] = package.loaded["ffi/blitbuffer"] or { colorFromString = function() return 0 end }
+package.loaded["ui/geometry"] = package.loaded["ui/geometry"] or { new = function(_, o) return o end }
+package.loaded["ui/widget/linewidget"] = package.loaded["ui/widget/linewidget"] or { new = function(_, o) o.kind = "line"; return o end }
+package.loaded["ui/widget/verticalspan"] = package.loaded["ui/widget/verticalspan"] or { new = function(_, o) o.kind = "span"; return o end }
+local stub_ui = package.loaded["librimela/ui"]
+stub_ui.px = stub_ui.px or function(v) return v end
+stub_ui.COLOR = stub_ui.COLOR or { rule = "#E2E2E2" }
+local the_ui = {}
+RT.install({ path = ".", ui = the_ui }, RM, TM, CD)
+local dlg = { ui = the_ui }
+local function fakeVg(vg) vg.getSize = function() return { w = 1200 } end; return vg end
+CD.update = (function(wrapped) return function(self)
+    local r = orig_cd(self); fakeVg(self.dialog_frame[1]); return r end end)(orig_cd)
+RT.uninstall(); RT.install({ path = ".", ui = the_ui }, RM, TM, CD)
+CD.update(dlg)
+local vg = dlg.dialog_frame[1]
+check("bottom menu: row first, native panel kept below", vg[2] == "ROW" and vg[5] == "panel" and vg[6] == "menubar", tostring(vg[2]))
+check("bottom menu: row as wide as the panel", row_built == 1200)
+local other = { ui = {} }
+CD.update(other)
+check("another reader's dialog: untouched", #other.dialog_frame[1] == 2)
+Router.setMode("native")
+local dn = { ui = the_ui }
+CD.update(dn)
+check("native mode: bottom menu untouched", #dn.dialog_frame[1] == 2)
+Router.setMode("standalone")
+check("decorate twice: one row", RT.decorateConfig(dlg, { ui = the_ui }) == false)
+RT.uninstall()
+check("uninstall restores ConfigDialog", CD.update ~= nil and not RT.installed())
+RT.actionRow = saved_row
+check("uninstall restores TouchMenu", TM.updateItems == orig_upd and not RT.installed())
+RT.install({ path = "." }, RM, TM)
+local foreign = function() end
+RM.onShowMenu = foreign -- another patch wrapped on top of ours
+RT.uninstall()
+check("uninstall leaves a foreign wrapper alone", RM.onShowMenu == foreign and RM.setUpdateItemTable == orig_set)
+
+print("== Content API: describe")
+R._reset()
+R.register({ id = "tasc", items = function() return {} end, open = function() end,
+    owns = function(p) return p:match("^/tasc/") ~= nil end,
+    describe = function(p) if p:match("bad") then error("boom") end
+        return { series = "One Piece", chapter = "Cap. 3", source = 42, cover_file = "/c/op.jpg" } end })
+local dd = R.describe("/tasc/op/3.cbz")
+check("describe: owned file", dd and dd.series == "One Piece" and dd.chapter == "Cap. 3")
+check("describe: non-string fields dropped", dd and dd.source == nil)
+check("describe: cover file passed on", dd and dd.cover_file == "/c/op.jpg")
+check("describe: not owned -> nil", R.describe("/books/x.epub") == nil)
+check("describe: provider error -> nil", R.describe("/tasc/bad.cbz") == nil)
+check("describe must be a function", R.register({ id = "x", items = function() end, open = function() end, describe = 1 }) == nil)
+R.register({ id = "nodesc", items = function() return {} end, open = function() end, owns = function() return true end })
+R.unregister("tasc")
+check("provider without describe -> nil", R.describe("/any") == nil)
+R._reset()
+
 print("== Updater: prerelease order")
 local U = require("librimela/updater")
 check("4.0.0-alpha.1 parsed", U.parseVersion("4.0.0-alpha.1") and U.parseVersion("4.0.0-alpha.1").pre == "alpha.1")

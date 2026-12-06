@@ -25,6 +25,8 @@ Provider:
   owns(path)    -> bool: a local file that belongs to one of its items; such
                 files are left out of LibriMela's lists       optional
   menu()        -> { { text, callback }, ... }                 optional
+  describe(path) -> { series, chapter, source, cover_file }: what an owned
+                file is, for the reader drawer (D4.1); no network optional
   search_online(query), search_label ("%1" = query)            optional
 
 Item: key (required), title (required), kind "book"|"manga"|"comic",
@@ -49,7 +51,7 @@ local function validate(p)
     end
     if type(p.items) ~= "function" then return "provider.items must be a function" end
     if type(p.open) ~= "function" then return "provider.open must be a function" end
-    for _, k in ipairs({ "actions", "owns", "menu", "search_online" }) do
+    for _, k in ipairs({ "actions", "owns", "menu", "search_online", "describe" }) do
         if p[k] ~= nil and type(p[k]) ~= "function" then
             return "provider." .. k .. " must be a function when provided"
         end
@@ -137,6 +139,20 @@ function R.owner(path)
 end
 
 function R.owns(path) return R.owner(path) ~= nil end
+
+--- What a provider says about one of its files: { series=, chapter=, source=, cover_file= }
+-- (strings, each optional), or nil. Only providers that own the file are asked.
+function R.describe(path)
+    local p = R.owner(path)
+    if not (p and p.describe) then return nil end
+    local ok, d = pcall(p.describe, path)
+    if not ok or type(d) ~= "table" then return nil end
+    local out = {}
+    for _, k in ipairs({ "series", "chapter", "source", "cover_file" }) do
+        if type(d[k]) == "string" and d[k] ~= "" then out[k] = d[k] end
+    end
+    return next(out) and out or nil
+end
 
 --- Items changed (download, reading, library): drop the cache and tell the
 -- screens. `id` nil = every provider.

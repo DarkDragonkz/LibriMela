@@ -59,12 +59,12 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.0.0-alpha.9"
+local VERSION = "4.0.0-alpha.10"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
-                  "panel", "personalize", "ribbon", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
+                  "panel", "personalize", "reader_tab", "ribbon", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
                   "content/registry", "standalone/data", "standalone/glue", "standalone/home", "standalone/insights", "standalone/library", "standalone/nav", "standalone/quick",
                   "standalone/router", "standalone/widgets" }
 
@@ -164,6 +164,10 @@ function LibriMela:initReader()
     end
     if Settings.feature("footer") then Footer.install(self) end
     if Settings.feature("ribbon") then Ribbon.install(self) end
+    -- reader drawer (first tab of the top menu); hooks at class level, idempotent,
+    -- the tab itself only appears in the standalone interface (reader_tab.enabled)
+    local okRT, errRT = pcall(function() require("librimela/reader_tab").install(self) end)
+    if not okRT then logger.warn("LibriMela: reader tab not installed:", errRT) end
     self:registerCenterTap()
 end
 

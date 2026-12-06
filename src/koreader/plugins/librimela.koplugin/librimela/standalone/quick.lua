@@ -124,6 +124,18 @@ function Quick.stepWarmth(dir, Device)
     call(powerd, "setWarmth", Quick.nextWarmth(call(powerd, "frontlightWarmth"), dir))
 end
 
+--- Wi-Fi on/off with KOReader's own NetworkMgr (it asks/connects as usual).
+-- Shared by this sheet and the reader drawer (librimela/reader_tab).
+function Quick.toggleWifi(done)
+    local _, NetworkMgr = env()
+    if not NetworkMgr then return end
+    if NetworkMgr:isWifiOn() then
+        NetworkMgr:toggleWifiOff(done, true)
+    else
+        NetworkMgr:toggleWifiOn(done, nil, true)
+    end
+end
+
 --- Send an event to the FileManager's listeners (DeviceListener, NetworkListener).
 local function fmEvent(name)
     local fm = require("librimela/standalone/nav").fm()
@@ -161,14 +173,7 @@ function Quick.show(plugin)
     local buttons = {}
     if labels.wifi then
         table.insert(buttons, { { id = "wifi", text = labels.wifi, callback = closeThen(function()
-            local _, NetworkMgr = env()
-            if not NetworkMgr then return end
-            local done = function() UIManager:nextTick(refreshScreen) end
-            if NetworkMgr:isWifiOn() then
-                NetworkMgr:toggleWifiOff(done, true)
-            else
-                NetworkMgr:toggleWifiOn(done, nil, true)
-            end
+            Quick.toggleWifi(function() UIManager:nextTick(refreshScreen) end)
         end) } })
     end
     if labels.light then
