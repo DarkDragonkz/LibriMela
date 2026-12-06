@@ -40,11 +40,40 @@
       scelte, conferme, messaggi, testo e numeri con angoli, bordo e linee di LibriMela;
       triangoli dell'Indice e frecce di pagina come chevron LibriMela; Obiettivi come foglio;
       interruttore «Menu e finestre di KOReader ridisegnati». Screenshot 203–217.
-    - **D4.9 — Schermate native rimaste** (proposta, da approvare): «Altre regolazioni della
-      luce» (`FrontLightWidget`), informazioni sul libro (`BookInfo`), gestione delle
-      raccolte, dizionario (`DictQuickLookup`), «Book map» e «Page browser», pulsanti ▲▼ dei
-      selettori numerici e campo di testo con bordo nero. Finché restano native, la parità
-      grafica con SimpleUI non è raggiunta.
+    - ~~D4.9 — Schermate native rimaste~~ fatto (non pubblicato): controlli interni
+      delle finestre (pillole, chevron, barre, campi, notifiche), luce, dizionario,
+      informazioni sul libro, raccolte, titoli di «Mappa del libro» e «Navigatore di
+      pagina». Emulatore in italiano. Screenshot 218–238.
+    - **D4.10 — Home, Libreria, tendina, statistiche** (approvato dall'utente il
+      06/12/2026, prossimo):
+      - tendina: valori numerici di luce e calore, barra di stato come Home e Libreria,
+        gerarchia del libro, barra di avanzamento, pagina / percentuale / stato distinti,
+        verifica della stima del tempo rimasto, trascinamento degli slider senza
+        ricostruzioni; voci di menu per `reader_tab_actions`, `reader_tab_open_first`,
+        `reader_tab_separate_menus`;
+      - Indice, Segnalibri, note: gerarchia dei capitoli, capitolo corrente, numeri di
+        pagina leggibili, sottocapitoli, note ed evidenziazioni, ricerca (niente indicatori
+        di completamento senza dati);
+      - Libreria: `W.listRow` nuova (copertine più grandi, gerarchia, barra di avanzamento,
+        offline, nuovi capitoli, fonte per serie omonime, stato), raccolte dirette,
+        raggruppamento per autore e serie, filtro per fonte e per abbandonati, aggiunta e
+        rimozione dalle raccolte native, categoria manga/comics correggibile a mano; mai
+        fondere edizioni di fonti diverse;
+      - Home: raccolte preferite, spazio verticale, scaffali anche senza cronologia,
+        didascalie dei manga, avanzamento coerente, abbandonati fuori da «Continua a leggere»;
+      - statistiche (`standalone/data.lua`): capitoli di Tascabile con il nome della serie
+        (identificativi stabili del provider), capitoli della stessa serie non contati come
+        libri diversi, mezzanotte con `os.time` sulla data (ora legale), libri finiti da un
+        registro locale minimo alimentato da eventi reali, `continueSplit` senza abbandonati.
+    - **D4.11 — Revisione tecnica e grafica conclusiva**: code review degli hook
+      (`reader_tab`, `touch_menu`, `dialogs`, `config_panel`, `integration/ui`: ordine,
+      conflitti, idempotenza, ripristino, errori a metà, ripiego, aperture ripetute, risorse,
+      senza SimpleUI / Tascabile, cambio modalità, notte); causa di `history.lua` vuoto
+      allo stop e verifica della chiusura normale; QA nell'emulatore in italiano (EPUB, PDF,
+      CBZ, Tascabile, notte, orientamento, Colorsoft e Paperwhite, libreria vuota e grande,
+      numeri, pressione lunga, trascinamento reale degli slider, conferme e annulla,
+      persistenza, aperture ripetute). Dopo D4.11 niente altre milestone D4 salvo regressioni
+      bloccanti.
 13. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
 
 Comandi utili: vedi `CLAUDE.md` (test, emulatore, build).

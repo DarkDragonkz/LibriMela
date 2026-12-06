@@ -9,6 +9,8 @@ I menu di KOReader con l'aspetto di LibriMela.
 - Le finestre di KOReader (scelte, conferme, messaggi, «Vai a pagina», numeri e orari) hanno gli angoli, il bordo grigio e le linee chiare di LibriMela.
 - Nell'Indice e negli elenchi le frecce sono quelle di LibriMela.
 - «Obiettivi» (schermata Lettura) è un foglio con le scelte dei minuti al giorno e dei libri all'anno.
+- Dentro le finestre di KOReader: pulsanti grigi arrotondati, frecce dei numeri come quelle di LibriMela, campi di testo arrotondati, barre nere su grigio.
+- «Altre regolazioni della luce», dizionario, informazioni sul libro e raccolte di KOReader con l'aspetto di LibriMela; titoli in serif nelle finestre a schermo intero.
 - Si può tornare all'aspetto di KOReader da «LibriMela › Home e interfaccia › Menu e finestre di KOReader ridisegnati».
 
 ## 4.0.0-alpha.11 — 06/12/2026 (prova, non stabile)

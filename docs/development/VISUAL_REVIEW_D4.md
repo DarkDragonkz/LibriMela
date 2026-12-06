@@ -101,9 +101,10 @@ Non sono adattate. La sostituzione di SimpleUI e la parità grafica **non** sono
   triangoli espandi/comprimi diventano chevron; puntini e numeri restano di KOReader.
 - ~~Finestre di scelta, conferme, messaggi, scelte numeriche, Obiettivi~~: D4.8 (sezione
   sotto). Restano di KOReader i pulsanti ▲▼ dei numeri e il bordo nero del campo di testo.
-- Elenchi di KOReader come «Book map» o «Page browser».
-- Gestione delle raccolte (`FileManagerCollection`).
-- «Altre regolazioni della luce», informazioni sul libro, dizionario: vedi `NATIVE_MENUS.md`.
+- ~~Luce, informazioni sul libro, raccolte, dizionario, pulsanti ▲▼, campi di testo~~:
+  D4.9 (sezione sotto).
+- Restano di KOReader: tastiera virtuale (eccezione), contenuto di «Mappa del libro» e
+  «Navigatore di pagina», testo del dizionario, vista a copertine delle raccolte.
 
 Nell'emulatore, l'indice nativo mostra a sinistra le lettere della tastiera (Q W E…).
 Le aggiunge KOReader per i Kindle con tastiera; sul Colorsoft non ci sono.
@@ -158,6 +159,32 @@ tasti e azioni restano quelli di KOReader.
 Restano native: pulsanti ▲▼ dei numeri, campo di testo con bordo nero, dizionario, «Altre
 regolazioni della luce», informazioni sul libro, gestione delle raccolte, «Book map»,
 «Page browser». **La parità grafica con SimpleUI non è raggiunta.**
+
+## D4.9 — Controlli interni e schermate native rimaste (emulatore in italiano, 06/12/2026)
+
+Da D4.9 l'emulatore usa KOReader in italiano (`language = "it_IT"`, prima `"it"` non
+valido e quindi inglese).
+
+| Schermata | Prima | Dopo |
+|---|---|---|
+| Altre regolazioni della luce | 218 | 226; dopo + e −: 227, 237; notte: 238 |
+| Informazioni sul libro | 219 | 228 |
+| Raccolte di KOReader | 220 | 229 (elenco), 230 (Preferiti) |
+| Mappa del libro | 221 | 231 |
+| Navigatore di pagina | 222 | 232 |
+| Dizionario | 223 | 233 |
+| «Vai alla pagina» (campo di testo) | 224 | 234 |
+| Tempo volta pagina (numeri) | 225 | 235; dopo ▲: 236 |
+
+Cosa cambia: pulsanti con bordo → pillole grigie (▲▼ come chevron), barra della luce nera
+su grigio, calore nello stile grigio sottile di KOReader, campi di testo arrotondati con
+bordo grigio (nero mentre si scrive), titoli a schermo intero in serif con linea chiara,
+chiavi delle informazioni sul libro in grigio, cornice e linee anche per luce e dizionario.
+
+Due difetti trovati e corretti durante la prova: con i colori del Colorsoft (cdata RGB32)
+un confronto `colore == nil` chiamava `__eq` di LuaJIT con nil (finestra della luce rimasta
+nativa, errore contenuto nel log); dopo il tocco KOReader rimette a zero il raggio dei
+pulsanti colorati (ora un hook lo ripristina solo sulle pillole di LibriMela).
 
 ## Non provato
 

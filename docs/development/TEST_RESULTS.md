@@ -467,3 +467,34 @@ Non provati:
 - `SpinWidget`, `DoubleSpinWidget`, `RadioButtonWidget` nell'emulatore (provato il
   `DateTimeWidget`);
 - Kindle reale e Paperwhite (bianco e nero).
+## D4.9 — Controlli interni e schermate native rimaste (emulatore Kindle 1272×1696, italiano, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 505/505 (+30: tipi di controllo, ricerca dei controlli non dentro
+  pulsanti e righe di pulsanti, pillole con chevron della stessa altezza, pulsanti senza
+  bordo intatti, idempotenza, barre, righe di pulsanti, campi di testo, notifiche, titoli,
+  chiavi delle informazioni sul libro, hook di TitleBar, InputText, Notification,
+  NumberPicker, Button, interruttore spento, `uninstall`, raccolte con l'aspetto degli elenchi);
+- `test_librimela.lua` 279/279; sintassi 37 file.
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.9.1 | Altre regolazioni della luce: cornice, pillole, barra, calore; + e − cambiano luce e calore (50 → 51 → 50), angoli intatti dopo il tocco | OK | 226, 227, 237 (prima: 218) |
+| D4.9.2 | Informazioni sul libro (Libreria, pressione lunga → «Informazioni sul libro»): titolo serif, chiavi grigie | OK | 228 (prima: 219) |
+| D4.9.3 | Raccolte di KOReader: elenco e «Preferiti» con titolo serif e linee chiare | OK | 229, 230 (prima: 220) |
+| D4.9.4 | Mappa del libro e Navigatore di pagina: titolo serif | OK | 231, 232 (prima: 221, 222) |
+| D4.9.5 | Dizionario (pressione lunga su una parola): cornice e linee | OK | 233 (prima: 223) |
+| D4.9.6 | «Vai alla pagina»: campo arrotondato (nero: il campo è attivo) | OK | 234 (prima: 224) |
+| D4.9.7 | Tempo volta pagina: pillole con chevron; ▲ porta i minuti a 01; chiuso senza impostare | OK | 235, 236 (prima: 225) |
+| D4.9.8 | Notte dal pannello rapido: finestra della luce invertita correttamente; notte spenta | OK | 238 |
+| D4.9.9 | Errori Lua nel log; `history.lua` dopo tre stop | nessuno (dopo la correzione cdata); 613 byte, intatto | — |
+
+Corretti durante la prova: confronto di colori cdata con nil (finestra della luce rimasta
+nativa al primo avvio, errore contenuto e scritto nel log); raggio dei pulsanti colorati
+azzerato da KOReader dopo il tocco.
+
+Non provati:
+- notifica (`Notification`) nell'emulatore: la notifica di «Aggiungi questa pagina ai
+  preferiti» non è comparsa nello screenshot; solo test automatici;
+- `RadioButtonWidget`, `SpinWidget`, `DoubleSpinWidget` nell'emulatore;
+- trascinamento degli slider (D4.11), Paperwhite, Kindle reale.
