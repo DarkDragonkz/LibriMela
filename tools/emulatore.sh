@@ -141,8 +141,16 @@ case "${1:-}" in
         exec ./kodev run -b -W $W -H $H -D $DPI "${2:-$BOOKS}" > "$OUT/emulator.log" 2>&1 < /dev/null
         ;;
     stop)
-        pkill -f "KO_HOME=$KO_HOME_LM" 2>/dev/null
-        pkill -f "reader.lua" 2>/dev/null; pkill -f "luajit.*reader" 2>/dev/null
+        # KOReader turns SIGTERM into a normal quit and then writes history.lua,
+        # settings and sidecars: wait for it before killing anything else
+        # (killing it or the X server mid-write left a 0-byte history.lua, 06/12/2026)
+        pkill -TERM -f "KO_HOME=$KO_HOME_LM" 2>/dev/null
+        pkill -TERM -f "luajit.*reader" 2>/dev/null
+        for _ in $(seq 1 30); do
+            pgrep -f "luajit.*reader" >/dev/null 2>&1 || break
+            sleep 0.5
+        done
+        pkill -KILL -f "luajit.*reader" 2>/dev/null
         [ -e "$OUT/xvfb.pid" ] && kill "$(cat "$OUT/xvfb.pid")" 2>/dev/null
         pkill -f "Xvfb $DISP" 2>/dev/null
         true ;;
