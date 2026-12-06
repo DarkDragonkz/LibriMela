@@ -10,6 +10,11 @@ Libreria ridisegnata.
 - **⋯** a destra di ogni riga (o pressione su una copertina): Apri, Informazioni sul libro, Aggiungi/Togli dai Preferiti, Mostra nella cartella.
 - Vista, ordine e filtri restano dopo il riavvio.
 
+Pannello rapido ridisegnato (tocco sulla barra di stato o Altro).
+- Un foglio «Controlli» al posto della vecchia finestra: Wi-Fi, Luce, Notte, Aggiorna, Spegni come pulsanti tondi.
+- Barre di luce e calore da toccare o trascinare; il calore usa tutti i livelli del Kindle (sul Colorsoft 24).
+- Gli interruttori accesi sono neri, anche nella tendina del lettore.
+
 ## 4.0.0-alpha.10 — 06/12/2026 (prova, non stabile)
 Tendina del lettore.
 - **Nuova prima scheda nel menu in alto del lettore** (tocco al centro del bordo superiore): copertina, titolo, autore, capitolo, pagina e %, tempo letto e rimasto, pagine alla fine del capitolo, stato del libro.

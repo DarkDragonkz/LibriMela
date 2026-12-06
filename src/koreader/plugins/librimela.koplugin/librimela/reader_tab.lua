@@ -315,31 +315,10 @@ local function runAction(plugin, id)
     end)
 end
 
---- Round icon button with a label below (shared by the drawer and the bottom menu).
-function RT.labelledButton(o)
-    local UI = require("librimela/ui")
-    local VerticalGroup = require("ui/widget/verticalgroup")
-    local VerticalSpan = require("ui/widget/verticalspan")
-    local btn = UI.round{ icon = o.icon, size = o.size or 52, selected = o.selected, name = o.name,
-        callback = o.callback }
-    return VerticalGroup:new{ align = "center", btn, VerticalSpan:new{ width = UI.px(3) },
-        UI.text(o.label, 12, { color = UI.COLOR.text2 }) }
-end
-
---- Buttons spread evenly over `width`; nil for an empty list.
-function RT.buttonRow(list, width, size)
-    if #list == 0 then return nil end
-    local UI = require("librimela/ui")
-    local CenterContainer = require("ui/widget/container/centercontainer")
-    local Geom = require("ui/geometry")
-    local HorizontalGroup = require("ui/widget/horizontalgroup")
-    local cell = math.floor(width / #list)
-    local hg = HorizontalGroup:new{ align = "top" }
-    for _, b in ipairs(list) do
-        table.insert(hg, CenterContainer:new{ dimen = Geom:new{ w = cell, h = UI.px(size or 52) + UI.px(3) + UI.px(22) }, b })
-    end
-    return hg
-end
+--- Round icon button with a label below; buttons spread over a row (design
+-- system, librimela/ui: shared with the quick panel).
+function RT.labelledButton(o) return require("librimela/ui").labelledButton(o) end
+function RT.buttonRow(list, width, size) return require("librimela/ui").buttonRow(list, width, size) end
 
 --- The quick actions (Indice, Segnalibri, Cerca, Vai a, Aa, Home) as one row: it
 -- lives in KOReader's bottom menu (ConfigDialog), above its own panel - the menu
@@ -479,36 +458,24 @@ function RT.buildPanel(menu, plugin)
         end })
     buttonRow(sys)
 
-    -- light and warmth side by side (same native steps as the Aa panel)
-    local pd = Device.hasFrontlight and Device:hasFrontlight() and Device:getPowerDevice() or nil
-    if pd then
-        local warm = Device.hasNaturalLight and Device:hasNaturalLight()
+    -- light and warmth side by side (same native steps as the Aa panel and the
+    -- quick panel: services in standalone/quick)
+    local light = Quick.lightRange(Device)
+    if light then
+        local warmth = Quick.warmthRange(Device)
         local gap = px(24)
-        local sw = warm and math.floor((inner - gap) / 2) or inner
-        local fl_min, fl_max = pd.fl_min or 0, pd.fl_max or 24
+        local sw = warmth and math.floor((inner - gap) / 2) or inner
         local sliders = HorizontalGroup:new{ align = "center", UI.slider{
-            width = sw, name = "rt_brightness", min = fl_min, max = fl_max, step = 1,
-            value = pd:frontlightIntensity() or fl_min,
-            left_icon = "sun-low", right_icon = "sun",
-            on_change = function(v)
-                pd:setIntensity(v)
-                if pd.updateResumeFrontlightState then pd:updateResumeFrontlightState() end
-                rebuild()
-            end,
+            width = sw, name = "rt_brightness", min = light.min, max = light.max, step = 1,
+            value = light.value, left_icon = "sun-low", right_icon = "sun",
+            on_change = function(v) Quick.setLight(v, Device); rebuild() end,
         } }
-        if warm then
-            local nat_max = pd.fl_warmth_max or 100
-            local function native(v) return pd.toNativeWarmth and pd:toNativeWarmth(v) or v end
-            local function ko(v) return pd.fromNativeWarmth and pd:fromNativeWarmth(v) or v end
+        if warmth then
             table.insert(sliders, HorizontalSpan:new{ width = gap })
             table.insert(sliders, UI.slider{
-                width = sw, name = "rt_warmth", min = 0, max = nat_max, step = nat_max <= 50 and 1 or 5,
-                value = native(pd:frontlightWarmth() or 0),
-                left_icon = "cool", right_icon = "warm", fill = "#6A6A6A",
-                on_change = function(v)
-                    pd:setWarmth(ko(v))
-                    rebuild()
-                end,
+                width = sw, name = "rt_warmth", min = 0, max = warmth.max, step = warmth.step,
+                value = warmth.value, left_icon = "cool", right_icon = "warm", fill = "#6A6A6A",
+                on_change = function(v) Quick.setWarmth(v, Device); rebuild() end,
             })
         end
         add(sliders, px(4))

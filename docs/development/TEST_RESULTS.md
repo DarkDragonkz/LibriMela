@@ -269,3 +269,20 @@ di Tascabile non scaricata (serve la rete), «Mostra nella cartella», raccolte 
 
 Non provati: Wi-Fi dalla tendina con una rete vera, «Aggiorna» e ⏻, PDF con indice,
 slider del calore sul Colorsoft reale, Kindle reale, risoluzione Paperwhite.
+
+## D4.2 — Design system e pannello rapido (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici: `test_standalone.lua` 290/290 (scala della luce, spegnimento in fondo alla barra,
+calore su 24 livelli nativi con conversione, valori limitati, dispositivi senza luce/calore/Wi-Fi).
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.2.1 | Tocco sulla barra di stato in Home: foglio «Controlli» con ora e batteria, cinque pulsanti, Luce e Calore, «Altre regolazioni della luce» | OK | 120 |
+| D4.2.2 | Tocco sulla barra della luce all'80%: valore 88%, pomello spostato, foglio ricostruito | OK | — |
+| D4.2.3 | Notte: tutto lo schermo invertito, foglio leggibile, pulsanti accesi distinguibili | OK | 121 |
+| D4.2.4 | Interruttori accesi (Wi-Fi, Luce, Notte) neri con icona bianca; prima versione con `invert` = quadrato bianco, corretta con le icone `-on` | OK | 120 |
+| D4.2.5 | Tendina del lettore con gli stessi servizi: Wi-Fi acceso nero, luce e calore affiancati | OK | 122 |
+
+Nessun errore nel log. L'emulatore ha il calore 0–100 (nessuna scala nativa): i 24 livelli del
+Colorsoft sono provati solo dai test automatici, **da verificare sul Kindle**. Trascinamento
+dello slider non provato nell'emulatore (lo strumento fa solo tocchi).

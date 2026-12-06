@@ -15,7 +15,7 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
   sostituzione di SimpleUI né la parità grafica finché restano schermate native non adattate):
   - [x] D4.1 — Tendina di SimpleUI nel lettore: prima scheda del TouchMenu di KOReader
     (non un ButtonDialog), apribile per prima, dati reali o nascosti (alpha.10).
-  - [ ] D4.2 — Design system condiviso (palette giorno/notte, tipografia, pulsanti, slider,
+  - [x] D4.2 — Design system condiviso (palette giorno/notte, tipografia, pulsanti, slider,
     switch, fogli) e pannello rapido globale al posto del ButtonDialog di `quick.lua`,
     con slider trascinabili e tutti i livelli di calore; servizi condivisi con la tendina.
   - [x] D4.3 — Libreria: Tutti · Libri · Manga · Comics, filtri secondari in un foglio,

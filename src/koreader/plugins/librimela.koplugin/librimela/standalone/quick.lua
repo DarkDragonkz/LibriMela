@@ -1,12 +1,15 @@
 --[[
-LibriMela 4 - quick panel (D2): Wi-Fi, front light, warmth, night mode, full
-screen refresh, light settings and ⏻, opened by a tap on the status bar of the
-LibriMela screens or from Altro.
+LibriMela 4 - quick panel (D2, redrawn in D4.2): Wi-Fi, front light, warmth,
+night mode, full screen refresh, light settings and ⏻, opened by a tap on the
+status bar of the LibriMela screens or from Altro. A LibriMela sheet with round
+buttons and draggable sliders; light and warmth use every native level (the
+Colorsoft's 0-24 warmth), with the same services as the reader drawer.
 
 Only public KOReader calls, the same the Dispatcher and the native menus use:
   * light / warmth: Device:getPowerDevice() — setIntensity / turnOffFrontlight /
     toggleFrontlight / updateResumeFrontlightState, frontlightWarmth / setWarmth
-    (KOReader scale 0-100), like DeviceListener:onSetFlIntensity / onSetFlWarmth;
+    (KOReader scale 0-100) with toNativeWarmth / fromNativeWarmth (native levels,
+    fl_warmth_max), like KOReader's FrontLightWidget;
   * night mode and refresh: the FileManager's DeviceListener (events
     "ToggleNightMode", "FullRefresh");
   * Wi-Fi: NetworkMgr:toggleWifiOn / toggleWifiOff (interactive, like the menu).
@@ -18,8 +21,6 @@ local logger = require("logger")
 
 local Quick = {}
 
-Quick.STEPS = 10 -- light: 10 steps over the device range; warmth: steps of 10
-
 --------------------------------------------------------------------------
 -- Pure helpers (tested)
 --------------------------------------------------------------------------
@@ -30,19 +31,6 @@ function Quick.percent(v, lo, hi)
     v, lo, hi = tonumber(v) or 0, tonumber(lo) or 0, tonumber(hi) or 0
     if hi <= lo then return 0 end
     return math.floor(100 * (clamp(v, lo, hi) - lo) / (hi - lo) + 0.5)
-end
-
---- Next native intensity one step up (dir 1) or down (dir -1).
-function Quick.nextIntensity(cur, lo, hi, dir)
-    local step = math.max(1, math.floor((hi - lo) / Quick.STEPS + 0.5))
-    return clamp((tonumber(cur) or lo) + dir * step, lo, hi)
-end
-
---- Next warmth (0..100) on the grid of 10.
-function Quick.nextWarmth(cur, dir)
-    cur = tonumber(cur) or 0
-    local grid = dir > 0 and math.floor(cur / 10) * 10 + 10 or math.ceil(cur / 10) * 10 - 10
-    return clamp(grid, 0, 100)
 end
 
 --------------------------------------------------------------------------
@@ -82,33 +70,9 @@ function Quick.state(Device, NetworkMgr)
     return st
 end
 
---- Labels of the buttons that change (ids: wifi, light, warmth, night).
-function Quick.labels(st)
-    return {
-        wifi = st.wifi ~= nil and (st.wifi and "Wi-Fi: acceso" or "Wi-Fi: spento") or nil,
-        light = st.light and (st.light.on and ("Luce " .. st.light.pct .. "%") or "Luce spenta") or nil,
-        warmth = st.warmth and ("Calore " .. st.warmth .. "%") or nil,
-        night = st.night and "Modalità notte: attiva" or "Modalità notte: spenta",
-    }
-end
-
 --------------------------------------------------------------------------
 -- Actions
 --------------------------------------------------------------------------
-function Quick.stepLight(dir, Device)
-    Device = Device or env()
-    local powerd = call(Device, "getPowerDevice")
-    if not powerd then return end
-    local cur = call(powerd, "isFrontlightOn") and call(powerd, "frontlightIntensity") or powerd.fl_min
-    local new = Quick.nextIntensity(cur, powerd.fl_min, powerd.fl_max, dir)
-    if new <= powerd.fl_min then
-        call(powerd, "turnOffFrontlight")
-    else
-        call(powerd, "setIntensity", new)
-    end
-    call(powerd, "updateResumeFrontlightState")
-end
-
 function Quick.toggleLight(Device)
     Device = Device or env()
     local powerd = call(Device, "getPowerDevice")
@@ -117,11 +81,58 @@ function Quick.toggleLight(Device)
     call(powerd, "updateResumeFrontlightState")
 end
 
-function Quick.stepWarmth(dir, Device)
+--- Front light on the device's own scale, or nil: { min, max, value, on }.
+-- `value` is `min` while the light is off (the slider sits at the left end).
+function Quick.lightRange(Device)
+    Device = Device or env()
+    if not call(Device, "hasFrontlight") then return nil end
+    local powerd = call(Device, "getPowerDevice")
+    if not powerd then return nil end
+    local lo, hi = tonumber(powerd.fl_min) or 0, tonumber(powerd.fl_max) or 0
+    if hi <= lo then return nil end
+    local on = call(powerd, "isFrontlightOn") and true or false
+    local cur = on and tonumber(call(powerd, "frontlightIntensity")) or lo
+    return { min = lo, max = hi, value = clamp(cur, lo, hi), on = on }
+end
+
+--- Set the light (native value); the bottom of the range turns it off, as KOReader does.
+function Quick.setLight(v, Device)
     Device = Device or env()
     local powerd = call(Device, "getPowerDevice")
     if not powerd then return end
-    call(powerd, "setWarmth", Quick.nextWarmth(call(powerd, "frontlightWarmth"), dir))
+    local lo, hi = tonumber(powerd.fl_min) or 0, tonumber(powerd.fl_max) or 0
+    v = clamp(tonumber(v) or lo, lo, hi)
+    if v <= lo then
+        call(powerd, "turnOffFrontlight")
+    else
+        call(powerd, "setIntensity", v)
+    end
+    call(powerd, "updateResumeFrontlightState")
+end
+
+--- Warmth on the device's NATIVE scale (Colorsoft: 0-24, every level), or nil:
+-- { max, step, value }. KOReader keeps warmth as 0-100; toNativeWarmth /
+-- fromNativeWarmth convert (as KOReader's own light dialog does).
+function Quick.warmthRange(Device)
+    Device = Device or env()
+    if not (call(Device, "hasFrontlight") and call(Device, "hasNaturalLight")) then return nil end
+    local powerd = call(Device, "getPowerDevice")
+    if not powerd then return nil end
+    local max = tonumber(powerd.fl_warmth_max) or 100
+    local ko = tonumber(call(powerd, "frontlightWarmth")) or 0
+    local native = type(powerd.toNativeWarmth) == "function" and tonumber(call(powerd, "toNativeWarmth", ko)) or ko
+    return { max = max, step = max <= 50 and 1 or 5, value = clamp(native, 0, max) }
+end
+
+--- Set the warmth from a native value.
+function Quick.setWarmth(native, Device)
+    Device = Device or env()
+    local powerd = call(Device, "getPowerDevice")
+    if not powerd then return end
+    local max = tonumber(powerd.fl_warmth_max) or 100
+    native = clamp(tonumber(native) or 0, 0, max)
+    local ko = type(powerd.fromNativeWarmth) == "function" and tonumber(call(powerd, "fromNativeWarmth", native)) or native
+    call(powerd, "setWarmth", ko)
 end
 
 --- Wi-Fi on/off with KOReader's own NetworkMgr (it asks/connects as usual).
@@ -147,75 +158,117 @@ local function fmEvent(name)
 end
 
 --------------------------------------------------------------------------
--- The sheet (a native ButtonDialog; labels updated in place)
+-- The panel (D4.2): a LibriMela sheet with round buttons and draggable sliders
 --------------------------------------------------------------------------
+--- Value shown next to a slider title: "40%" for the light ("spenta" when off),
+-- "12 di 24" for the warmth (its native levels).
+function Quick.valueLabels(light, warmth)
+    local out = {}
+    if light then
+        out.light = light.on and (Quick.percent(light.value, light.min, light.max) .. "%") or "spenta"
+    end
+    if warmth then out.warmth = warmth.value .. " di " .. warmth.max end
+    return out
+end
+
 function Quick.show(plugin)
-    local ButtonDialog = require("ui/widget/buttondialog")
+    local Sheet = require("librimela/sheet")
+    local UI = require("librimela/ui")
     local W = require("librimela/standalone/widgets")
-    local dialog
+    if plugin and plugin.path then UI.path = plugin.path end
     local function refreshScreen()
         local cur = require("librimela/standalone/glue").current()
         if cur and cur.refresh then cur:refresh() end
     end
-    local function update()
-        if not dialog then return end
-        for id, label in pairs(Quick.labels(Quick.state())) do
-            local b = dialog:getButtonById(id)
-            if b then b:setText(label, b.width) end
+    local sheet
+    local function closeThen(fn)
+        return function()
+            if sheet then sheet:close() end
+            UIManager:nextTick(fn)
         end
-        UIManager:setDirty(dialog, "ui")
     end
-    local function act(fn) return function() fn(); update() end end
-    local function closeThen(fn) return function() UIManager:close(dialog); dialog = nil; fn() end end
-
-    local st = Quick.state()
-    local labels = Quick.labels(st)
-    local buttons = {}
-    if labels.wifi then
-        table.insert(buttons, { { id = "wifi", text = labels.wifi, callback = closeThen(function()
-            Quick.toggleWifi(function() UIManager:nextTick(refreshScreen) end)
-        end) } })
-    end
-    if labels.light then
-        table.insert(buttons, {
-            { text = "−", callback = act(function() Quick.stepLight(-1) end) },
-            { id = "light", text = labels.light, callback = act(Quick.toggleLight) },
-            { text = "+", callback = act(function() Quick.stepLight(1) end) },
-        })
-    end
-    if labels.warmth then
-        table.insert(buttons, {
-            { text = "−", callback = act(function() Quick.stepWarmth(-1) end) },
-            { id = "warmth", text = labels.warmth, callback = function() end },
-            { text = "+", callback = act(function() Quick.stepWarmth(1) end) },
-        })
-    end
-    table.insert(buttons, {
-        { id = "night", text = labels.night, callback = act(function() fmEvent("ToggleNightMode") end) },
-    })
-    local last = { { text = "Aggiorna lo schermo", callback = closeThen(function()
-        UIManager:nextTick(function() fmEvent("FullRefresh") end) end) } }
-    if labels.light then
-        table.insert(last, { text = "Altre regolazioni", callback = closeThen(function()
+    sheet = Sheet:new{
+        title = "Controlli",
+        name = "librimela_quick",
+        build = function(sh, w)
+            local VerticalGroup = require("ui/widget/verticalgroup")
+            local VerticalSpan = require("ui/widget/verticalspan")
             local Device = env()
-            call(Device, "showLightDialog")
-        end) })
-    end
-    table.insert(buttons, last)
-    table.insert(buttons, { { text = "Spegni, riavvia, sospendi (⏻)", callback = closeThen(function()
-        local UI = require("librimela/ui")
-        if plugin and plugin.path then UI.path = plugin.path end
-        UIManager:show(require("librimela/controls").PowerSheet:new{})
-    end) } })
-
-    local time, right = W.statusText()
-    dialog = ButtonDialog:new{
-        title = right ~= "" and (time .. "  ·  " .. right) or time,
-        title_align = "center",
-        buttons = buttons,
+            local st = Quick.state()
+            local light, warmth = Quick.lightRange(Device), Quick.warmthRange(Device)
+            local values = Quick.valueLabels(light, warmth)
+            local time, right = W.statusText()
+            local vg = VerticalGroup:new{ align = "left" }
+            local function add(widget, gap)
+                table.insert(vg, widget)
+                if gap then table.insert(vg, VerticalSpan:new{ width = gap }) end
+            end
+            add(UI.text(right ~= "" and (time .. "  ·  " .. right) or time, 14, { color = UI.COLOR.text2 }), UI.px(14))
+            local buttons = {}
+            if st.wifi ~= nil then
+                table.insert(buttons, UI.labelledButton{ icon = "wifi", label = st.wifi and "Wi-Fi sì" or "Wi-Fi no",
+                    selected = st.wifi, name = "quick_wifi", callback = function()
+                        Quick.toggleWifi(function() UIManager:nextTick(function()
+                            if sheet then sheet:rebuild() end
+                            refreshScreen()
+                        end) end)
+                    end })
+            end
+            if light then
+                table.insert(buttons, UI.labelledButton{ icon = "sun", label = light.on and "Luce sì" or "Luce no",
+                    selected = light.on, name = "quick_light", callback = function()
+                        Quick.toggleLight(Device); sh:rebuild()
+                    end })
+            end
+            table.insert(buttons, UI.labelledButton{ icon = "moon", label = "Notte", selected = st.night,
+                name = "quick_night", callback = function()
+                    fmEvent("ToggleNightMode")
+                    UIManager:nextTick(function() if sheet then sheet:rebuild() end end)
+                end })
+            table.insert(buttons, UI.labelledButton{ icon = "restart", label = "Aggiorna", name = "quick_refresh",
+                callback = closeThen(function() fmEvent("FullRefresh") end) })
+            table.insert(buttons, UI.labelledButton{ icon = "power", label = "Spegni", name = "quick_power",
+                callback = closeThen(function()
+                    UIManager:show(require("librimela/controls").PowerSheet:new{})
+                end) })
+            add(UI.buttonRow(buttons, w, 52), UI.px(12))
+            local function titled(label, value)
+                local OverlapGroup = require("ui/widget/overlapgroup")
+                local LeftContainer = require("ui/widget/container/leftcontainer")
+                local RightContainer = require("ui/widget/container/rightcontainer")
+                local Geom = require("ui/geometry")
+                local h = UI.px(30)
+                return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
+                    LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, UI.text(label, 15, { color = UI.COLOR.text2 }) },
+                    RightContainer:new{ dimen = Geom:new{ w = w, h = h }, UI.text(value, 15, { bold = true }) } }
+            end
+            if light then
+                add(titled("Luce", values.light))
+                add(UI.slider{ width = w, name = "quick_brightness", min = light.min, max = light.max, step = 1,
+                    value = light.value, left_icon = "sun-low", right_icon = "sun",
+                    on_change = function(v) Quick.setLight(v, Device); sh:rebuild() end }, UI.px(10))
+            end
+            if warmth then
+                add(titled("Calore", values.warmth))
+                add(UI.slider{ width = w, name = "quick_warmth", min = 0, max = warmth.max, step = warmth.step,
+                    value = warmth.value, left_icon = "cool", right_icon = "warm", fill = "#6A6A6A",
+                    on_change = function(v) Quick.setWarmth(v, Device); sh:rebuild() end }, UI.px(10))
+            end
+            if light then
+                local CenterContainer = require("ui/widget/container/centercontainer")
+                local Geom = require("ui/geometry")
+                add(UI.Tap:new{ name = "quick_more_light", callback = closeThen(function()
+                        call(Device, "showLightDialog")
+                    end),
+                    CenterContainer:new{ dimen = Geom:new{ w = w, h = UI.px(44) },
+                        UI.text("Altre regolazioni della luce", 16, { bold = true }) } })
+            end
+            return vg
+        end,
+        on_close = function() sheet = nil end,
     }
-    UIManager:show(dialog)
-    return dialog
+    UIManager:show(sheet)
+    return sheet
 end
 
 return Quick

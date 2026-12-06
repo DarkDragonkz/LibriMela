@@ -119,7 +119,12 @@ UI.Tap = Tap
 --------------------------------------------------------------------------
 
 --- Round icon button; with `width` (px) it becomes a capsule of that width.
+-- `selected` = white (chosen among options), `active` = black with a white icon
+-- (a toggle that is on: Wi-Fi, light, night mode; icons with a white "-on"
+-- variant in icons/, others fall back to `selected`).
+UI.ACTIVE_ICONS = { wifi = true, sun = true, moon = true }
 function UI.round(o)
+    if o.active and not UI.ACTIVE_ICONS[o.icon] then o.selected, o.active = true, nil end
     local size = UI.px(o.size or UI.SIZE.round)
     local w = o.width or size
     local bs = Screen:scaleBySize(1)
@@ -128,14 +133,35 @@ function UI.round(o)
         padding = 0, margin = 0,
         radius = math.floor(size / 2),
         bordersize = bs,
-        color = hex(UI.COLOR.border),
-        background = hex(o.selected and UI.COLOR.card or UI.COLOR.fill),
+        color = hex(o.active and UI.COLOR.ink or UI.COLOR.border),
+        background = hex(o.active and UI.COLOR.ink or (o.selected and UI.COLOR.card or UI.COLOR.fill)),
         CenterContainer:new{
             dimen = Geom:new{ w = w - 2 * bs, h = size - 2 * bs }, -- frame size = exactly w x size
-            UI.icon(o.icon, o.icon_size or 24),
+            UI.icon(o.active and (o.icon .. "-on") or o.icon, o.icon_size or 24),
         },
     }
     return Tap:new{ callback = o.callback, name = o.name, frame }
+end
+
+--- Round icon button with a small grey label below (reader drawer, bottom menu,
+-- quick panel). `selected` = a toggle that is on: black with a white icon.
+function UI.labelledButton(o)
+    local VerticalSpan = require("ui/widget/verticalspan")
+    local btn = UI.round{ icon = o.icon, size = o.size or 52, active = o.selected, name = o.name,
+        callback = o.callback }
+    return VerticalGroup:new{ align = "center", btn, VerticalSpan:new{ width = UI.px(3) },
+        UI.text(o.label, 12, { color = UI.COLOR.text2 }) }
+end
+
+--- Buttons spread evenly over `width` (one cell each); nil for an empty list.
+function UI.buttonRow(list, width, size)
+    if #list == 0 then return nil end
+    local cell = math.floor(width / #list)
+    local hg = HorizontalGroup:new{ align = "top" }
+    for _, b in ipairs(list) do
+        table.insert(hg, CenterContainer:new{ dimen = Geom:new{ w = cell, h = UI.px(size or 52) + UI.px(3) + UI.px(22) }, b })
+    end
+    return hg
 end
 
 --- Pill row: label on the left, icon / count / short text on the right.

@@ -519,14 +519,6 @@ local Quick = require("librimela/standalone/quick")
 check("percent: ends and middle", Quick.percent(0, 0, 24) == 0 and Quick.percent(24, 0, 24) == 100
     and Quick.percent(12, 0, 24) == 50)
 check("percent: empty range is 0", Quick.percent(5, 3, 3) == 0)
-check("light step: 10 steps over 0-24 (step 2)", Quick.nextIntensity(10, 0, 24, 1) == 12
-    and Quick.nextIntensity(10, 0, 24, -1) == 8)
-check("light step: clamped to the range", Quick.nextIntensity(23, 0, 24, 1) == 24
-    and Quick.nextIntensity(1, 0, 24, -1) == 0)
-check("light step: small ranges move by 1", Quick.nextIntensity(3, 0, 5, 1) == 4)
-check("warmth: grid of 10, clamped", Quick.nextWarmth(35, 1) == 40 and Quick.nextWarmth(35, -1) == 30
-    and Quick.nextWarmth(40, 1) == 50 and Quick.nextWarmth(100, 1) == 100 and Quick.nextWarmth(0, -1) == 0)
-
 -- fake device: light 0..24, warmth, Wi-Fi
 local function fakeDevice(o)
     local powerd = { fl_min = 0, fl_max = 24, fl_intensity = o.intensity or 12, is_fl_on = o.on ~= false,
@@ -553,29 +545,43 @@ local dev = fakeDevice{}
 local st = Quick.state(dev, net)
 check("state: light 50%, warmth 30, Wi-Fi on", st.light and st.light.on and st.light.pct == 50
     and st.warmth == 30 and st.wifi == true and st.night == false)
-local lb = Quick.labels(st)
-check("labels: Wi-Fi, light, warmth, night", lb.wifi == "Wi-Fi: acceso" and lb.light == "Luce 50%"
-    and lb.warmth == "Calore 30%" and lb.night == "Modalità notte: spenta")
-Quick.stepLight(1, dev)
-check("+ light: 14 and resume state saved", dev.powerd.fl_intensity == 14 and dev.powerd.resume_saved == 1)
-dev.powerd.fl_intensity = 2
-Quick.stepLight(-1, dev)
-check("- light at the bottom: turned off, not set to 0", dev.powerd.is_fl_on == false and dev.powerd.fl_intensity == 2)
-check("label of a light turned off", Quick.labels(Quick.state(dev, net)).light == "Luce spenta")
-Quick.stepLight(1, dev)
-check("+ light from off: on again at the first step", dev.powerd.is_fl_on and dev.powerd.fl_intensity == 2)
+local lr = Quick.lightRange(dev)
+check("light range: native 0-24, value 12, on", lr and lr.min == 0 and lr.max == 24 and lr.value == 12 and lr.on)
+Quick.setLight(20, dev)
+check("set light 20: on, resume state saved", dev.powerd.fl_intensity == 20 and dev.powerd.is_fl_on
+    and dev.powerd.resume_saved == 1)
+Quick.setLight(0, dev)
+check("set light to the bottom: turned off, level kept", dev.powerd.is_fl_on == false and dev.powerd.fl_intensity == 20)
+check("light off: slider at the left end, label 'spenta'", Quick.lightRange(dev).value == 0
+    and Quick.valueLabels(Quick.lightRange(dev)).light == "spenta")
+Quick.setLight(99, dev)
+check("set light above the range: clamped", dev.powerd.fl_intensity == 24)
 Quick.toggleLight(dev)
 check("toggle light", dev.powerd.is_fl_on == false)
-Quick.stepWarmth(1, dev)
-check("+ warmth: 40", dev.powerd.fl_warmth == 40)
+-- warmth: KOReader scale 0-100 inside, native levels outside (Colorsoft: 24)
+dev.powerd.fl_warmth_max = 24
+function dev.powerd:toNativeWarmth(v) return math.floor(v * 24 / 100 + 0.5) end
+function dev.powerd:fromNativeWarmth(v) return math.floor(v * 100 / 24 + 0.5) end
+dev.powerd.fl_warmth = 50
+local wr = Quick.warmthRange(dev)
+check("warmth range: 24 native levels, step 1, value 12", wr and wr.max == 24 and wr.step == 1 and wr.value == 12)
+Quick.setWarmth(13, dev)
+check("set warmth 13 (native) -> 54 (KOReader)", dev.powerd.fl_warmth == 54)
+Quick.setWarmth(30, dev)
+check("set warmth above the levels: clamped to 100", dev.powerd.fl_warmth == 100)
+check("value labels: light %, warmth 'x di max'", Quick.valueLabels({ on = true, value = 12, min = 0, max = 24 },
+    { value = 13, max = 24 }).light == "50%" and Quick.valueLabels(nil, { value = 13, max = 24 }).warmth == "13 di 24")
+local plain = fakeDevice{}
+check("warmth without native scale: 0-100 in steps of 5", Quick.warmthRange(plain).max == 100
+    and Quick.warmthRange(plain).step == 5 and Quick.warmthRange(plain).value == 30)
 local bare = fakeDevice{ light = false, natural = false, wifi = false }
-local lb2 = Quick.labels(Quick.state(bare, net))
-check("device without light, warmth, Wi-Fi: only night mode", lb2.light == nil and lb2.warmth == nil
-    and lb2.wifi == nil and lb2.night ~= nil)
-local nowarm = Quick.labels(Quick.state(fakeDevice{ natural = false }, net))
-check("light without warmth", nowarm.light ~= nil and nowarm.warmth == nil)
+local stb = Quick.state(bare, net)
+check("device without light, warmth, Wi-Fi: nothing but night mode", stb.light == nil and stb.warmth == nil
+    and stb.wifi == nil and Quick.lightRange(bare) == nil and Quick.warmthRange(bare) == nil)
+check("light without warmth", Quick.lightRange(fakeDevice{ natural = false }) ~= nil
+    and Quick.warmthRange(fakeDevice{ natural = false }) == nil)
 net.on = false
-check("Wi-Fi off label", Quick.labels(Quick.state(dev, net)).wifi == "Wi-Fi: spento")
+check("Wi-Fi off state", Quick.state(dev, net).wifi == false)
 Nav.showMore(p0, nil)
 local qb
 for _, row in ipairs(last_dialog and last_dialog.buttons or {}) do

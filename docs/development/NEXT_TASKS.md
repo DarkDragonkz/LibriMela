@@ -20,8 +20,9 @@
     - ~~D4.1 — Tendina del lettore~~ fatto (alpha.10): prima scheda del menu superiore.
     - ~~D4.3 — Libreria~~ fatto (non ancora in prerelease): Tutti · Libri · Manga · Comics,
       foglio «Ordina e filtra», ⋯ con Preferiti, griglia 3/4/5, raccolte, persistenza.
-    - **D4.2 — Design system + pannello rapido** (slider trascinabili, tutti i livelli di
-      calore del Colorsoft, servizi condivisi con la tendina; sostituisce il ButtonDialog).
+    - ~~D4.2 — Design system + pannello rapido~~ fatto (non ancora in prerelease): foglio
+      «Controlli», interruttori neri, livelli nativi del calore, servizi condivisi; vedi
+      `docs/03-design-system.md` §7.
     - **D4.4 — Menu nativi** con matrice schermata/componente/integrazione/stile/modifiche/
       rischi/test e adapter con fallback; **obbligatorio: ridisegno del menu inferiore
       (ConfigDialog)** con tutte le opzioni native generate dinamicamente, layout EPUB/PDF/
