@@ -526,3 +526,35 @@ sintassi 37 file; Tascabile 172 + 2 noti su Windows (lupa), sintassi 77 file.
 Solo test automatici: Home senza cronologia (`pickShelf`), registro dei libri finiti e alias
 md5 delle statistiche, filtro per fonte e «Con capitoli nuovi» oltre all'aspetto del foglio.
 Non provati: Paperwhite, Kindle reale, PDF e CBZ nella tendina dopo D4.10 (D4.11).
+
+## D4.11 — Revisione tecnica e QA (emulatore in italiano, 06/12/2026)
+
+Test automatici: `test_standalone.lua` 622/622 (10 nuovi: installazione tutto o niente di
+`touch_menu`, `dialogs`, `reader_tab` con una classe che rifiuta la sostituzione; ripiego
+della tendina senza altre schede), `test_librimela.lua` 279/279, sintassi 37 file;
+Tascabile 172 + 2 noti su Windows (lupa), sintassi 77 file.
+
+Revisione del codice (letta, non eseguita): hook di classe installati una volta per
+processo, idempotenti, ripristinati da `uninstall()` solo se ancora nostri; `integration/ui`
+agisce solo sull'istanza della finestra ospite; nessun modulo di LibriMela o Tascabile
+scrive `history.lua` (solo `ReadHistory:_flush` di KOReader, che tronca e poi riscrive).
+
+| # | Prova (emulatore) | Esito | Screenshot |
+|---|---|---|---|
+| D4.11.1 | PDF (Prova-2col): tendina con copertina, «Pagina 1 di 2», 50%, stato | OK | 249 |
+| D4.11.2 | CBZ (Fumetto-prova): tendina, «Pagina 1 di 6», 17% | OK | — |
+| D4.11.3 | Notte dalla tendina del CBZ e ritorno al giorno | OK | 250 |
+| D4.11.4 | Menu in basso del CBZ (Contrasto, Schermo) | OK | — |
+| D4.11.5 | Rotazione orizzontale dal menu in basso e ritorno in verticale | OK, menu ridisposto | 251 |
+| D4.11.6 | «Esplora» di Tascabile 0.12 con le barre di LibriMela | OK | 252 |
+| D4.11.7 | Libreria con 1519 libri (1500 collegamenti a un EPUB in una cartella di prova, poi tolta): apertura | meno di 1,5 s compreso lo screenshot | — |
+| D4.11.8 | Elenco raggruppato per autore su 1519 libri | circa 1,5 s; libri non ancora indicizzati in «Autore sconosciuto» | 253 |
+| D4.11.9 | Preferenze della Libreria rimesse e salvate (griglia 4, Libri, nessun gruppo) | OK in `settings/librimela.lua` | — |
+| D4.11.10 | Risoluzione Paperwhite 5 (1236×1648): Home, Libreria | OK | 254 |
+| D4.11.11 | Paperwhite: tendina di Dune (capitolo, pagine, tempi) e menu in basso | OK | 255 |
+| D4.11.12 | Libreria vuota (profilo nuovo, SimpleUI disattivato solo lì): Home e Libreria | solo i messaggi «Nessun libro…», nessuna sezione vuota | 256, 257 |
+| D4.11.13 | `history.lua` dopo quattro stop | 613 byte, intatto | — |
+| D4.11.14 | Errori Lua nel log (tutte le prove) | nessuno | — |
+
+Non provati: Kindle reale (prove dell'utente con la alpha.12), Paperwhite in bianco e nero
+reale, rete vera (ricerca e download di Tascabile), tempi su dispositivo.

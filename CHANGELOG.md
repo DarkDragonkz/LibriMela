@@ -2,7 +2,7 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non ancora pubblicato
+## 4.0.0-alpha.12 — 06/12/2026 (prova, non stabile)
 I menu di KOReader con l'aspetto di LibriMela.
 - Il menu in alto (nel libro e nella libreria, comprese le impostazioni di KOReader) ha interruttori, frecce › e le icone di LibriMela.
 - Indice e Segnalibri hanno il titolo, le linee e le icone di LibriMela.
@@ -20,6 +20,10 @@ Home, Libreria e tendina del libro rivisti.
 - Tendina del libro: valori di luce e calore, pagina e percentuale separate, tempo rimasto più preciso; le sue opzioni sono in «Home e interfaccia › Tendina del libro».
 - Indice: puntini chiari e numeri di pagina grigi, il capitolo che stai leggendo in nero.
 - Statistiche: i capitoli di una serie di Tascabile contano come una serie sola; i libri finiti restano contati anche se li togli dalla cronologia.
+
+Più solido.
+- Se una parte del nuovo aspetto non riesce a installarsi, KOReader resta com'era invece di restare a metà.
+- Fonte e capitoli nuovi nella Libreria arrivano con Tascabile 0.12.0-alpha.4 (anch'essa di prova).
 
 ## 4.0.0-alpha.11 — 06/12/2026 (prova, non stabile)
 Revisione delle schermate.

@@ -43,8 +43,8 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
     «Mappa del libro» e «Navigatore di pagina».
   - [x] D4.10 — Home, Libreria (righe, gruppi, filtri, raccolte, categoria), tendina
     (valori, avanzamento, voci di menu), Indice (puntini e numeri), statistiche (`data.lua`).
-  - [ ] D4.11 — Revisione tecnica degli hook e QA completa nell'emulatore in italiano;
-    chiusura della Milestone D4.
+  - [x] D4.11 — Revisione tecnica degli hook e QA completa nell'emulatore in italiano;
+    chiusura della Milestone D4 (prerelease alpha.12).
 - [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino
   completo, ottimizzazioni, compatibilità (Bookshelf, ProjectTitle), documentazione, RC.
 

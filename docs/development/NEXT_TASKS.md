@@ -51,7 +51,9 @@
       e scaffali anche senza cronologia; Indice con puntini chiari e numeri grigi.
       Screenshot 239–248. Rimasti a KOReader: righe di Segnalibri, note ed evidenziazioni
       (testo e simboli), ricerca nei segnalibri.
-    - **D4.11 — Revisione tecnica e grafica conclusiva** (prossimo): code review degli hook
+    - ~~D4.11 — Revisione tecnica e grafica conclusiva~~ fatto (prerelease alpha.12):
+      hook installati tutto o niente, causa di `history.lua` vuoto, QA in italiano anche
+      Paperwhite, libreria vuota e grande. Testo del piano originale: code review degli hook
       (`reader_tab`, `touch_menu`, `dialogs`, `config_panel`, `integration/ui`: ordine,
       conflitti, idempotenza, ripristino, errori a metà, ripiego, aperture ripetute, risorse,
       senza SimpleUI / Tascabile, cambio modalità, notte); causa di `history.lua` vuoto
@@ -60,6 +62,9 @@
       numeri, pressione lunga, trascinamento reale degli slider, conferme e annulla,
       persistenza, aperture ripetute). Dopo D4.11 niente altre milestone D4 salvo regressioni
       bloccanti.
-13. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
+13. **E — Stabilizzazione** (prossima, approvata il 06/12/2026 senza ampliare lo scope):
+    prove dell'utente sul Kindle Colorsoft con la alpha.12 e correzione di quanto emerge,
+    prestazioni con librerie grandi sul dispositivo, Paperwhite reale, migrazione
+    facoltativa da SimpleUI con backup.
 
 Comandi utili: vedi `CLAUDE.md` (test, emulatore, build).
