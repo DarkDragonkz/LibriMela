@@ -1577,5 +1577,67 @@ do
     TMR.prepareList = real_prep
 end
 
+print("== Statistics (D4.10)")
+do
+    local D = require("librimela/standalone/data")
+    -- midnight from the date fields
+    local t = os.time{ year = 2026, month = 3, day = 29, hour = 15, min = 7 }
+    local m = os.date("*t", D.dayStart(t))
+    check("dayStart: 00:00:00 of the same day", m.year == 2026 and m.month == 3 and m.day == 29
+        and m.hour == 0 and m.min == 0 and m.sec == 0)
+    local w = os.date("*t", D.dayStart(t, 6))
+    check("dayStart: 6 days back, at midnight", w.day == 23 and w.hour == 0)
+    local jan = os.date("*t", D.dayStart(os.time{ year = 2026, month = 1, day = 3, hour = 9 }, 6))
+    check("dayStart: across the year", jan.year == 2025 and jan.month == 12 and jan.day == 28 and jan.hour == 0)
+    -- chapters of a provider merged by series and source
+    local aliases = {
+        a1 = { key = "tascabile\nBerserk\nMangaDex", title = "Berserk", source = "MangaDex" },
+        a2 = { key = "tascabile\nBerserk\nMangaDex", title = "Berserk", source = "MangaDex" },
+        b1 = { key = "tascabile\nBerserk\nAltro", title = "Berserk", source = "Altro" },
+    }
+    local rows = {
+        { id = 1, md5 = "a1", title = "0beee4e85d5bb78e", secs = 240, pages = 10 },
+        { id = 2, md5 = "a2", title = "4a6ca67210e48e24", secs = 180, pages = 8 },
+        { id = 3, md5 = "b1", title = "9f00aa", secs = 60, pages = 2 },
+        { id = 4, md5 = "dd", title = "Dune", authors = "Frank Herbert", secs = 9000, pages = 40 },
+        { id = 5, md5 = "ee", title = "Dune", authors = "Frank Herbert", secs = 10, pages = 1 },
+    }
+    local merged = D.mergeBooks(rows, aliases)
+    check("mergeBooks: chapters of one series and source -> one entry with the series name",
+        #merged == 4 and merged[2].title == "Berserk" and merged[2].secs == 420 and merged[2].pages == 18
+        and merged[2].authors == "MangaDex")
+    check("mergeBooks: same series from another source stays apart", merged[3].title == "Berserk"
+        and merged[3].authors == "Altro" and merged[3].secs == 60)
+    check("mergeBooks: books are never merged by title (two editions of Dune)",
+        merged[1].title == "Dune" and merged[1].secs == 9000 and merged[4].title == "Dune")
+    check("mergeBooks: no aliases -> one entry per book", #D.mergeBooks(rows) == 5)
+    -- finished log
+    local log = {}
+    check("noteStatus: complete -> logged with KOReader's date",
+        D.noteStatus(log, "/b/a.epub", { status = "complete", modified = "2026-11-30" }, "A", "2026-12-06")
+        and log["/b/a.epub"].date == "2026-11-30" and log["/b/a.epub"].title == "A")
+    check("noteStatus: already logged -> unchanged",
+        D.noteStatus(log, "/b/a.epub", { status = "complete", modified = "2026-12-01" }, "A", "2026-12-06") == false
+        and log["/b/a.epub"].date == "2026-11-30")
+    check("noteStatus: no date -> today", D.noteStatus(log, "/b/b.epub", { status = "complete" }, "B", "2026-12-06")
+        and log["/b/b.epub"].date == "2026-12-06")
+    check("noteStatus: reading again -> out of the log",
+        D.noteStatus(log, "/b/b.epub", { status = "reading" }, "B", "2026-12-06") and log["/b/b.epub"] == nil)
+    check("noteStatus: not finished, not logged -> nothing", D.noteStatus(log, "/b/c.epub", nil, "C", "x") == false)
+    local entries = D.mergeFinished(log, {
+        { file = "/b/a.epub", status = "complete", modified = "2026-11-30", title = "A" },
+        { file = "/b/h.epub", status = "complete", modified = "2026-02-01", title = "H" },
+    })
+    check("mergeFinished: log + history, a book once", #entries == 2)
+    check("countFinished on merged entries", (D.countFinished(entries, 2026)) == 2)
+    local only_log = D.mergeFinished({ ["/gone.epub"] = { date = "2026-05-05", title = "G" } }, {})
+    check("mergeFinished: a book out of the history still counts", (D.countFinished(only_log, 2026)) == 1)
+    -- Continua a leggere without set-aside books
+    local st = { a = "reading", b = "abandoned", c = "complete", d = "new" }
+    local cont, rest = D.continueSplit({ "a", "b", "c", "d" }, 3, function(f) return st[f] end)
+    check("continueSplit: abandoned and finished books stay out", #cont == 2 and cont[1] == "a" and cont[2] == "d"
+        and #rest == 2)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

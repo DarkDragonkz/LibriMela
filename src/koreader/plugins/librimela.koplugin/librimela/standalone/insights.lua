@@ -41,7 +41,7 @@ end
 function Insights:loadData()
     self.data = Data.readingInsights()
     self.year = tonumber(os.date("%Y"))
-    local ok, n = pcall(function() return (Data.countFinished(Data.historyStatuses(), self.year)) end)
+    local ok, n = pcall(function() return (Data.countFinished(Data.finishedEntries(), self.year)) end)
     self.finished = ok and n or nil
     if not ok then logger.warn("LibriMela: finished books not readable", n) end
 end

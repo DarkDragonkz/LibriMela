@@ -628,6 +628,15 @@ function Data.streak(days, today, day_before)
     return n
 end
 
+--- Local midnight of the day holding time `t` (default now). os.time() works
+-- out the clock from the date fields, so a day of 23 or 25 hours (summer
+-- time) still starts at 00:00, unlike "now - hours*3600 - min*60 - sec".
+-- `days_back` (optional) moves the date first (6 = the 7-day window).
+function Data.dayStart(t, days_back)
+    local d = os.date("*t", t or os.time())
+    return os.time{ year = d.year, month = d.month, day = d.day - (days_back or 0), hour = 0, min = 0, sec = 0 }
+end
+
 local function dayBefore(d)
     local y, m, dd = d:match("^(%d+)-(%d+)-(%d+)$")
     local t = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 }
@@ -645,12 +654,11 @@ function Data.readingStats()
     if not SQ3 then return nil end
     local ok, res = pcall(function()
         local conn = SQ3.open(db)
-        local now_t = os.date("*t")
-        local start_today = os.time() - (now_t.hour * 3600 + now_t.min * 60 + now_t.sec)
+        local start_today = Data.dayStart()
         local secs = conn:rowexec(string.format(
             "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;", start_today))
         local days = {}
-        local since = start_today - 400 * 86400
+        local since = Data.dayStart(nil, 400)
         local rows = conn:exec(string.format(
             "SELECT DISTINCT date(start_time, 'unixepoch', 'localtime') FROM page_stat_data WHERE start_time >= %d;",
             since))
@@ -671,6 +679,62 @@ end
 --------------------------------------------------------------------------
 -- Reading Insights (statistics.sqlite3 of KOReader's Statistics plugin, read only)
 --------------------------------------------------------------------------
+
+--- Who a book of the statistics really is, for files of a content provider
+-- (online chapters of Tascabile: file names are codes, one file per chapter).
+-- Statistics keep the partial MD5 of each file (book.md5); KOReader writes the
+-- same value in the file's sidecar (partial_md5_checksum). From the history:
+-- { [md5] = { key = provider id/series/source, title = series, source } }.
+-- Only files the provider owns and describes; nothing is computed or guessed.
+function Data.statsAliases()
+    local out = {}
+    local RH, DS = req("readhistory"), req("docsettings")
+    local okR, R = pcall(registry)
+    if not (RH and type(RH.hist) == "table" and DS and okR and R and R.hasProviders and R.hasProviders()) then
+        return out
+    end
+    for i, item in ipairs(RH.hist) do
+        if i > Data.FINISHED_MAX then break end
+        local fp = type(item) == "table" and item.file
+        if type(fp) == "string" and not Data.isExt(fp) then
+            local p = R.owner(fp)
+            local d = p and R.describe(fp)
+            if d and d.series and DS:hasSidecarFile(fp) then
+                local ok, ds = pcall(DS.open, DS, fp)
+                local md5 = ok and ds and ds:readSetting("partial_md5_checksum")
+                if type(md5) == "string" and md5 ~= "" then
+                    out[md5] = { key = tostring(p.id) .. "\n" .. d.series .. "\n" .. (d.source or ""),
+                        title = d.series, source = d.source }
+                end
+            end
+        end
+    end
+    return out
+end
+
+--- Books of the statistics merged by who they are: rows = { { id, md5, title,
+-- authors, secs, pages } }; chapters of one series of one source become one
+-- entry titled with the series (the source as second line); homonymous series
+-- of different sources stay apart. Sorted by time, most first.
+function Data.mergeBooks(rows, aliases)
+    aliases = aliases or {}
+    local by, list = {}, {}
+    for _, r in ipairs(rows or {}) do
+        local a = r.md5 and aliases[r.md5]
+        local key = a and a.key or ("book:" .. tostring(r.id or r.md5 or r.title))
+        local e = by[key]
+        if not e then
+            e = { key = key, title = a and a.title or r.title, authors = a and a.source or r.authors,
+                  secs = 0, pages = 0, series = a ~= nil }
+            by[key] = e
+            table.insert(list, e)
+        end
+        e.secs = e.secs + (tonumber(r.secs) or 0)
+        e.pages = e.pages + (tonumber(r.pages) or 0)
+    end
+    table.sort(list, function(x, y) return x.secs > y.secs end)
+    return list
+end
 local function parseDay(d)
     local y, m, dd = tostring(d):match("^(%d+)-(%d+)-(%d+)$")
     if not y then return nil end
@@ -781,31 +845,38 @@ function Data.readingInsights()
         local conn = SQ3.open(db)
         local today = os.date("%Y-%m-%d")
         local t = os.date("*t")
-        local start_today = os.time() - (t.hour * 3600 + t.min * 60 + t.sec)
-        local function count(since)
-            return tonumber(conn:rowexec(string.format(
-                "SELECT count(DISTINCT id_book) FROM page_stat_data WHERE start_time >= %d;", since))) or 0
+        local start_today = Data.dayStart()
+        local aliases = Data.statsAliases()
+        -- books read since a time, merged (a series of chapters counts once)
+        local function books(since, with_time)
+            local r = conn:exec(string.format([[
+                SELECT p.id_book, b.md5, b.title, b.authors, sum(p.duration) FROM page_stat_data p
+                JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d GROUP BY p.id_book;]], since))
+            local rows = {}
+            if r and r[1] then
+                for i = 1, #r[1] do
+                    table.insert(rows, { id = r[1][i], md5 = r[2][i] and tostring(r[2][i]) or nil,
+                        title = tostring(r[3][i] or ""), authors = r[4][i] and tostring(r[4][i]) or nil,
+                        secs = with_time and tonumber(r[5][i]) or 0 })
+                end
+            end
+            return Data.mergeBooks(rows, aliases)
         end
+        local function count(since) return #books(since) end
         local rows = {}
         local r = conn:exec(string.format([[
             SELECT date(start_time, 'unixepoch', 'localtime') AS d, sum(duration)
-            FROM page_stat_data WHERE start_time >= %d GROUP BY d;]], start_today - 400 * 86400))
+            FROM page_stat_data WHERE start_time >= %d GROUP BY d;]], Data.dayStart(nil, 400)))
         if r and r[1] then
             for i = 1, #r[1] do table.insert(rows, { day = tostring(r[1][i]), secs = tonumber(r[2][i]) or 0 }) end
         end
-        local week_start = start_today - 6 * 86400
+        local week_start = Data.dayStart(nil, 6)
         local month_start = os.time{ year = t.year, month = t.month, day = 1, hour = 0 }
         local year_start = os.time{ year = t.year, month = 1, day = 1, hour = 0 }
         local top = {}
-        local tr = conn:exec(string.format([[
-            SELECT b.title, b.authors, sum(p.duration) AS s FROM page_stat_data p
-            JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d
-            GROUP BY p.id_book ORDER BY s DESC LIMIT 3;]], week_start))
-        if tr and tr[1] then
-            for i = 1, #tr[1] do
-                table.insert(top, { title = tostring(tr[1][i] or ""), authors = tr[2][i] and tostring(tr[2][i]) or nil,
-                    secs = tonumber(tr[3][i]) or 0 })
-            end
+        for i, e in ipairs(books(week_start, true)) do
+            if i > 3 then break end
+            table.insert(top, { title = e.title, authors = e.authors, secs = e.secs })
         end
         local out = { summary = Data.summarize(rows, today), books_week = count(week_start),
             books_month = count(month_start), books_year = count(year_start), top = top }
@@ -882,7 +953,7 @@ function Data.historyStatuses()
             if type(summary) == "table" and summary.status == "complete" then
                 local props = ds:readSetting("doc_props")
                 local title = type(props) == "table" and props.title ~= "" and props.title or nil
-                table.insert(out, { status = summary.status, modified = summary.modified,
+                table.insert(out, { file = fp, status = summary.status, modified = summary.modified,
                     title = title or Data.fileTitle(fp) })
             end
         end
@@ -890,13 +961,86 @@ function Data.historyStatuses()
     return out
 end
 
---- "Continua a leggere": the first n entries whose status is not "complete";
--- the others (finished ones included) keep their order for the Recenti shelf.
+--- Finished books log (D4.10): settings/librimela_finished.lua, { books =
+-- { [file] = { date = "YYYY-MM-DD", title } } }. Written only when a book is
+-- closed in the reader with KOReader's status "complete" (date = the day
+-- KOReader wrote in summary.modified, else today) and cleared when it is
+-- closed with another status. A book stays counted after it leaves the
+-- history. Books finished before this log existed are counted only while
+-- they are in the history (nothing is reconstructed).
+Data.FINISHED_FILE = "librimela_finished.lua"
+
+--- Pure: update `log` for a book closed with `summary`. Returns true if changed.
+function Data.noteStatus(log, fp, summary, title, today)
+    if type(log) ~= "table" or type(fp) ~= "string" then return false end
+    local st = type(summary) == "table" and summary.status or nil
+    if st == "complete" then
+        if log[fp] then return false end
+        local d = type(summary.modified) == "string" and summary.modified:match("^%d%d%d%d%-%d%d%-%d%d") or today
+        log[fp] = { date = d, title = title }
+        return true
+    elseif log[fp] then
+        log[fp] = nil
+        return true
+    end
+    return false
+end
+
+local function finishedStore()
+    local DataStorage, LuaSettings = req("datastorage"), req("luasettings")
+    if not (DataStorage and LuaSettings) then return nil end
+    return LuaSettings:open(DataStorage:getSettingsDir() .. "/" .. Data.FINISHED_FILE)
+end
+
+--- Reader closing a book (main.lua onCloseDocument): note its status.
+function Data.recordClosedBook(fp, summary, title)
+    if type(fp) ~= "string" or Data.isExt(fp) then return false end
+    local okR, R = pcall(registry)
+    if okR and R and R.owns and R.owns(fp) then return false end -- chapters of a provider are not books
+    local store = finishedStore()
+    if not store then return false end
+    local log = store:readSetting("books") or {}
+    if Data.noteStatus(log, fp, summary, title, os.date("%Y-%m-%d")) then
+        store:saveSetting("books", log)
+        store:flush()
+        return true
+    end
+    return false
+end
+
+--- Pure: finished entries from the log, then the history ones not in the log.
+function Data.mergeFinished(log, history)
+    local out, seen = {}, {}
+    for fp, e in pairs(log or {}) do
+        if type(e) == "table" then
+            table.insert(out, { file = fp, status = "complete", modified = e.date, title = e.title })
+            seen[fp] = true
+        end
+    end
+    for _, e in ipairs(history or {}) do
+        if not (e.file and seen[e.file]) then table.insert(out, e) end
+    end
+    return out
+end
+
+--- Everything Data.countFinished needs: log + history (read only).
+function Data.finishedEntries()
+    local store = finishedStore()
+    local log = store and store:readSetting("books") or {}
+    return Data.mergeFinished(log, Data.historyStatuses())
+end
+
+--- Statuses kept out of "Continua a leggere": finished and set aside (KOReader's
+-- "abandoned", shown as "In pausa").
+Data.NOT_CONTINUING = { complete = true, abandoned = true }
+
+--- "Continua a leggere": the first n entries that are neither finished nor set
+-- aside; the others keep their order for the Recenti shelf.
 function Data.continueSplit(entries, n, status_of)
     status_of = status_of or Data.status
     local cont, rest = {}, {}
     for _, fp in ipairs(entries or {}) do
-        if #cont < n and status_of(fp) ~= "complete" then
+        if #cont < n and not Data.NOT_CONTINUING[status_of(fp)] then
             table.insert(cont, fp)
         else
             table.insert(rest, fp)
@@ -930,16 +1074,20 @@ function Data.dayDetail(day)
         local to = os.time{ year = y, month = m, day = d + 1, hour = 0 }
         local out = { secs = 0, pages = 0, books = {} }
         local r = conn:exec(string.format([[
-            SELECT b.title, sum(p.duration) AS s, count(DISTINCT p.page) FROM page_stat_data p
+            SELECT p.id_book, b.md5, b.title, sum(p.duration) AS s, count(DISTINCT p.page) FROM page_stat_data p
             JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d AND p.start_time < %d
             GROUP BY p.id_book ORDER BY s DESC;]], from, to))
+        local rows = {}
         if r and r[1] then
             for i = 1, #r[1] do
-                local secs = tonumber(r[2][i]) or 0
-                out.secs = out.secs + secs
-                out.pages = out.pages + (tonumber(r[3][i]) or 0)
-                table.insert(out.books, { title = tostring(r[1][i] or ""), secs = secs })
+                table.insert(rows, { id = r[1][i], md5 = r[2][i] and tostring(r[2][i]) or nil,
+                    title = tostring(r[3][i] or ""), secs = tonumber(r[4][i]) or 0, pages = tonumber(r[5][i]) or 0 })
             end
+        end
+        for _, e in ipairs(Data.mergeBooks(rows, Data.statsAliases())) do
+            out.secs = out.secs + e.secs
+            out.pages = out.pages + e.pages
+            table.insert(out.books, { title = e.title, secs = e.secs })
         end
         conn:close()
         return out
