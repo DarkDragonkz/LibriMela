@@ -44,28 +44,14 @@
       delle finestre (pillole, chevron, barre, campi, notifiche), luce, dizionario,
       informazioni sul libro, raccolte, titoli di «Mappa del libro» e «Navigatore di
       pagina». Emulatore in italiano. Screenshot 218–238.
-    - **D4.10 — Home, Libreria, tendina, statistiche** (approvato dall'utente il
-      06/12/2026, prossimo):
-      - tendina: valori numerici di luce e calore, barra di stato come Home e Libreria,
-        gerarchia del libro, barra di avanzamento, pagina / percentuale / stato distinti,
-        verifica della stima del tempo rimasto, trascinamento degli slider senza
-        ricostruzioni; voci di menu per `reader_tab_actions`, `reader_tab_open_first`,
-        `reader_tab_separate_menus`;
-      - Indice, Segnalibri, note: gerarchia dei capitoli, capitolo corrente, numeri di
-        pagina leggibili, sottocapitoli, note ed evidenziazioni, ricerca (niente indicatori
-        di completamento senza dati);
-      - Libreria: `W.listRow` nuova (copertine più grandi, gerarchia, barra di avanzamento,
-        offline, nuovi capitoli, fonte per serie omonime, stato), raccolte dirette,
-        raggruppamento per autore e serie, filtro per fonte e per abbandonati, aggiunta e
-        rimozione dalle raccolte native, categoria manga/comics correggibile a mano; mai
-        fondere edizioni di fonti diverse;
-      - Home: raccolte preferite, spazio verticale, scaffali anche senza cronologia,
-        didascalie dei manga, avanzamento coerente, abbandonati fuori da «Continua a leggere»;
-      - statistiche (`standalone/data.lua`): capitoli di Tascabile con il nome della serie
-        (identificativi stabili del provider), capitoli della stessa serie non contati come
-        libri diversi, mezzanotte con `os.time` sulla data (ora legale), libri finiti da un
-        registro locale minimo alimentato da eventi reali, `continueSplit` senza abbandonati.
-    - **D4.11 — Revisione tecnica e grafica conclusiva**: code review degli hook
+    - ~~D4.10 — Home, Libreria, tendina, statistiche~~ fatto (non pubblicato, D4.10a–e):
+      statistiche con ID stabili e registro dei libri finiti; tendina con valori, avanzamento
+      separato e sottomenu «Tendina del libro»; Libreria con righe nuove, gruppi per autore e
+      serie, filtri per fonte e capitoli nuovi, «Raccolte…» e «Categoria…»; Home con raccolte
+      e scaffali anche senza cronologia; Indice con puntini chiari e numeri grigi.
+      Screenshot 239–248. Rimasti a KOReader: righe di Segnalibri, note ed evidenziazioni
+      (testo e simboli), ricerca nei segnalibri.
+    - **D4.11 — Revisione tecnica e grafica conclusiva** (prossimo): code review degli hook
       (`reader_tab`, `touch_menu`, `dialogs`, `config_panel`, `integration/ui`: ordine,
       conflitti, idempotenza, ripristino, errori a metà, ripiego, aperture ripetute, risorse,
       senza SimpleUI / Tascabile, cambio modalità, notte); causa di `history.lua` vuoto

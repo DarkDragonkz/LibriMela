@@ -41,8 +41,8 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
   - [x] D4.9 — Schermate native rimaste: controlli interni delle finestre (pulsanti, numeri,
     barre, campi, notifiche), luce, dizionario, informazioni sul libro, raccolte, titoli di
     «Mappa del libro» e «Navigatore di pagina».
-  - [ ] D4.10 — Home, Libreria (righe, gruppi, filtri, raccolte), tendina (valori, slider,
-    voci di menu), Indice/Segnalibri/note, statistiche (`data.lua`).
+  - [x] D4.10 — Home, Libreria (righe, gruppi, filtri, raccolte, categoria), tendina
+    (valori, avanzamento, voci di menu), Indice (puntini e numeri), statistiche (`data.lua`).
   - [ ] D4.11 — Revisione tecnica degli hook e QA completa nell'emulatore in italiano;
     chiusura della Milestone D4.
 - [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino

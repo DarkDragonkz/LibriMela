@@ -65,9 +65,11 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   installati una volta da `LibriMela:init` (libreria e lettore): `TouchMenu.updateItems`
   (dopo il metodo di KOReader cambia solo l'interno delle righe, la barra e le linee, in
   `pcall`), `ReaderToc.onShowToc` e `ReaderBookmark.onShowBookmark` (segnano l'elenco in
-  creazione) e `Menu.init` (opzioni e icone solo per quell'elenco). Originali in
+  creazione) e `Menu.init` (opzioni e icone solo per quell'elenco). Da D4.10 anche
+  `Menu.updateItems` (dopo: colore di puntini e numeri di pagina delle righe dell'Indice,
+  in `pcall`) e il testo dell'orologio del menu in alto (`statusFooter`). Originali in
   `touch_menu._hooks`; `uninstall()` rimette solo quelli ancora nostri. Attivo solo in
-  standalone con `menu_restyle` acceso (D51–D55).
+  standalone con `menu_restyle` acceso (D51–D55, D70).
 - Finestre di KOReader (`librimela/dialogs.lua`, D4.8): hook **di classe** installati
   una volta da `LibriMela:init`, dopo il metodo di KOReader che costruisce la cornice:
   `init` di ButtonDialog, ConfirmBox, MultiConfirmBox, InfoMessage, InputDialog; `update`

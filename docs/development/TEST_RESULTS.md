@@ -498,3 +498,31 @@ Non provati:
   preferiti» non è comparsa nello screenshot; solo test automatici;
 - `RadioButtonWidget`, `SpinWidget`, `DoubleSpinWidget` nell'emulatore;
 - trascinamento degli slider (D4.11), Paperwhite, Kindle reale.
+
+## D4.10 — Home, Libreria, tendina, Indice, statistiche (emulatore Kindle 1272×1696, italiano, 06/12/2026)
+
+Test automatici: `test_standalone.lua` 612/612 (prima 505), `test_librimela.lua` 279/279,
+sintassi 37 file; Tascabile 172 + 2 noti su Windows (lupa), sintassi 77 file.
+
+| # | Prova (emulatore) | Esito | Screenshot |
+|---|---|---|---|
+| D4.10.1 | Tendina di Dune: «Luce» e «Calore» con il valore, pagina a sinistra e % a destra, barra, stato su una riga, tempi | OK | 239 |
+| D4.10.2 | Trascinamento reale dello slider della luce da 50% a 90% | un solo ridisegno al rilascio, copertina rimasta | 239 |
+| D4.10.3 | Orologio in basso nel menu in alto (tutte le schede): «22:35 · Wi-Fi · 0%» | OK | 239 |
+| D4.10.4 | «Home e interfaccia › Tendina del libro»: tre interruttori e «Azioni rapide» | OK | 240, 241 |
+| D4.10.5 | «Cerca» tolto dalle azioni rapide → salvato, assente nel menu in basso alla riapertura; «Ripristina» toglie la chiave | OK | 241 |
+| D4.10.6 | Libreria a elenco raggruppata per autore | OK, gruppi ordinati, «Autore sconosciuto» in fondo | 242 |
+| D4.10.7 | Manga raggruppati per serie con le fonti reali (MangaWorld, WeebCentral); One Piece «1 nuovo» in grassetto | OK | 243 |
+| D4.10.8 | ⋯ › «Categoria…» → Comics: Dune passa a Comics, valore salvato nel sidecar; «Automatica» lo riporta tra i Libri | OK | 244 |
+| D4.10.9 | ⋯ › «Raccolte…»: foglio con le raccolte spuntate; pulsante delle raccolte nella Libreria | OK (aggiunta e rimozione: test automatici) | 245 |
+| D4.10.10 | Home: riga «Raccolte» con «Preferiti 1», tocco → Libreria filtrata | OK | 246 |
+| D4.10.11 | Preferenze della Libreria rimesse (griglia 4, Libri, nessun gruppo) | OK | — |
+| D4.10.12 | Indice di Dune: puntini chiari, numeri grigi, «Capitolo 6» (corrente) nero in grassetto | OK | 247 |
+| D4.10.13 | Indice: espansione di «DUNE» con i sottocapitoli, colori mantenuti | OK | — |
+| D4.10.14 | Segnalibri di Dune | nessun segnalibro: «Nessun elemento» (colori provati solo nei test) | — |
+| D4.10.15 | Home: didascalia della card su fondo grigio, barra e % per i libri, «1 nuovo · Cap. 180 · 25%» per One Piece | OK | 248 |
+| D4.10.16 | Errori Lua nel log; `history.lua` | nessuno; 613 byte, intatto | — |
+
+Solo test automatici: Home senza cronologia (`pickShelf`), registro dei libri finiti e alias
+md5 delle statistiche, filtro per fonte e «Con capitoli nuovi» oltre all'aspetto del foglio.
+Non provati: Paperwhite, Kindle reale, PDF e CBZ nella tendina dopo D4.10 (D4.11).

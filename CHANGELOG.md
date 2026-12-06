@@ -13,6 +13,14 @@ I menu di KOReader con l'aspetto di LibriMela.
 - «Altre regolazioni della luce», dizionario, informazioni sul libro e raccolte di KOReader con l'aspetto di LibriMela; titoli in serif nelle finestre a schermo intero.
 - Si può tornare all'aspetto di KOReader da «LibriMela › Home e interfaccia › Menu e finestre di KOReader ridisegnati».
 
+Home, Libreria e tendina del libro rivisti.
+- Libreria: elenco con copertine più grandi, barra di avanzamento e capitoli nuovi; raggruppa per autore o per serie (le serie di fonti diverse restano separate); filtri per fonte, «Con capitoli nuovi» e «In pausa».
+- Dal menu ⋯ di un libro: «Raccolte…» per aggiungerlo o toglierlo dalle raccolte e «Categoria…» per spostarlo tra Libri, Manga e Comics.
+- Home: le tue raccolte sotto gli scaffali (scegli quali in «Home e interfaccia › Raccolte nella Home»); niente sezioni vuote; i libri in pausa non sono in «Continua a leggere».
+- Tendina del libro: valori di luce e calore, pagina e percentuale separate, tempo rimasto più preciso; le sue opzioni sono in «Home e interfaccia › Tendina del libro».
+- Indice: puntini chiari e numeri di pagina grigi, il capitolo che stai leggendo in nero.
+- Statistiche: i capitoli di una serie di Tascabile contano come una serie sola; i libri finiti restano contati anche se li togli dalla cronologia.
+
 ## 4.0.0-alpha.11 — 06/12/2026 (prova, non stabile)
 Revisione delle schermate.
 - «Altro › Raccolte» mostra le tue raccolte: toccane una per vedere i suoi libri nella Libreria.

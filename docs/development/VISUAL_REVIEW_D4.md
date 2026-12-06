@@ -186,6 +186,26 @@ un confronto `colore == nil` chiamava `__eq` di LuaJIT con nil (finestra della l
 nativa, errore contenuto nel log); dopo il tocco KOReader rimette a zero il raggio dei
 pulsanti colorati (ora un hook lo ripristina solo sulle pillole di LibriMela).
 
+## D4.10 — Home, Libreria, tendina, Indice (emulatore in italiano, 06/12/2026)
+
+| Schermata | Dopo |
+|---|---|
+| Tendina del libro (valori, avanzamento, orologio) | 239 |
+| «Tendina del libro» e «Azioni rapide» nel menu di LibriMela | 240, 241 |
+| Libreria a elenco per autore | 242 |
+| Manga per serie con le fonti | 243 |
+| «Categoria…» | 244 |
+| «Raccolte…» di un libro | 245 |
+| Home con «Raccolte» | 246 |
+| Indice (puntini, numeri, capitolo corrente) | 247 |
+| Home dopo D4.10 | 248 |
+
+Cosa cambia: valori numerici di luce e calore, pagina e percentuale sulla stessa riga con
+lo stato sotto; righe dell'elenco con copertina più grande, barra e capitoli nuovi; gruppi
+con intestazione grigia; Home senza sezioni vuote e con le raccolte; nell'Indice meno
+inchiostro tra titolo e numero, il capitolo corrente resta l'unico numero nero.
+Restano di KOReader le righe dei Segnalibri (testo, simboli di note ed evidenziazioni).
+
 ## Non provato
 
 - Kindle reale e Paperwhite (bianco e nero).
