@@ -138,33 +138,47 @@ end
 --------------------------------------------------------------------------
 -- "Continua a leggere" card (same look as the 3.x SimpleUI module)
 --------------------------------------------------------------------------
--- o = { name, title, authors, kind, percent (0..1|nil), caption (provider items: replaces
---       "kind · %"), cover = function(cw, ch) -> widget,
+-- o = { name, title, authors, kind, percent (0..1|nil), caption (provider items: the
+--       provider's text, up to two lines), ext, cover = function(cw, ch) -> widget,
 --       width, height, callback, hold_callback }
+-- D4.10: the progress as in the Libreria list: a bar with the percentage at its
+-- right (books KOReader knows); provider items only their caption (never a %).
 function W.continueCard(o)
+    local TextBoxWidget = require("ui/widget/textboxwidget")
     local pad = px(12)
     local cover_h = o.height - 2 * pad
     local cover_w = math.floor(cover_h * 2 / 3)
     local cover = o.cover(cover_w, cover_h)
     local text_w = o.width - cover_w - 3 * pad - 2
-    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
-    local bar_w = pct and math.max(1, math.floor(text_w * pct / 100)) or 0
-    local info = VerticalGroup:new{
-        align = "left",
-        TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 },
-        VerticalSpan:new{ width = px(3) },
-        TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(14),
-            fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
-    }
+    local pct = (not o.ext and o.percent) and math.floor(o.percent * 100 + 0.5) or nil
+    local info = VerticalGroup:new{ align = "left",
+        TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 } }
     if W.hasText(o.authors) then
-        table.insert(info, 3, TextWidget:new{ text = o.authors, face = UI.face(15),
+        table.insert(info, VerticalSpan:new{ width = px(3) })
+        table.insert(info, TextWidget:new{ text = o.authors, face = UI.face(15),
             max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
-        table.insert(info, 4, VerticalSpan:new{ width = px(3) })
+    end
+    local caption = o.caption or o.kind
+    if W.hasText(caption) then
+        table.insert(info, VerticalSpan:new{ width = px(3) })
+        -- two lines at most: "1 nuovo · Cap. 180 · 25%" stays readable
+        table.insert(info, TextBoxWidget:new{ text = caption, face = UI.face(14), width = text_w,
+            fgcolor = hex(W.C.text2), bgcolor = hex(W.C.card), height = px(pct and 22 or 40), height_adjust = true,
+            height_overflow_show_ellipsis = true })
     end
     if pct then
+        local pw = px(46)
+        local bar_w = text_w - pw
+        local done = math.max(1, math.floor(bar_w * pct / 100))
+        local track = HorizontalGroup:new{ align = "center",
+            LineWidget:new{ background = hex(W.C.bar), dimen = Geom:new{ w = done, h = px(4) } } }
+        if bar_w - done > 0 then
+            table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = bar_w - done, h = px(4) } })
+        end
         table.insert(info, VerticalSpan:new{ width = px(8) })
-        table.insert(info, LeftContainer:new{ dimen = Geom:new{ w = text_w, h = px(4) },
-            LineWidget:new{ background = hex(W.C.bar), dimen = Geom:new{ w = bar_w, h = px(4) } } })
+        table.insert(info, HorizontalGroup:new{ align = "center", track,
+            RightContainer:new{ dimen = Geom:new{ w = pw, h = px(18) },
+                TextWidget:new{ text = pct .. "%", face = UI.face(12), bold = true, padding = 0 } } })
     end
     local frame = FrameContainer:new{
         width = o.width, height = o.height, padding = pad, margin = 0,

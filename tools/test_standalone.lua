@@ -1854,5 +1854,51 @@ do
     check("status: In pausa listed", Data.STATUS_LABELS.abandoned == "In pausa")
 end
 
+print("== Home (D4.10): shelves, collections")
+do
+    local Data = require("librimela/standalone/data")
+    local Glue = require("librimela/standalone/glue")
+    local names = { "ffi/blitbuffer", "device", "ui/geometry", "ui/gesturerange", "ui/widget/container/inputcontainer",
+        "ui/uimanager" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+    package.loaded["ffi/blitbuffer"] = saved["ffi/blitbuffer"] or {}
+    package.loaded["device"] = saved["device"] or { screen = {} }
+    package.loaded["ui/geometry"] = saved["ui/geometry"] or {}
+    package.loaded["ui/gesturerange"] = saved["ui/gesturerange"] or {}
+    package.loaded["ui/uimanager"] = saved["ui/uimanager"] or {}
+    package.loaded["ui/widget/container/inputcontainer"] = { extend = function(_, t) return t end }
+    local okH, Home = pcall(function() return assert(loadfile(PLUGIN .. "/librimela/standalone/home.lua"))() end)
+    for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+    check("home module loads", okH and type(Home) == "table" and Home.pickShelf ~= nil, not okH and tostring(Home) or nil)
+    if okH and Home.pickShelf then
+        check("pickShelf: the chosen view when it has books", Home.pickShelf("added", { recent = true, added = true }) == "added")
+        check("pickShelf: no history -> first view with books", Home.pickShelf("recent", { unread = true, added = true }) == "unread")
+        check("pickShelf: nothing -> no shelf", Home.pickShelf("recent", {}) == nil)
+    end
+    local saved_rc = package.loaded["readcollection"]
+    package.loaded["readcollection"] = { coll = { favorites = { a = {}, b = {} }, Manga = {}, Zeta = { c = {} } } }
+    check("collectionCount", Data.collectionCount("favorites") == 2 and Data.collectionCount("Manga") == 0
+        and Data.collectionCount("nope") == 0)
+    local hc = Data.homeCollections(nil)
+    check("home collections: Preferiti by default", #hc == 1 and hc[1].id == "favorites" and hc[1].label == "Preferiti" and hc[1].count == 2)
+    hc = Data.homeCollections({ "Manga", "Zeta", "favorites" })
+    check("home collections: empty ones left out, KOReader's order", #hc == 2 and hc[1].id == "favorites" and hc[2].id == "Zeta")
+    check("home collections: none pinned -> nothing", #Data.homeCollections({}) == 0)
+    Settings.save("home_collections", nil)
+    local items = Glue.homeCollectionItems()
+    check("menu: one checkbox per collection", #items == 3 and items[1].text == "Preferiti")
+    check("menu: Preferiti checked by default", items[1].checked_func() and not items[3].checked_func())
+    items[3].callback()
+    check("menu: a collection pinned", table.concat(Settings.read("home_collections"), ",") == "favorites,Zeta")
+    items[1].callback()
+    check("menu: Preferiti unpinned", table.concat(Settings.read("home_collections"), ",") == "Zeta" and not items[1].checked_func())
+    Settings.save("home_collections", nil)
+    package.loaded["readcollection"] = { coll = {} }
+    items = Glue.homeCollectionItems()
+    check("menu: no collection -> a disabled hint", #items == 1 and items[1].enabled == false)
+    package.loaded["readcollection"] = saved_rc
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
