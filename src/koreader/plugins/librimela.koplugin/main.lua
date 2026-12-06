@@ -66,7 +66,7 @@ local VERSION = "4.0.0-alpha.11"
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
-                  "actions", "panel", "personalize", "reader_tab", "config_panel", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
+                  "actions", "panel", "personalize", "reader_tab", "config_panel", "touch_menu", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
                   "content/registry", "integration/ui", "standalone/data", "standalone/glue", "standalone/home", "standalone/insights", "standalone/library", "standalone/nav", "standalone/quick",
                   "standalone/router", "standalone/widgets" }
 
@@ -143,6 +143,11 @@ function LibriMela:init()
         Settings.save("migrated_v3", true)
         Settings.flush()
     end
+
+    -- D4.7: top menu rows (reader and library); class hook, once, drawn only in the
+    -- standalone interface with the switch on (touch_menu.enabled)
+    local okTM, errTM = pcall(function() require("librimela/touch_menu").install() end)
+    if not okTM then logger.warn("LibriMela: top menu restyle not installed:", errTM) end
 
     if self.ui.document then
         self:initReader()

@@ -1179,5 +1179,102 @@ do
     API._setPlugin(saved_plugin)
 end
 
+print("== Top menu restyle (D4.7)")
+do
+    local TMR = require("librimela/touch_menu")
+    local k = TMR.kind({ checked_func = function() end }, { enabled = true, checkable = true, checked = true })
+    check("kind: on/off option -> switch on the right", k.right == "switch" and k.left == nil and k.checked)
+    k = TMR.kind({ radio = true }, { checkable = true, checked = false })
+    check("kind: radio -> tick on the left (shown when chosen)", k.left == "tick" and k.right == nil and not k.checked)
+    k = TMR.kind({ sub_item_table = {} }, { checkable = false })
+    check("kind: sub-menu -> chevron", k.right == "chevron" and k.left == nil and k.sub)
+    k = TMR.kind({ sub_item_table_func = function() end, checked_func = function() end }, { checkable = true, checked = true })
+    check("kind: on/off + sub-menu -> box on the left (tap_on_checkmark) and chevron",
+        k.left == "box" and k.right == "chevron")
+    k = TMR.kind({ checkmark_callback = function() end, checked_func = function() end }, { checkable = true })
+    check("kind: checkmark_callback -> box on the left, no switch", k.left == "box" and k.right == nil)
+    k = TMR.kind({ checked = true }, { checkable = false, checked = true })
+    check("kind: fixed checked -> tick", k.left == "tick" and k.right == nil)
+    k = TMR.kind({}, { enabled = false })
+    check("kind: plain action, disabled", k.left == nil and k.right == nil and k.enabled == false)
+    check("kind: no state -> enabled", TMR.kind({}).enabled == true)
+    check("strip: ' ▸'", TMR.stripArrow("Impostazioni ▸") == "Impostazioni")
+    check("strip: LRI/PDI-wrapped arrow", TMR.stripArrow("Rete \226\129\166▸\226\129\169") == "Rete")
+    check("strip: nothing to strip", TMR.stripArrow("Lingua") == "Lingua" and TMR.stripArrow(nil) == nil)
+    check("strip: an arrow inside the text stays", TMR.stripArrow("A ▸ B") == "A ▸ B")
+    for _, ic in ipairs({ "appbar.navigation", "appbar.typeset", "appbar.settings", "appbar.tools",
+        "appbar.search", "appbar.filebrowser", "appbar.menu" }) do
+        check("tab icon mapped: " .. ic, TMR.icon(ic) ~= nil)
+    end
+    check("tab icon: unknown -> KOReader's", TMR.icon("appbar.future") == nil)
+    check("tab icon: reader with drawer -> file browser tab is the house",
+        TMR.icon("appbar.filebrowser", true) == "home" and TMR.icon("appbar.filebrowser") == "library")
+    Router.setMode("standalone")
+    Settings.save("enabled", true)
+    check("enabled: standalone", TMR.enabled() == true)
+    Settings.save("menu_restyle", false)
+    check("enabled: switch off", TMR.enabled() == false)
+    Settings.save("menu_restyle", nil)
+    Router.setMode("native")
+    check("enabled: native mode -> off", TMR.enabled() == false)
+    Router.setMode("standalone")
+
+    -- the hook: after KOReader's updateItems, contained, reversible
+    local native_calls = 0
+    local TM = {}
+    function TM.updateItems(self, page) native_calls = native_calls + 1; return "native" .. tostring(page) end
+    local native_fn = TM.updateItems
+    local real_restyle, real_bar = TMR.restyle, TMR.restyleBar
+    local restyled, bars = 0, 0
+    TMR.restyle = function() restyled = restyled + 1 end
+    TMR.restyleBar = function() bars = bars + 1 end
+    check("install: ok", TMR.install(TM) == true and TMR.installed())
+    local mine = TM.updateItems
+    check("install: idempotent", TMR.install(TM) == true and TM.updateItems == mine)
+    local menu = { item_table = { { text = "a" } } }
+    check("hook: KOReader's result returned", TM.updateItems(menu, 2) == "native2" and native_calls == 1)
+    check("hook: rows restyled after KOReader's", restyled == 1)
+    menu.item_table = {}
+    TM.updateItems(menu)
+    check("hook: empty page -> nothing restyled", restyled == 1 and native_calls == 2)
+    menu.item_table = { _lm_reader_tab = true }
+    TM.updateItems(menu)
+    check("hook: reader drawer -> only the tab bar", restyled == 1 and bars == 1)
+    menu.item_table = { { text = "a" } }
+    Settings.save("menu_restyle", false)
+    TM.updateItems(menu)
+    check("hook: switch off -> KOReader's rows only", restyled == 1 and native_calls == 4)
+    Settings.save("menu_restyle", nil)
+    Router.setMode("native")
+    TM.updateItems(menu)
+    check("hook: native mode -> KOReader's rows only", restyled == 1)
+    Router.setMode("standalone")
+    TMR.restyle = function() error("boom") end
+    local ok = pcall(TM.updateItems, menu)
+    check("hook: a restyle error is contained", ok and native_calls == 6)
+    TMR.uninstall()
+    check("uninstall: KOReader's method back", TM.updateItems == native_fn and not TMR.installed())
+    TMR.install(TM)
+    local other = TM.updateItems
+    TM.updateItems = function(...) return other(...) end -- someone wrapped on top
+    local theirs = TM.updateItems
+    TMR.uninstall()
+    check("uninstall: a wrapper on top of ours is left alone", TM.updateItems == theirs)
+    TMR.restyle, TMR.restyleBar = real_restyle, real_bar
+
+    -- the switch in "Home e interfaccia"
+    local Glue = require("librimela/standalone/glue")
+    local found
+    for _, it in ipairs(Glue.menu({})) do
+        if it.text == "Menu in alto ridisegnato" then found = it end
+    end
+    check("switch: listed", found ~= nil and found.checked_func() == true)
+    found.callback()
+    check("switch: off saves false", Settings.read("menu_restyle") == false and found.checked_func() == false)
+    found.callback()
+    check("switch: on again", Settings.read("menu_restyle") ~= false)
+    Settings.save("menu_restyle", nil)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

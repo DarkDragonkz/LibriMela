@@ -550,6 +550,12 @@ local function renderPanel(self, plugin)
     table.insert(self.item_group, self.footer_top_margin)
     table.insert(self.item_group, self.footer)
     self.page_info_text:setText("")
+    -- D4.7: the same tab bar as the other tabs (when the top menu is redrawn)
+    local okT, TMR = pcall(require, "librimela/touch_menu")
+    if okT and TMR.enabled() then
+        local okB, errB = pcall(TMR.restyleBar, self)
+        if not okB then logger.warn("LibriMela top menu: tab bar kept:", errB) end
+    end
     self.page_info_left_chev:showHide(false)
     self.page_info_right_chev:showHide(false)
 
