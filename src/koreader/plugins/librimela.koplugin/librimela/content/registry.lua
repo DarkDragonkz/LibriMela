@@ -31,7 +31,10 @@ Provider:
 
 Item: key (required), title (required), kind "book"|"manga"|"comic",
 caption (LibriMela never computes a percentage for an item), authors,
-cover_file, recent_time, added_time, offline, search_text, unread.
+cover_file, recent_time, added_time, offline, search_text, unread;
+since 4.0 D4.10 (optional, API 1 unchanged): source (name of the item's source,
+e.g. "MangaWorld": homonymous series of two sources stay apart and the Libreria
+filters on it) and new_count (number of new chapters, for "Con capitoli nuovi").
 ]]
 
 local logger = require("logger")

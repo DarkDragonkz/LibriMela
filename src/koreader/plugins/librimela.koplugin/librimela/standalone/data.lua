@@ -115,19 +115,22 @@ Data._bim = bim
 --- Title, authors, percent (0..1 or nil), status, kind.
 function Data.bookInfo(fp)
     if Data.isExt(fp) then
-        local _, it = Data.extLookup(fp)
+        local prov, it = Data.extLookup(fp)
         it = it or {}
         return { title = it.title or "", authors = it.authors, percent = nil, caption = it.caption,
-            status = it.unread and "new" or "reading", kind = Data.kind(fp), search_text = it.search_text,
-            has_cover = it.cover_file ~= nil, indexed = true, ext = true }
+            status = it.unread and "new" or "reading", kind = Data.kindLabel(fp), search_text = it.search_text,
+            has_cover = it.cover_file ~= nil, indexed = true, ext = true,
+            source = Data.sourceOf({ ext = { item = it, provider = prov or {} } }),
+            offline = it.offline, new_count = tonumber(it.new_count) }
     end
-    local info = { file = fp, kind = Data.kind(fp) }
+    local info = { file = fp, kind = Data.kindLabel(fp) }
     local BIM = bim()
     if BIM and type(BIM.getBookInfo) == "function" then
         local ok, bi = pcall(BIM.getBookInfo, BIM, fp, false)
         if ok and type(bi) == "table" then
             info.title = bi.title
             info.authors = bi.authors
+            if type(bi.series) == "string" and bi.series ~= "" then info.series = bi.series end
             info.has_cover = bi.has_cover and true or false
             info.indexed = true
         end
@@ -151,6 +154,8 @@ function Data.bookInfo(fp)
                     info.title = props.title
                     info.authors = info.authors or props.authors
                 end
+                if not info.series and type(props) == "table" and type(props.series) == "string"
+                    and props.series ~= "" then info.series = props.series end
                 if not info.status then
                     local summary = ds:readSetting("summary")
                     info.status = type(summary) == "table" and summary.status or "reading"
@@ -300,6 +305,8 @@ end
 --- "books" | "manga" | "comics". rtl_of(fp) (default Data.rtlSetting) is asked
 -- only for local comic files whose path doesn't say "manga".
 function Data.category(fp, rtl_of)
+    local forced = Data.categoryOverride(fp)
+    if forced then return forced end
     if Data.isExt(fp) then
         local _, it = Data.extLookup(fp)
         local k = it and it.kind
@@ -311,6 +318,41 @@ function Data.category(fp, rtl_of)
     if Data.fold(fp):find("manga", 1, true) then return "manga" end
     if (rtl_of or Data.rtlSetting)(fp) == true then return "manga" end
     return "comics"
+end
+
+--- Category chosen by the user for a local file (D4.10, "Categoria" in the book's
+-- actions), or nil = automatic. Saved in librimela.lua (library_category).
+Data.CATEGORY_KEY = "library_category"
+Data.CATEGORIES = { "books", "manga", "comics" }
+local function validCategory(c) return c == "books" or c == "manga" or c == "comics" end
+function Data.categoryOverride(fp)
+    local S = req("librimela/settings")
+    local t = S and S.read(Data.CATEGORY_KEY)
+    local c = type(t) == "table" and t[fp] or nil
+    return validCategory(c) and c or nil
+end
+
+--- Set (or clear with nil) the category of a local file; provider items keep their
+-- provider's kind. Returns true when saved.
+function Data.setCategory(fp, cat)
+    local S = req("librimela/settings")
+    if not S or Data.isExt(fp) or type(fp) ~= "string" then return false end
+    local t = S.read(Data.CATEGORY_KEY)
+    local n = {}
+    if type(t) == "table" then for k, v in pairs(t) do n[k] = v end end
+    n[fp] = validCategory(cat) and cat or nil
+    S.save(Data.CATEGORY_KEY, next(n) and n or nil)
+    S.flush()
+    return true
+end
+
+--- Kind shown under a cover: "Manga", "Fumetto", "PDF" or "Libro" (follows the category).
+function Data.kindLabel(fp, rtl_of)
+    local cat = Data.category(fp, rtl_of)
+    if cat == "manga" then return "Manga" end
+    if cat == "comics" then return "Fumetto" end
+    local k = Data.kind(fp)
+    return k == "Fumetto" and "Libro" or k
 end
 
 --- Filter by kind and sort. `last_read` = { [file] = time } from the history.
@@ -358,8 +400,9 @@ end
 
 -- Reading status, as KOReader's BookList: "new" (never opened, no sidecar),
 -- "reading", "abandoned" (on hold), "complete".
-Data.STATUSES = { "any", "reading", "new", "complete" }
-Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere", complete = "Terminati" }
+Data.STATUSES = { "any", "reading", "new", "abandoned", "complete" }
+Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere",
+    abandoned = "In pausa", complete = "Terminati" }
 
 function Data.status(fp)
     if Data.isExt(fp) then
@@ -423,20 +466,27 @@ function Data.select(items, opts)
 end
 
 --- Secondary filters (the "Filtri" sheet). opts = { format = "any"|"epub"|"pdf"|"other",
--- collection = name|nil, in_collection = fn(file, name) -> bool, offline_only = bool }
+-- collection = name|nil, in_collection = fn(file, name) -> bool, offline_only = bool,
+-- source = nil | "local" (files on the device) | a source name (Data.sourceOf),
+-- new_only = bool (provider items whose provider reports new_count > 0) }
 -- Provider items have no format and no collection: a format or a collection hides
 -- them; "offline only" hides those whose provider said offline = false.
 function Data.refine(items, opts)
     opts = opts or {}
     local fmt = Data.FORMAT_LABELS[opts.format] and opts.format or "any"
     local coll = opts.collection
-    if fmt == "any" and not coll and not opts.offline_only then return items end
+    local src = type(opts.source) == "string" and opts.source ~= "" and opts.source or nil
+    if fmt == "any" and not coll and not opts.offline_only and not src and not opts.new_only then return items end
     local out = {}
     for _, it in ipairs(items) do
         local ok = true
         if fmt ~= "any" then ok = Data.format(it.file) == fmt end
         if ok and coll then ok = not it.ext and opts.in_collection ~= nil and opts.in_collection(it.file, coll) == true end
         if ok and opts.offline_only and it.ext then ok = it.ext.item.offline ~= false end
+        if ok and src then
+            if src == "local" then ok = not it.ext else ok = Data.sourceOf(it) == src end
+        end
+        if ok and opts.new_only then ok = it.ext ~= nil and (tonumber(it.ext.item.new_count) or 0) > 0 end
         if ok then table.insert(out, it) end
     end
     return out
@@ -462,18 +512,153 @@ function Data.inCollection(fp, name)
     return ok and yes or false
 end
 
---- Add to / remove from KOReader's Favorites (the user's own tap). Returns the new state.
-function Data.toggleFavorite(fp)
+--- Add to / remove from one of KOReader's collections (the user's own tap; KOReader
+-- writes its collection file). Returns the new state, nil when nothing changed.
+function Data.toggleCollection(fp, name)
     local RC = req("readcollection")
-    if not (RC and type(RC.coll) == "table" and RC.coll.favorites) or Data.isExt(fp) then return nil end
-    if Data.inCollection(fp, "favorites") then
-        RC:removeItem(fp, "favorites")
+    if Data.isExt(fp) or not (RC and type(RC.coll) == "table" and RC.coll[name]) then return nil end
+    if Data.inCollection(fp, name) then
+        if not pcall(RC.removeItem, RC, fp, name) then return nil end
         return false
     end
-    local ok = pcall(RC.addItem, RC, fp, "favorites")
-    if not ok then return nil end
-    RC:write({ favorites = true })
-    return true
+    local ok = pcall(function()
+        if type(RC.addItemsMultiple) == "function" then
+            RC:addItemsMultiple({ [fp] = true }, { [name] = true }) -- real path, as KOReader's own menu
+        else
+            RC:addItem(fp, name)
+        end
+        RC:write({ [name] = true })
+    end)
+    return ok and true or nil
+end
+
+function Data.toggleFavorite(fp) return Data.toggleCollection(fp, "favorites") end
+
+--------------------------------------------------------------------------
+-- Sources, homonyms, groups, pages (D4.10)
+--------------------------------------------------------------------------
+
+--- Name of the source of a library entry: the provider item's `source` (e.g.
+-- "MangaWorld"), else the provider's label or id; nil for files on the device.
+function Data.sourceOf(it)
+    local e = it and it.ext
+    if not e then return nil end
+    local s = e.item and e.item.source
+    if type(s) == "string" and s ~= "" then return s end
+    local p = e.provider or {}
+    return p.label or p.id
+end
+
+--- Sources present in the entries, sorted: { "MangaWorld", "WeebCentral", ... }.
+function Data.sources(items)
+    local seen, out = {}, {}
+    for _, it in ipairs(items or {}) do
+        local s = Data.sourceOf(it)
+        if s and not seen[s] then seen[s] = true; table.insert(out, s) end
+    end
+    table.sort(out, function(a, b) return Data.fold(a) < Data.fold(b) end)
+    return out
+end
+
+--- Provider entries whose title is also the title of another provider entry
+-- (same series from two sources): { [file] = true }. They are never merged: the
+-- source is written next to them.
+function Data.homonyms(items)
+    local by = {}
+    for _, it in ipairs(items or {}) do
+        if it.ext and it.ext.item then
+            local k = Data.fold(it.ext.item.title or "")
+            by[k] = by[k] or {}
+            table.insert(by[k], it)
+        end
+    end
+    local out = {}
+    for _, list in pairs(by) do
+        if #list > 1 then for _, it in ipairs(list) do out[it.file] = true end end
+    end
+    return out
+end
+
+Data.GROUPS = { "none", "author", "series" }
+Data.GROUP_LABELS = { none = "Nessuno", author = "Autore", series = "Serie" }
+Data.GROUP_UNKNOWN = { author = "Autore sconosciuto", series = "Senza serie" }
+
+local function trim(s) return (tostring(s):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+--- Entries in groups, keeping their order inside each group. by = "author" (first
+-- author) | "series" (local: the book's series; provider item: a group of its
+-- own, titled with its source when the provider gives it). Groups sorted by name,
+-- the unknown one last. info_of(file) (default Data.bookInfo).
+-- Returns { { label, items = { ... } }, ... }.
+function Data.group(items, by, info_of)
+    info_of = info_of or Data.bookInfo
+    local groups, index, unknown = {}, {}, nil
+    for _, it in ipairs(items or {}) do
+        local label, key
+        if by == "author" then
+            local au = it.ext and it.ext.item and it.ext.item.authors or (info_of(it.file) or {}).authors
+            if type(au) == "string" then
+                local first = au:match("^([^,\n]+)")
+                if first and trim(first) ~= "" then label = trim(first) end
+            end
+            key = label and Data.fold(label)
+        else
+            if it.ext and it.ext.item then
+                -- each provider item is a series of its own: never in a group with
+                -- another item, even with the same title (two sources, or a provider
+                -- that does not say the source)
+                label = it.ext.item.title
+                local src = it.ext.item.source
+                key = label and (Data.fold(label) .. "\n" .. it.file)
+                if label and type(src) == "string" and src ~= "" then label = label .. " · " .. src end
+            else
+                local se = (info_of(it.file) or {}).series
+                if type(se) == "string" and trim(se) ~= "" then label = trim(se) end
+                key = label and Data.fold(label)
+            end
+        end
+        local g
+        if key then
+            g = index[key]
+            if not g then
+                g = { label = label, items = {}, _key = key }
+                index[key] = g
+                table.insert(groups, g)
+            end
+        else
+            unknown = unknown or { label = Data.GROUP_UNKNOWN[by] or "Altro", items = {} }
+            g = unknown
+        end
+        table.insert(g.items, it)
+    end
+    table.sort(groups, function(a, b) return a._key < b._key end)
+    for _, g in ipairs(groups) do g._key = nil end
+    if unknown then table.insert(groups, unknown) end
+    return groups
+end
+
+--- Blocks (rows, group titles) on pages of height `avail`. heights[i] = block
+-- height, gap_before[i] = space above it when it is not the first of its page,
+-- keep[i] = true for a group title (never the last block of a page).
+-- Returns { { first, last }, ... } (at least one page).
+function Data.paginate(heights, avail, gap_before, keep)
+    local pages, i, n = {}, 1, #heights
+    gap_before, keep = gap_before or {}, keep or {}
+    while i <= n do
+        local used, j = 0, i
+        while j <= n do
+            local h = heights[j] + (j > i and (gap_before[j] or 0) or 0)
+            if used + h > avail and j > i then break end
+            used = used + h
+            j = j + 1
+        end
+        local last = j - 1
+        while last > i and keep[last] do last = last - 1 end
+        table.insert(pages, { first = i, last = last })
+        i = last + 1
+    end
+    if #pages == 0 then pages[1] = { first = 1, last = 0 } end
+    return pages
 end
 
 --- Scan of `root`, reused for `max_age` seconds (0 = always fresh; the Libreria

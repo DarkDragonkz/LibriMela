@@ -193,32 +193,70 @@ function W.coverTile(o)
 end
 
 --------------------------------------------------------------------------
--- List row (Libreria, vista Elenco): small cover, title, authors, "Libro · 40%"
+-- List row (Libreria, vista Elenco), D4.10: bigger cover; title, author, one line
+-- of facts (kind · status, or source · caption · offline for provider items) and,
+-- when KOReader knows it, the progress bar with the percentage at its right.
 --------------------------------------------------------------------------
-W.LIST_COVER_W, W.LIST_ROW_H = 50, 80 -- 5 rows on a 1272×1696 page (the grid shows 8)
--- o = { name, title, authors, kind, percent, caption, cover = function(cw, ch), width, callback, hold_callback }
+W.LIST_COVER_W, W.LIST_ROW_H = 62, 108 -- 4 rows on a 1272x1696 page, 5 at 1072x1448 (Paperwhite)
+
+--- Facts line of a list row (pure): { "Libro", "In lettura" } or
+-- { "MangaWorld", caption, "Solo online" }. o = listRow options.
+function W.listMeta(o)
+    local parts = {}
+    if o.ext then
+        if W.hasText(o.source) then table.insert(parts, o.source) end
+        if W.hasText(o.caption) then table.insert(parts, o.caption) end
+        if o.offline == true then table.insert(parts, "Scaricato")
+        elseif o.offline == false then table.insert(parts, "Solo online") end
+    else
+        if W.hasText(o.kind) then table.insert(parts, o.kind) end
+        if W.hasText(o.status_label) then table.insert(parts, o.status_label) end
+    end
+    return table.concat(parts, " · ")
+end
+
+-- o = { name, title, authors, kind, percent, caption, status_label, ext, source,
+--       offline, new_count, cover = function(cw, ch), width, callback, hold_callback, more_callback }
 function W.listRow(o)
     local row_h = px(W.LIST_ROW_H)
     local cover_w = px(W.LIST_COVER_W)
     local cover_h = math.floor(cover_w * 3 / 2)
     local more_w = o.more_callback and px(56) or 0
-    local text_w = o.width - cover_w - px(16) - more_w
-    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
-    local info = VerticalGroup:new{
-        align = "left",
-        TextWidget:new{ text = o.title, face = UI.face(16), bold = true, max_width = text_w, padding = 0 },
-        VerticalSpan:new{ width = px(2) },
-        TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(13),
-            fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
-    }
-    if W.hasText(o.authors) then -- no blank line for books without an author (the row stays centred)
-        table.insert(info, 3, TextWidget:new{ text = o.authors, face = UI.face(14),
-            max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
-        table.insert(info, 4, VerticalSpan:new{ width = px(2) })
+    local gap = px(18)
+    local text_w = o.width - cover_w - gap - more_w - px(8)
+    local pct = (not o.ext and o.percent) and math.floor(o.percent * 100 + 0.5) or nil
+    local info = VerticalGroup:new{ align = "left",
+        TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 } }
+    local function add(widget, space)
+        table.insert(info, VerticalSpan:new{ width = px(space or 3) })
+        table.insert(info, widget)
+    end
+    if W.hasText(o.authors) then
+        add(TextWidget:new{ text = o.authors, face = UI.face(14), max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
+    end
+    local meta = W.listMeta(o)
+    if meta ~= "" then
+        -- new chapters from the provider: the line in black and bold
+        local fresh = (tonumber(o.new_count) or 0) > 0
+        add(TextWidget:new{ text = meta, face = UI.face(13), bold = fresh, max_width = text_w,
+            fgcolor = hex(fresh and W.C.ink or W.C.text2), padding = 0 })
+    end
+    if pct then
+        local pw = px(52)
+        local bar_w = text_w - pw
+        local done = math.max(1, math.floor(bar_w * pct / 100))
+        local track = HorizontalGroup:new{ align = "center",
+            LineWidget:new{ background = hex(W.C.bar), dimen = Geom:new{ w = done, h = px(4) } } }
+        if bar_w - done > 0 then
+            table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = bar_w - done, h = px(4) } })
+        end
+        add(HorizontalGroup:new{ align = "center", track,
+            RightContainer:new{ dimen = Geom:new{ w = pw, h = px(18) },
+                TextWidget:new{ text = pct .. "%", face = UI.face(12), bold = true, padding = 0 } } }, 7)
     end
     local main = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
         LeftContainer:new{ dimen = Geom:new{ w = o.width - more_w, h = row_h - px(1) },
-            HorizontalGroup:new{ align = "center", o.cover(cover_w, cover_h), HorizontalSpan:new{ width = px(16) }, info } } }
+            HorizontalGroup:new{ align = "center", o.cover(cover_w, cover_h), HorizontalSpan:new{ width = gap }, info } } }
     local line = HorizontalGroup:new{ main }
     if o.more_callback then
         -- ⋯ at the end of the row (Apple Books): the book's actions
@@ -230,6 +268,19 @@ function W.listRow(o)
         line,
         LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = o.width, h = px(1) } },
     }
+end
+
+--- Title of a group in the Libreria (author or series) with the number of titles.
+W.GROUP_H = 50
+function W.groupHeader(label, count, w)
+    local h = px(W.GROUP_H)
+    local n = count == 1 and "1 titolo" or (count .. " titoli")
+    return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
+            TextWidget:new{ text = label, face = W.serifFace(21, true), bold = true, padding = 0,
+                max_width = w - px(130) } },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = h },
+            TextWidget:new{ text = n, face = UI.face(13), fgcolor = hex(W.C.text2), padding = 0 } } }
 end
 
 function W.tileHeight(width)

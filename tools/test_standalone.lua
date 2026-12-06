@@ -1710,5 +1710,149 @@ do
     W.statusText = real
 end
 
+print("== Library (D4.10): sources, groups, pages, categories, collections")
+do
+    local Data = require("librimela/standalone/data")
+    -- the real widgets module (pure helpers only), KOReader classes stubbed for this load
+    local searchers = package.searchers or package.loaders
+    local before = {}
+    for k in pairs(package.loaded) do before[k] = true end
+    table.insert(searchers, function(name)
+        if name:match("^ui/") or name:match("^ffi/") then
+            return function()
+                return setmetatable({ extend = function(_, o) return o or {} end, new = function(_, o) return o or {} end },
+                    { __index = function() return function() end end })
+            end
+        end
+        return "no stub for " .. name
+    end)
+    local W = assert(loadfile(PLUGIN .. "/librimela/standalone/widgets.lua"))()
+    table.remove(searchers)
+    for k in pairs(package.loaded) do if not before[k] then package.loaded[k] = nil end end
+    local names = { "ffi/blitbuffer", "device", "ui/geometry", "ui/gesturerange", "ui/widget/container/inputcontainer",
+        "librimela/standalone/widgets" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+    package.loaded["ffi/blitbuffer"] = saved["ffi/blitbuffer"] or {}
+    package.loaded["device"] = saved["device"] or { screen = {} }
+    package.loaded["ui/geometry"] = saved["ui/geometry"] or {}
+    package.loaded["ui/gesturerange"] = saved["ui/gesturerange"] or {}
+    package.loaded["ui/widget/container/inputcontainer"] = { extend = function(_, t) return t end }
+    package.loaded["librimela/standalone/widgets"] = W
+    local Lib = assert(loadfile(PLUGIN .. "/librimela/standalone/library.lua"))()
+    for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+
+    local function ext(key, title, o)
+        o = o or {}
+        return { file = "librimela-ext://tascabile/" .. key, ext = { provider = { id = "tascabile", label = "Tascabile" },
+            item = { key = key, title = title, source = o.source, new_count = o.new_count, offline = o.offline,
+                authors = o.authors } } }
+    end
+    local items = {
+        { file = "/b/dune.epub" }, { file = "/b/messiah.epub" }, { file = "/b/anon.pdf" },
+        ext("b1", "Berserk", { source = "MangaDex", new_count = 2 }),
+        ext("b2", "berserk", { source = "MangaWorld", offline = false }),
+        ext("op", "One Piece", { source = "MangaWorld", authors = "Oda Eiichiro" }),
+        ext("x", "Senza fonte"),
+    }
+    check("sourceOf: the item's source", Data.sourceOf(items[4]) == "MangaDex")
+    check("sourceOf: provider label when the item has none", Data.sourceOf(items[7]) == "Tascabile")
+    check("sourceOf: files on the device have none", Data.sourceOf(items[1]) == nil)
+    check("sources: distinct, sorted", table.concat(Data.sources(items), ",") == "MangaDex,MangaWorld,Tascabile")
+    local r = Data.refine(items, { source = "local" })
+    check("refine: source local = files only", #r == 3)
+    r = Data.refine(items, { source = "MangaWorld" })
+    check("refine: one source", #r == 2 and r[1].ext.item.key == "b2" and r[2].ext.item.key == "op")
+    r = Data.refine(items, { new_only = true })
+    check("refine: only items with new chapters", #r == 1 and r[1].ext.item.key == "b1")
+    local hom = Data.homonyms(items)
+    check("homonyms: same title from two sources, never merged",
+        hom[items[4].file] and hom[items[5].file] and not hom[items[6].file] and not hom[items[1].file])
+
+    local infos = { ["/b/dune.epub"] = { authors = "Frank Herbert, Brian Herbert", series = "Dune" },
+        ["/b/messiah.epub"] = { authors = "Frank Herbert", series = " Dune " }, ["/b/anon.pdf"] = {} }
+    local function info_of(f) return infos[f] end
+    local g = Data.group(items, "author", info_of)
+    local labels = {}
+    for _, x in ipairs(g) do table.insert(labels, x.label .. "=" .. #x.items) end
+    check("group by author: first author, sorted, unknown last",
+        table.concat(labels, "|") == "Frank Herbert=2|Oda Eiichiro=1|Autore sconosciuto=4", table.concat(labels, "|"))
+    g = Data.group(items, "series", info_of)
+    labels = {}
+    for _, x in ipairs(g) do table.insert(labels, x.label .. "=" .. #x.items) end
+    check("group by series: homonymous series of two sources stay apart",
+        table.concat(labels, "|") == "Berserk · MangaDex=1|berserk · MangaWorld=1|Dune=2|One Piece · MangaWorld=1|Senza fonte=1|Senza serie=1",
+        table.concat(labels, "|"))
+    check("group keeps the order inside a group", g[3].items[1].file == "/b/dune.epub" and g[3].items[2].file == "/b/messiah.epub")
+    g = Data.group({ ext("s1", "Berserk"), ext("s2", "Berserk") }, "series")
+    check("group by series: two items without a source are never grouped together", #g == 2 and #g[1].items == 1
+        and g[1].label == "Berserk" and g[2].label == "Berserk")
+
+    local pages = Data.paginate({ 10, 10, 10, 10 }, 25, { 0, 2, 2, 2 })
+    check("paginate: rows with gaps", #pages == 2 and pages[1].last == 2 and pages[2].first == 3 and pages[2].last == 4)
+    pages = Data.paginate({ 10, 5, 10, 5, 10 }, 20, {}, { false, true, false, true, false })
+    check("paginate: a group title never ends a page", pages[1].last == 1 and pages[2].first == 2 and pages[2].last == 3
+        and pages[3].first == 4, pages[1].last .. "/" .. #pages)
+    pages = Data.paginate({ 50 }, 20)
+    check("paginate: a block taller than the page still gets one", #pages == 1 and pages[1].last == 1)
+    check("paginate: nothing -> one empty page", #Data.paginate({}, 20) == 1)
+
+    Settings.save("library_category", nil)
+    check("category: automatic for an epub", Data.category("/b/dune.epub") == "books")
+    check("category: comic file in a manga folder", Data.category("/Manga/x.cbz", function() return nil end) == "manga")
+    check("setCategory: saved", Data.setCategory("/b/dune.epub", "manga") and Data.categoryOverride("/b/dune.epub") == "manga")
+    check("category: the user's choice wins", Data.category("/b/dune.epub") == "manga" and Data.kindLabel("/b/dune.epub") == "Manga")
+    check("arrange: the choice moves the book to Manga",
+        #Data.arrange({ { file = "/b/dune.epub", mtime = 0 } }, "manga", "title", {}) == 1)
+    check("setCategory: nil = automatic again", Data.setCategory("/b/dune.epub", nil)
+        and Data.categoryOverride("/b/dune.epub") == nil and Settings.read("library_category") == nil)
+    check("setCategory: unknown value = automatic", Data.setCategory("/b/x.cbz", "poems") and Data.categoryOverride("/b/x.cbz") == nil)
+    check("setCategory: provider items refused", Data.setCategory(items[4].file, "books") == false)
+    check("kindLabel: comic file = Fumetto, pdf = PDF",
+        Data.kindLabel("/c/x.cbz", function() return false end) == "Fumetto" and Data.kindLabel("/b/a.pdf") == "PDF")
+    local ch = Lib.categoryChoices("/b/dune.epub")
+    check("category sheet: automatic ticked first", #ch == 4 and ch[1].text:find("✓", 1, true) and ch[3].text == "Manga")
+    ch[3].callback()
+    check("category sheet: a choice is saved", Data.categoryOverride("/b/dune.epub") == "manga"
+        and Lib.categoryChoices("/b/dune.epub")[3].text:find("✓", 1, true))
+    Settings.save("library_category", nil)
+
+    local saved_rc = package.loaded["readcollection"]
+    local RC = { coll = { favorites = {}, Manga = {} }, writes = 0 }
+    function RC:isFileInCollection(f, n) return self.coll[n] and self.coll[n][f] ~= nil end
+    function RC:addItemsMultiple(files, colls)
+        for f in pairs(files) do for c in pairs(colls) do self.coll[c][f] = { file = f } end end
+    end
+    function RC:removeItem(f, n) self.coll[n][f] = nil; self.writes = self.writes + 1; return true end
+    function RC:write() self.writes = self.writes + 1 end
+    package.loaded["readcollection"] = RC
+    check("toggleCollection: added and written", Data.toggleCollection("/b/dune.epub", "Manga") == true
+        and RC.coll.Manga["/b/dune.epub"] and RC.writes == 1)
+    check("toggleCollection: removed", Data.toggleCollection("/b/dune.epub", "Manga") == false and RC.coll.Manga["/b/dune.epub"] == nil)
+    check("toggleCollection: unknown collection / provider item -> nothing",
+        Data.toggleCollection("/b/dune.epub", "Nope") == nil and Data.toggleCollection(items[4].file, "Manga") == nil)
+    check("toggleFavorite uses the same path", Data.toggleFavorite("/b/dune.epub") == true and RC.coll.favorites["/b/dune.epub"])
+    local cc = Lib.collectionChoices("/b/dune.epub")
+    check("collections sheet: ticked, then KOReader's screen",
+        cc[1].text == "✓  Preferiti" and cc[2].text == "Manga" and cc[3].text == "Gestisci le raccolte (KOReader)")
+    cc[2].callback()
+    check("collections sheet: a tap adds the book", RC.coll.Manga["/b/dune.epub"] ~= nil)
+    package.loaded["readcollection"] = saved_rc
+
+    check("list facts: book", W.listMeta({ kind = "Libro", status_label = "In lettura" }) == "Libro · In lettura")
+    check("list facts: provider item", W.listMeta({ ext = true, source = "MangaWorld", caption = "1 nuovo · Cap. 3",
+        offline = false, kind = "Manga" }) == "MangaWorld · 1 nuovo · Cap. 3 · Solo online")
+    check("list facts: downloaded", W.listMeta({ ext = true, caption = "Cap. 3", offline = true }) == "Cap. 3 · Scaricato")
+    check("tile caption: source only for homonyms", Lib.tileCaption({ ext = true, source = "MangaDex", caption = "Cap. 9" }, true)
+        == "MangaDex · Cap. 9" and Lib.tileCaption({ ext = true, source = "MangaDex", caption = "Cap. 9" }, false) == "Cap. 9")
+    local v = Lib.validPrefs({ source = "MangaWorld", group = "series", new_only = true })
+    check("prefs: source, grouping and new kept", v.source == "MangaWorld" and v.group == "series" and v.new_only == true)
+    v = Lib.validPrefs({ source = "", group = "colour", new_only = "yes" })
+    check("prefs: bad values dropped", v.source == nil and v.group == nil and v.new_only == nil)
+    local text = Lib.summary({ source = "local", new_only = true })
+    check("summary: source and new", text == "Sul dispositivo · Con capitoli nuovi", text)
+    check("status: In pausa listed", Data.STATUS_LABELS.abandoned == "In pausa")
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
