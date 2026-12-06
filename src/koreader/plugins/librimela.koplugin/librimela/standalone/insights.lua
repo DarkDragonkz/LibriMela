@@ -74,7 +74,7 @@ function Insights:build()
     local function add(widget, h) table.insert(content, widget); used = used + h end
 
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
-    add(W.statusBar(w), W.px(30))
+    add(W.screenStatusBar(w, self.plugin), W.px(30))
 
     -- header: "‹ Lettura" goes back to the Home
     local th = W.px(72)

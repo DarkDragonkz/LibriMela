@@ -236,14 +236,22 @@ function W.statusText()
     return os.date("%H:%M"), table.concat(right, "  ·  ")
 end
 
-function W.statusBar(w)
+-- on_tap (optional): a tap anywhere on the bar (LibriMela: the quick panel).
+function W.statusBar(w, on_tap)
     local h = px(30)
     local left, right = W.statusText()
-    return OverlapGroup:new{
+    local bar = OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, text(left, 13, { bold = true }) },
         RightContainer:new{ dimen = Geom:new{ w = w, h = h }, text(right, 13, { color = W.C.text2 }) },
     }
+    if not on_tap then return bar end
+    return UI.Tap:new{ name = "status", callback = on_tap, bar }
+end
+
+--- Status bar of a LibriMela screen: a tap opens the quick panel.
+function W.screenStatusBar(w, plugin)
+    return W.statusBar(w, function() require("librimela/standalone/quick").show(plugin) end)
 end
 
 --------------------------------------------------------------------------

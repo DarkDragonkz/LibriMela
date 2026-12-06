@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.8 — 06/12/2026 (prova, non stabile)
+Pannello rapido.
+- **Tocca l'ora o la batteria** in cima alla Home, alla Libreria o alla Lettura (oppure Altro > Luce, Wi-Fi, notte): si apre un pannello con Wi-Fi acceso/spento, luce − / + (tocco al centro: accesa o spenta), calore − / + (solo sui dispositivi che lo hanno), modalità notte, aggiornamento completo dello schermo, «Altre regolazioni» (la finestra della luce di KOReader) e ⏻.
+- I valori si aggiornano nel pannello a ogni tocco; dopo il Wi-Fi la barra di stato si aggiorna da sola.
+- Usa le stesse funzioni dei menu di KOReader: niente impostazioni nuove, nulla di nascosto.
+
 ## 4.0.0-alpha.7 — 06/12/2026 (prova, non stabile)
 Statistiche di lettura.
 - **Schermata «Lettura»**: si apre toccando minuti e giorni di fila in alto nella Home, oppure da Altro > Statistiche di lettura. Mostra il tempo di oggi, degli ultimi 7 giorni e i giorni di fila (con il record).

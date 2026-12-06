@@ -71,7 +71,7 @@ function Home:build()
         avail = avail - h
     end
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
-    self.status_slot = W.statusBar(w)
+    self.status_slot = W.screenStatusBar(w, self.plugin)
     add(self.status_slot, W.px(30))
     add(self:header(w), W.px(86))
 

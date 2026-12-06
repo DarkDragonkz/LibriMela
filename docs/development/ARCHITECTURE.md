@@ -17,6 +17,7 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
 | `home.lua` (scaffale) | Recenti · Da leggere · Aggiunti: `Data.shelf` + `Data.libraryItems` (scansione in cache 5 min + voci dei fornitori); vista in `Router.state.home_shelf` | data, router |
 | `library.lua` | Libreria: scansione della cartella home, griglia paginata adattiva o elenco (`W.listRow`), filtri tipo/stato, ordine (anche per autore), menu «Ordina e mostra», ricerca locale (`Data.select`) | data, router, widgets, nav |
 | `insights.lua` | schermata «Lettura» (D1): `Data.readingInsights` (SQL per giorno, libri distinti, più letti) + `Data.summarize` (pura, testata); barre `W.barChart`, calendario `W.heatmap` (pittori `paintRect`), altezza del calendario calcolata sullo spazio restante | data, widgets, nav |
+| `quick.lua` | pannello rapido (D2): ButtonDialog nativo; luce/calore via `Device:getPowerDevice()` (come `DeviceListener`), notte e aggiornamento come eventi `ToggleNightMode`/`FullRefresh` al FileManager, Wi-Fi con `NetworkMgr:toggleWifiOn/Off`; funzioni pure `percent`, `nextIntensity`, `nextWarmth`, `state`, `labels` testate | nav, widgets, controls |
 | `glue.lua` | collegamento con `main.lua`: init FileManager, icona casa, azione Home, menu | router, home |
 | `../content/registry.lua` | **Content Provider API 1** (`CONTENT_API.md`): fornitori, voci in cache, `owns`, `changed` → schermate aperte ridisegnate | logger |
 

@@ -68,7 +68,9 @@ function Nav.showMore(plugin, current)
         { { text = "Impostazioni di KOReader", callback = act(function()
             if f and f.menu then f.menu:onShowMenu() end end) } },
         { { text = "Statistiche di lettura", callback = act(function()
-            require("librimela/standalone/glue").openScreen(plugin, "insights") end) } },
+            require("librimela/standalone/glue").openScreen(plugin, "insights") end) },
+          { text = "Luce, Wi-Fi, notte", callback = act(function()
+            require("librimela/standalone/quick").show(plugin) end) } },
         { { text = "Cronologia", callback = act(function()
             if f and f.history then f.history:onShowHist() end end) },
           { text = "Raccolte", callback = act(function()

@@ -492,6 +492,75 @@ do
 end
 R._reset()
 
+print("== Quick panel (D2)")
+local Quick = require("librimela/standalone/quick")
+check("percent: ends and middle", Quick.percent(0, 0, 24) == 0 and Quick.percent(24, 0, 24) == 100
+    and Quick.percent(12, 0, 24) == 50)
+check("percent: empty range is 0", Quick.percent(5, 3, 3) == 0)
+check("light step: 10 steps over 0-24 (step 2)", Quick.nextIntensity(10, 0, 24, 1) == 12
+    and Quick.nextIntensity(10, 0, 24, -1) == 8)
+check("light step: clamped to the range", Quick.nextIntensity(23, 0, 24, 1) == 24
+    and Quick.nextIntensity(1, 0, 24, -1) == 0)
+check("light step: small ranges move by 1", Quick.nextIntensity(3, 0, 5, 1) == 4)
+check("warmth: grid of 10, clamped", Quick.nextWarmth(35, 1) == 40 and Quick.nextWarmth(35, -1) == 30
+    and Quick.nextWarmth(40, 1) == 50 and Quick.nextWarmth(100, 1) == 100 and Quick.nextWarmth(0, -1) == 0)
+
+-- fake device: light 0..24, warmth, Wi-Fi
+local function fakeDevice(o)
+    local powerd = { fl_min = 0, fl_max = 24, fl_intensity = o.intensity or 12, is_fl_on = o.on ~= false,
+        fl_warmth = o.warmth or 30, resume_saved = 0 }
+    function powerd:isFrontlightOn() return self.is_fl_on end
+    function powerd:frontlightIntensity() return self.is_fl_on and self.fl_intensity or 0 end
+    function powerd:setIntensity(v) self.fl_intensity = v; self.is_fl_on = v > self.fl_min end
+    function powerd:turnOffFrontlight() self.is_fl_on = false end
+    function powerd:toggleFrontlight() self.is_fl_on = not self.is_fl_on end
+    function powerd:updateResumeFrontlightState() self.resume_saved = self.resume_saved + 1 end
+    function powerd:frontlightWarmth() return self.fl_warmth end
+    function powerd:setWarmth(v) self.fl_warmth = v end
+    local dev = { powerd = powerd }
+    function dev:getPowerDevice() return self.powerd end
+    function dev:hasFrontlight() return o.light ~= false end
+    function dev:hasNaturalLight() return o.natural ~= false end
+    function dev:hasWifiToggle() return o.wifi ~= false end
+    return dev
+end
+local net = { on = true }
+function net:isWifiOn() return self.on end
+
+local dev = fakeDevice{}
+local st = Quick.state(dev, net)
+check("state: light 50%, warmth 30, Wi-Fi on", st.light and st.light.on and st.light.pct == 50
+    and st.warmth == 30 and st.wifi == true and st.night == false)
+local lb = Quick.labels(st)
+check("labels: Wi-Fi, light, warmth, night", lb.wifi == "Wi-Fi: acceso" and lb.light == "Luce 50%"
+    and lb.warmth == "Calore 30%" and lb.night == "Modalità notte: spenta")
+Quick.stepLight(1, dev)
+check("+ light: 14 and resume state saved", dev.powerd.fl_intensity == 14 and dev.powerd.resume_saved == 1)
+dev.powerd.fl_intensity = 2
+Quick.stepLight(-1, dev)
+check("- light at the bottom: turned off, not set to 0", dev.powerd.is_fl_on == false and dev.powerd.fl_intensity == 2)
+check("label of a light turned off", Quick.labels(Quick.state(dev, net)).light == "Luce spenta")
+Quick.stepLight(1, dev)
+check("+ light from off: on again at the first step", dev.powerd.is_fl_on and dev.powerd.fl_intensity == 2)
+Quick.toggleLight(dev)
+check("toggle light", dev.powerd.is_fl_on == false)
+Quick.stepWarmth(1, dev)
+check("+ warmth: 40", dev.powerd.fl_warmth == 40)
+local bare = fakeDevice{ light = false, natural = false, wifi = false }
+local lb2 = Quick.labels(Quick.state(bare, net))
+check("device without light, warmth, Wi-Fi: only night mode", lb2.light == nil and lb2.warmth == nil
+    and lb2.wifi == nil and lb2.night ~= nil)
+local nowarm = Quick.labels(Quick.state(fakeDevice{ natural = false }, net))
+check("light without warmth", nowarm.light ~= nil and nowarm.warmth == nil)
+net.on = false
+check("Wi-Fi off label", Quick.labels(Quick.state(dev, net)).wifi == "Wi-Fi: spento")
+Nav.showMore(p0, nil)
+local qb
+for _, row in ipairs(last_dialog and last_dialog.buttons or {}) do
+    for _, b in ipairs(row) do if b.text == "Luce, Wi-Fi, notte" then qb = b end end
+end
+check("Altro lists Luce, Wi-Fi, notte", qb ~= nil)
+
 print("== Updater: prerelease order")
 local U = require("librimela/updater")
 check("4.0.0-alpha.1 parsed", U.parseVersion("4.0.0-alpha.1") and U.parseVersion("4.0.0-alpha.1").pre == "alpha.1")

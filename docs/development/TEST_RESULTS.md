@@ -161,3 +161,26 @@ Emulatore (profilo con statistics.sqlite3 reale: 356 pagine in 8 giorni):
 Non provati: database assente (schermata di spiegazione: solo codice), obiettivo
 giornaliero impostato (etichetta «oggi · obiettivo N min»), Kindle reale. Autore «N/A»
 del database nascosto dopo la prova (modifica di una riga, non rivista nell'emulatore).
+
+## D2 — Pannello rapido (4.0.0-alpha.8)
+
+Automatici: 279/279 · `test_standalone.lua` 165/165 (percentuali, passi della luce con
+limiti e range piccoli, calore a passi di 10, stato ed etichette con un dispositivo finto,
+luce al minimo = spenta, + da spenta, interruttore, dispositivo senza luce/calore/Wi-Fi,
+voce di Altro) · sintassi 30 file.
+
+Emulatore (dispositivo emulato con luce e calore):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D2.1 | Tocco sulla barra di stato della Home → pannello: ora · Wi-Fi · batteria, Wi-Fi, luce, calore, notte, aggiorna, altre regolazioni, ⏻ | OK | 80 |
+| D2.2 | Luce + due volte (50 → 70%), calore − (50 → 40%): etichette aggiornate sul posto | OK | 81 |
+| D2.3 | Modalità notte attiva e di nuovo spenta | OK | 82 |
+| D2.4 | «Altre regolazioni» → finestra nativa della luce con 70 e 40 | OK | 83 |
+| D2.5 | Dalla Libreria: Wi-Fi spento → barra di stato senza «Wi-Fi»; riacceso → di nuovo «Wi-Fi» | OK | 84 |
+| D2.6 | «Aggiorna lo schermo»: pannello chiuso, schermata ridisegnata | OK (il lampeggio non si vede nell'emulatore) | — |
+| D2.7 | Errori Lua nel registro | nessuno | — |
+
+Non provati: barra di stato della Lettura e voce di Altro dall'emulatore (stesso codice;
+la voce è nei test), ⏻ dal pannello (stesso foglio di Altro), Kindle reale (scala della
+luce, calore del Colorsoft, Wi-Fi vero).
