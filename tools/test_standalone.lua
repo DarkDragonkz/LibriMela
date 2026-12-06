@@ -1443,5 +1443,139 @@ do
     end
 end
 
+print("== Inside KOReader's windows (D4.9)")
+do
+    local DL = require("librimela/dialogs")
+    local saved = {}
+    for _, k in ipairs({ "ffi/blitbuffer", "device", "librimela/standalone/widgets" }) do saved[k] = package.loaded[k] end
+    local GRAY, BLACK = { "gray" }, { "black" }
+    package.loaded["ffi/blitbuffer"] = { COLOR_GRAY = GRAY, COLOR_BLACK = BLACK,
+        colorFromString = function(c) return "hex" .. c end }
+    package.loaded["device"] = { screen = { scaleBySize = function(_, v) return v * 2 end } }
+    package.loaded["librimela/standalone/widgets"] = { serifFace = function(sz, b) return "serif" .. sz .. tostring(b) end }
+    local function paint() end
+    -- fake KOReader button: label_widget, frame as its only child, init/setIcon rebuild
+    local function button(o)
+        o = o or {}
+        o.bordersize = o.bordersize or 2
+        o.label_widget = { getSize = function() return { h = 17 } end, free = function() o.freed = true end }
+        o.frame = { paintTo = paint }
+        o[1] = o.frame
+        o.init = function(self) self.inits = (self.inits or 0) + 1; self.frame = { paintTo = paint, bg = self.background }; self[1] = self.frame end
+        o.setIcon = function(self, icon, width) self.icon = icon; self.width_set = width; self:init() end
+        return o
+    end
+    local up, minus, flat = button({ text = "▲", width = 80 }), button({ text = "−" }), button({ text = "OK", bordersize = 0 })
+    local row = { num_buttons = 4, buttonprogress_frame = {}, update = function(self) self.updated = true end,
+        { button({ text = "1" }) } }
+    local bar = { percentage = 0.5, fillcolor = 1, bgcolor = 2, height = 40, paintTo = paint }
+    local tree = { { up, { minus } }, { flat, row }, bar }
+    check("controlKind: button, row of buttons, bar, other",
+        DL.controlKind(up) == "button" and DL.controlKind(row) == "buttonrow" and DL.controlKind(bar) == "bar"
+        and DL.controlKind({}) == nil and DL.controlKind(nil) == nil)
+    local c = DL.findControls(tree)
+    check("findControls: buttons found, not inside a row of buttons", #c.button == 3 and #c.buttonrow == 1 and #c.bar == 1)
+    check("wantsPill: bordered only", DL.wantsPill(up) and DL.wantsPill(minus) and not DL.wantsPill(flat)
+        and not DL.wantsPill(button({ background = 1 })))
+    DL.restyleControls(tree)
+    check("pill: ▲ -> chevron of the same height, grey fill, rounded",
+        up.icon == "chevron.up" and up.text == nil and up.icon_height == 17 and up.icon_width == 17
+        and up.width_set == 80 and up.background == "hex#EFEFEF" and up.radius == 24 and up.bordersize == 2)
+    check("pill: other text kept, rebuilt once", minus.text == "−" and minus.inits == 1 and minus.freed
+        and minus.background == "hex#EFEFEF")
+    check("pill: borderless button untouched", flat.inits == nil and flat.background == nil)
+    check("row of buttons: KOReader's thin grey style", row.thin_grey_style == true and row.updated == true
+        and row[1][1].inits == nil)
+    check("bar: black on grey, rounded", bar.fillcolor == "hex#000000" and bar.bgcolor == "hex#EFEFEF"
+        and bar.bordercolor == "hex#BDBDBD" and bar.radius == 20)
+    DL.restyleControls(tree)
+    check("restyleControls: idempotent (no second rebuild)", minus.inits == 1 and up.inits == 1)
+    -- window with controls
+    local frame = { radius = 8, bordersize = 2, paintTo = paint, { button({ text = "▼" }) } }
+    DL.restyleWindow({ movable = { frame } })
+    check("restyleWindow: controls inside too", frame[1][1].icon == "chevron.down")
+    -- fields, notifications, titles
+    local field = { focused = false, _frame_textwidget = { color = BLACK } }
+    DL.restyleField(field)
+    check("field: rounded, grey border when not typing", field._frame_textwidget.radius == 24
+        and field._frame_textwidget.color == "hex#BDBDBD")
+    field.focused = true; field._frame_textwidget.color = BLACK
+    DL.restyleField(field)
+    check("field: typing keeps KOReader's black border", field._frame_textwidget.color == BLACK)
+    check("field: no frame -> false", DL.restyleField({}) == false)
+    local n = { frame = { radius = 0, color = BLACK } }
+    check("notification: rounded card", DL.restyleNotification(n) and n.frame.radius == 24 and n.frame.color == "hex#BDBDBD")
+    local tb = { fullscreen = true }
+    DL.prepareTitle(tb)
+    check("title: full screen -> serif, light line", tb.title_face == "serif24true" and tb.bottom_line_color == "hex#D6D6D6")
+    tb = { fullscreen = false, bottom_line_color = 5 }
+    DL.prepareTitle(tb)
+    check("title: dialog title keeps its face; a chosen line colour stays", tb.title_face == nil and tb.bottom_line_color == 5)
+    tb = { fullscreen = true, title_face = "mine" }
+    DL.prepareTitle(tb)
+    check("title: a chosen face stays", tb.title_face == "mine")
+    local keyw, valw = { text = "Titolo:", face = 1 }, { text = "Dune", face = 1 }
+    local page = { main_content = { { key = "Titolo:", { { keyw, valw } } }, { line = true } } }
+    check("book information: key grey, value black", DL.restyleKeyValuePage(page) == 1
+        and keyw.fgcolor == "hex#555555" and valw.fgcolor == nil)
+    check("book information: page without rows", DL.restyleKeyValuePage({}) == 0)
+
+    -- hooks
+    local TitleBar = { init = function(self) self.built_face = self.title_face end }
+    local InputText = { initTextBox = function(self) self._frame_textwidget = { color = BLACK } end,
+        unfocus = function(self) self.focused = false; self._frame_textwidget.color = GRAY end }
+    local Notification = { init = function(self) self.frame = { radius = 0 } end }
+    local Picker = { init = function(self) self[1] = { button({ text = "▲", width = 10 }) } end }
+    local Btn = { _undoFeedbackHighlight = function(self) self[1].radius = nil end }
+    local tb_init, it_unfocus = TitleBar.init, InputText.unfocus
+    DL.uninstall()
+    Router.setMode("standalone"); Settings.save("enabled", true); Settings.save("menu_restyle", nil)
+    DL.install({ TitleBar = TitleBar, InputText = InputText, Notification = Notification, NumberPicker = Picker, Button = Btn, windows = {} })
+    local t = { fullscreen = true }; TitleBar.init(t)
+    check("hook: TitleBar gets the serif before KOReader builds it", t.built_face == "serif24true")
+    local it = { focused = false }; InputText.initTextBox(it)
+    check("hook: text field after initTextBox", it._frame_textwidget.radius == 24)
+    InputText.unfocus(it)
+    check("hook: text field after unfocus", it._frame_textwidget.color == "hex#BDBDBD")
+    local no = {}; Notification.init(no)
+    check("hook: notification", no.frame.radius == 24)
+    local pk = {}; Picker.init(pk)
+    check("hook: number picker arrows", pk[1][1].icon == "chevron.up")
+    local pill = { _lm_pill = 24, { radius = 24 } }
+    Btn._undoFeedbackHighlight(pill)
+    check("hook: a pill keeps its corners after the tap feedback", pill[1].radius == 24)
+    local plain = { { radius = 5 } }
+    Btn._undoFeedbackHighlight(plain)
+    check("hook: other buttons as KOReader leaves them", plain[1].radius == nil)
+    Settings.save("menu_restyle", false)
+    t = { fullscreen = true }; TitleBar.init(t)
+    no = {}; Notification.init(no)
+    check("switch off: KOReader's title and notification", t.built_face == nil and no.frame.radius == 0)
+    Settings.save("menu_restyle", nil)
+    DL.uninstall()
+    check("uninstall: TitleBar and InputText restored", TitleBar.init == tb_init and InputText.unfocus == it_unfocus)
+    for k, v in pairs(saved) do package.loaded[k] = v end
+
+    -- collections use the list look (touch_menu)
+    local TMR = require("librimela/touch_menu")
+    TMR.uninstall()
+    local seen_kind
+    local Menu = { init = function(self) end }
+    local Coll = {
+        onShowColl = function() Menu.init({}); return true end,
+        onShowCollList = function() Menu.init({}); return true end,
+    }
+    local real_prep = TMR.prepareList
+    TMR.prepareList = function(m, kind) seen_kind = kind end
+    TMR.install({ updateItems = function() end }, { Menu = Menu, Collection = Coll })
+    Coll.onShowColl({})
+    local k1 = seen_kind
+    Coll.onShowCollList({})
+    check("collections: one collection and the list get the list look", k1 == "collection" and seen_kind == "collections", tostring(k1) .. "/" .. tostring(seen_kind) .. "/" .. tostring(TMR.enabled())
+        and TMR._list == nil)
+    TMR.uninstall()
+    TMR.prepareList = real_prep
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

@@ -17,6 +17,16 @@ LibriMela 4 - KOReader's windows with LibriMela's look (D4.8).
    "close", the menu icon of title bars) are drawn with LibriMela's icons:
    IconWidget is given LibriMela's svg file instead of looking the name up.
 
+3. Inside the windows (D4.9): bordered buttons (number pickers, light) become
+   LibriMela's grey pills (▲▼ as chevrons), bars of a ProgressWidget a rounded
+   black-on-grey bar, rows of buttons (ButtonProgressWidget) KOReader's thin
+   grey style, text fields rounded with a grey border (black while typing),
+   notifications a rounded card, titles of full-screen windows (book
+   information, Book map, Page browser, lists) in LibriMela's serif with a
+   light line. The light window (FrontLightWidget) and the dictionary
+   (DictQuickLookup) get the window frame too. The virtual keyboard stays
+   KOReader's.
+
 Both only in the standalone interface with "Menu e finestre di KOReader
 ridisegnati" on (setting menu_restyle, shared with touch_menu.lua). Any error
 leaves KOReader's look (pcall). Hooks are class-level, installed once,
@@ -36,6 +46,7 @@ DL.ICONS = {
     ["chevron.first"] = "chevron-first",
     ["chevron.last"] = "chevron-last",
     ["chevron.up"] = "chevron-up",
+    ["chevron.down"] = "chevron-down",
     ["close"] = "close",
     ["appbar.menu"] = "menu",
 }
@@ -51,10 +62,16 @@ DL.WINDOWS = {
     { "ui/widget/doublespinwidget", "update" },
     { "ui/widget/radiobuttonwidget", "update" },
     { "ui/widget/datetimewidget", "createLayout" },
+    { "ui/widget/frontlightwidget", "layout" },
+    { "ui/widget/dictquicklookup", "init" },
 }
 
-DL.COLOR = { border = "#BDBDBD", line = "#D6D6D6" }
+DL.COLOR = { border = "#BDBDBD", line = "#D6D6D6", fill = "#EFEFEF", ink = "#000000", text2 = "#555555" }
 DL.RADIUS = 22 -- logical px, as UI.SIZE.radius_card
+DL.RADIUS_CONTROL = 12 -- buttons, fields, notifications
+
+-- text of a KOReader button -> LibriMela icon (number pickers)
+DL.BUTTON_ICONS = { ["▲"] = "chevron.up", ["▼"] = "chevron.down" }
 
 --------------------------------------------------------------------------
 -- Pure helpers (tested)
@@ -103,6 +120,7 @@ end
 function DL.recolorLines(root, colors, new, max_thick, depth)
     local n, seen = 0, {}
     local function match(c)
+        if type(c) == "nil" then return false end
         for _, k in ipairs(colors) do if c == k then return true end end
         return false
     end
@@ -122,12 +140,103 @@ function DL.recolorLines(root, colors, new, max_thick, depth)
     return n
 end
 
+--- What kind of control a widget is (duck typing on KOReader's fields), or nil.
+-- "button": Button (label_widget, frame as its only child); "buttonrow":
+-- ButtonProgressWidget; "bar": ProgressWidget.
+function DL.controlKind(w)
+    if type(w) ~= "table" then return nil end
+    if type(w.label_widget) == "table" and type(w.frame) == "table" and rawget(w, 1) == w.frame then
+        return "button"
+    end
+    -- type(), not == nil: colours are cdata, and LuaJIT calls their __eq with nil
+    if type(w.num_buttons) == "number" and type(w.buttonprogress_frame) == "table" then return "buttonrow" end
+    if type(w.percentage) == "number" and type(w.fillcolor) ~= "nil" and type(w.bgcolor) ~= "nil"
+            and type(w.paintTo) == "function" then
+        return "bar"
+    end
+    return nil
+end
+
+--- Controls under `root` (breadth first, not inside a button or a row of
+-- buttons, each once): { button = {...}, buttonrow = {...}, bar = {...} }.
+function DL.findControls(root, depth)
+    local found = { button = {}, buttonrow = {}, bar = {} }
+    local level, seen = { root }, {}
+    for _ = 0, depth or 16 do
+        local nextl = {}
+        for _, w in ipairs(level) do
+            if type(w) == "table" and not seen[w] then
+                seen[w] = true
+                local k = DL.controlKind(w)
+                if k then table.insert(found[k], w) end
+                if not k then
+                    for _, c in ipairs(w) do nextl[#nextl + 1] = c end
+                    if type(w.container) == "table" then nextl[#nextl + 1] = w.container end
+                end
+            end
+        end
+        if #nextl == 0 then break end
+        level = nextl
+    end
+    return found
+end
+
+--- Should this button become a pill? Only bordered, uncoloured ones (in
+-- ButtonTable rows buttons have no border and stay as they are).
+function DL.wantsPill(b)
+    return type(b.bordersize) == "number" and b.bordersize > 0 and type(b.background) == "nil"
+        and not rawget(b, "_lm_pill")
+end
+
 --------------------------------------------------------------------------
 -- Restyle (KOReader widgets, required when drawing)
 --------------------------------------------------------------------------
 local function req(name) return require(name) end
 local function hex(c) return req("ffi/blitbuffer").colorFromString(c) end
 local function px(v) return req("device").screen:scaleBySize(v) end
+
+--- A bordered KOReader button as a LibriMela pill: grey fill, no black
+-- border (same thickness, so the same size), rounded; ▲▼ become chevrons of
+-- the same height. KOReader rebuilds the button (Button:init / setIcon).
+function DL.pill(b)
+    if not DL.wantsPill(b) then return false end
+    b.background = hex(DL.COLOR.fill)
+    b.radius = px(DL.RADIUS_CONTROL)
+    b._lm_pill = b.radius
+    local icon = b.text and DL.BUTTON_ICONS[b.text]
+    if icon and type(b.setIcon) == "function" and b.label_widget.getSize then
+        local h = b.label_widget:getSize().h
+        b.icon_width, b.icon_height = h, h
+        b.text = nil
+        b:setIcon(icon, b.width)
+    else
+        if type(b.label_widget.free) == "function" then b.label_widget:free() end
+        b:init()
+    end
+    return true
+end
+
+--- A ProgressWidget as LibriMela's bar: black fill on grey, rounded, grey edge.
+function DL.bar(p)
+    p.bordercolor = hex(DL.COLOR.border)
+    p.bgcolor = hex(DL.COLOR.fill)
+    p.fillcolor = hex(DL.COLOR.ink)
+    if type(p.height) == "number" then p.radius = math.floor(p.height / 2) end
+end
+
+--- The controls inside a window (see DL.findControls).
+function DL.restyleControls(root)
+    local c = DL.findControls(root)
+    for _, b in ipairs(c.button) do pcall(DL.pill, b) end
+    for _, p in ipairs(c.bar) do pcall(DL.bar, p) end
+    for _, r in ipairs(c.buttonrow) do
+        if not r.thin_grey_style and type(r.update) == "function" then
+            r.thin_grey_style = true
+            pcall(r.update, r)
+        end
+    end
+    return c
+end
 
 --- One window, after KOReader built it. Returns true if restyled.
 function DL.restyleWindow(win)
@@ -137,9 +246,71 @@ function DL.restyleWindow(win)
     local Blitbuffer = req("ffi/blitbuffer")
     frame.radius = px(DL.RADIUS)
     frame.color = hex(DL.COLOR.border)
+    DL.restyleControls(frame)
     DL.recolorLines(frame, { Blitbuffer.COLOR_GRAY, Blitbuffer.COLOR_BLACK },
         hex(DL.COLOR.line), px(4))
     return true
+end
+
+--- Text field (InputText): rounded, grey border when not typing.
+function DL.restyleField(it, focused)
+    local f = it._frame_textwidget
+    if type(f) ~= "table" then return false end
+    f.radius = px(DL.RADIUS_CONTROL)
+    if focused == nil then focused = it.focused end
+    if not focused then f.color = hex(DL.COLOR.border) end
+    return true
+end
+
+--- Notification (the small message at the top): a rounded card, grey border.
+function DL.restyleNotification(n)
+    local f = n.frame
+    if type(f) ~= "table" then return false end
+    f.radius = px(DL.RADIUS_CONTROL)
+    f.color = hex(DL.COLOR.border)
+    return true
+end
+
+--- Key/value rows (book information, statistics: KeyValuePage): the key in
+-- LibriMela's secondary grey, the value black (bold and sizes stay KOReader's).
+function DL.restyleKeyValue(item)
+    if type(item.key) == "nil" then return false end
+    local level, seen = { item }, {}
+    for _ = 0, 6 do
+        local nextl = {}
+        for _, w in ipairs(level) do
+            if type(w) == "table" and not seen[w] then
+                seen[w] = true
+                if w ~= item and w.text == item.key and type(w.face) ~= "nil" then
+                    w.fgcolor = hex(DL.COLOR.text2)
+                    return true
+                end
+                for _, c in ipairs(w) do nextl[#nextl + 1] = c end
+            end
+        end
+        if #nextl == 0 then break end
+        level = nextl
+    end
+    return false
+end
+
+--- After KeyValuePage:_populateItems: every row of the page shown.
+function DL.restyleKeyValuePage(page)
+    local n = 0
+    for _, w in ipairs(type(page.main_content) == "table" and page.main_content or {}) do
+        if type(w) == "table" and type(w.key) ~= "nil" and DL.restyleKeyValue(w) then n = n + 1 end
+    end
+    return n
+end
+
+--- Before TitleBar:init: full-screen titles in LibriMela's serif; the line
+-- under any title light grey (KOReader's default is black).
+function DL.prepareTitle(tb)
+    if tb.fullscreen and type(tb.title_face) == "nil" then
+        local okW, W = pcall(require, "librimela/standalone/widgets")
+        if okW and W.serifFace then tb.title_face = W.serifFace(24, true) end
+    end
+    if type(tb.bottom_line_color) == "nil" then tb.bottom_line_color = hex(DL.COLOR.line) end
 end
 
 --------------------------------------------------------------------------
@@ -162,8 +333,13 @@ function DL.install(classes)
     DL._hooks = {}
     if classes == nil then
         classes = { windows = {} }
-        local ok, IW = pcall(require, "ui/widget/iconwidget")
-        if ok and type(IW) == "table" then classes.IconWidget = IW end
+        for k, path in pairs({ IconWidget = "ui/widget/iconwidget", InputText = "ui/widget/inputtext",
+                               Notification = "ui/widget/notification", TitleBar = "ui/widget/titlebar",
+                               NumberPicker = "ui/widget/numberpickerwidget",
+                               KeyValuePage = "ui/widget/keyvaluepage", Button = "ui/widget/button" }) do
+            local ok, C = pcall(require, path)
+            if ok and type(C) == "table" then classes[k] = C end
+        end
         for _, w in ipairs(DL.WINDOWS) do
             local okW, C = pcall(require, w[1])
             if okW and type(C) == "table" then table.insert(classes.windows, { C, w[2] }) end
@@ -181,6 +357,39 @@ function DL.install(classes)
             end
         end
         return orig(self, ...)
+    end end)
+    local function after(Class, name, fn, what)
+        hook(Class, name, function(orig) return function(self, ...)
+            local r = orig(self, ...)
+            if DL.enabled() then
+                local ok, err = pcall(fn, self)
+                if not ok then logger.warn("LibriMela " .. what .. ": KOReader's look kept:", err) end
+            end
+            return r
+        end end)
+    end
+    -- TitleBar: options before KOReader builds it
+    hook(classes.TitleBar, "init", function(orig) return function(self, ...)
+        if DL.enabled() then pcall(DL.prepareTitle, self) end
+        return orig(self, ...)
+    end end)
+    -- number pickers: ▲▼ as pills with chevrons (also when the picker is alone)
+    after(classes.NumberPicker, "init", function(self) DL.restyleControls(self) end, "number picker")
+    after(classes.InputText, "initTextBox", function(self) DL.restyleField(self) end, "text field")
+    after(classes.InputText, "unfocus", function(self) DL.restyleField(self, false) end, "text field")
+    after(classes.Notification, "init", DL.restyleNotification, "notification")
+    after(classes.KeyValuePage, "_populateItems", DL.restyleKeyValuePage, "book information")
+    -- KOReader's tap feedback on a coloured button ends with square corners
+    -- (radius = nil): our pills get their radius back and are repainted
+    hook(classes.Button, "_undoFeedbackHighlight", function(orig) return function(self, ...)
+        local r = orig(self, ...)
+        local radius = rawget(self, "_lm_pill")
+        if type(radius) == "number" and type(self[1]) == "table" and self[1].radius ~= radius then
+            self[1].radius = radius
+            local okU, UIManager = pcall(require, "ui/uimanager")
+            if okU and self[1].dimen then UIManager:widgetRepaint(self[1], self[1].dimen.x, self[1].dimen.y) end
+        end
+        return r
     end end)
     for _, w in ipairs(classes.windows or {}) do
         hook(w[1], w[2], function(orig) return function(self, ...)

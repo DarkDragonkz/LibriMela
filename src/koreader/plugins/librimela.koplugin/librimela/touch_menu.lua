@@ -371,7 +371,7 @@ end
 -- Hook (class level, once; reversible)
 --------------------------------------------------------------------------
 TMR._hooks = nil -- { { Class, name, original, ours }, ... } while installed
-TMR._list = nil  -- "toc" | "bookmarks" while that list is being created
+TMR._list = nil  -- "toc" | "bookmarks" | "collection" | "collections" while that list is being created
 
 local function hook(Class, name, make)
     if not (Class and type(Class[name]) == "function") then return false end
@@ -404,7 +404,8 @@ function TMR.install(TM, classes)
     if classes == nil then
         classes = {}
         for k, path in pairs({ Menu = "ui/widget/menu", Toc = "apps/reader/modules/readertoc",
-                               Bookmark = "apps/reader/modules/readerbookmark" }) do
+                               Bookmark = "apps/reader/modules/readerbookmark",
+                               Collection = "apps/filemanager/filemanagercollection" }) do
             local ok, C = pcall(require, path)
             if ok and type(C) == "table" then classes[k] = C end
         end
@@ -433,6 +434,11 @@ function TMR.install(TM, classes)
         end end end
         if classes.Toc then hook(classes.Toc, "onShowToc", flagged("toc")) end
         if classes.Bookmark then hook(classes.Bookmark, "onShowBookmark", flagged("bookmarks")) end
+        -- D4.9: collections (one collection, and the list of collections)
+        if classes.Collection then
+            hook(classes.Collection, "onShowColl", flagged("collection"))
+            hook(classes.Collection, "onShowCollList", flagged("collections"))
+        end
     end
     return true
 end
