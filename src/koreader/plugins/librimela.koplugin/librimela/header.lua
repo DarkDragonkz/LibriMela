@@ -79,12 +79,15 @@ function Header.install(plugin)
         if not text or text == "" then return end
         local margins = ui.typeset and ui.typeset.unscaled_margins
         local top = Screen:scaleBySize(margins and margins[2] or 0)
-        if self._text ~= text or not self._tw then
+        -- same colour as the status bar: light grey on a dark page (Scuro by day)
+        local color = require("librimela/footer").textColor(ui)
+        if self._text ~= text or self._color ~= color or not self._tw then
             if self._tw then self._tw:free() end
+            self._color = color
             self._tw = TextWidget:new{
                 text = text,
                 face = Font:getFace(face_name, Header.FONT_SIZE),
-                fgcolor = Blitbuffer.COLOR_GRAY_3 or Blitbuffer.gray(0.8),
+                fgcolor = color,
                 max_width = math.floor(Screen:getWidth() * 0.84),
                 padding = 0,
             }

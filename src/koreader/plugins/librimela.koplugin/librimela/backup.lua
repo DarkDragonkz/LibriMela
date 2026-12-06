@@ -55,7 +55,7 @@ function Backup.fileBackup(force)
     local stamp = os.date("%Y-%m-%d_%H%M%S")
     local dest = Backup.dir .. "/" .. stamp
     if not mkdirp(dest) then
-        logger.warn("AppleBooks: cannot create backup dir", dest)
+        logger.warn("LibriMela: cannot create backup dir", dest)
         return false
     end
     -- make sure what we copy is what KOReader has in memory
@@ -75,7 +75,7 @@ function Backup.fileBackup(force)
     end
     Settings.save("file_backup_done", stamp)
     Settings.flush()
-    logger.info("AppleBooks: backup of", copied, "files in", dest)
+    logger.info("LibriMela: backup of", copied, "files in", dest)
     return true, dest
 end
 

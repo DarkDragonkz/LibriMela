@@ -113,16 +113,27 @@ function Panel:init()
             width = inner_w, name = "brightness", min = fl_min, max = fl_max, step = 1,
             value = pd:frontlightIntensity() or fl_min,
             left_icon = "sun-low", right_icon = "sun",
-            on_change = function(v) pd:setIntensity(v); self:rebuild() end,
+            on_change = function(v)
+                pd:setIntensity(v) -- 0 = off (the HW layer updates the on/off state)
+                -- as KOReader's light dialog: remember on/off for resume (Kobo, reMarkable…)
+                if pd.updateResumeFrontlightState then pd:updateResumeFrontlightState() end
+                self:rebuild()
+            end,
         }, UI.px(8))
         if hasWarmth() then
+            -- native steps (Colorsoft: 0-24), like KOReader's light dialog: with steps of
+            -- 5 on the 0-100 scale some of the 25 levels could not be reached
+            local nat_max = pd.fl_warmth_max or 100
+            local function native(ko) return pd.toNativeWarmth and pd:toNativeWarmth(ko) or ko end
+            local function ko(nat) return pd.fromNativeWarmth and pd:fromNativeWarmth(nat) or nat end
             add(UI.slider{
-                width = inner_w, name = "warmth", min = 0, max = 100, step = 5,
-                value = pd:frontlightWarmth() or 0,
+                width = inner_w, name = "warmth", min = 0, max = nat_max, step = nat_max <= 50 and 1 or 5,
+                value = native(pd:frontlightWarmth() or 0),
                 left_icon = "cool", right_icon = "warm", fill = "#6A6A6A",
                 on_change = function(v)
-                    pd:setWarmth(v)
-                    if Themes.current().warm then Settings.save("warm_value", v); Settings.flush() end
+                    pd:setWarmth(ko(v))
+                    local set = pd:frontlightWarmth() -- KOReader scale 0-100, as stored
+                    if Themes.current().warm then Settings.save("warm_value", set); Settings.flush() end
                     self:rebuild()
                 end,
             })
@@ -131,7 +142,9 @@ function Panel:init()
         end
     end
 
-    -- the six themes, 3 x 2
+    -- the six themes, 3 x 2 (books only: in comics they don't change the page,
+    -- and without them the comic rows fit on the screen)
+    if self.is_cre then
     local tile_w = math.floor((inner_w - 2 * gap) / 3)
     local tile_h = UI.px(88)
     local grid = VerticalGroup:new{ align = "left" }
@@ -157,15 +170,17 @@ function Panel:init()
         if r == 0 then table.insert(grid, VerticalSpan:new{ width = gap }) end
     end
     add(grid)
+    end
 
     if self.is_cre then
         add(UI.pill{ width = inner_w, name = "personalize", label = "Personalizza", icon = "gear",
             callback = function() self:personalize() end }, 0)
     else
         table.insert(rows, TextBoxWidget:new{
-            text = "Fumetti e PDF: i temi non cambiano la pagina; ☾ scurisce i menu (la pagina resta a colori reali, vedi sotto).",
+            text = "Fumetti e PDF: la pagina resta com'è; ☾ scurisce i menu (la pagina a colori reali, vedi sotto).",
             face = UI.face(13), width = inner_w, alignment = "center",
             fgcolor = Blitbuffer.colorFromString(UI.COLOR.text2),
+            bgcolor = Blitbuffer.colorFromString("#F4F4F4"), -- the panel's own grey, not a white box
         })
         table.insert(rows, VerticalSpan:new{ width = UI.px(14) })
         self:addComicRows(rows, inner_w)

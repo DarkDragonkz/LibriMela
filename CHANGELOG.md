@@ -2,6 +2,24 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 3.4.1 — 06/12/2026
+Correzioni trovate provando tutto su KOReader per PC (emulatore, schermo del Colorsoft).
+- **Personalizza tema scorre**: con «Personalizza» attivo, Colonne, Giustifica il testo e Ripristina tema erano fuori dallo schermo. Ora le opzioni scorrono sotto l'anteprima, che resta ferma.
+- **Pannello dei fumetti intero**: era più alto dello schermo e ✕ e ☀|☾ restavano tagliati. Nei fumetti la griglia dei temi non c'è più (non cambia la pagina); restano tutte le righe dei fumetti.
+- **Cursori di luce e calore si trascinano**: prima rispondevano solo al tocco e ai pulsanti ai lati; ora il valore segue il dito anche trascinando (veloce, lento o tenendo premuto). Vale anche per i cursori di Personalizza; uno scorrimento verticale fa ancora scorrere la pagina.
+- **Calore a tutti i 25 livelli del Colorsoft**: il cursore va a passi del calore reale (0-24) invece che a passi di 5 %, che ne saltavano alcuni.
+- **Luce al minimo = spenta**, ricordata come fa la finestra della luce di KOReader.
+- **⏻ nel menu**: il foglio Spegni/Riavvia non lascia più la riga «Indice» sotto di sé.
+- **Barra di avanzamento di «Indice · %»**: ora è dentro la pillola, con il binario grigio.
+- **Anello dell'obiettivo nella Home**: si aggiorna subito con i minuti di oggi e i giorni di fila (prima restava a 0 tornando dalla Libreria o da un libro).
+- **«Continua a leggere»** mostra di nuovo copertina, titolo, autore e percentuale.
+- **Barra in basso**: dopo «Applica» cambia subito, senza riavviare.
+- L'offerta della Home arriva dopo il benvenuto, non sopra.
+- **Pagine totali giuste** nella barra di stato all'apertura del libro.
+- **Scuro di giorno**: intestazione e barra di stato chiare, leggibili sullo sfondo scuro.
+- Il pannello aperto dal gesto nell'angolo mostra le icone.
+- Testi: «Temi e impostazioni (Aa)» ovunque; l'offerta della Home spiega come tornare alla Home di prima.
+
 ## 3.4.0 — 05/12/2026
 - **Menu di selezione nell'ordine di iOS 26**: Evidenzia, Nota, Traduci, Dizionario, Copia, Cerca, Condividi, Seleziona. I pulsanti aggiunti da altri plugin restano dove sono.
 - **Barra di stato «solo numero di pagina»**, come su iPhone a controlli chiusi: LibriMela > «Barra di stato e intestazione» > «Stile iOS: solo il numero di pagina». Le pagine al capitolo e «X di Y» compaiono toccando al centro. L'altro stile resta il predefinito.

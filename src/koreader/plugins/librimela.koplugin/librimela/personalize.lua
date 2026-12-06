@@ -214,14 +214,41 @@ function Personalize:init()
         VerticalSpan:new{ width = UI.px(12) },
         reset,
     }
+    -- the options scroll under the fixed preview (as on iOS): with "Personalizza" on,
+    -- the four sliders pushed Colonne / Giustifica / Ripristina off the screen
+    local gap_top = UI.px(12)
+    local avail_h = sh - header:getSize().h - gap_top
+    local options = FrameContainer:new{
+        width = sw, padding = 0, padding_left = pad, padding_bottom = UI.px(18), margin = 0, bordersize = 0,
+        background = hex("#F2F2F2"), -- the scroller paints on white: keep the page grey
+        body,
+    }
+    local options_size = options:getSize()
+    local options_h = options_size.h
+    local ok_sc, ScrollableContainer = pcall(require, "ui/widget/container/scrollablecontainer")
+    if ok_sc and ScrollableContainer and options_h > avail_h then
+        self.scroller = ScrollableContainer:new{
+            dimen = Geom:new{ w = sw, h = avail_h },
+            show_parent = self,
+            -- the bar takes 3 x its width on the right: size it from the space our content
+            -- leaves (Colorsoft: 1264 - 1232 = 32 -> 10), else a horizontal bar shows up
+            scroll_bar_width = math.max(2, math.floor((sw - options_size.w) / 3)),
+            options,
+        }
+        -- keep the scroll position across rebuilds (every switch / slider rebuilds the page)
+        self.scroller._scroll_offset_y = math.max(0, math.min(self._scroll_y or 0, options_h - avail_h))
+        options = self.scroller
+    else
+        self.scroller = nil
+    end
     self[1] = FrameContainer:new{
         width = sw, height = sh, padding = 0, margin = 0, bordersize = 0,
         background = hex("#F2F2F2"),
         VerticalGroup:new{
             align = "left",
             header,
-            VerticalSpan:new{ width = UI.px(12) },
-            HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, body },
+            VerticalSpan:new{ width = gap_top },
+            options,
         },
     }
     self.ges_events = {
@@ -275,6 +302,9 @@ function Personalize:chooseFont()
 end
 
 function Personalize:rebuild()
+    self._scroll_y = self.scroller and self.scroller._scroll_offset_y or 0
+    -- free() doesn't release the scroller's screen-size canvas, onCloseWidget does
+    if self.scroller and self.scroller.onCloseWidget then self.scroller:onCloseWidget() end
     self:free()
     self:init()
     UIManager:setDirty(self, "ui")

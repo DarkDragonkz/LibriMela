@@ -272,7 +272,10 @@ end
 function Controls:rebuild()
     self:free()
     self:init()
-    UIManager:setDirty(self, "ui")
+    -- repaint the page underneath too (UIManager repaints the dirty window and all
+    -- above it): the ⏻ sheet is shorter than the pills, which otherwise stayed on screen
+    local ui = self.plugin and self.plugin.ui
+    UIManager:setDirty(ui or "all", "ui")
 end
 
 function Controls:onShow()

@@ -17,11 +17,11 @@ SimpleUI file is modified; everything goes through its public interfaces
     SimpleUI's own power tab);
   * data from the screen engine ctx: current_fp, recent_fps, prefetched,
     stats.today_secs / stats.streak, open_fn, hold_fn, on_goal_tap; books
-    through modules/sui_module_books_shared (getBookData, getBookCover);
+    through modules/module_books_shared (getBookData, getBookCover);
     the ring through infra/sui_aa_paint ringMask (as SimpleUI's goals);
   * refresh: require("screens/sui_homescreen").refreshNow().
 Before applying, the keys it changes are saved in LibriMela's settings
-("backup_simpleui") and "Ripristina la Home di prima" puts them back.
+("backup_simpleui") and unticking "Home in stile Apple Books (SimpleUI)" puts them back.
 --]]
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
@@ -117,17 +117,16 @@ local Header = {
 
 function Header.getHeight() return Screen:scaleBySize(86) end
 
-function Header.build(w, ctx)
+-- ring + streak, on the right of "Home"
+local function headerRight(w, h, ctx)
     local CenterContainer = require("ui/widget/container/centercontainer")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
-    local LeftContainer = require("ui/widget/container/leftcontainer")
     local OverlapGroup = require("ui/widget/overlapgroup")
     local RightContainer = require("ui/widget/container/rightcontainer")
     local TextWidget = require("ui/widget/textwidget")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local UI = require("librimela/ui")
-    local h = Header.getHeight()
     local g = SUI.goalInfo(ctx)
     local d = Screen:scaleBySize(60)
     local ring = OverlapGroup:new{
@@ -148,12 +147,39 @@ function Header.build(w, ctx)
             TextWidget:new{ text = g.streak == 1 and "giorno di fila" or "giorni di fila", face = UI.face(12),
                 fgcolor = hex("#555555"), padding = 0 } },
     }
+    return RightContainer:new{ dimen = Geom:new{ w = w, h = h }, right }
+end
+
+function Header.build(w, ctx)
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local OverlapGroup = require("ui/widget/overlapgroup")
+    local TextWidget = require("ui/widget/textwidget")
+    local h = Header.getHeight()
     return OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h },
+        _lm_header = { w = w, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
             TextWidget:new{ text = "Home", face = serifFace(40, true), bold = true, padding = 0 } },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = h }, right },
+        headerRight(w, h, ctx),
     }
+end
+
+--- SimpleUI paints the Home first with the last saved stats, then fetches the
+-- live ones and calls updateStats on the modules that have it: without it the
+-- ring and the streak stayed at the old values (0 min / 0 giorni) until a rebuild.
+function Header.updateStats(content, ctx)
+    local widget = type(content) == "table" and content._lm_header and content or nil
+    if not widget and type(content) == "table" then
+        for _, child in ipairs(content) do
+            if type(child) == "table" and child._lm_header then widget = child; break end
+        end
+    end
+    if not widget then return false end
+    local size = widget._lm_header
+    local old = widget[2]
+    widget[2] = headerRight(size.w, size.h, ctx)
+    if old and old.free then pcall(old.free, old) end
+    return true
 end
 
 --------------------------------------------------------------------------
@@ -199,7 +225,7 @@ function Continue.card(fp, cw, chh, ctx)
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
     local UI = require("librimela/ui")
-    local SH = req("modules/sui_module_books_shared")
+    local SH = req("modules/module_books_shared")
     local pad = Screen:scaleBySize(12)
     local cover_h = chh - 2 * pad
     local cover_w = math.floor(cover_h * 2 / 3)
@@ -215,8 +241,19 @@ function Continue.card(fp, cw, chh, ctx)
         local ok, c = pcall(SH.getBookCover, fp, cover_w, cover_h)
         if ok then cover = c end
     end
-    cover = cover or FrameContainer:new{ width = cover_w, height = cover_h, padding = 0, bordersize = Screen:scaleBySize(1),
-        color = hex("#A8A8A8"), background = hex("#E0E0E0"), VerticalSpan:new{ width = 0 } }
+    if not cover and SH and SH.coverPlaceholder then
+        -- SimpleUI's own placeholder (title on a plain cover)
+        local ok, c = pcall(SH.coverPlaceholder, title, bd.authors, cover_w, cover_h)
+        if ok then cover = c end
+    end
+    if not cover then
+        -- exact size: a FrameContainer grows with its child, width/height are not limits
+        local CenterContainer = require("ui/widget/container/centercontainer")
+        local b = Screen:scaleBySize(1)
+        cover = FrameContainer:new{ padding = 0, margin = 0, bordersize = b,
+            color = hex("#A8A8A8"), background = hex("#E0E0E0"),
+            CenterContainer:new{ dimen = Geom:new{ w = cover_w - 2 * b, h = cover_h - 2 * b }, VerticalSpan:new{ width = 0 } } }
+    end
     local text_w = cw - cover_w - 3 * pad - 2
     local bar_w = math.max(1, math.floor(text_w * pct / 100))
     local info = VerticalGroup:new{
@@ -382,7 +419,25 @@ function SUI.restore()
     return true
 end
 
+-- The SimpleUI plugin instance: FileManager:registerModule stores every plugin
+-- as fm[name] (filemanager.lua), the reader does the same.
+local function suiPlugin()
+    for _, mod in ipairs({ "apps/filemanager/filemanager", "apps/reader/readerui" }) do
+        local cls = req(mod)
+        local inst = cls and rawget(cls, "instance")
+        if inst and type(inst.simpleui) == "table" then return inst.simpleui end
+    end
+end
+
 function SUI.refresh()
+    -- SimpleUI caches the bar tabs (infra/sui_config loadTabConfig): without
+    -- this the new bar appeared only after a restart (seen in the emulator)
+    local cfg = req("infra/sui_config")
+    if cfg and type(cfg.invalidateTabsCache) == "function" then pcall(cfg.invalidateTabsCache) end
+    local plugin = suiPlugin()
+    if plugin and type(plugin._rebuildAllNavbars) == "function" then
+        pcall(plugin._rebuildAllNavbars, plugin)
+    end
     local hs = req("screens/sui_homescreen")
     if hs and type(hs.refreshNow) == "function" then pcall(hs.refreshNow) end
 end

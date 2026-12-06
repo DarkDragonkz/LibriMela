@@ -126,7 +126,7 @@ function Library.restoreCoverGrid(plugin)
     end
     Settings.save("backup_coverbrowser", nil)
     Settings.flush()
-    logger.info("AppleBooks: cover browser settings restored")
+    logger.info("LibriMela: cover browser settings restored")
     UIManager:show(InfoMessage:new{ text = "Impostazioni originali di Cover Browser ripristinate. Riavvia KOReader." })
     return true
 end

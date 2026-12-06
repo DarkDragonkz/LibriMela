@@ -103,13 +103,22 @@ function fake_powerd:setWarmth(v) self.warmth = v; rec("setWarmth", tostring(v))
 fake_powerd.fl_min, fake_powerd.fl_max, fake_powerd.intensity = 0, 24, 12
 function fake_powerd:frontlightIntensity() return self.intensity end
 function fake_powerd:setIntensity(v) self.intensity = v; rec("setIntensity", tostring(v)) end
+-- like the Kindle Colorsoft: warmth 0-24 natively, KOReader scale 0-100 (generic/powerd.lua)
+fake_powerd.fl_warmth_max = 24
+local function round(x) return math.floor(x + 0.5) end
+function fake_powerd:toNativeWarmth(k) return round(k / (100 / self.fl_warmth_max)) end
+function fake_powerd:fromNativeWarmth(n) return round(n * (100 / self.fl_warmth_max)) end
+function fake_powerd:updateResumeFrontlightState() rec("updateResumeFrontlightState") end
 function Device:getPowerDevice() return fake_powerd end
 
 local shown = {}
 local UIManager = {}
 function UIManager:show(w) table.insert(shown, w); rec("show", w.text or w.title or "widget") end
 function UIManager:close(w) rec("close") end
-function UIManager:setDirty(w, mode) rec("setDirty", type(mode) == "string" and mode or "func") end
+function UIManager:setDirty(w, mode)
+    rec("setDirty", type(mode) == "string" and mode or "func")
+    rec("setDirty-on", w == "all" and "all" or (type(w) == "table" and w.document and "reader") or "widget")
+end
 local ticks = {}
 function UIManager:nextTick(f) table.insert(ticks, f) end
 function UIManager:broadcastEvent(ev) rec("broadcast", ev.name, tostring(ev.args[1])) end
@@ -517,6 +526,17 @@ txt = ui._footer_funcs[1]()
 check("footer style iOS: only the page number", txt == "45", txt)
 Settings.save("footer_style", nil)
 check("footer style back to the full line", ui._footer_funcs[1]():find("45 di 312", 1, true) ~= nil)
+do
+    local Footer = require("librimela/footer")
+    local Themes = require("librimela/themes")
+    local saved_theme = Settings.read("theme")
+    Settings.save("theme", "scuro")
+    check("status bar text light on the dark Scuro page", Footer.textColor(ui) == Footer.TEXT_COLOR_ON_DARK)
+    Settings.save("theme", "originale")
+    check("status bar text dark grey on a white page", Footer.textColor(ui) == Footer.TEXT_COLOR)
+    Settings.save("theme", saved_theme)
+    local _ = Themes
+end
 
 print("== Selection menu")
 plugin:onReaderReady()
@@ -624,6 +644,64 @@ findTap(panel, "theme_rilassante").callback(); runTicks()
 calls = {}
 findTap(panel, "warmth_more").callback()
 check("warmth + -> setWarmth, remembered for Rilassante", called("setWarmth") and Settings.read("warm_value") ~= nil)
+fake_powerd.warmth = 20; panel:rebuild(); calls = {}
+findTap(panel, "warmth_more").callback()
+check("warmth moves one native step of 25 (Colorsoft 0-24): 20 % = 5 -> 6 = 25 %, stored on the 0-100 scale",
+    called("setWarmth 25") and Settings.read("warm_value") == 25, tostring(fake_powerd.warmth))
+do -- every one of the 25 native levels can be reached with + (the old step of 5 skipped some)
+    local seen = {}
+    fake_powerd.warmth = 0; panel:rebuild()
+    for _ = 1, 30 do
+        seen[fake_powerd:toNativeWarmth(fake_powerd.warmth)] = true
+        findTap(panel, "warmth_more").callback()
+    end
+    local n = 0
+    for lvl = 0, 24 do if seen[lvl] then n = n + 1 end end
+    check("warmth: all 25 native levels reachable, stops at the maximum", n == 25 and fake_powerd.warmth == 100, n .. " " .. fake_powerd.warmth)
+end
+calls = {}
+fake_powerd.intensity = 1; panel:rebuild()
+findTap(panel, "brightness_less").callback()
+check("light at the minimum: setIntensity 0 (off) + resume state remembered, like KOReader's dialog",
+    called("setIntensity 0") and called("updateResumeFrontlightState") and fake_powerd.intensity == 0)
+calls = {}
+findTap(panel, "brightness_less").callback()
+check("light already at 0: nothing more to do", not called("setIntensity"))
+do -- a tap on the track sets the value where the finger is
+    local track = findTap(panel, "brightness")
+    track.dimen = { x = 100, y = 0, w = 400, h = 40 }
+    calls = {}
+    track.callback({ pos = { x = 100 + 300, y = 10 } }, track)
+    local tw = track[1] and track[1].dimen and track[1].dimen.w
+    check("tap on the brightness track sets that level", called("setIntensity") and fake_powerd.intensity > 0, tostring(fake_powerd.intensity) .. " tw=" .. tostring(tw))
+end
+do -- dragging the knob: the value follows where the finger lifts
+    local function track()
+        local t = findTap(panel, "brightness")
+        t.dimen = { x = 100, y = 0, w = 400, h = 40 }
+        return t
+    end
+    local t = track()
+    check("the slider track listens to swipe, slow drag and press-and-drag",
+        t.ges_events.SlideSwipe and t.ges_events.SlidePan and t.ges_events.SlideHold and true or false)
+    calls = {}
+    local ok = t:onSlideSwipe(nil, { pos = { x = 150, y = 10 }, end_pos = { x = 100 + 5000, y = 14 }, direction = "east" })
+    check("quick drag to the right end = maximum light", ok == true and called("setIntensity 24") and fake_powerd.intensity == 24, tostring(fake_powerd.intensity))
+    t = track(); calls = {}
+    ok = t:onSlideSwipe(nil, { pos = { x = 450, y = 10 }, end_pos = { x = 100, y = 12 }, direction = "west" })
+    check("quick drag to the left end = light off", ok == true and called("setIntensity 0"), tostring(fake_powerd.intensity))
+    t = track(); calls = {}
+    ok = t:onSlideSwipe(nil, { pos = { x = 300, y = 10 }, end_pos = { x = 310, y = 300 }, direction = "south" })
+    check("vertical swipe on the slider is left to the page (scrolling)", ok == false and not called("setIntensity"))
+    t = track(); calls = {}
+    t:onSlidePan(nil, { pos = { x = 100 + 300 } })
+    local mid = fake_powerd.intensity
+    check("slow drag released inside the track = a level in between", called("setIntensity") and mid > 0 and mid < 24, tostring(mid))
+    t = track(); calls = {}
+    t:onSlideHold(nil, { pos = { x = 100 + 100 } })
+    check("press-and-drag released further left = lower light", called("setIntensity") and fake_powerd.intensity > 0 and fake_powerd.intensity < mid, tostring(fake_powerd.intensity))
+end
+fake_powerd.intensity, fake_powerd.warmth = 12, 20
 Settings.save("warm_value", nil)
 shown = {}
 findTap(panel, "personalize").callback()
@@ -900,13 +978,13 @@ do
     check("comic panel builds (night mode)", ok2, perr2)
     local pn = P:new{ plugin = cplugin2 }
     local miss = {}
-    for _, n in ipairs({ "day", "night", "theme_originale", "rtl_off", "rtl_on", "zoom_page", "zoom_pagewidth", "zoom_pageheight",
+    for _, n in ipairs({ "day", "night", "rtl_off", "rtl_on", "zoom_page", "zoom_pagewidth", "zoom_pageheight",
                          "view_page", "view_scroll", "contrast_less", "contrast_more", "color_normal", "color_full",
                          "night_real", "night_invert", "footer_hide", "footer_show", "all_settings" }) do
         if not findTap(pn, n) then table.insert(miss, n) end
     end
-    check("comic panel: day/night, themes, direction, zoom, view, contrast, colour, night colours, status bar", #miss == 0, table.concat(miss, ","))
-    check("comic panel: no text size / Personalizza", findTap(pn, "size_up") == nil and findTap(pn, "personalize") == nil)
+    check("comic panel: day/night, direction, zoom, view, contrast, colour, night colours, status bar", #miss == 0, table.concat(miss, ","))
+    check("comic panel: no text size / Personalizza / theme grid (fits the screen)", findTap(pn, "size_up") == nil and findTap(pn, "personalize") == nil and findTap(pn, "theme_originale") == nil)
     calls = {}
     findTap(pn, "rtl_on").callback()
     check("manga: right-to-left through ToggleReadingOrder", cui2.view.inverse_reading_order == true and called("event ToggleReadingOrder true"))
@@ -1293,7 +1371,9 @@ do
     calls = {}
     find(ctl, "viewmode").callback()
     check("Pagine/Scorrimento (book) -> view_mode config + SetViewMode scroll", called("event ConfigChange") and called("event SetViewMode scroll"))
+    calls = {}
     find(ctl, "power").callback()
+    check("⏻ repaints the page under the menu (no pills left on screen)", called("setDirty-on reader"))
     check("⏻ shows the power card", ctl.mode == "power" and find(ctl, "suspend") and find(ctl, "restart") and find(ctl, "exit") and find(ctl, "poweroff"))
     calls = {}
     find(ctl, "poweroff").callback()
@@ -1375,7 +1455,7 @@ do
     package.loaded["infra/sui_store"] = store
     package.loaded["modules/moduleregistry"] = registry
     package.loaded["screens/sui_homescreen"] = { refreshNow = function() refreshed = refreshed + 1 end }
-    package.loaded["modules/sui_module_books_shared"] = {
+    package.loaded["modules/module_books_shared"] = {
         getBookData = function(fp) return { title = fp:match("([^/]+)%.epub$") or "?", authors = "Autore", percent = 0.4 } end,
         getBookCover = function(fp, w, h) return { cover = fp, w = w, h = h, getSize = function() return { w = w, h = h } end } end,
     }
@@ -1393,6 +1473,21 @@ do
     check("goal ring: 12 of 30 min, 2 days streak", g.today_min == 12 and g.goal_min == 30 and math.abs(g.frac - 0.4) < 1e-6 and g.streak == 2)
     local ok1, hw = pcall(S.Header.build, 600, ctx)
     check("Home header builds", ok1 and hw ~= nil, hw)
+    if ok1 and hw then
+        local function hasText(w, t, depth)
+            if type(w) ~= "table" or (depth or 0) > 12 then return false end
+            if w.text == t then return true end
+            for _, c in ipairs(w) do if hasText(c, t, (depth or 0) + 1) then return true end end
+            return false
+        end
+        local old_right = hw[2]
+        local live = { stats = { today_secs = 45 * 60, streak = 3 } }
+        check("live stats after the stale first paint: updateStats refreshes ring + streak in place",
+            S.Header.updateStats(hw, live) == true and hw[2] ~= old_right and hasText(hw[2], "45") and hasText(hw[2], "3"))
+        local framed = { hw } -- SimpleUI may wrap it with the label (VerticalGroup{ label, widget })
+        check("updateStats also finds the header inside SimpleUI's label group",
+            S.Header.updateStats(framed, { stats = { today_secs = 60, streak = 1 } }) == true and hasText(hw[2], "1"))
+    end
     local books = S.Continue.books(ctx)
     check("Continua a leggere: current book first, no duplicates, 2 cards", #books == 2 and books[1]:find("The Steps", 1, true) and books[2]:find("Dune", 1, true))
     local ok2, cw = pcall(S.Continue.build, 600, ctx)

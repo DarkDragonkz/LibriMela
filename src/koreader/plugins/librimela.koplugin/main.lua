@@ -56,7 +56,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "3.4.0"
+local VERSION = "3.4.1"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
@@ -225,9 +225,10 @@ function LibriMela:initFileManager()
     -- Home LibriMela modules inside SimpleUI (registry kept in memory: every start)
     pcall(function() require("librimela/simpleui").register() end)
     UIManager:nextTick(function()
-        if not Settings.read("welcome_shown") then self:showWelcome() end
         self:installSimpleUIIcon()
-        pcall(self.offerSimpleUIHome, self)
+        local offer = function() pcall(self.offerSimpleUIHome, self) end
+        -- one dialog at a time: the Home offer comes after the welcome
+        if not Settings.read("welcome_shown") then self:showWelcome(offer) else offer() end
         pcall(self.autoCheckUpdates, self)
     end)
 end
@@ -248,7 +249,7 @@ function LibriMela:offerSimpleUIHome()
             .. "• «Continua a leggere» con copertina e avanzamento\n"
             .. "• «Da leggere»\n"
             .. "• barra: Home · Libreria · le tue schede · Cerca · ⏻\n\n"
-            .. "La Home attuale viene salvata: LibriMela > Salvaschermo e libreria > «Ripristina la Home di prima».",
+            .. "La Home attuale viene salvata: per tornarci, LibriMela > Salvaschermo e libreria > togli la spunta a «Home in stile Apple Books (SimpleUI)».",
         ok_text = "Applica",
         cancel_text = "Più tardi",
         ok_callback = function() self:applySimpleUIHome() end,
@@ -410,7 +411,12 @@ function LibriMela:onReaderReady()
         if Settings.feature("themes") then
             Themes.syncWeight(self.ui) -- bold (Nitido or "Testo grassetto") is per theme, the weight is per book
         end
-        Header.ensureRoom(self)
+        -- after ReaderUI:init: during ReaderReady ReaderRolling ignores
+        -- UpdatePos, and the status bar kept the old page total (253 of a
+        -- 259 page book, seen in the emulator)
+        UIManager:nextTick(function()
+            if self.ui and self.ui.document then Header.ensureRoom(self) end
+        end)
     else
         -- before the first paint: real colours for comics in night mode
         Comics.applyNightProtection(self)
@@ -549,6 +555,7 @@ function LibriMela:onABXShowPanel()
         return true
     end
     if not self.ui.document then return true end
+    if self.path then require("librimela/ui").path = self.path end
     local Panel = require("librimela/panel")
     UIManager:show(Panel:new{ plugin = self })
     return true
@@ -618,7 +625,7 @@ end
 
 -- Gesture presets (Dispatcher action ids: ours + KOReader's native "toc").
 LibriMela.GESTURES = {
-    panel = { zone = "tap_right_bottom_corner", action = "abx_panel", where = "in basso a destra", what = "pannello «Aa»" },
+    panel = { zone = "tap_right_bottom_corner", action = "abx_panel", where = "in basso a destra", what = "Temi e impostazioni (Aa)" },
     toc   = { zone = "tap_top_left_corner",     action = "toc",       where = "in alto a sinistra", what = "Indice" },
 }
 
@@ -670,7 +677,7 @@ function LibriMela:assignGesture()
     self:assignGestures({ "panel" })
 end
 
-function LibriMela:showWelcome()
+function LibriMela:showWelcome(after)
     Settings.save("welcome_shown", true)
     Settings.flush()
     UIManager:show(InfoMessage:new{
@@ -680,13 +687,14 @@ function LibriMela:showWelcome()
             .. "3. Usa «Configurazione consigliata» per attivare in un colpo il tema Rilassante (luce calda), la barra di stato, i colori delle evidenziazioni e i gesti.\n"
             .. "4. Tocca al centro della pagina: compaiono i controlli come su iPhone (☰ per menu, temi e ⏻).\n\n"
             .. "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/.",
+        dismiss_callback = after and function() UIManager:nextTick(after) end,
     })
 end
 
 --- One tap setup (reader only): status bar + palette + gesture + theme.
 function LibriMela:recommendedSetup()
     UIManager:show(ConfirmBox:new{
-        text = "Configurazione consigliata:\n• tema Rilassante (pagina bianca, luce calda)\n• barra di stato «LibriMela»\n• colori delle evidenziazioni per E-Ink\n• profilo tipografico Classico per questo libro\n• gesti: angolo in basso a destra = pannello «Aa», angolo in alto a sinistra = Indice (al posto di «sfoglia pagine»)\n• salvaschermo: copertina del libro, senza scritta\n• profilo schermo Bilanciato e scheda di fine libro\n• menu in font Inter\n\nTutto è reversibile da Avanzate > Backup e ripristino.",
+        text = "Configurazione consigliata:\n• tema Rilassante (pagina bianca, luce calda)\n• barra di stato «LibriMela»\n• colori delle evidenziazioni per E-Ink\n• profilo tipografico Classico per questo libro\n• gesti: angolo in basso a destra = Temi e impostazioni (Aa), angolo in alto a sinistra = Indice (al posto di «sfoglia pagine»)\n• salvaschermo: copertina del libro, senza scritta\n• profilo schermo Bilanciato e scheda di fine libro\n• menu in font Inter\n\nTutto è reversibile da Avanzate > Backup e ripristino.",
         ok_text = "Applica",
         ok_callback = function()
             Themes.select(self, "rilassante")
@@ -729,7 +737,7 @@ end
 
 --------------------------------------------------------------------------
 -- Menu
---   reader:  Indice · Pannello Aa · Configurazione consigliata
+--   reader:  Indice · Temi e impostazioni (Aa) · Configurazione consigliata
 --            Tema · Tipografia · Barra di stato e intestazione · Evidenziazioni
 --            Fumetti e manga · Schermo · Salvaschermo e libreria · Accortezze · Avanzate
 --   library: Tema · Fumetti e manga · Schermo · Salvaschermo e libreria · Accortezze · Avanzate
@@ -879,17 +887,17 @@ function LibriMela:comicsMenu()
     local in_comic = self.ui.document ~= nil and Comics.isPaging(self.ui)
     return {
         {
-            text = "Opzioni di questo fumetto (pannello «Aa»)",
+            text = "Opzioni di questo fumetto (Temi e impostazioni, Aa)",
             enabled_func = function() return in_comic end,
             callback = function() self:onABXShowPanel() end,
             separator = true,
         },
         featureToggle("Colori reali in modalità notte", "feature_comic_guard", nextBook,
-            "Con un tema notte, fumetti, manga e immagini non vengono invertiti: restano a colori reali mentre i menu restano scuri. Usa l'opzione nativa di KOReader «Inverti documento», che puoi cambiare per ogni fumetto dal menu in basso (o dal pannello «Aa»)."),
+            "Con un tema notte, fumetti, manga e immagini non vengono invertiti: restano a colori reali mentre i menu restano scuri. Usa l'opzione nativa di KOReader «Inverti documento», che puoi cambiare per ogni fumetto dal menu in basso (o dal pannello «Temi e impostazioni» (Aa))."),
         featureToggle("Colori reali anche per PDF e DjVu", "protect_pdf", nextBook),
         {
             text = "Nascondi la barra di stato (manga a tutto schermo)",
-            help_text = "Solo per fumetti e manga (CBZ, CBR, immagini): la tavola usa tutta l'altezza dello schermo. Nei libri la barra di stato resta come l'hai impostata. Si cambia anche dal pannello «Aa» del fumetto.",
+            help_text = "Solo per fumetti e manga (CBZ, CBR, immagini): la tavola usa tutta l'altezza dello schermo. Nei libri la barra di stato resta come l'hai impostata. Si cambia anche da «Temi e impostazioni» (Aa) del fumetto.",
             checked_func = function() return Comics.footerHidden() end,
             callback = function()
                 local hide = not Comics.footerHidden()

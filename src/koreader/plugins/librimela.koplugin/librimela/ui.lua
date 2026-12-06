@@ -38,7 +38,16 @@ local Screen = Device.screen
 
 local UI = {}
 
-UI.path = "." -- plugin folder, set by main.lua
+-- Plugin folder, from this file's own path (".../librimela.koplugin/librimela/ui.lua").
+-- It used to be "." until main.lua set it, and only some entry points did: the
+-- panel opened from the corner gesture looked for ./icons/ and showed empty
+-- squares (seen in the emulator). main.lua still sets it (same value).
+UI.path = (function()
+    local src = debug and debug.getinfo and debug.getinfo(1, "S")
+    src = src and src.source or ""
+    local dir = src:match("^@(.+)/librimela/ui%.lua$")
+    return dir or "."
+end)()
 
 local function hex(c) return Blitbuffer.colorFromString(c) end
 
@@ -151,14 +160,21 @@ function UI.pill(o)
     }
     local content = row
     if o.progress then
-        local bar = math.max(1, math.floor((w - 2) * math.max(0, math.min(1, o.progress))))
+        -- a real progress bar inside the pill: grey track + black part, off the border
+        -- (the old 4 px line sat on the bottom border and read as a stray underline)
+        local bar_h, bar_gap = UI.px(3), UI.px(9)
+        local bar = math.max(1, math.floor(inner * math.max(0, math.min(1, o.progress))))
+        local track = HorizontalGroup:new{
+            LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = bar, h = bar_h } },
+        }
+        if inner - bar > 0 then
+            table.insert(track, LineWidget:new{ background = hex(UI.COLOR.border), dimen = Geom:new{ w = inner - bar, h = bar_h } })
+        end
         content = VerticalGroup:new{
             align = "left",
-            CenterContainer:new{ dimen = Geom:new{ w = inner, h = h - 2 * bs - UI.px(4) }, row },
-            LeftContainer:new{
-                dimen = Geom:new{ w = inner, h = UI.px(4) },
-                LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = math.min(inner, bar), h = UI.px(4) } },
-            },
+            CenterContainer:new{ dimen = Geom:new{ w = inner, h = h - 2 * bs - bar_h - bar_gap }, row },
+            track,
+            LeftContainer:new{ dimen = Geom:new{ w = inner, h = bar_gap }, HorizontalSpan:new{ width = 0 } },
         }
     else
         content = CenterContainer:new{ dimen = Geom:new{ w = inner, h = h - 2 * bs }, row }
@@ -289,10 +305,28 @@ function UI.slider(o)
         nv = math.max(min, math.min(max, nv))
         if nv ~= v and o.on_change then o.on_change(nv) end
     end
-    local track_tap = Tap:new{ name = o.name, callback = function(ges, tap)
-        local x = ges and ges.pos and tap.dimen and (ges.pos.x - tap.dimen.x) or tw / 2
+    local track_tap
+    local function setAt(abs_x)
+        local x = (abs_x and track_tap.dimen and track_tap.dimen.x) and (abs_x - track_tap.dimen.x) or tw / 2
         set(min + (max - min) * math.max(0, math.min(1, x / tw)))
-    end, track }
+        return true
+    end
+    track_tap = Tap:new{ name = o.name, callback = function(ges) setAt(ges and ges.pos and ges.pos.x) end, track }
+    -- dragging the knob, as on iPhone: the value is set where the finger lifts
+    -- (quick drag = swipe with end_pos, slow drag = pan_release, press-and-drag = hold_release)
+    local function range() return track_tap.dimen end
+    track_tap.ges_events.SlideSwipe = { GestureRange:new{ ges = "swipe", range = range } }
+    track_tap.ges_events.SlidePan = { GestureRange:new{ ges = "pan_release", range = range } }
+    track_tap.ges_events.SlideHold = { GestureRange:new{ ges = "hold_release", range = range } }
+    function track_tap:onSlideSwipe(_, ges)
+        local e = ges and ges.end_pos
+        if not (e and ges.pos) or math.abs(e.x - ges.pos.x) < math.abs(e.y - ges.pos.y) then
+            return false -- vertical swipe: not ours
+        end
+        return setAt(e.x)
+    end
+    function track_tap:onSlidePan(_, ges) return setAt(ges and ges.pos and ges.pos.x) end
+    function track_tap:onSlideHold(_, ges) return setAt(ges and ges.pos and ges.pos.x) end
     local function sideButton(content, delta, name)
         return Tap:new{ name = name, callback = function() set(v + delta) end,
             CenterContainer:new{ dimen = Geom:new{ w = side, h = h }, content } }

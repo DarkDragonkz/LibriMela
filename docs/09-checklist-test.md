@@ -116,3 +116,11 @@ Libro: `opzionali/Calibrazione Apple Books.epub`. Condizioni: luce frontale fiss
 **Esito della prima calibrazione (v1.5.0):** livelli Seppia indistinguibili e grigiastri → scala ricalcolata con croma doppia; Calmo notte grigio → croma alzata; giallo quasi invisibile → #FFCC00; ghosting della scala di grigi dopo un cambio pagina → refresh 4/3; Libre Baskerville in corsivo → file corsivo rimosso; altri font, scala di grigi, intestazione e verde/blu/rosa/viola corretti.
 
 Se i colori vanno corretti, inviami le foto con i valori di luce/calore: i codici sono in `librimela/themes.lua` (`LIST`) e `librimela/highlights.lua` (`PALETTE`).
+
+## Prova sull'emulatore di KOReader (v3.4.1)
+
+`tools/emulatore.sh` (dentro WSL, ambiente `~/koreader-dev`) avvia KOReader per PC con lo schermo del Colorsoft (1264×1680, 300 dpi, colori) e un profilo di prova separato. Comandi: `sync`, `start [libro]`, `tap`, `hold`, `swipe`, `type`, `shot`, `errors` (istruzioni in testa al file).
+
+Esito del 06/12/2026, provato a schermo: benvenuto, controlli al centro, menu a pillole, Indice e freccia ↶, segnalibro, ricerca, vai a pagina, rotazione, ⏻, Temi e impostazioni (6 temi, Scuro giorno/notte), Personalizza (font, grassetto, cursori, colonne, giustifica, scorrimento), barra di stato iOS, menu di selezione, fumetto (direzione, zoom, vista, contrasto, notte a colori reali e invertita, barra), Home SimpleUI (Continua a leggere, Da leggere, anello, Power, ripristino della Home di prima), aggiornamenti. 12 difetti trovati e corretti (CHANGELOG 3.4.1); nessun errore Lua nel registro.
+
+Restano da vedere sul Kindle: colori reali e lampi del Colorsoft, calore della luce frontale, sospensione e spegnimento.

@@ -43,7 +43,7 @@ function Typo.blockCss(plugin_path, block)
     if css_cache[block.file] == nil then
         css_cache[block.file] = readFile(plugin_path .. "/css/" .. block.file) or false
         if not css_cache[block.file] then
-            logger.warn("AppleBooks: missing CSS", block.file)
+            logger.warn("LibriMela: missing CSS", block.file)
         end
     end
     return css_cache[block.file] or nil

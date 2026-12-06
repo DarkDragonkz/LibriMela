@@ -94,6 +94,25 @@ end
 -- updateFooterFont() recreates it (instance-level wrapper, this book only).
 -- #333 instead of a light grey: readable on E-Ink (user feedback on device).
 Footer.TEXT_COLOR = Blitbuffer.COLOR_GRAY_3 or Blitbuffer.gray(0.8)
+-- On a dark page (Scuro by day) the dark grey was invisible (seen in the
+-- emulator): light grey instead. Night mode inverts the whole screen, and
+-- documentColors() is already pre-inverted, so the same test works there.
+Footer.TEXT_COLOR_ON_DARK = Blitbuffer.gray(0.3)
+
+--- Status bar / header text colour for the current page colour.
+function Footer.textColor(ui)
+    if Settings.feature("themes") and ui and ui.document and ui.document.provider == "crengine" then
+        local Themes = require("librimela/themes")
+        local ok, bg = pcall(function() return (Themes.documentColors(Themes.current())) end)
+        local r, g, b
+        if ok and type(bg) == "string" then r, g, b = bg:match("^#(%x%x)(%x%x)(%x%x)$") end
+        if r then
+            local luma = (0.299 * tonumber(r, 16) + 0.587 * tonumber(g, 16) + 0.114 * tonumber(b, 16)) / 255
+            if luma < 0.5 then return Footer.TEXT_COLOR_ON_DARK end
+        end
+    end
+    return Footer.TEXT_COLOR
+end
 
 -- ReaderFooter paints its strip on a hard-coded WHITE FrameContainer
 -- (readerfooter.lua, updateFooterContainer: background = COLOR_WHITE), which
@@ -112,7 +131,7 @@ function Footer.applyColors(ui)
     local footer = ui and ui.view and ui.view.footer
     if not footer then return end
     if Settings.feature("footer") and footer.footer_text then
-        footer.footer_text.fgcolor = Footer.TEXT_COLOR
+        footer.footer_text.fgcolor = Footer.textColor(ui)
     end
     if footer.footer_content then
         footer.footer_content.background = themeBackground(ui) or Blitbuffer.COLOR_WHITE
