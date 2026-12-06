@@ -2,14 +2,28 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non ancora pubblicato
+## 4.0.0-alpha.12 — 06/12/2026 (prova, non stabile)
 I menu di KOReader con l'aspetto di LibriMela.
 - Il menu in alto (nel libro e nella libreria, comprese le impostazioni di KOReader) ha interruttori, frecce › e le icone di LibriMela.
 - Indice e Segnalibri hanno il titolo, le linee e le icone di LibriMela.
 - Le finestre di KOReader (scelte, conferme, messaggi, «Vai a pagina», numeri e orari) hanno gli angoli, il bordo grigio e le linee chiare di LibriMela.
 - Nell'Indice e negli elenchi le frecce sono quelle di LibriMela.
 - «Obiettivi» (schermata Lettura) è un foglio con le scelte dei minuti al giorno e dei libri all'anno.
+- Dentro le finestre di KOReader: pulsanti grigi arrotondati, frecce dei numeri come quelle di LibriMela, campi di testo arrotondati, barre nere su grigio.
+- «Altre regolazioni della luce», dizionario, informazioni sul libro e raccolte di KOReader con l'aspetto di LibriMela; titoli in serif nelle finestre a schermo intero.
 - Si può tornare all'aspetto di KOReader da «LibriMela › Home e interfaccia › Menu e finestre di KOReader ridisegnati».
+
+Home, Libreria e tendina del libro rivisti.
+- Libreria: elenco con copertine più grandi, barra di avanzamento e capitoli nuovi; raggruppa per autore o per serie (le serie di fonti diverse restano separate); filtri per fonte, «Con capitoli nuovi» e «In pausa».
+- Dal menu ⋯ di un libro: «Raccolte…» per aggiungerlo o toglierlo dalle raccolte e «Categoria…» per spostarlo tra Libri, Manga e Comics.
+- Home: le tue raccolte sotto gli scaffali (scegli quali in «Home e interfaccia › Raccolte nella Home»); niente sezioni vuote; i libri in pausa non sono in «Continua a leggere».
+- Tendina del libro: valori di luce e calore, pagina e percentuale separate, tempo rimasto più preciso; le sue opzioni sono in «Home e interfaccia › Tendina del libro».
+- Indice: puntini chiari e numeri di pagina grigi, il capitolo che stai leggendo in nero.
+- Statistiche: i capitoli di una serie di Tascabile contano come una serie sola; i libri finiti restano contati anche se li togli dalla cronologia.
+
+Più solido.
+- Se una parte del nuovo aspetto non riesce a installarsi, KOReader resta com'era invece di restare a metà.
+- Fonte e capitoli nuovi nella Libreria arrivano con Tascabile 0.12.0-alpha.4 (anch'essa di prova).
 
 ## 4.0.0-alpha.11 — 06/12/2026 (prova, non stabile)
 Revisione delle schermate.

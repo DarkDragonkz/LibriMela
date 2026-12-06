@@ -62,7 +62,8 @@ end
 --------------------------------------------------------------------------
 -- Saved choices (D4.3): kept across restarts, validated on load
 --------------------------------------------------------------------------
-Library.PREF_KEYS = { "filter", "sort", "view", "cols", "status", "format", "collection", "offline" }
+Library.PREF_KEYS = { "filter", "sort", "view", "cols", "status", "format", "collection", "offline",
+    "source", "group", "new_only" }
 
 --- Only known values of a saved table are kept (an old "pdf" filter becomes the PDF format).
 function Library.validPrefs(t)
@@ -77,6 +78,9 @@ function Library.validPrefs(t)
     if Data.FORMAT_LABELS[t.format] then out.format = t.format end
     if type(t.collection) == "string" and t.collection ~= "" then out.collection = t.collection end
     if t.offline == true then out.offline = true end
+    if type(t.source) == "string" and t.source ~= "" then out.source = t.source end
+    if Data.GROUP_LABELS[t.group] and t.group ~= "none" then out.group = t.group end
+    if t.new_only == true then out.new_only = true end
     return out
 end
 
@@ -108,6 +112,8 @@ function Library.summary(st, coll_label)
     if st.format and st.format ~= "any" then table.insert(parts, Data.FORMAT_LABELS[st.format]) end
     if st.collection then table.insert(parts, coll_label or st.collection) end
     if st.offline then table.insert(parts, "Solo offline") end
+    if st.source then table.insert(parts, st.source == "local" and "Sul dispositivo" or st.source) end
+    if st.new_only then table.insert(parts, "Con capitoli nuovi") end
     return #parts > 0 and table.concat(parts, " · ") or nil, #parts
 end
 
@@ -137,7 +143,8 @@ function Library:build()
     self.missing = {}
     local selected = Data.select(self.all, { status = st.status, query = st.query })
     selected = Data.refine(selected, { format = st.format, collection = st.collection,
-        in_collection = Data.inCollection, offline_only = st.offline })
+        in_collection = Data.inCollection, offline_only = st.offline, source = st.source, new_only = st.new_only })
+    self.homonyms = Data.homonyms(self.all)
     self.items = Data.arrange(selected, st.filter, st.sort, self.last_read)
     local summary, n_sec = Library.summary(st, st.collection and collectionLabel(st.collection))
     local narrowed = n_sec > 0 or (st.query ~= nil) or (st.filter ~= "all")
@@ -168,7 +175,7 @@ function Library:build()
     -- main filters (segmented, as Apple Books) + search + "Ordina e filtra"
     local bsz = 46
     local bw = W.px(bsz)
-    local seg_w = w - 2 * (bw + W.px(10))
+    local seg_w = w - 3 * (bw + W.px(10))
     local seg = {}
     for _, f in ipairs(Data.FILTERS) do
         table.insert(seg, { text = Data.FILTER_LABELS[f], size = 15, selected = st.filter == f,
@@ -178,6 +185,11 @@ function Library:build()
         UI.segmented{ width = seg_w, height = bsz, items = seg },
         HorizontalSpan:new{ width = W.px(10) },
         UI.round{ icon = "search", size = bsz, icon_size = 22, name = "search", callback = function() self:showSearch() end },
+        HorizontalSpan:new{ width = W.px(10) },
+        -- KOReader's collections, one tap away (D4.10)
+        UI.round{ icon = "collections", size = bsz, icon_size = 22, name = "collections", callback = function()
+            require("librimela/standalone/nav").showCollections(self.plugin, self)
+        end },
         HorizontalSpan:new{ width = W.px(10) },
         UI.round{ icon = "filter", size = bsz, icon_size = 22, name = "filters", callback = function() self:showFilters() end },
     }, bw)
@@ -219,13 +231,36 @@ function Library:build()
             col_gap = math.floor((w - cols * tw) / (cols - 1))
         end
     end
-    local per_page = rows * cols
     local list_h = W.px(W.LIST_ROW_H)
-    if st.view == "list" then
-        rows = math.max(1, math.floor(avail / list_h))
-        per_page = rows
+    local list_view = st.view == "list"
+
+    -- D4.10: blocks (rows of covers or list rows, and group titles when grouped)
+    -- laid out on pages; a group title is never the last line of a page
+    local blocks = {}
+    local groups = (st.group and st.group ~= "none") and Data.group(self.items, st.group)
+        or { { items = self.items } }
+    local group_h = W.px(W.GROUP_H)
+    for _, g in ipairs(groups) do
+        if g.label then table.insert(blocks, { header = g.label, count = #g.items }) end
+        local step = list_view and 1 or cols
+        for k = 1, #g.items, step do
+            local chunk = {}
+            for c = k, math.min(#g.items, k + step - 1) do table.insert(chunk, g.items[c]) end
+            table.insert(blocks, { items = chunk })
+        end
     end
-    self.pages = math.max(1, math.ceil(#self.items / per_page))
+    local heights, gaps, keep = {}, {}, {}
+    for b, blk in ipairs(blocks) do
+        if blk.header then
+            heights[b], keep[b] = group_h, true
+            gaps[b] = list_view and 0 or W.px(8)
+        else
+            heights[b] = list_view and list_h or tile_h
+            gaps[b] = (list_view or (blocks[b - 1] and blocks[b - 1].header)) and 0 or gap
+        end
+    end
+    self.page_ranges = Data.paginate(heights, avail, gaps, keep)
+    self.pages = #self.page_ranges
     st.page = math.max(1, math.min(st.page or 1, self.pages))
 
     if #self.items == 0 then
@@ -237,28 +272,23 @@ function Library:build()
             msg = self.root and ("Nessun libro in " .. self.root) or "Cartella home dei libri non impostata."
         end
         add(W.text(msg, 16, { color = W.C.text2, max_width = w }), W.px(26))
-    elseif st.view == "list" then
-        local first = (st.page - 1) * per_page
-        for r = 1, rows do
-            local it = self.items[first + r]
-            if not it then break end
-            add(self:row(it.file, w), list_h)
-        end
     else
-        local first = (st.page - 1) * per_page
-        for r = 1, rows do
-            local hg = HorizontalGroup:new{ align = "top" }
-            local any = false
-            for c = 1, cols do
-                local it = self.items[first + (r - 1) * cols + c]
-                if not it then break end
-                any = true
-                if c > 1 then table.insert(hg, HorizontalSpan:new{ width = col_gap }) end
-                table.insert(hg, self:tile(it.file, tw))
+        local range = self.page_ranges[st.page]
+        for b = range.first, range.last do
+            local blk = blocks[b]
+            if b > range.first and gaps[b] > 0 then add(VerticalSpan:new{ width = gaps[b] }, gaps[b]) end
+            if blk.header then
+                add(W.groupHeader(blk.header, blk.count, w), group_h)
+            elseif list_view then
+                add(self:row(blk.items[1], w), list_h)
+            else
+                local hg = HorizontalGroup:new{ align = "top" }
+                for c, it in ipairs(blk.items) do
+                    if c > 1 then table.insert(hg, HorizontalSpan:new{ width = col_gap }) end
+                    table.insert(hg, self:tile(it, tw))
+                end
+                add(hg, tile_h)
             end
-            if not any then break end
-            if r > 1 then add(VerticalSpan:new{ width = gap }, gap) end
-            add(hg, tile_h)
         end
     end
 
@@ -300,21 +330,35 @@ function Library:coverFn(fp, info)
     end
 end
 
-function Library:row(fp, w)
+--- Caption under a cover: provider items of homonymous series also say their source.
+function Library.tileCaption(info, homonym)
+    if info.ext and homonym and W.hasText(info.source) then
+        return W.hasText(info.caption) and (info.source .. " · " .. info.caption) or info.source
+    end
+    return info.caption
+end
+
+function Library:row(it, w)
+    local fp = it.file
     local info = Data.bookInfo(fp)
+    local status = not info.ext and info.status and Data.STATUS_LABELS[info.status] or nil
     return W.listRow{
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
-        percent = info.percent, caption = info.caption, width = w, cover = self:coverFn(fp, info),
+        percent = info.percent, caption = info.caption, status_label = status, ext = info.ext,
+        source = info.source, offline = info.offline, new_count = info.new_count,
+        width = w, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
         hold_callback = function() self:showBookActions(fp, info) end,
         more_callback = function() self:showBookActions(fp, info) end,
     }
 end
 
-function Library:tile(fp, tw)
+function Library:tile(it, tw)
+    local fp = it.file
     local info = Data.bookInfo(fp)
     return W.coverTile{
-        name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
+        name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent,
+        caption = Library.tileCaption(info, self.homonyms and self.homonyms[fp]),
         width = tw, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
         hold_callback = function() self:showBookActions(fp, info) end,
@@ -410,8 +454,55 @@ function Library:showBookActions(fp, info)
         Data.toggleFavorite(fp)
         if self:state().collection then self:refresh() end
     end })
+    if #Data.collections() > 0 then
+        table.insert(items, { text = "Raccolte…", callback = function() self:showBookCollections(fp, info) end })
+    end
+    table.insert(items, { text = "Categoria…", callback = function() self:showCategory(fp, info) end })
     table.insert(items, { text = "Mostra nella cartella", callback = function() Nav.showInFolder(fp, self, "library") end })
     require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
+end
+
+--- KOReader's collections with this book ticked: a tap adds or removes it (KOReader
+-- writes its own collection file). New collections: KOReader's screen.
+function Library.collectionChoices(fp, on_change)
+    local items = {}
+    for _, c in ipairs(Data.collections()) do
+        local on = Data.inCollection(fp, c.id)
+        table.insert(items, { text = (on and "✓  " or "") .. c.label, callback = function()
+            Data.toggleCollection(fp, c.id)
+            if on_change then on_change() end
+        end })
+    end
+    table.insert(items, { text = "Gestisci le raccolte (KOReader)",
+        callback = function() require("librimela/standalone/nav").nativeCollections() end })
+    return items
+end
+
+function Library:showBookCollections(fp, info)
+    require("librimela/actions").show{ title = "Raccolte · " .. (info and info.title or Data.fileTitle(fp)),
+        items = Library.collectionChoices(fp, function() if self:state().collection then self:refresh() end end) }
+end
+
+--- Category of a local file (Libro, Manga, Comics) or automatic (from the file).
+Library.CATEGORY_LABELS = { books = "Libro", manga = "Manga", comics = "Comics" }
+function Library.categoryChoices(fp, on_change)
+    local forced = Data.categoryOverride(fp)
+    local items = { { text = (forced == nil and "✓  " or "") .. "Automatica (dal file)", callback = function()
+        Data.setCategory(fp, nil)
+        if on_change then on_change() end
+    end } }
+    for _, c in ipairs(Data.CATEGORIES) do
+        table.insert(items, { text = (forced == c and "✓  " or "") .. Library.CATEGORY_LABELS[c], callback = function()
+            Data.setCategory(fp, c)
+            if on_change then on_change() end
+        end })
+    end
+    return items
+end
+
+function Library:showCategory(fp, info)
+    require("librimela/actions").show{ title = "Categoria · " .. (info and info.title or Data.fileTitle(fp)),
+        items = Library.categoryChoices(fp, function() self:refresh() end) }
 end
 
 --- "Ordina e filtra" sheet: order, view, reading status, format, collection, offline.
@@ -455,6 +546,12 @@ function Library:showFilters()
             callback = apply(function() st.view = "list" end) })
         sec("Vista", items)
         items = {}
+        for _, g in ipairs(Data.GROUPS) do
+            table.insert(items, { text = Data.GROUP_LABELS[g], size = 15, selected = (st.group or "none") == g,
+                name = "group:" .. g, callback = apply(function() st.group = g ~= "none" and g or nil end) })
+        end
+        sec("Raggruppa per", items)
+        items = {}
         for _, k in ipairs(Data.STATUSES) do
             table.insert(items, { text = k == "any" and "Tutti" or Data.STATUS_LABELS[k], size = 15,
                 selected = (st.status or "any") == k, name = "status:" .. k, callback = apply(function() st.status = k end) })
@@ -478,9 +575,23 @@ function Library:showFilters()
         end
         if require("librimela/content/registry").hasProviders() then
             sec("Disponibilità", {
-                { text = "Tutto", size = 15, selected = not st.offline, name = "offline:no", callback = apply(function() st.offline = nil end) },
-                { text = "Solo offline", size = 15, selected = st.offline == true, name = "offline:yes", callback = apply(function() st.offline = true end) },
+                -- one choice at a time (the row looks like a radio button)
+                { text = "Tutto", size = 15, selected = not st.offline and not st.new_only, name = "offline:no",
+                  callback = apply(function() st.offline, st.new_only = nil, nil end) },
+                { text = "Solo offline", size = 15, selected = st.offline == true, name = "offline:yes",
+                  callback = apply(function() st.offline, st.new_only = true, nil end) },
+                { text = "Con capitoli nuovi", size = 15, selected = st.new_only == true, name = "new:yes",
+                  callback = apply(function() st.offline, st.new_only = nil, true end) },
             })
+            items = { { text = "Tutte", size = 15, selected = st.source == nil, name = "source:any",
+                callback = apply(function() st.source = nil end) },
+                { text = "Sul dispositivo", size = 15, selected = st.source == "local", name = "source:local",
+                callback = apply(function() st.source = "local" end) } }
+            for _, src in ipairs(Data.sources(self.all)) do
+                table.insert(items, { text = src, size = 15, selected = st.source == src, name = "source:" .. src,
+                    callback = apply(function() st.source = src end) })
+            end
+            sec("Fonte", items, 4)
         end
         local _, n = Library.summary(st)
         if n > 0 then
@@ -499,6 +610,7 @@ end
 function Library:resetFilters()
     local st = self:state()
     st.status, st.format, st.collection, st.offline, st.query, st.page = "any", "any", nil, nil, nil, 1
+    st.source, st.new_only = nil, nil
     self:savePrefs()
     self:refresh()
 end

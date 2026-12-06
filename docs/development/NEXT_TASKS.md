@@ -40,11 +40,31 @@
       scelte, conferme, messaggi, testo e numeri con angoli, bordo e linee di LibriMela;
       triangoli dell'Indice e frecce di pagina come chevron LibriMela; Obiettivi come foglio;
       interruttore «Menu e finestre di KOReader ridisegnati». Screenshot 203–217.
-    - **D4.9 — Schermate native rimaste** (proposta, da approvare): «Altre regolazioni della
-      luce» (`FrontLightWidget`), informazioni sul libro (`BookInfo`), gestione delle
-      raccolte, dizionario (`DictQuickLookup`), «Book map» e «Page browser», pulsanti ▲▼ dei
-      selettori numerici e campo di testo con bordo nero. Finché restano native, la parità
-      grafica con SimpleUI non è raggiunta.
-13. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
+    - ~~D4.9 — Schermate native rimaste~~ fatto (non pubblicato): controlli interni
+      delle finestre (pillole, chevron, barre, campi, notifiche), luce, dizionario,
+      informazioni sul libro, raccolte, titoli di «Mappa del libro» e «Navigatore di
+      pagina». Emulatore in italiano. Screenshot 218–238.
+    - ~~D4.10 — Home, Libreria, tendina, statistiche~~ fatto (non pubblicato, D4.10a–e):
+      statistiche con ID stabili e registro dei libri finiti; tendina con valori, avanzamento
+      separato e sottomenu «Tendina del libro»; Libreria con righe nuove, gruppi per autore e
+      serie, filtri per fonte e capitoli nuovi, «Raccolte…» e «Categoria…»; Home con raccolte
+      e scaffali anche senza cronologia; Indice con puntini chiari e numeri grigi.
+      Screenshot 239–248. Rimasti a KOReader: righe di Segnalibri, note ed evidenziazioni
+      (testo e simboli), ricerca nei segnalibri.
+    - ~~D4.11 — Revisione tecnica e grafica conclusiva~~ fatto (prerelease alpha.12):
+      hook installati tutto o niente, causa di `history.lua` vuoto, QA in italiano anche
+      Paperwhite, libreria vuota e grande. Testo del piano originale: code review degli hook
+      (`reader_tab`, `touch_menu`, `dialogs`, `config_panel`, `integration/ui`: ordine,
+      conflitti, idempotenza, ripristino, errori a metà, ripiego, aperture ripetute, risorse,
+      senza SimpleUI / Tascabile, cambio modalità, notte); causa di `history.lua` vuoto
+      allo stop e verifica della chiusura normale; QA nell'emulatore in italiano (EPUB, PDF,
+      CBZ, Tascabile, notte, orientamento, Colorsoft e Paperwhite, libreria vuota e grande,
+      numeri, pressione lunga, trascinamento reale degli slider, conferme e annulla,
+      persistenza, aperture ripetute). Dopo D4.11 niente altre milestone D4 salvo regressioni
+      bloccanti.
+13. **E — Stabilizzazione** (prossima, approvata il 06/12/2026 senza ampliare lo scope):
+    prove dell'utente sul Kindle Colorsoft con la alpha.12 e correzione di quanto emerge,
+    prestazioni con librerie grandi sul dispositivo, Paperwhite reale, migrazione
+    facoltativa da SimpleUI con backup.
 
 Comandi utili: vedi `CLAUDE.md` (test, emulatore, build).

@@ -38,8 +38,13 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
   - [x] D4.8 — Finestre di KOReader (scelte, conferme, messaggi, testo, numeri) con angoli,
     bordo e linee di LibriMela; chevron LibriMela al posto dei triangoli e delle frecce;
     Obiettivi come foglio; interruttore «Menu e finestre di KOReader ridisegnati».
-  - [ ] D4.9 — (proposta) Schermate native rimaste: regolazioni della luce, informazioni sul
-    libro, gestione delle raccolte, dizionario, «Book map», «Page browser».
+  - [x] D4.9 — Schermate native rimaste: controlli interni delle finestre (pulsanti, numeri,
+    barre, campi, notifiche), luce, dizionario, informazioni sul libro, raccolte, titoli di
+    «Mappa del libro» e «Navigatore di pagina».
+  - [x] D4.10 — Home, Libreria (righe, gruppi, filtri, raccolte, categoria), tendina
+    (valori, avanzamento, voci di menu), Indice (puntini e numeri), statistiche (`data.lua`).
+  - [x] D4.11 — Revisione tecnica degli hook e QA completa nell'emulatore in italiano;
+    chiusura della Milestone D4 (prerelease alpha.12).
 - [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino
   completo, ottimizzazioni, compatibilità (Bookshelf, ProjectTitle), documentazione, RC.
 

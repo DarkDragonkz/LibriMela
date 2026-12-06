@@ -366,7 +366,11 @@ do -- D4.6: switches for the reader drawer and the redesigned bottom menu
     local items = Glue.menu({})
     local byText = {}
     for _, it in ipairs(items) do byText[it.text] = it end
-    local rt = byText["Tendina del libro nel menu in alto"]
+    local sub = byText["Tendina del libro"]
+    local rt
+    for _, it in ipairs(sub and sub.sub_item_table or {}) do
+        if it.text == "Tendina del libro nel menu in alto" then rt = it end
+    end
     local cp = byText["Menu inferiore del lettore ridisegnato"]
     check("Home e interfaccia: both switches listed", rt ~= nil and cp ~= nil)
     Settings.save("config_restyle", nil)
@@ -717,6 +721,54 @@ check("provider: chapter replaces TOC", d.chapter == "Cap. 1100")
 check("provider: no chapter-pages line", d.chapter_left == nil)
 p = RT.progressLines(d)
 check("provider: progress is the chapter's", p.main == "Capitolo · pagina 5 di 20 · 25%", p.main)
+check("provider: page and percent apart", p.page == "Capitolo · pagina 5 di 20" and p.percent == "25%")
+
+print("== Reader drawer (D4.10): progress, time left, settings")
+p = RT.progressLines(RT.bookData(fakeUi{ toc = toc, stats = stats }))
+check("page and percent are separate texts", p.page == "Pagina 50 di 200" and p.percent == "25%", p.page)
+do
+    local ui = fakeUi{ stats = stats }
+    ui.document.getTotalPagesLeft = function(_, pn) return pn == 50 and 120 or 0 end
+    check("time left uses KOReader's pages left (hidden flows)", RT.bookData(ui).left_secs == 120 * 100)
+end
+check("withAction: off keeps the order", table.concat(RT.withAction({ "home", "toc", "aa" }, "toc", false), ",") == "home,aa")
+check("withAction: on goes to its place", table.concat(RT.withAction({ "toc", "aa" }, "search", true), ",") == "toc,search,aa")
+check("withAction: on at the start", table.concat(RT.withAction({ "aa", "home" }, "toc", true), ",") == "toc,aa,home")
+check("withAction: unknown id ignored", table.concat(RT.withAction({ "toc" }, "nope", true), ",") == "toc")
+check("withAction: no duplicates", table.concat(RT.withAction({ "toc" }, "toc", true), ",") == "toc")
+do
+    local Glue = require("librimela/standalone/glue")
+    require("librimela/standalone/router").setMode("standalone")
+    local items = RT.menuItems(Glue.toggle)
+    local by = {}
+    for _, it in ipairs(items) do by[it.text] = it end
+    local first, sep = by["Apri il menu in alto sulla tendina"], by["Menu in alto e in basso separati"]
+    check("settings: the three switches", by["Tendina del libro nel menu in alto"] and first and sep)
+    Settings.save("reader_tab_open_first", nil); Settings.save("reader_tab_separate_menus", nil)
+    check("settings: on by default", first.checked_func() and sep.checked_func() and RT.openFirst() and RT.separateMenus())
+    first.callback(); sep.callback()
+    check("settings: off is saved", Settings.read("reader_tab_open_first") == false and not RT.openFirst()
+        and Settings.read("reader_tab_separate_menus") == false and not RT.separateMenus())
+    first.callback(); sep.callback()
+    check("settings: on again", RT.openFirst() and RT.separateMenus())
+    local acts = by["Azioni rapide"].sub_item_table
+    local search, reset
+    for _, it in ipairs(acts) do
+        if it.text == "Cerca" then search = it end
+        if it.text == "Ripristina le azioni predefinite" then reset = it end
+    end
+    Settings.save("reader_tab_actions", nil)
+    check("actions: one item per action + reset", #acts == #RT.ACTION_ORDER + 1 and search and reset)
+    check("actions: defaults checked, reset disabled", search.checked_func() and not reset.enabled_func())
+    search.callback()
+    check("actions: unchecked -> saved list without it", not search.checked_func()
+        and table.concat(Settings.read("reader_tab_actions"), ",") == "toc,bookmarks,goto,aa,home")
+    search.callback()
+    check("actions: checked again in its place", table.concat(RT.actions(), ",") == "toc,bookmarks,search,goto,aa,home")
+    reset.callback()
+    check("actions: reset = defaults", Settings.read("reader_tab_actions") == nil)
+    Settings.save("reader_tab_open_first", nil); Settings.save("reader_tab_separate_menus", nil)
+end
 
 print("== Reader drawer: tab insertion")
 local function menuWith(n, last)
@@ -1443,5 +1495,541 @@ do
     end
 end
 
+print("== Inside KOReader's windows (D4.9)")
+do
+    local DL = require("librimela/dialogs")
+    local saved = {}
+    for _, k in ipairs({ "ffi/blitbuffer", "device", "librimela/standalone/widgets" }) do saved[k] = package.loaded[k] end
+    local GRAY, BLACK = { "gray" }, { "black" }
+    package.loaded["ffi/blitbuffer"] = { COLOR_GRAY = GRAY, COLOR_BLACK = BLACK,
+        colorFromString = function(c) return "hex" .. c end }
+    package.loaded["device"] = { screen = { scaleBySize = function(_, v) return v * 2 end } }
+    package.loaded["librimela/standalone/widgets"] = { serifFace = function(sz, b) return "serif" .. sz .. tostring(b) end }
+    local function paint() end
+    -- fake KOReader button: label_widget, frame as its only child, init/setIcon rebuild
+    local function button(o)
+        o = o or {}
+        o.bordersize = o.bordersize or 2
+        o.label_widget = { getSize = function() return { h = 17 } end, free = function() o.freed = true end }
+        o.frame = { paintTo = paint }
+        o[1] = o.frame
+        o.init = function(self) self.inits = (self.inits or 0) + 1; self.frame = { paintTo = paint, bg = self.background }; self[1] = self.frame end
+        o.setIcon = function(self, icon, width) self.icon = icon; self.width_set = width; self:init() end
+        return o
+    end
+    local up, minus, flat = button({ text = "▲", width = 80 }), button({ text = "−" }), button({ text = "OK", bordersize = 0 })
+    local row = { num_buttons = 4, buttonprogress_frame = {}, update = function(self) self.updated = true end,
+        { button({ text = "1" }) } }
+    local bar = { percentage = 0.5, fillcolor = 1, bgcolor = 2, height = 40, paintTo = paint }
+    local tree = { { up, { minus } }, { flat, row }, bar }
+    check("controlKind: button, row of buttons, bar, other",
+        DL.controlKind(up) == "button" and DL.controlKind(row) == "buttonrow" and DL.controlKind(bar) == "bar"
+        and DL.controlKind({}) == nil and DL.controlKind(nil) == nil)
+    local c = DL.findControls(tree)
+    check("findControls: buttons found, not inside a row of buttons", #c.button == 3 and #c.buttonrow == 1 and #c.bar == 1)
+    check("wantsPill: bordered only", DL.wantsPill(up) and DL.wantsPill(minus) and not DL.wantsPill(flat)
+        and not DL.wantsPill(button({ background = 1 })))
+    DL.restyleControls(tree)
+    check("pill: ▲ -> chevron of the same height, grey fill, rounded",
+        up.icon == "chevron.up" and up.text == nil and up.icon_height == 17 and up.icon_width == 17
+        and up.width_set == 80 and up.background == "hex#EFEFEF" and up.radius == 24 and up.bordersize == 2)
+    check("pill: other text kept, rebuilt once", minus.text == "−" and minus.inits == 1 and minus.freed
+        and minus.background == "hex#EFEFEF")
+    check("pill: borderless button untouched", flat.inits == nil and flat.background == nil)
+    check("row of buttons: KOReader's thin grey style", row.thin_grey_style == true and row.updated == true
+        and row[1][1].inits == nil)
+    check("bar: black on grey, rounded", bar.fillcolor == "hex#000000" and bar.bgcolor == "hex#EFEFEF"
+        and bar.bordercolor == "hex#BDBDBD" and bar.radius == 20)
+    DL.restyleControls(tree)
+    check("restyleControls: idempotent (no second rebuild)", minus.inits == 1 and up.inits == 1)
+    -- window with controls
+    local frame = { radius = 8, bordersize = 2, paintTo = paint, { button({ text = "▼" }) } }
+    DL.restyleWindow({ movable = { frame } })
+    check("restyleWindow: controls inside too", frame[1][1].icon == "chevron.down")
+    -- fields, notifications, titles
+    local field = { focused = false, _frame_textwidget = { color = BLACK } }
+    DL.restyleField(field)
+    check("field: rounded, grey border when not typing", field._frame_textwidget.radius == 24
+        and field._frame_textwidget.color == "hex#BDBDBD")
+    field.focused = true; field._frame_textwidget.color = BLACK
+    DL.restyleField(field)
+    check("field: typing keeps KOReader's black border", field._frame_textwidget.color == BLACK)
+    check("field: no frame -> false", DL.restyleField({}) == false)
+    local n = { frame = { radius = 0, color = BLACK } }
+    check("notification: rounded card", DL.restyleNotification(n) and n.frame.radius == 24 and n.frame.color == "hex#BDBDBD")
+    local tb = { fullscreen = true }
+    DL.prepareTitle(tb)
+    check("title: full screen -> serif, light line", tb.title_face == "serif24true" and tb.bottom_line_color == "hex#D6D6D6")
+    tb = { fullscreen = false, bottom_line_color = 5 }
+    DL.prepareTitle(tb)
+    check("title: dialog title keeps its face; a chosen line colour stays", tb.title_face == nil and tb.bottom_line_color == 5)
+    tb = { fullscreen = true, title_face = "mine" }
+    DL.prepareTitle(tb)
+    check("title: a chosen face stays", tb.title_face == "mine")
+    local keyw, valw = { text = "Titolo:", face = 1 }, { text = "Dune", face = 1 }
+    local page = { main_content = { { key = "Titolo:", { { keyw, valw } } }, { line = true } } }
+    check("book information: key grey, value black", DL.restyleKeyValuePage(page) == 1
+        and keyw.fgcolor == "hex#555555" and valw.fgcolor == nil)
+    check("book information: page without rows", DL.restyleKeyValuePage({}) == 0)
+
+    -- hooks
+    local TitleBar = { init = function(self) self.built_face = self.title_face end }
+    local InputText = { initTextBox = function(self) self._frame_textwidget = { color = BLACK } end,
+        unfocus = function(self) self.focused = false; self._frame_textwidget.color = GRAY end }
+    local Notification = { init = function(self) self.frame = { radius = 0 } end }
+    local Picker = { init = function(self) self[1] = { button({ text = "▲", width = 10 }) } end }
+    local Btn = { _undoFeedbackHighlight = function(self) self[1].radius = nil end }
+    local tb_init, it_unfocus = TitleBar.init, InputText.unfocus
+    DL.uninstall()
+    Router.setMode("standalone"); Settings.save("enabled", true); Settings.save("menu_restyle", nil)
+    DL.install({ TitleBar = TitleBar, InputText = InputText, Notification = Notification, NumberPicker = Picker, Button = Btn, windows = {} })
+    local t = { fullscreen = true }; TitleBar.init(t)
+    check("hook: TitleBar gets the serif before KOReader builds it", t.built_face == "serif24true")
+    local it = { focused = false }; InputText.initTextBox(it)
+    check("hook: text field after initTextBox", it._frame_textwidget.radius == 24)
+    InputText.unfocus(it)
+    check("hook: text field after unfocus", it._frame_textwidget.color == "hex#BDBDBD")
+    local no = {}; Notification.init(no)
+    check("hook: notification", no.frame.radius == 24)
+    local pk = {}; Picker.init(pk)
+    check("hook: number picker arrows", pk[1][1].icon == "chevron.up")
+    local pill = { _lm_pill = 24, { radius = 24 } }
+    Btn._undoFeedbackHighlight(pill)
+    check("hook: a pill keeps its corners after the tap feedback", pill[1].radius == 24)
+    local plain = { { radius = 5 } }
+    Btn._undoFeedbackHighlight(plain)
+    check("hook: other buttons as KOReader leaves them", plain[1].radius == nil)
+    Settings.save("menu_restyle", false)
+    t = { fullscreen = true }; TitleBar.init(t)
+    no = {}; Notification.init(no)
+    check("switch off: KOReader's title and notification", t.built_face == nil and no.frame.radius == 0)
+    Settings.save("menu_restyle", nil)
+    DL.uninstall()
+    check("uninstall: TitleBar and InputText restored", TitleBar.init == tb_init and InputText.unfocus == it_unfocus)
+    for k, v in pairs(saved) do package.loaded[k] = v end
+
+    -- collections use the list look (touch_menu)
+    local TMR = require("librimela/touch_menu")
+    TMR.uninstall()
+    local seen_kind
+    local Menu = { init = function(self) end }
+    local Coll = {
+        onShowColl = function() Menu.init({}); return true end,
+        onShowCollList = function() Menu.init({}); return true end,
+    }
+    local real_prep = TMR.prepareList
+    TMR.prepareList = function(m, kind) seen_kind = kind end
+    TMR.install({ updateItems = function() end }, { Menu = Menu, Collection = Coll })
+    Coll.onShowColl({})
+    local k1 = seen_kind
+    Coll.onShowCollList({})
+    check("collections: one collection and the list get the list look", k1 == "collection" and seen_kind == "collections", tostring(k1) .. "/" .. tostring(seen_kind) .. "/" .. tostring(TMR.enabled())
+        and TMR._list == nil)
+    TMR.uninstall()
+    TMR.prepareList = real_prep
+end
+
+print("== Statistics (D4.10)")
+do
+    local D = require("librimela/standalone/data")
+    -- midnight from the date fields
+    local t = os.time{ year = 2026, month = 3, day = 29, hour = 15, min = 7 }
+    local m = os.date("*t", D.dayStart(t))
+    check("dayStart: 00:00:00 of the same day", m.year == 2026 and m.month == 3 and m.day == 29
+        and m.hour == 0 and m.min == 0 and m.sec == 0)
+    local w = os.date("*t", D.dayStart(t, 6))
+    check("dayStart: 6 days back, at midnight", w.day == 23 and w.hour == 0)
+    local jan = os.date("*t", D.dayStart(os.time{ year = 2026, month = 1, day = 3, hour = 9 }, 6))
+    check("dayStart: across the year", jan.year == 2025 and jan.month == 12 and jan.day == 28 and jan.hour == 0)
+    -- chapters of a provider merged by series and source
+    local aliases = {
+        a1 = { key = "tascabile\nBerserk\nMangaDex", title = "Berserk", source = "MangaDex" },
+        a2 = { key = "tascabile\nBerserk\nMangaDex", title = "Berserk", source = "MangaDex" },
+        b1 = { key = "tascabile\nBerserk\nAltro", title = "Berserk", source = "Altro" },
+    }
+    local rows = {
+        { id = 1, md5 = "a1", title = "0beee4e85d5bb78e", secs = 240, pages = 10 },
+        { id = 2, md5 = "a2", title = "4a6ca67210e48e24", secs = 180, pages = 8 },
+        { id = 3, md5 = "b1", title = "9f00aa", secs = 60, pages = 2 },
+        { id = 4, md5 = "dd", title = "Dune", authors = "Frank Herbert", secs = 9000, pages = 40 },
+        { id = 5, md5 = "ee", title = "Dune", authors = "Frank Herbert", secs = 10, pages = 1 },
+    }
+    local merged = D.mergeBooks(rows, aliases)
+    check("mergeBooks: chapters of one series and source -> one entry with the series name",
+        #merged == 4 and merged[2].title == "Berserk" and merged[2].secs == 420 and merged[2].pages == 18
+        and merged[2].authors == "MangaDex")
+    check("mergeBooks: same series from another source stays apart", merged[3].title == "Berserk"
+        and merged[3].authors == "Altro" and merged[3].secs == 60)
+    check("mergeBooks: books are never merged by title (two editions of Dune)",
+        merged[1].title == "Dune" and merged[1].secs == 9000 and merged[4].title == "Dune")
+    check("mergeBooks: no aliases -> one entry per book", #D.mergeBooks(rows) == 5)
+    -- finished log
+    local log = {}
+    check("noteStatus: complete -> logged with KOReader's date",
+        D.noteStatus(log, "/b/a.epub", { status = "complete", modified = "2026-11-30" }, "A", "2026-12-06")
+        and log["/b/a.epub"].date == "2026-11-30" and log["/b/a.epub"].title == "A")
+    check("noteStatus: already logged -> unchanged",
+        D.noteStatus(log, "/b/a.epub", { status = "complete", modified = "2026-12-01" }, "A", "2026-12-06") == false
+        and log["/b/a.epub"].date == "2026-11-30")
+    check("noteStatus: no date -> today", D.noteStatus(log, "/b/b.epub", { status = "complete" }, "B", "2026-12-06")
+        and log["/b/b.epub"].date == "2026-12-06")
+    check("noteStatus: reading again -> out of the log",
+        D.noteStatus(log, "/b/b.epub", { status = "reading" }, "B", "2026-12-06") and log["/b/b.epub"] == nil)
+    check("noteStatus: not finished, not logged -> nothing", D.noteStatus(log, "/b/c.epub", nil, "C", "x") == false)
+    local entries = D.mergeFinished(log, {
+        { file = "/b/a.epub", status = "complete", modified = "2026-11-30", title = "A" },
+        { file = "/b/h.epub", status = "complete", modified = "2026-02-01", title = "H" },
+    })
+    check("mergeFinished: log + history, a book once", #entries == 2)
+    check("countFinished on merged entries", (D.countFinished(entries, 2026)) == 2)
+    local only_log = D.mergeFinished({ ["/gone.epub"] = { date = "2026-05-05", title = "G" } }, {})
+    check("mergeFinished: a book out of the history still counts", (D.countFinished(only_log, 2026)) == 1)
+    -- Continua a leggere without set-aside books
+    local st = { a = "reading", b = "abandoned", c = "complete", d = "new" }
+    local cont, rest = D.continueSplit({ "a", "b", "c", "d" }, 3, function(f) return st[f] end)
+    check("continueSplit: abandoned and finished books stay out", #cont == 2 and cont[1] == "a" and cont[2] == "d"
+        and #rest == 2)
+end
+
+print("== Top menu footer (D4.10)")
+do
+    local TMR = require("librimela/touch_menu")
+    local W = require("librimela/standalone/widgets")
+    local real = W.statusText
+    W.statusText = function() return "22:35", "Wi-Fi  ·  80%" end
+    local got, reset = nil, 0
+    local menu = { time_info = { setText = function(_, t) got = t end },
+        device_info = { resetLayout = function() reset = reset + 1 end },
+        footer = { resetLayout = function() reset = reset + 1 end } }
+    check("footer: same text as the status bar", TMR.statusFooter(menu) and got == "22:35  ·  Wi-Fi  ·  80%", got)
+    check("footer: groups measured again", reset == 2)
+    W.statusText = function() return "22:35", "" end
+    TMR.statusFooter(menu)
+    check("footer: only the time when nothing else", got == "22:35", got)
+    check("footer: no time_info -> untouched", TMR.statusFooter({}) == false)
+    W.statusText = real
+end
+
+print("== Library (D4.10): sources, groups, pages, categories, collections")
+do
+    local Data = require("librimela/standalone/data")
+    -- the real widgets module (pure helpers only), KOReader classes stubbed for this load
+    local searchers = package.searchers or package.loaders
+    local before = {}
+    for k in pairs(package.loaded) do before[k] = true end
+    table.insert(searchers, function(name)
+        if name:match("^ui/") or name:match("^ffi/") then
+            return function()
+                return setmetatable({ extend = function(_, o) return o or {} end, new = function(_, o) return o or {} end },
+                    { __index = function() return function() end end })
+            end
+        end
+        return "no stub for " .. name
+    end)
+    local W = assert(loadfile(PLUGIN .. "/librimela/standalone/widgets.lua"))()
+    table.remove(searchers)
+    for k in pairs(package.loaded) do if not before[k] then package.loaded[k] = nil end end
+    local names = { "ffi/blitbuffer", "device", "ui/geometry", "ui/gesturerange", "ui/widget/container/inputcontainer",
+        "librimela/standalone/widgets" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+    package.loaded["ffi/blitbuffer"] = saved["ffi/blitbuffer"] or {}
+    package.loaded["device"] = saved["device"] or { screen = {} }
+    package.loaded["ui/geometry"] = saved["ui/geometry"] or {}
+    package.loaded["ui/gesturerange"] = saved["ui/gesturerange"] or {}
+    package.loaded["ui/widget/container/inputcontainer"] = { extend = function(_, t) return t end }
+    package.loaded["librimela/standalone/widgets"] = W
+    local Lib = assert(loadfile(PLUGIN .. "/librimela/standalone/library.lua"))()
+    for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+
+    local function ext(key, title, o)
+        o = o or {}
+        return { file = "librimela-ext://tascabile/" .. key, ext = { provider = { id = "tascabile", label = "Tascabile" },
+            item = { key = key, title = title, source = o.source, new_count = o.new_count, offline = o.offline,
+                authors = o.authors } } }
+    end
+    local items = {
+        { file = "/b/dune.epub" }, { file = "/b/messiah.epub" }, { file = "/b/anon.pdf" },
+        ext("b1", "Berserk", { source = "MangaDex", new_count = 2 }),
+        ext("b2", "berserk", { source = "MangaWorld", offline = false }),
+        ext("op", "One Piece", { source = "MangaWorld", authors = "Oda Eiichiro" }),
+        ext("x", "Senza fonte"),
+    }
+    check("sourceOf: the item's source", Data.sourceOf(items[4]) == "MangaDex")
+    check("sourceOf: provider label when the item has none", Data.sourceOf(items[7]) == "Tascabile")
+    check("sourceOf: files on the device have none", Data.sourceOf(items[1]) == nil)
+    check("sources: distinct, sorted", table.concat(Data.sources(items), ",") == "MangaDex,MangaWorld,Tascabile")
+    local r = Data.refine(items, { source = "local" })
+    check("refine: source local = files only", #r == 3)
+    r = Data.refine(items, { source = "MangaWorld" })
+    check("refine: one source", #r == 2 and r[1].ext.item.key == "b2" and r[2].ext.item.key == "op")
+    r = Data.refine(items, { new_only = true })
+    check("refine: only items with new chapters", #r == 1 and r[1].ext.item.key == "b1")
+    local hom = Data.homonyms(items)
+    check("homonyms: same title from two sources, never merged",
+        hom[items[4].file] and hom[items[5].file] and not hom[items[6].file] and not hom[items[1].file])
+
+    local infos = { ["/b/dune.epub"] = { authors = "Frank Herbert, Brian Herbert", series = "Dune" },
+        ["/b/messiah.epub"] = { authors = "Frank Herbert", series = " Dune " }, ["/b/anon.pdf"] = {} }
+    local function info_of(f) return infos[f] end
+    local g = Data.group(items, "author", info_of)
+    local labels = {}
+    for _, x in ipairs(g) do table.insert(labels, x.label .. "=" .. #x.items) end
+    check("group by author: first author, sorted, unknown last",
+        table.concat(labels, "|") == "Frank Herbert=2|Oda Eiichiro=1|Autore sconosciuto=4", table.concat(labels, "|"))
+    g = Data.group(items, "series", info_of)
+    labels = {}
+    for _, x in ipairs(g) do table.insert(labels, x.label .. "=" .. #x.items) end
+    check("group by series: homonymous series of two sources stay apart",
+        table.concat(labels, "|") == "Berserk · MangaDex=1|berserk · MangaWorld=1|Dune=2|One Piece · MangaWorld=1|Senza fonte=1|Senza serie=1",
+        table.concat(labels, "|"))
+    check("group keeps the order inside a group", g[3].items[1].file == "/b/dune.epub" and g[3].items[2].file == "/b/messiah.epub")
+    g = Data.group({ ext("s1", "Berserk"), ext("s2", "Berserk") }, "series")
+    check("group by series: two items without a source are never grouped together", #g == 2 and #g[1].items == 1
+        and g[1].label == "Berserk" and g[2].label == "Berserk")
+
+    local pages = Data.paginate({ 10, 10, 10, 10 }, 25, { 0, 2, 2, 2 })
+    check("paginate: rows with gaps", #pages == 2 and pages[1].last == 2 and pages[2].first == 3 and pages[2].last == 4)
+    pages = Data.paginate({ 10, 5, 10, 5, 10 }, 20, {}, { false, true, false, true, false })
+    check("paginate: a group title never ends a page", pages[1].last == 1 and pages[2].first == 2 and pages[2].last == 3
+        and pages[3].first == 4, pages[1].last .. "/" .. #pages)
+    pages = Data.paginate({ 50 }, 20)
+    check("paginate: a block taller than the page still gets one", #pages == 1 and pages[1].last == 1)
+    check("paginate: nothing -> one empty page", #Data.paginate({}, 20) == 1)
+
+    Settings.save("library_category", nil)
+    check("category: automatic for an epub", Data.category("/b/dune.epub") == "books")
+    check("category: comic file in a manga folder", Data.category("/Manga/x.cbz", function() return nil end) == "manga")
+    check("setCategory: saved", Data.setCategory("/b/dune.epub", "manga") and Data.categoryOverride("/b/dune.epub") == "manga")
+    check("category: the user's choice wins", Data.category("/b/dune.epub") == "manga" and Data.kindLabel("/b/dune.epub") == "Manga")
+    check("arrange: the choice moves the book to Manga",
+        #Data.arrange({ { file = "/b/dune.epub", mtime = 0 } }, "manga", "title", {}) == 1)
+    check("setCategory: nil = automatic again", Data.setCategory("/b/dune.epub", nil)
+        and Data.categoryOverride("/b/dune.epub") == nil and Settings.read("library_category") == nil)
+    check("setCategory: unknown value = automatic", Data.setCategory("/b/x.cbz", "poems") and Data.categoryOverride("/b/x.cbz") == nil)
+    check("setCategory: provider items refused", Data.setCategory(items[4].file, "books") == false)
+    check("kindLabel: comic file = Fumetto, pdf = PDF",
+        Data.kindLabel("/c/x.cbz", function() return false end) == "Fumetto" and Data.kindLabel("/b/a.pdf") == "PDF")
+    local ch = Lib.categoryChoices("/b/dune.epub")
+    check("category sheet: automatic ticked first", #ch == 4 and ch[1].text:find("✓", 1, true) and ch[3].text == "Manga")
+    ch[3].callback()
+    check("category sheet: a choice is saved", Data.categoryOverride("/b/dune.epub") == "manga"
+        and Lib.categoryChoices("/b/dune.epub")[3].text:find("✓", 1, true))
+    Settings.save("library_category", nil)
+
+    local saved_rc = package.loaded["readcollection"]
+    local RC = { coll = { favorites = {}, Manga = {} }, writes = 0 }
+    function RC:isFileInCollection(f, n) return self.coll[n] and self.coll[n][f] ~= nil end
+    function RC:addItemsMultiple(files, colls)
+        for f in pairs(files) do for c in pairs(colls) do self.coll[c][f] = { file = f } end end
+    end
+    function RC:removeItem(f, n) self.coll[n][f] = nil; self.writes = self.writes + 1; return true end
+    function RC:write() self.writes = self.writes + 1 end
+    package.loaded["readcollection"] = RC
+    check("toggleCollection: added and written", Data.toggleCollection("/b/dune.epub", "Manga") == true
+        and RC.coll.Manga["/b/dune.epub"] and RC.writes == 1)
+    check("toggleCollection: removed", Data.toggleCollection("/b/dune.epub", "Manga") == false and RC.coll.Manga["/b/dune.epub"] == nil)
+    check("toggleCollection: unknown collection / provider item -> nothing",
+        Data.toggleCollection("/b/dune.epub", "Nope") == nil and Data.toggleCollection(items[4].file, "Manga") == nil)
+    check("toggleFavorite uses the same path", Data.toggleFavorite("/b/dune.epub") == true and RC.coll.favorites["/b/dune.epub"])
+    local cc = Lib.collectionChoices("/b/dune.epub")
+    check("collections sheet: ticked, then KOReader's screen",
+        cc[1].text == "✓  Preferiti" and cc[2].text == "Manga" and cc[3].text == "Gestisci le raccolte (KOReader)")
+    cc[2].callback()
+    check("collections sheet: a tap adds the book", RC.coll.Manga["/b/dune.epub"] ~= nil)
+    package.loaded["readcollection"] = saved_rc
+
+    check("list facts: book", W.listMeta({ kind = "Libro", status_label = "In lettura" }) == "Libro · In lettura")
+    check("list facts: provider item", W.listMeta({ ext = true, source = "MangaWorld", caption = "1 nuovo · Cap. 3",
+        offline = false, kind = "Manga" }) == "MangaWorld · 1 nuovo · Cap. 3 · Solo online")
+    check("list facts: downloaded", W.listMeta({ ext = true, caption = "Cap. 3", offline = true }) == "Cap. 3 · Scaricato")
+    check("tile caption: source only for homonyms", Lib.tileCaption({ ext = true, source = "MangaDex", caption = "Cap. 9" }, true)
+        == "MangaDex · Cap. 9" and Lib.tileCaption({ ext = true, source = "MangaDex", caption = "Cap. 9" }, false) == "Cap. 9")
+    local v = Lib.validPrefs({ source = "MangaWorld", group = "series", new_only = true })
+    check("prefs: source, grouping and new kept", v.source == "MangaWorld" and v.group == "series" and v.new_only == true)
+    v = Lib.validPrefs({ source = "", group = "colour", new_only = "yes" })
+    check("prefs: bad values dropped", v.source == nil and v.group == nil and v.new_only == nil)
+    local text = Lib.summary({ source = "local", new_only = true })
+    check("summary: source and new", text == "Sul dispositivo · Con capitoli nuovi", text)
+    check("status: In pausa listed", Data.STATUS_LABELS.abandoned == "In pausa")
+end
+
+print("== Home (D4.10): shelves, collections")
+do
+    local Data = require("librimela/standalone/data")
+    local Glue = require("librimela/standalone/glue")
+    local names = { "ffi/blitbuffer", "device", "ui/geometry", "ui/gesturerange", "ui/widget/container/inputcontainer",
+        "ui/uimanager" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+    package.loaded["ffi/blitbuffer"] = saved["ffi/blitbuffer"] or {}
+    package.loaded["device"] = saved["device"] or { screen = {} }
+    package.loaded["ui/geometry"] = saved["ui/geometry"] or {}
+    package.loaded["ui/gesturerange"] = saved["ui/gesturerange"] or {}
+    package.loaded["ui/uimanager"] = saved["ui/uimanager"] or {}
+    package.loaded["ui/widget/container/inputcontainer"] = { extend = function(_, t) return t end }
+    local okH, Home = pcall(function() return assert(loadfile(PLUGIN .. "/librimela/standalone/home.lua"))() end)
+    for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+    check("home module loads", okH and type(Home) == "table" and Home.pickShelf ~= nil, not okH and tostring(Home) or nil)
+    if okH and Home.pickShelf then
+        check("pickShelf: the chosen view when it has books", Home.pickShelf("added", { recent = true, added = true }) == "added")
+        check("pickShelf: no history -> first view with books", Home.pickShelf("recent", { unread = true, added = true }) == "unread")
+        check("pickShelf: nothing -> no shelf", Home.pickShelf("recent", {}) == nil)
+    end
+    local saved_rc = package.loaded["readcollection"]
+    package.loaded["readcollection"] = { coll = { favorites = { a = {}, b = {} }, Manga = {}, Zeta = { c = {} } } }
+    check("collectionCount", Data.collectionCount("favorites") == 2 and Data.collectionCount("Manga") == 0
+        and Data.collectionCount("nope") == 0)
+    local hc = Data.homeCollections(nil)
+    check("home collections: Preferiti by default", #hc == 1 and hc[1].id == "favorites" and hc[1].label == "Preferiti" and hc[1].count == 2)
+    hc = Data.homeCollections({ "Manga", "Zeta", "favorites" })
+    check("home collections: empty ones left out, KOReader's order", #hc == 2 and hc[1].id == "favorites" and hc[2].id == "Zeta")
+    check("home collections: none pinned -> nothing", #Data.homeCollections({}) == 0)
+    Settings.save("home_collections", nil)
+    local items = Glue.homeCollectionItems()
+    check("menu: one checkbox per collection", #items == 3 and items[1].text == "Preferiti")
+    check("menu: Preferiti checked by default", items[1].checked_func() and not items[3].checked_func())
+    items[3].callback()
+    check("menu: a collection pinned", table.concat(Settings.read("home_collections"), ",") == "favorites,Zeta")
+    items[1].callback()
+    check("menu: Preferiti unpinned", table.concat(Settings.read("home_collections"), ",") == "Zeta" and not items[1].checked_func())
+    Settings.save("home_collections", nil)
+    package.loaded["readcollection"] = { coll = {} }
+    items = Glue.homeCollectionItems()
+    check("menu: no collection -> a disabled hint", #items == 1 and items[1].enabled == false)
+    package.loaded["readcollection"] = saved_rc
+end
+
+
+print("== ToC and bookmarks (D4.10): colours")
+do
+    local TMR = require("librimela/touch_menu")
+    local Blitbuffer = require("ffi/blitbuffer")
+    -- a MenuItem as KOReader's MenuItem:init builds it (menu.lua)
+    local function row(opts)
+        local number = { text = opts.number or "12" }
+        local right = number
+        local dots
+        if opts.dots then
+            dots = { text = "......" }
+            right = { dots, { width = 4 }, number }
+        end
+        local item = { bold = opts.bold, entry = opts.entry or {},
+            _underline_container = { { { { "state" }, { "text" }, { right } } } } }
+        return item, number, dots
+    end
+    local it, num, dots = row({ dots = true })
+    local p = TMR.itemParts(it)
+    check("parts: dots and page number found", p and p.dots == dots and p.number == num)
+    local it2, num2 = row({})
+    local p2 = TMR.itemParts(it2)
+    check("parts: no dots (setting off) -> number only", p2 and p2.dots == nil and p2.number == num2)
+    check("parts: unknown tree -> nil (row left as KOReader built it)",
+        TMR.itemParts({}) == nil and TMR.itemParts({ _underline_container = { {} } }) == nil
+        and TMR.itemParts(nil) == nil)
+
+    check("toc: colours applied", TMR.listItemColors("toc", it))
+    check("toc: dot leaders light grey", dots.fgcolor == Blitbuffer.colorFromString(TMR.COLOR.group))
+    check("toc: other chapters' page in dark grey", num.fgcolor == Blitbuffer.colorFromString(TMR.COLOR.number))
+    local cur, cnum = row({ dots = true, bold = true })
+    TMR.listItemColors("toc", cur)
+    check("toc: current chapter (bold) keeps black page number", cnum.fgcolor == nil)
+    local bm, bnum = row({})
+    bnum.fgcolor = "kodim"
+    TMR.listItemColors("bookmarks", bm)
+    check("bookmarks: KOReader's grey for later pages kept", bnum.fgcolor == "kodim")
+    local empty, enum = row({ number = "" })
+    TMR.listItemColors("toc", empty)
+    check("toc: no number -> nothing to colour", enum.fgcolor == nil)
+
+    -- whole page of rows, only in LibriMela's lists
+    local a, an = row({ dots = true })
+    local b, bn = row({ dots = true })
+    check("restyle: toc page of rows", TMR.restyleListItems({ _lm_list = "toc", item_group = { a, b } }) == 2
+        and an.fgcolor ~= nil and bn.fgcolor ~= nil)
+    local c, cn = row({})
+    check("restyle: other lists untouched",
+        TMR.restyleListItems({ _lm_list = "collection", item_group = { c } }) == 0
+        and TMR.restyleListItems({ item_group = { c } }) == 0 and cn.fgcolor == nil)
+
+    -- the Menu.updateItems hook
+    local Menu = {}
+    local calls = 0
+    function Menu.init(self) end
+    function Menu.updateItems(self) calls = calls + 1; return "updated" end
+    local upd = Menu.updateItems
+    TMR.install({ updateItems = function() end }, { Menu = Menu })
+    local d, dn = row({ dots = true })
+    local m = { _lm_list = "toc", item_group = { d } }
+    check("updateItems: KOReader's result, then colours", Menu.updateItems(m) == "updated"
+        and calls == 1 and dn.fgcolor ~= nil)
+    local e, en = row({ dots = true })
+    Menu.updateItems({ item_group = { e } })
+    check("updateItems: other menus (file browser...) untouched", en.fgcolor == nil)
+    Settings.save("menu_restyle", false)
+    local f, fn = row({ dots = true })
+    Menu.updateItems({ _lm_list = "toc", item_group = { f } })
+    check("updateItems: switch off -> KOReader's colours", fn.fgcolor == nil)
+    Settings.save("menu_restyle", nil)
+    local real = TMR.restyleListItems
+    TMR.restyleListItems = function() error("colour boom") end
+    check("updateItems: an error is contained", Menu.updateItems({ _lm_list = "toc", item_group = {} }) == "updated")
+    TMR.restyleListItems = real
+    TMR.uninstall()
+    check("uninstall: Menu.updateItems restored", Menu.updateItems == upd)
+end
+
+print("== Hook installs: all or nothing (D4.11)")
+do
+    -- a class whose method can be read but not replaced (another patch, a frozen table)
+    local function frozen(name)
+        return setmetatable({}, {
+            __index = function(_, k) if k == name then return function() return "native" end end end,
+            __newindex = function() error("frozen class") end })
+    end
+
+    local TMR = require("librimela/touch_menu")
+    TMR.uninstall()
+    local TM = { updateItems = function() return "tm" end }
+    local tm_upd = TM.updateItems
+    local Menu = { init = function() end, updateItems = function() end }
+    local m_init, m_upd = Menu.init, Menu.updateItems
+    local ok = TMR.install(TM, { Menu = Menu, Toc = frozen("onShowToc") })
+    check("menus: an error half-way -> not installed", ok == false and not TMR.installed())
+    check("menus: methods already hooked put back", TM.updateItems == tm_upd
+        and Menu.init == m_init and Menu.updateItems == m_upd)
+    check("menus: a later install works", TMR.install(TM, { Menu = Menu }) == true and TM.updateItems ~= tm_upd)
+    TMR.uninstall()
+
+    local DL = require("librimela/dialogs")
+    DL.uninstall()
+    local IW = { init = function() end }
+    local iw_init = IW.init
+    local okD = DL.install({ IconWidget = IW, windows = { { frozen("init"), "init" } } })
+    check("windows: an error half-way -> not installed", okD == false and not DL.installed())
+    check("windows: IconWidget.init put back", IW.init == iw_init)
+    DL.uninstall()
+
+    local RT = require("librimela/reader_tab")
+    RT.uninstall()
+    local RM = { setUpdateItemTable = function() end, onShowMenu = function() end,
+                 onReadSettings = function() end, onSaveSettings = function() end }
+    local saved = {}
+    for k, v in pairs(RM) do saved[k] = v end
+    local okR = RT.install({}, RM, frozen("updateItems"))
+    local same = true
+    for k, v in pairs(saved) do if RM[k] ~= v then same = false end end
+    check("drawer: an error half-way -> not installed", okR == false and not RT.installed())
+    check("drawer: reader menu methods put back", same)
+
+    -- drawer panel failing with no other tab: KOReader draws the menu
+    local drawn = false
+    local TM3 = { updateItems = function() drawn = true end }
+    check("drawer: installs with plain classes", RT.install({}, RM, TM3) == true)
+    TM3.updateItems({ item_table = { _lm_reader_tab = true }, tab_item_table = {} })
+    check("drawer: panel error and no next tab -> KOReader's drawing", drawn)
+    RT.uninstall()
+    check("drawer: uninstall restores", TM3.updateItems ~= nil and RM.onShowMenu == saved.onShowMenu)
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

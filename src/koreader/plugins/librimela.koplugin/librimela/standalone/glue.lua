@@ -149,6 +149,40 @@ function Glue.toggle(label, key, help, sep)
     }
 end
 
+--- "Raccolte nella Home": one checkbox per KOReader collection (setting
+-- home_collections; nil = Preferiti only).
+function Glue.homeCollectionItems()
+    local Data = require("librimela/standalone/data")
+    local key = Data.HOME_COLLECTIONS_KEY
+    local function pinned()
+        local t = Settings.read(key)
+        return type(t) == "table" and t or { "favorites" }
+    end
+    local items = {}
+    for _, c in ipairs(Data.collections()) do
+        table.insert(items, {
+            text = c.label,
+            checked_func = function()
+                for _, id in ipairs(pinned()) do if id == c.id then return true end end
+                return false
+            end,
+            callback = function()
+                local out, found = {}, false
+                for _, id in ipairs(pinned()) do
+                    if id == c.id then found = true else table.insert(out, id) end
+                end
+                if not found then table.insert(out, c.id) end
+                Settings.save(key, out)
+                Settings.flush()
+            end,
+        })
+    end
+    if #items == 0 then
+        table.insert(items, { text = "Nessuna raccolta: creale in «Gestisci le raccolte»", enabled = false })
+    end
+    return items
+end
+
 function Glue.menu(plugin)
     local function mode(label, id, help, sep)
         return {
@@ -186,8 +220,9 @@ function Glue.menu(plugin)
           checked_func = function() return Settings.isOn("home_at_start") end,
           callback = function() Settings.toggle("home_at_start"); Settings.flush() end },
         -- D4.6: the two reader restylings can be switched off (KOReader's own menus come back)
-        Glue.toggle("Tendina del libro nel menu in alto", "reader_tab",
-            "Prima scheda del menu in alto: copertina, avanzamento, luce e azioni rapide. Spenta: il menu in alto di KOReader com'è."),
+        -- D4.10: the drawer's settings (on/off, first tab, separate menus, quick actions)
+        { text = "Tendina del libro", enabled_func = function() return Router.isStandalone() end,
+          sub_item_table = require("librimela/reader_tab").menuItems(Glue.toggle) },
         Glue.toggle("Menu inferiore del lettore ridisegnato", "config_restyle",
             "Il menu in basso del lettore (carattere, margini, pagina) con l'aspetto di LibriMela, con le stesse opzioni di KOReader. Spento: il pannello nativo."),
         -- D4.7: the other tabs of the top menu (reader and library), KOReader's settings included
@@ -195,6 +230,9 @@ function Glue.menu(plugin)
         Glue.toggle("Menu e finestre di KOReader ridisegnati", "menu_restyle",
             "Le schede del menu in alto (lettore e libreria, comprese le impostazioni di KOReader) con righe, interruttori e icone di LibriMela; Indice e Segnalibri con titolo, linee e icone di LibriMela; finestre di KOReader (scelte, conferme, messaggi, numeri) con angoli, bordi e linee di LibriMela e frecce di LibriMela. Le voci e le azioni restano quelle di KOReader. Spento: l'aspetto nativo.",
             true),
+        { text = "Raccolte nella Home", enabled_func = function() return Router.isStandalone() end,
+          help_text = "Le raccolte di KOReader da mostrare in fondo alla Home (solo quelle con almeno un libro). Si creano in «Gestisci le raccolte».",
+          sub_item_table_func = function() return Glue.homeCollectionItems() end },
         { text = "Obiettivo di lettura giornaliero", sub_item_table = goals },
         { text = "Obiettivo di libri all'anno", sub_item_table = yearly },
     }

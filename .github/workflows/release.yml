@@ -26,7 +26,7 @@ jobs:
         run: python -I tools/luacheck_syntax.py "$RUNNER_TEMP/lupa" src
       - name: Integration tests
         run: python -I tools/run_tests.py "$RUNNER_TEMP/lupa" src/koreader/plugins/librimela.koplugin
-      - name: Standalone (4.0) tests
+      - name: Standalone tests (4.0)
         run: python -I tools/run_tests.py "$RUNNER_TEMP/lupa" src/koreader/plugins/librimela.koplugin test_standalone.lua
       - name: Tag must match the plugin version
         run: |

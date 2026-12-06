@@ -47,7 +47,8 @@ TMR.ICONS = {
 }
 
 TMR.COLOR = { ink = "#000000", text_off = "#8C8C8C", chevron = "#6B6B6B",
-              hair = "#E2E2E2", group = "#BDBDBD", tab_rule = "#D6D6D6", box = "#A8A8A8" }
+              hair = "#E2E2E2", group = "#BDBDBD", tab_rule = "#D6D6D6", box = "#A8A8A8",
+              number = "#555555" }
 
 --------------------------------------------------------------------------
 -- Pure helpers (tested)
@@ -367,11 +368,56 @@ function TMR.finishList(m)
     TMR.swapIcon(tb.right_button, "close")
 end
 
+--- D4.10: the parts of one KOReader MenuItem that LibriMela may recolour, found
+-- in the widget tree MenuItem:init builds (menu.lua): the "mandatory" text on
+-- the right (page number) and, when the ToC shows dot leaders, the dots before
+-- it. Both are TextWidgets, which take fgcolor at paint time: changing it keeps
+-- faces, sizes and positions exactly KOReader's. Returns nil when the tree is
+-- not the expected one (another KOReader version): the row stays as it is.
+function TMR.itemParts(item)
+    local uc = item and item._underline_container
+    local ov = uc and uc[1] and uc[1][1]
+    local right = ov and ov[3] and ov[3][1]
+    if type(right) ~= "table" then return nil end
+    local dots, number = nil, right
+    if type(right[1]) == "table" and type(right[1].text) == "string"
+            and right[1].text:match("^%.+$") and type(right[3]) == "table" then
+        dots, number = right[1], right[3]
+    end
+    if type(number.text) ~= "string" then return nil end
+    return { dots = dots, number = number }
+end
+
+--- Colours of one row: dot leaders light grey (less ink between title and
+-- number); in the table of contents the page numbers of the other chapters
+-- dark grey and the current chapter's (bold, KOReader's mark) black. In the
+-- bookmarks KOReader's own grey for the pages after the current one stays:
+-- it carries meaning there. Returns true when something changed.
+function TMR.listItemColors(kind, item)
+    local parts = TMR.itemParts(item)
+    if not parts then return false end
+    if parts.dots then parts.dots.fgcolor = hex(TMR.COLOR.group) end
+    if kind == "toc" and parts.number.text ~= "" and not item.bold then
+        parts.number.fgcolor = hex(TMR.COLOR.number)
+    end
+    return true
+end
+
+function TMR.restyleListItems(menu)
+    local kind = rawget(menu, "_lm_list")
+    if not (kind == "toc" or kind == "bookmarks") then return 0 end
+    local n = 0
+    for _, item in ipairs(menu.item_group or {}) do
+        if TMR.listItemColors(kind, item) then n = n + 1 end
+    end
+    return n
+end
+
 --------------------------------------------------------------------------
 -- Hook (class level, once; reversible)
 --------------------------------------------------------------------------
 TMR._hooks = nil -- { { Class, name, original, ours }, ... } while installed
-TMR._list = nil  -- "toc" | "bookmarks" while that list is being created
+TMR._list = nil  -- "toc" | "bookmarks" | "collection" | "collections" while that list is being created
 
 local function hook(Class, name, make)
     if not (Class and type(Class[name]) == "function") then return false end
@@ -382,13 +428,39 @@ local function hook(Class, name, make)
     return true
 end
 
+--- D4.10: the clock at the bottom right of the menu with the text of the Home and
+-- Library status bar ("22:35  ·  Wi-Fi  ·  80%"); the time_info button (tap =
+-- date, hold = battery statistics) stays KOReader's.
+function TMR.statusFooter(menu)
+    local ti = menu and menu.time_info
+    if not (ti and type(ti.setText) == "function") then return false end
+    local left, right = require("librimela/standalone/widgets").statusText()
+    if not left then return false end
+    ti:setText((right and right ~= "") and (left .. "  ·  " .. right) or left)
+    -- the footer groups cache their size: measure them again
+    if menu.device_info and menu.device_info.resetLayout then menu.device_info:resetLayout() end
+    if menu.footer and menu.footer.resetLayout then menu.footer:resetLayout() end
+    return true
+end
+
 --- Install the hooks (once): TouchMenu always; Menu, ReaderToc, ReaderBookmark
 -- when given or loadable (reader). Tests pass their own classes.
+local installAll
+
+-- D4.11: all or nothing; an error half-way puts back every method already hooked.
 function TMR.install(TM, classes)
     if TMR._hooks then return true end
     TM = TM or require("ui/widget/touchmenu")
     if type(TM.updateItems) ~= "function" then return false end
     TMR._hooks = {}
+    local ok, err = pcall(installAll, TM, classes)
+    if ok then return true end
+    TMR.uninstall()
+    logger.warn("LibriMela menus: not installed, KOReader's look kept:", err)
+    return false
+end
+
+installAll = function(TM, classes)
     hook(TM, "updateItems", function(orig) return function(self, ...)
         local r = orig(self, ...)
         -- the reader drawer (reader_tab) draws its own panel: only the bar there
@@ -397,6 +469,8 @@ function TMR.install(TM, classes)
             local fn = t._lm_reader_tab and TMR.restyleBar or TMR.restyle
             local ok, err = pcall(fn, self)
             if not ok then logger.warn("LibriMela top menu: KOReader's rows kept:", err) end
+            local okF, errF = pcall(TMR.statusFooter, self)
+            if not okF then logger.warn("LibriMela top menu: KOReader's clock kept:", errF) end
         end
         return r
     end end)
@@ -404,7 +478,8 @@ function TMR.install(TM, classes)
     if classes == nil then
         classes = {}
         for k, path in pairs({ Menu = "ui/widget/menu", Toc = "apps/reader/modules/readertoc",
-                               Bookmark = "apps/reader/modules/readerbookmark" }) do
+                               Bookmark = "apps/reader/modules/readerbookmark",
+                               Collection = "apps/filemanager/filemanagercollection" }) do
             local ok, C = pcall(require, path)
             if ok and type(C) == "table" then classes[k] = C end
         end
@@ -423,6 +498,16 @@ function TMR.install(TM, classes)
             end
             return r
         end end)
+        -- D4.10: each page of rows of the ToC and bookmark lists (rows are built anew
+        -- on every page turn, expand/collapse and search)
+        hook(classes.Menu, "updateItems", function(orig) return function(self, ...)
+            local r = orig(self, ...)
+            if rawget(self, "_lm_list") and TMR.enabled() then
+                local ok, err = pcall(TMR.restyleListItems, self)
+                if not ok then logger.warn("LibriMela lists: KOReader's colours kept:", err) end
+            end
+            return r
+        end end)
         local function flagged(kind) return function(orig) return function(self, ...)
             local prev = TMR._list
             TMR._list = kind
@@ -433,6 +518,11 @@ function TMR.install(TM, classes)
         end end end
         if classes.Toc then hook(classes.Toc, "onShowToc", flagged("toc")) end
         if classes.Bookmark then hook(classes.Bookmark, "onShowBookmark", flagged("bookmarks")) end
+        -- D4.9: collections (one collection, and the list of collections)
+        if classes.Collection then
+            hook(classes.Collection, "onShowColl", flagged("collection"))
+            hook(classes.Collection, "onShowCollList", flagged("collections"))
+        end
     end
     return true
 end

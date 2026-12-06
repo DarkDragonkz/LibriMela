@@ -467,3 +467,94 @@ Non provati:
 - `SpinWidget`, `DoubleSpinWidget`, `RadioButtonWidget` nell'emulatore (provato il
   `DateTimeWidget`);
 - Kindle reale e Paperwhite (bianco e nero).
+## D4.9 — Controlli interni e schermate native rimaste (emulatore Kindle 1272×1696, italiano, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 505/505 (+30: tipi di controllo, ricerca dei controlli non dentro
+  pulsanti e righe di pulsanti, pillole con chevron della stessa altezza, pulsanti senza
+  bordo intatti, idempotenza, barre, righe di pulsanti, campi di testo, notifiche, titoli,
+  chiavi delle informazioni sul libro, hook di TitleBar, InputText, Notification,
+  NumberPicker, Button, interruttore spento, `uninstall`, raccolte con l'aspetto degli elenchi);
+- `test_librimela.lua` 279/279; sintassi 37 file.
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.9.1 | Altre regolazioni della luce: cornice, pillole, barra, calore; + e − cambiano luce e calore (50 → 51 → 50), angoli intatti dopo il tocco | OK | 226, 227, 237 (prima: 218) |
+| D4.9.2 | Informazioni sul libro (Libreria, pressione lunga → «Informazioni sul libro»): titolo serif, chiavi grigie | OK | 228 (prima: 219) |
+| D4.9.3 | Raccolte di KOReader: elenco e «Preferiti» con titolo serif e linee chiare | OK | 229, 230 (prima: 220) |
+| D4.9.4 | Mappa del libro e Navigatore di pagina: titolo serif | OK | 231, 232 (prima: 221, 222) |
+| D4.9.5 | Dizionario (pressione lunga su una parola): cornice e linee | OK | 233 (prima: 223) |
+| D4.9.6 | «Vai alla pagina»: campo arrotondato (nero: il campo è attivo) | OK | 234 (prima: 224) |
+| D4.9.7 | Tempo volta pagina: pillole con chevron; ▲ porta i minuti a 01; chiuso senza impostare | OK | 235, 236 (prima: 225) |
+| D4.9.8 | Notte dal pannello rapido: finestra della luce invertita correttamente; notte spenta | OK | 238 |
+| D4.9.9 | Errori Lua nel log; `history.lua` dopo tre stop | nessuno (dopo la correzione cdata); 613 byte, intatto | — |
+
+Corretti durante la prova: confronto di colori cdata con nil (finestra della luce rimasta
+nativa al primo avvio, errore contenuto e scritto nel log); raggio dei pulsanti colorati
+azzerato da KOReader dopo il tocco.
+
+Non provati:
+- notifica (`Notification`) nell'emulatore: la notifica di «Aggiungi questa pagina ai
+  preferiti» non è comparsa nello screenshot; solo test automatici;
+- `RadioButtonWidget`, `SpinWidget`, `DoubleSpinWidget` nell'emulatore;
+- trascinamento degli slider (D4.11), Paperwhite, Kindle reale.
+
+## D4.10 — Home, Libreria, tendina, Indice, statistiche (emulatore Kindle 1272×1696, italiano, 06/12/2026)
+
+Test automatici: `test_standalone.lua` 612/612 (prima 505), `test_librimela.lua` 279/279,
+sintassi 37 file; Tascabile 172 + 2 noti su Windows (lupa), sintassi 77 file.
+
+| # | Prova (emulatore) | Esito | Screenshot |
+|---|---|---|---|
+| D4.10.1 | Tendina di Dune: «Luce» e «Calore» con il valore, pagina a sinistra e % a destra, barra, stato su una riga, tempi | OK | 239 |
+| D4.10.2 | Trascinamento reale dello slider della luce da 50% a 90% | un solo ridisegno al rilascio, copertina rimasta | 239 |
+| D4.10.3 | Orologio in basso nel menu in alto (tutte le schede): «22:35 · Wi-Fi · 0%» | OK | 239 |
+| D4.10.4 | «Home e interfaccia › Tendina del libro»: tre interruttori e «Azioni rapide» | OK | 240, 241 |
+| D4.10.5 | «Cerca» tolto dalle azioni rapide → salvato, assente nel menu in basso alla riapertura; «Ripristina» toglie la chiave | OK | 241 |
+| D4.10.6 | Libreria a elenco raggruppata per autore | OK, gruppi ordinati, «Autore sconosciuto» in fondo | 242 |
+| D4.10.7 | Manga raggruppati per serie con le fonti reali (MangaWorld, WeebCentral); One Piece «1 nuovo» in grassetto | OK | 243 |
+| D4.10.8 | ⋯ › «Categoria…» → Comics: Dune passa a Comics, valore salvato nel sidecar; «Automatica» lo riporta tra i Libri | OK | 244 |
+| D4.10.9 | ⋯ › «Raccolte…»: foglio con le raccolte spuntate; pulsante delle raccolte nella Libreria | OK (aggiunta e rimozione: test automatici) | 245 |
+| D4.10.10 | Home: riga «Raccolte» con «Preferiti 1», tocco → Libreria filtrata | OK | 246 |
+| D4.10.11 | Preferenze della Libreria rimesse (griglia 4, Libri, nessun gruppo) | OK | — |
+| D4.10.12 | Indice di Dune: puntini chiari, numeri grigi, «Capitolo 6» (corrente) nero in grassetto | OK | 247 |
+| D4.10.13 | Indice: espansione di «DUNE» con i sottocapitoli, colori mantenuti | OK | — |
+| D4.10.14 | Segnalibri di Dune | nessun segnalibro: «Nessun elemento» (colori provati solo nei test) | — |
+| D4.10.15 | Home: didascalia della card su fondo grigio, barra e % per i libri, «1 nuovo · Cap. 180 · 25%» per One Piece | OK | 248 |
+| D4.10.16 | Errori Lua nel log; `history.lua` | nessuno; 613 byte, intatto | — |
+
+Solo test automatici: Home senza cronologia (`pickShelf`), registro dei libri finiti e alias
+md5 delle statistiche, filtro per fonte e «Con capitoli nuovi» oltre all'aspetto del foglio.
+Non provati: Paperwhite, Kindle reale, PDF e CBZ nella tendina dopo D4.10 (D4.11).
+
+## D4.11 — Revisione tecnica e QA (emulatore in italiano, 06/12/2026)
+
+Test automatici: `test_standalone.lua` 622/622 (10 nuovi: installazione tutto o niente di
+`touch_menu`, `dialogs`, `reader_tab` con una classe che rifiuta la sostituzione; ripiego
+della tendina senza altre schede), `test_librimela.lua` 279/279, sintassi 37 file;
+Tascabile 172 + 2 noti su Windows (lupa), sintassi 77 file.
+
+Revisione del codice (letta, non eseguita): hook di classe installati una volta per
+processo, idempotenti, ripristinati da `uninstall()` solo se ancora nostri; `integration/ui`
+agisce solo sull'istanza della finestra ospite; nessun modulo di LibriMela o Tascabile
+scrive `history.lua` (solo `ReadHistory:_flush` di KOReader, che tronca e poi riscrive).
+
+| # | Prova (emulatore) | Esito | Screenshot |
+|---|---|---|---|
+| D4.11.1 | PDF (Prova-2col): tendina con copertina, «Pagina 1 di 2», 50%, stato | OK | 249 |
+| D4.11.2 | CBZ (Fumetto-prova): tendina, «Pagina 1 di 6», 17% | OK | — |
+| D4.11.3 | Notte dalla tendina del CBZ e ritorno al giorno | OK | 250 |
+| D4.11.4 | Menu in basso del CBZ (Contrasto, Schermo) | OK | — |
+| D4.11.5 | Rotazione orizzontale dal menu in basso e ritorno in verticale | OK, menu ridisposto | 251 |
+| D4.11.6 | «Esplora» di Tascabile 0.12 con le barre di LibriMela | OK | 252 |
+| D4.11.7 | Libreria con 1519 libri (1500 collegamenti a un EPUB in una cartella di prova, poi tolta): apertura | meno di 1,5 s compreso lo screenshot | — |
+| D4.11.8 | Elenco raggruppato per autore su 1519 libri | circa 1,5 s; libri non ancora indicizzati in «Autore sconosciuto» | 253 |
+| D4.11.9 | Preferenze della Libreria rimesse e salvate (griglia 4, Libri, nessun gruppo) | OK in `settings/librimela.lua` | — |
+| D4.11.10 | Risoluzione Paperwhite 5 (1236×1648): Home, Libreria | OK | 254 |
+| D4.11.11 | Paperwhite: tendina di Dune (capitolo, pagine, tempi) e menu in basso | OK | 255 |
+| D4.11.12 | Libreria vuota (profilo nuovo, SimpleUI disattivato solo lì): Home e Libreria | solo i messaggi «Nessun libro…», nessuna sezione vuota | 256, 257 |
+| D4.11.13 | `history.lua` dopo quattro stop | 613 byte, intatto | — |
+| D4.11.14 | Errori Lua nel log (tutte le prove) | nessuno | — |
+
+Non provati: Kindle reale (prove dell'utente con la alpha.12), Paperwhite in bianco e nero
+reale, rete vera (ricerca e download di Tascabile), tempi su dispositivo.

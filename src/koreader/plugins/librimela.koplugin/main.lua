@@ -61,7 +61,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.0.0-alpha.11"
+local VERSION = "4.0.0-alpha.12"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
@@ -430,6 +430,23 @@ function LibriMela:installCssHook()
         return our
     end
     st._abx_hooked = true
+end
+
+--- D4.10: a book closed with KOReader's status "complete" goes in the finished
+-- log (Data.recordClosedBook); another status takes it out. Read only of the
+-- book's settings; any error leaves everything as it was.
+function LibriMela:onCloseDocument()
+    if not Settings.isOn("enabled") then return end
+    local ui = self.ui
+    local ds = ui and ui.doc_settings
+    local fp = ui and ui.document and ui.document.file
+    if not (ds and fp) then return end
+    local ok, err = pcall(function()
+        local props = ds:readSetting("doc_props")
+        local title = type(props) == "table" and props.title ~= "" and props.title or nil
+        require("librimela/standalone/data").recordClosedBook(fp, ds:readSetting("summary"), title)
+    end)
+    if not ok then logger.warn("LibriMela: finished log not updated:", err) end
 end
 
 function LibriMela:onReaderReady()

@@ -115,19 +115,22 @@ Data._bim = bim
 --- Title, authors, percent (0..1 or nil), status, kind.
 function Data.bookInfo(fp)
     if Data.isExt(fp) then
-        local _, it = Data.extLookup(fp)
+        local prov, it = Data.extLookup(fp)
         it = it or {}
         return { title = it.title or "", authors = it.authors, percent = nil, caption = it.caption,
-            status = it.unread and "new" or "reading", kind = Data.kind(fp), search_text = it.search_text,
-            has_cover = it.cover_file ~= nil, indexed = true, ext = true }
+            status = it.unread and "new" or "reading", kind = Data.kindLabel(fp), search_text = it.search_text,
+            has_cover = it.cover_file ~= nil, indexed = true, ext = true,
+            source = Data.sourceOf({ ext = { item = it, provider = prov or {} } }),
+            offline = it.offline, new_count = tonumber(it.new_count) }
     end
-    local info = { file = fp, kind = Data.kind(fp) }
+    local info = { file = fp, kind = Data.kindLabel(fp) }
     local BIM = bim()
     if BIM and type(BIM.getBookInfo) == "function" then
         local ok, bi = pcall(BIM.getBookInfo, BIM, fp, false)
         if ok and type(bi) == "table" then
             info.title = bi.title
             info.authors = bi.authors
+            if type(bi.series) == "string" and bi.series ~= "" then info.series = bi.series end
             info.has_cover = bi.has_cover and true or false
             info.indexed = true
         end
@@ -151,6 +154,8 @@ function Data.bookInfo(fp)
                     info.title = props.title
                     info.authors = info.authors or props.authors
                 end
+                if not info.series and type(props) == "table" and type(props.series) == "string"
+                    and props.series ~= "" then info.series = props.series end
                 if not info.status then
                     local summary = ds:readSetting("summary")
                     info.status = type(summary) == "table" and summary.status or "reading"
@@ -300,6 +305,8 @@ end
 --- "books" | "manga" | "comics". rtl_of(fp) (default Data.rtlSetting) is asked
 -- only for local comic files whose path doesn't say "manga".
 function Data.category(fp, rtl_of)
+    local forced = Data.categoryOverride(fp)
+    if forced then return forced end
     if Data.isExt(fp) then
         local _, it = Data.extLookup(fp)
         local k = it and it.kind
@@ -311,6 +318,41 @@ function Data.category(fp, rtl_of)
     if Data.fold(fp):find("manga", 1, true) then return "manga" end
     if (rtl_of or Data.rtlSetting)(fp) == true then return "manga" end
     return "comics"
+end
+
+--- Category chosen by the user for a local file (D4.10, "Categoria" in the book's
+-- actions), or nil = automatic. Saved in librimela.lua (library_category).
+Data.CATEGORY_KEY = "library_category"
+Data.CATEGORIES = { "books", "manga", "comics" }
+local function validCategory(c) return c == "books" or c == "manga" or c == "comics" end
+function Data.categoryOverride(fp)
+    local S = req("librimela/settings")
+    local t = S and S.read(Data.CATEGORY_KEY)
+    local c = type(t) == "table" and t[fp] or nil
+    return validCategory(c) and c or nil
+end
+
+--- Set (or clear with nil) the category of a local file; provider items keep their
+-- provider's kind. Returns true when saved.
+function Data.setCategory(fp, cat)
+    local S = req("librimela/settings")
+    if not S or Data.isExt(fp) or type(fp) ~= "string" then return false end
+    local t = S.read(Data.CATEGORY_KEY)
+    local n = {}
+    if type(t) == "table" then for k, v in pairs(t) do n[k] = v end end
+    n[fp] = validCategory(cat) and cat or nil
+    S.save(Data.CATEGORY_KEY, next(n) and n or nil)
+    S.flush()
+    return true
+end
+
+--- Kind shown under a cover: "Manga", "Fumetto", "PDF" or "Libro" (follows the category).
+function Data.kindLabel(fp, rtl_of)
+    local cat = Data.category(fp, rtl_of)
+    if cat == "manga" then return "Manga" end
+    if cat == "comics" then return "Fumetto" end
+    local k = Data.kind(fp)
+    return k == "Fumetto" and "Libro" or k
 end
 
 --- Filter by kind and sort. `last_read` = { [file] = time } from the history.
@@ -358,8 +400,9 @@ end
 
 -- Reading status, as KOReader's BookList: "new" (never opened, no sidecar),
 -- "reading", "abandoned" (on hold), "complete".
-Data.STATUSES = { "any", "reading", "new", "complete" }
-Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere", complete = "Terminati" }
+Data.STATUSES = { "any", "reading", "new", "abandoned", "complete" }
+Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere",
+    abandoned = "In pausa", complete = "Terminati" }
 
 function Data.status(fp)
     if Data.isExt(fp) then
@@ -423,20 +466,27 @@ function Data.select(items, opts)
 end
 
 --- Secondary filters (the "Filtri" sheet). opts = { format = "any"|"epub"|"pdf"|"other",
--- collection = name|nil, in_collection = fn(file, name) -> bool, offline_only = bool }
+-- collection = name|nil, in_collection = fn(file, name) -> bool, offline_only = bool,
+-- source = nil | "local" (files on the device) | a source name (Data.sourceOf),
+-- new_only = bool (provider items whose provider reports new_count > 0) }
 -- Provider items have no format and no collection: a format or a collection hides
 -- them; "offline only" hides those whose provider said offline = false.
 function Data.refine(items, opts)
     opts = opts or {}
     local fmt = Data.FORMAT_LABELS[opts.format] and opts.format or "any"
     local coll = opts.collection
-    if fmt == "any" and not coll and not opts.offline_only then return items end
+    local src = type(opts.source) == "string" and opts.source ~= "" and opts.source or nil
+    if fmt == "any" and not coll and not opts.offline_only and not src and not opts.new_only then return items end
     local out = {}
     for _, it in ipairs(items) do
         local ok = true
         if fmt ~= "any" then ok = Data.format(it.file) == fmt end
         if ok and coll then ok = not it.ext and opts.in_collection ~= nil and opts.in_collection(it.file, coll) == true end
         if ok and opts.offline_only and it.ext then ok = it.ext.item.offline ~= false end
+        if ok and src then
+            if src == "local" then ok = not it.ext else ok = Data.sourceOf(it) == src end
+        end
+        if ok and opts.new_only then ok = it.ext ~= nil and (tonumber(it.ext.item.new_count) or 0) > 0 end
         if ok then table.insert(out, it) end
     end
     return out
@@ -462,18 +512,182 @@ function Data.inCollection(fp, name)
     return ok and yes or false
 end
 
---- Add to / remove from KOReader's Favorites (the user's own tap). Returns the new state.
-function Data.toggleFavorite(fp)
+--- Add to / remove from one of KOReader's collections (the user's own tap; KOReader
+-- writes its collection file). Returns the new state, nil when nothing changed.
+function Data.toggleCollection(fp, name)
     local RC = req("readcollection")
-    if not (RC and type(RC.coll) == "table" and RC.coll.favorites) or Data.isExt(fp) then return nil end
-    if Data.inCollection(fp, "favorites") then
-        RC:removeItem(fp, "favorites")
+    if Data.isExt(fp) or not (RC and type(RC.coll) == "table" and RC.coll[name]) then return nil end
+    if Data.inCollection(fp, name) then
+        if not pcall(RC.removeItem, RC, fp, name) then return nil end
         return false
     end
-    local ok = pcall(RC.addItem, RC, fp, "favorites")
-    if not ok then return nil end
-    RC:write({ favorites = true })
-    return true
+    local ok = pcall(function()
+        if type(RC.addItemsMultiple) == "function" then
+            RC:addItemsMultiple({ [fp] = true }, { [name] = true }) -- real path, as KOReader's own menu
+        else
+            RC:addItem(fp, name)
+        end
+        RC:write({ [name] = true })
+    end)
+    return ok and true or nil
+end
+
+function Data.toggleFavorite(fp) return Data.toggleCollection(fp, "favorites") end
+
+--- Number of books in one of KOReader's collections (0 when it does not exist).
+function Data.collectionCount(name)
+    local RC = req("readcollection")
+    local c = RC and type(RC.coll) == "table" and RC.coll[name]
+    if type(c) ~= "table" then return 0 end
+    local n = 0
+    for _ in pairs(c) do n = n + 1 end
+    return n
+end
+
+--- Collections pinned to the Home (setting home_collections; nil = Preferiti),
+-- only those with at least one book, in KOReader's order:
+-- { { id, label, count }, ... }. count_of(id) (default Data.collectionCount).
+Data.HOME_COLLECTIONS_KEY = "home_collections"
+function Data.homeCollections(pinned, count_of)
+    count_of = count_of or Data.collectionCount
+    if type(pinned) ~= "table" then pinned = { "favorites" } end
+    local want = {}
+    for _, id in ipairs(pinned) do want[id] = true end
+    local out = {}
+    for _, c in ipairs(Data.collections()) do
+        if want[c.id] then
+            local n = count_of(c.id)
+            if n > 0 then table.insert(out, { id = c.id, label = c.label, count = n }) end
+        end
+    end
+    return out
+end
+
+--------------------------------------------------------------------------
+-- Sources, homonyms, groups, pages (D4.10)
+--------------------------------------------------------------------------
+
+--- Name of the source of a library entry: the provider item's `source` (e.g.
+-- "MangaWorld"), else the provider's label or id; nil for files on the device.
+function Data.sourceOf(it)
+    local e = it and it.ext
+    if not e then return nil end
+    local s = e.item and e.item.source
+    if type(s) == "string" and s ~= "" then return s end
+    local p = e.provider or {}
+    return p.label or p.id
+end
+
+--- Sources present in the entries, sorted: { "MangaWorld", "WeebCentral", ... }.
+function Data.sources(items)
+    local seen, out = {}, {}
+    for _, it in ipairs(items or {}) do
+        local s = Data.sourceOf(it)
+        if s and not seen[s] then seen[s] = true; table.insert(out, s) end
+    end
+    table.sort(out, function(a, b) return Data.fold(a) < Data.fold(b) end)
+    return out
+end
+
+--- Provider entries whose title is also the title of another provider entry
+-- (same series from two sources): { [file] = true }. They are never merged: the
+-- source is written next to them.
+function Data.homonyms(items)
+    local by = {}
+    for _, it in ipairs(items or {}) do
+        if it.ext and it.ext.item then
+            local k = Data.fold(it.ext.item.title or "")
+            by[k] = by[k] or {}
+            table.insert(by[k], it)
+        end
+    end
+    local out = {}
+    for _, list in pairs(by) do
+        if #list > 1 then for _, it in ipairs(list) do out[it.file] = true end end
+    end
+    return out
+end
+
+Data.GROUPS = { "none", "author", "series" }
+Data.GROUP_LABELS = { none = "Nessuno", author = "Autore", series = "Serie" }
+Data.GROUP_UNKNOWN = { author = "Autore sconosciuto", series = "Senza serie" }
+
+local function trim(s) return (tostring(s):gsub("^%s+", ""):gsub("%s+$", "")) end
+
+--- Entries in groups, keeping their order inside each group. by = "author" (first
+-- author) | "series" (local: the book's series; provider item: a group of its
+-- own, titled with its source when the provider gives it). Groups sorted by name,
+-- the unknown one last. info_of(file) (default Data.bookInfo).
+-- Returns { { label, items = { ... } }, ... }.
+function Data.group(items, by, info_of)
+    info_of = info_of or Data.bookInfo
+    local groups, index, unknown = {}, {}, nil
+    for _, it in ipairs(items or {}) do
+        local label, key
+        if by == "author" then
+            local au = it.ext and it.ext.item and it.ext.item.authors or (info_of(it.file) or {}).authors
+            if type(au) == "string" then
+                local first = au:match("^([^,\n]+)")
+                if first and trim(first) ~= "" then label = trim(first) end
+            end
+            key = label and Data.fold(label)
+        else
+            if it.ext and it.ext.item then
+                -- each provider item is a series of its own: never in a group with
+                -- another item, even with the same title (two sources, or a provider
+                -- that does not say the source)
+                label = it.ext.item.title
+                local src = it.ext.item.source
+                key = label and (Data.fold(label) .. "\n" .. it.file)
+                if label and type(src) == "string" and src ~= "" then label = label .. " · " .. src end
+            else
+                local se = (info_of(it.file) or {}).series
+                if type(se) == "string" and trim(se) ~= "" then label = trim(se) end
+                key = label and Data.fold(label)
+            end
+        end
+        local g
+        if key then
+            g = index[key]
+            if not g then
+                g = { label = label, items = {}, _key = key }
+                index[key] = g
+                table.insert(groups, g)
+            end
+        else
+            unknown = unknown or { label = Data.GROUP_UNKNOWN[by] or "Altro", items = {} }
+            g = unknown
+        end
+        table.insert(g.items, it)
+    end
+    table.sort(groups, function(a, b) return a._key < b._key end)
+    for _, g in ipairs(groups) do g._key = nil end
+    if unknown then table.insert(groups, unknown) end
+    return groups
+end
+
+--- Blocks (rows, group titles) on pages of height `avail`. heights[i] = block
+-- height, gap_before[i] = space above it when it is not the first of its page,
+-- keep[i] = true for a group title (never the last block of a page).
+-- Returns { { first, last }, ... } (at least one page).
+function Data.paginate(heights, avail, gap_before, keep)
+    local pages, i, n = {}, 1, #heights
+    gap_before, keep = gap_before or {}, keep or {}
+    while i <= n do
+        local used, j = 0, i
+        while j <= n do
+            local h = heights[j] + (j > i and (gap_before[j] or 0) or 0)
+            if used + h > avail and j > i then break end
+            used = used + h
+            j = j + 1
+        end
+        local last = j - 1
+        while last > i and keep[last] do last = last - 1 end
+        table.insert(pages, { first = i, last = last })
+        i = last + 1
+    end
+    if #pages == 0 then pages[1] = { first = 1, last = 0 } end
+    return pages
 end
 
 --- Scan of `root`, reused for `max_age` seconds (0 = always fresh; the Libreria
@@ -628,6 +842,15 @@ function Data.streak(days, today, day_before)
     return n
 end
 
+--- Local midnight of the day holding time `t` (default now). os.time() works
+-- out the clock from the date fields, so a day of 23 or 25 hours (summer
+-- time) still starts at 00:00, unlike "now - hours*3600 - min*60 - sec".
+-- `days_back` (optional) moves the date first (6 = the 7-day window).
+function Data.dayStart(t, days_back)
+    local d = os.date("*t", t or os.time())
+    return os.time{ year = d.year, month = d.month, day = d.day - (days_back or 0), hour = 0, min = 0, sec = 0 }
+end
+
 local function dayBefore(d)
     local y, m, dd = d:match("^(%d+)-(%d+)-(%d+)$")
     local t = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 }
@@ -645,12 +868,11 @@ function Data.readingStats()
     if not SQ3 then return nil end
     local ok, res = pcall(function()
         local conn = SQ3.open(db)
-        local now_t = os.date("*t")
-        local start_today = os.time() - (now_t.hour * 3600 + now_t.min * 60 + now_t.sec)
+        local start_today = Data.dayStart()
         local secs = conn:rowexec(string.format(
             "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;", start_today))
         local days = {}
-        local since = start_today - 400 * 86400
+        local since = Data.dayStart(nil, 400)
         local rows = conn:exec(string.format(
             "SELECT DISTINCT date(start_time, 'unixepoch', 'localtime') FROM page_stat_data WHERE start_time >= %d;",
             since))
@@ -671,6 +893,62 @@ end
 --------------------------------------------------------------------------
 -- Reading Insights (statistics.sqlite3 of KOReader's Statistics plugin, read only)
 --------------------------------------------------------------------------
+
+--- Who a book of the statistics really is, for files of a content provider
+-- (online chapters of Tascabile: file names are codes, one file per chapter).
+-- Statistics keep the partial MD5 of each file (book.md5); KOReader writes the
+-- same value in the file's sidecar (partial_md5_checksum). From the history:
+-- { [md5] = { key = provider id/series/source, title = series, source } }.
+-- Only files the provider owns and describes; nothing is computed or guessed.
+function Data.statsAliases()
+    local out = {}
+    local RH, DS = req("readhistory"), req("docsettings")
+    local okR, R = pcall(registry)
+    if not (RH and type(RH.hist) == "table" and DS and okR and R and R.hasProviders and R.hasProviders()) then
+        return out
+    end
+    for i, item in ipairs(RH.hist) do
+        if i > Data.FINISHED_MAX then break end
+        local fp = type(item) == "table" and item.file
+        if type(fp) == "string" and not Data.isExt(fp) then
+            local p = R.owner(fp)
+            local d = p and R.describe(fp)
+            if d and d.series and DS:hasSidecarFile(fp) then
+                local ok, ds = pcall(DS.open, DS, fp)
+                local md5 = ok and ds and ds:readSetting("partial_md5_checksum")
+                if type(md5) == "string" and md5 ~= "" then
+                    out[md5] = { key = tostring(p.id) .. "\n" .. d.series .. "\n" .. (d.source or ""),
+                        title = d.series, source = d.source }
+                end
+            end
+        end
+    end
+    return out
+end
+
+--- Books of the statistics merged by who they are: rows = { { id, md5, title,
+-- authors, secs, pages } }; chapters of one series of one source become one
+-- entry titled with the series (the source as second line); homonymous series
+-- of different sources stay apart. Sorted by time, most first.
+function Data.mergeBooks(rows, aliases)
+    aliases = aliases or {}
+    local by, list = {}, {}
+    for _, r in ipairs(rows or {}) do
+        local a = r.md5 and aliases[r.md5]
+        local key = a and a.key or ("book:" .. tostring(r.id or r.md5 or r.title))
+        local e = by[key]
+        if not e then
+            e = { key = key, title = a and a.title or r.title, authors = a and a.source or r.authors,
+                  secs = 0, pages = 0, series = a ~= nil }
+            by[key] = e
+            table.insert(list, e)
+        end
+        e.secs = e.secs + (tonumber(r.secs) or 0)
+        e.pages = e.pages + (tonumber(r.pages) or 0)
+    end
+    table.sort(list, function(x, y) return x.secs > y.secs end)
+    return list
+end
 local function parseDay(d)
     local y, m, dd = tostring(d):match("^(%d+)-(%d+)-(%d+)$")
     if not y then return nil end
@@ -781,31 +1059,38 @@ function Data.readingInsights()
         local conn = SQ3.open(db)
         local today = os.date("%Y-%m-%d")
         local t = os.date("*t")
-        local start_today = os.time() - (t.hour * 3600 + t.min * 60 + t.sec)
-        local function count(since)
-            return tonumber(conn:rowexec(string.format(
-                "SELECT count(DISTINCT id_book) FROM page_stat_data WHERE start_time >= %d;", since))) or 0
+        local start_today = Data.dayStart()
+        local aliases = Data.statsAliases()
+        -- books read since a time, merged (a series of chapters counts once)
+        local function books(since, with_time)
+            local r = conn:exec(string.format([[
+                SELECT p.id_book, b.md5, b.title, b.authors, sum(p.duration) FROM page_stat_data p
+                JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d GROUP BY p.id_book;]], since))
+            local rows = {}
+            if r and r[1] then
+                for i = 1, #r[1] do
+                    table.insert(rows, { id = r[1][i], md5 = r[2][i] and tostring(r[2][i]) or nil,
+                        title = tostring(r[3][i] or ""), authors = r[4][i] and tostring(r[4][i]) or nil,
+                        secs = with_time and tonumber(r[5][i]) or 0 })
+                end
+            end
+            return Data.mergeBooks(rows, aliases)
         end
+        local function count(since) return #books(since) end
         local rows = {}
         local r = conn:exec(string.format([[
             SELECT date(start_time, 'unixepoch', 'localtime') AS d, sum(duration)
-            FROM page_stat_data WHERE start_time >= %d GROUP BY d;]], start_today - 400 * 86400))
+            FROM page_stat_data WHERE start_time >= %d GROUP BY d;]], Data.dayStart(nil, 400)))
         if r and r[1] then
             for i = 1, #r[1] do table.insert(rows, { day = tostring(r[1][i]), secs = tonumber(r[2][i]) or 0 }) end
         end
-        local week_start = start_today - 6 * 86400
+        local week_start = Data.dayStart(nil, 6)
         local month_start = os.time{ year = t.year, month = t.month, day = 1, hour = 0 }
         local year_start = os.time{ year = t.year, month = 1, day = 1, hour = 0 }
         local top = {}
-        local tr = conn:exec(string.format([[
-            SELECT b.title, b.authors, sum(p.duration) AS s FROM page_stat_data p
-            JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d
-            GROUP BY p.id_book ORDER BY s DESC LIMIT 3;]], week_start))
-        if tr and tr[1] then
-            for i = 1, #tr[1] do
-                table.insert(top, { title = tostring(tr[1][i] or ""), authors = tr[2][i] and tostring(tr[2][i]) or nil,
-                    secs = tonumber(tr[3][i]) or 0 })
-            end
+        for i, e in ipairs(books(week_start, true)) do
+            if i > 3 then break end
+            table.insert(top, { title = e.title, authors = e.authors, secs = e.secs })
         end
         local out = { summary = Data.summarize(rows, today), books_week = count(week_start),
             books_month = count(month_start), books_year = count(year_start), top = top }
@@ -882,7 +1167,7 @@ function Data.historyStatuses()
             if type(summary) == "table" and summary.status == "complete" then
                 local props = ds:readSetting("doc_props")
                 local title = type(props) == "table" and props.title ~= "" and props.title or nil
-                table.insert(out, { status = summary.status, modified = summary.modified,
+                table.insert(out, { file = fp, status = summary.status, modified = summary.modified,
                     title = title or Data.fileTitle(fp) })
             end
         end
@@ -890,13 +1175,86 @@ function Data.historyStatuses()
     return out
 end
 
---- "Continua a leggere": the first n entries whose status is not "complete";
--- the others (finished ones included) keep their order for the Recenti shelf.
+--- Finished books log (D4.10): settings/librimela_finished.lua, { books =
+-- { [file] = { date = "YYYY-MM-DD", title } } }. Written only when a book is
+-- closed in the reader with KOReader's status "complete" (date = the day
+-- KOReader wrote in summary.modified, else today) and cleared when it is
+-- closed with another status. A book stays counted after it leaves the
+-- history. Books finished before this log existed are counted only while
+-- they are in the history (nothing is reconstructed).
+Data.FINISHED_FILE = "librimela_finished.lua"
+
+--- Pure: update `log` for a book closed with `summary`. Returns true if changed.
+function Data.noteStatus(log, fp, summary, title, today)
+    if type(log) ~= "table" or type(fp) ~= "string" then return false end
+    local st = type(summary) == "table" and summary.status or nil
+    if st == "complete" then
+        if log[fp] then return false end
+        local d = type(summary.modified) == "string" and summary.modified:match("^%d%d%d%d%-%d%d%-%d%d") or today
+        log[fp] = { date = d, title = title }
+        return true
+    elseif log[fp] then
+        log[fp] = nil
+        return true
+    end
+    return false
+end
+
+local function finishedStore()
+    local DataStorage, LuaSettings = req("datastorage"), req("luasettings")
+    if not (DataStorage and LuaSettings) then return nil end
+    return LuaSettings:open(DataStorage:getSettingsDir() .. "/" .. Data.FINISHED_FILE)
+end
+
+--- Reader closing a book (main.lua onCloseDocument): note its status.
+function Data.recordClosedBook(fp, summary, title)
+    if type(fp) ~= "string" or Data.isExt(fp) then return false end
+    local okR, R = pcall(registry)
+    if okR and R and R.owns and R.owns(fp) then return false end -- chapters of a provider are not books
+    local store = finishedStore()
+    if not store then return false end
+    local log = store:readSetting("books") or {}
+    if Data.noteStatus(log, fp, summary, title, os.date("%Y-%m-%d")) then
+        store:saveSetting("books", log)
+        store:flush()
+        return true
+    end
+    return false
+end
+
+--- Pure: finished entries from the log, then the history ones not in the log.
+function Data.mergeFinished(log, history)
+    local out, seen = {}, {}
+    for fp, e in pairs(log or {}) do
+        if type(e) == "table" then
+            table.insert(out, { file = fp, status = "complete", modified = e.date, title = e.title })
+            seen[fp] = true
+        end
+    end
+    for _, e in ipairs(history or {}) do
+        if not (e.file and seen[e.file]) then table.insert(out, e) end
+    end
+    return out
+end
+
+--- Everything Data.countFinished needs: log + history (read only).
+function Data.finishedEntries()
+    local store = finishedStore()
+    local log = store and store:readSetting("books") or {}
+    return Data.mergeFinished(log, Data.historyStatuses())
+end
+
+--- Statuses kept out of "Continua a leggere": finished and set aside (KOReader's
+-- "abandoned", shown as "In pausa").
+Data.NOT_CONTINUING = { complete = true, abandoned = true }
+
+--- "Continua a leggere": the first n entries that are neither finished nor set
+-- aside; the others keep their order for the Recenti shelf.
 function Data.continueSplit(entries, n, status_of)
     status_of = status_of or Data.status
     local cont, rest = {}, {}
     for _, fp in ipairs(entries or {}) do
-        if #cont < n and status_of(fp) ~= "complete" then
+        if #cont < n and not Data.NOT_CONTINUING[status_of(fp)] then
             table.insert(cont, fp)
         else
             table.insert(rest, fp)
@@ -930,16 +1288,20 @@ function Data.dayDetail(day)
         local to = os.time{ year = y, month = m, day = d + 1, hour = 0 }
         local out = { secs = 0, pages = 0, books = {} }
         local r = conn:exec(string.format([[
-            SELECT b.title, sum(p.duration) AS s, count(DISTINCT p.page) FROM page_stat_data p
+            SELECT p.id_book, b.md5, b.title, sum(p.duration) AS s, count(DISTINCT p.page) FROM page_stat_data p
             JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d AND p.start_time < %d
             GROUP BY p.id_book ORDER BY s DESC;]], from, to))
+        local rows = {}
         if r and r[1] then
             for i = 1, #r[1] do
-                local secs = tonumber(r[2][i]) or 0
-                out.secs = out.secs + secs
-                out.pages = out.pages + (tonumber(r[3][i]) or 0)
-                table.insert(out.books, { title = tostring(r[1][i] or ""), secs = secs })
+                table.insert(rows, { id = r[1][i], md5 = r[2][i] and tostring(r[2][i]) or nil,
+                    title = tostring(r[3][i] or ""), secs = tonumber(r[4][i]) or 0, pages = tonumber(r[5][i]) or 0 })
             end
+        end
+        for _, e in ipairs(Data.mergeBooks(rows, Data.statsAliases())) do
+            out.secs = out.secs + e.secs
+            out.pages = out.pages + e.pages
+            table.insert(out.books, { title = e.title, secs = e.secs })
         end
         conn:close()
         return out

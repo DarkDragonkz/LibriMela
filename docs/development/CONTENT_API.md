@@ -60,7 +60,9 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `added_time` | secondi | scaffale «Aggiunti», ordine «Aggiunti» |
 | `unread` | bool | stato: `true` = «Da leggere», altrimenti «In lettura» (il contratto non ha «Terminato») |
 | `search_text` | stringa | parole in più per la ricerca (titoli alternativi, fonte) |
-| `offline` | bool | ricevuto, non ancora usato (filtro «disponibili offline» da fare) |
+| `offline` | bool | filtro «Solo offline» della Libreria; indicatore nella riga dell'elenco |
+| `source` | stringa | (D4.10, facoltativo) nome della fonte: filtro «Fonte», gruppo per serie e didascalia quando due voci hanno lo stesso titolo; senza, la voce non ha fonte |
+| `new_count` | numero | (D4.10, facoltativo) capitoli nuovi: «N nuovi» nella riga e nella card, filtro «Con capitoli nuovi»; 0 o assente = nessuna indicazione |
 
 ## API del registro
 
@@ -93,4 +95,5 @@ download (D14). Appena c'è un fornitore `tascabile`, decide solo il suo `owns`.
 Ramo locale `feature/librimela-content` del repository Tascabile (non pubblicato):
 `tascabile/ui/simpleui_library.lua` si registra presso ogni ospite che parla l'API 1
 (SimpleUI e/o LibriMela) con lo stesso fornitore; `owns` riconosce anche i file
-temporanei della lettura online (`cache/online`).
+temporanei della lettura online (`cache/online`). Da D4.10 dà anche `source` (nome della
+fonte da `Sources.definition`) e `new_count` (capitoli nuovi della serie).

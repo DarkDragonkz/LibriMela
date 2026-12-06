@@ -90,6 +90,64 @@ function RT.actions()
     return out
 end
 
+--- Actions after turning one on or off (pure). The current order is kept; an
+-- action turned on goes after the last one that precedes it in ACTION_ORDER.
+function RT.withAction(list, id, on)
+    local out = {}
+    for _, a in ipairs(list or {}) do if a ~= id then table.insert(out, a) end end
+    if not (on and RT.ACTIONS[id]) then return out end
+    local rank = {}
+    for i, a in ipairs(RT.ACTION_ORDER) do rank[a] = i end
+    local pos = 1
+    for i, a in ipairs(out) do
+        if (rank[a] or 0) < rank[id] then pos = i + 1 end
+    end
+    table.insert(out, pos, id)
+    return out
+end
+
+--- "Tendina del libro" settings submenu (LibriMela > Home e interfaccia).
+-- toggle(label, key, help, separator) = Glue.toggle (on unless set to false).
+function RT.menuItems(toggle)
+    local S = Settings()
+    local actions = {}
+    for _, id in ipairs(RT.ACTION_ORDER) do
+        local a = RT.ACTIONS[id]
+        local help = a.cre_only and "Solo nei libri EPUB, FB2, MOBI e simili: nei PDF e nei fumetti non compare." or nil
+        table.insert(actions, {
+            text = id == "aa" and "Aa (aspetto del testo)" or a.label, help_text = help,
+            checked_func = function()
+                for _, x in ipairs(RT.actions()) do if x == id then return true end end
+                return false
+            end,
+            callback = function()
+                local cur = RT.actions()
+                local on = false
+                for _, x in ipairs(cur) do if x == id then on = true end end
+                S.save("reader_tab_actions", RT.withAction(cur, id, not on))
+                S.flush()
+            end,
+        })
+    end
+    actions[#actions].separator = true
+    table.insert(actions, {
+        text = "Ripristina le azioni predefinite",
+        enabled_func = function() return S.read("reader_tab_actions") ~= nil end,
+        callback = function() S.save("reader_tab_actions", nil); S.flush() end,
+    })
+    return {
+        toggle("Tendina del libro nel menu in alto", "reader_tab",
+            "Prima scheda del menu in alto: copertina, avanzamento, luce e azioni rapide. Spenta: il menu in alto di KOReader com'è."),
+        toggle("Apri il menu in alto sulla tendina", "reader_tab_open_first",
+            "Il gesto al centro del bordo in alto apre sempre la tendina. Spento: si apre sull'ultima scheda usata in questo libro, come in KOReader."),
+        toggle("Menu in alto e in basso separati", "reader_tab_separate_menus",
+            "Il gesto in alto apre solo il menu in alto; il menu in basso si apre dal bordo in basso. Spento: come KOReader, che li apre insieme.",
+            true),
+        { text = "Azioni rapide", help_text = "Pulsanti della riga in cima al menu in basso del lettore. Le modifiche valgono dalla prossima apertura del menu in basso.",
+          sub_item_table = actions },
+    }
+end
+
 --------------------------------------------------------------------------
 -- Book data (pure: everything read from the ui passed in; testable)
 --------------------------------------------------------------------------
@@ -165,7 +223,10 @@ function RT.bookData(ui, describe)
         if secs and secs > 0 then d.read_secs = secs end
         local avg = tonumber(st.avg_time)
         if avg and avg > 0 and read_pages and read_pages > 0 and d.page and d.pages then
-            d.left_secs = math.max(0, d.pages - d.page) * avg
+            -- same formula as KOReader's footer ("time to read the book"):
+            -- pages left as the document counts them (hidden flows excluded) x avg
+            local left = tonumber(call(doc, "getTotalPagesLeft", d.page)) or (d.pages - d.page)
+            d.left_secs = math.max(0, left) * avg
         end
     end
 
@@ -184,17 +245,17 @@ local function duration(secs)
 end
 
 --- Text of the book block (pure), all inside the column beside the cover.
--- returns { main = "Pagina 12 di 300 · 4%", times = "Letto 1 h 05 min · restano circa 3 h 10 min",
+-- returns { page = "Pagina 12 di 300", percent = "4%", main = page .. " · " .. percent,
+--           times = "Letto 1 h 05 min · restano circa 3 h 10 min",
 --           chapter = "Capitolo 3 · 7 pagine alla fine" }  (each nil when unknown)
 function RT.progressLines(d)
     local out = {}
     if d.page then
         local pct = math.floor(d.percent * 100 + 0.5)
-        if d.provider then -- a provider's file is one chapter: never the series' progress
-            out.main = string.format("Capitolo · pagina %d di %d · %d%%", d.page, d.pages, pct)
-        else
-            out.main = string.format("Pagina %d di %d · %d%%", d.page, d.pages, pct)
-        end
+        -- a provider's file is one chapter: never the series' progress
+        out.page = string.format(d.provider and "Capitolo · pagina %d di %d" or "Pagina %d di %d", d.page, d.pages)
+        out.percent = pct .. "%"
+        out.main = out.page .. " · " .. out.percent
     end
     local t = {}
     if d.read_secs then table.insert(t, "Letto " .. duration(d.read_secs)) end
@@ -360,6 +421,8 @@ function RT.buildPanel(menu, plugin)
     local Event = require("ui/event")
     local FrameContainer = require("ui/widget/container/framecontainer")
     local LeftContainer = require("ui/widget/container/leftcontainer")
+    local RightContainer = require("ui/widget/container/rightcontainer")
+    local OverlapGroup = require("ui/widget/overlapgroup")
     local Geom = require("ui/geometry")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
@@ -401,8 +464,16 @@ function RT.buildPanel(menu, plugin)
     local cover_h = px(132)
     local cover_w = math.floor(cover_h * 2 / 3)
     local file = ui.document and ui.document.file
-    local bb = d.cover_file and Data.imageFile(d.cover_file, cover_w, cover_h)
-        or (file and Data.cover(file, cover_w, cover_h))
+    -- the cover is read once per menu: a light or Wi-Fi change rebuilds the panel
+    -- with a copy (the ImageWidget frees its own image when the panel goes)
+    local cache = menu._lm_rt_cover
+    if not (cache and cache.file == file and cache.w == cover_w) then
+        local img = d.cover_file and Data.imageFile(d.cover_file, cover_w, cover_h)
+            or (file and Data.cover(file, cover_w, cover_h))
+        cache = { file = file, w = cover_w, bb = img }
+        menu._lm_rt_cover = cache
+    end
+    local bb = cache.bb and cache.bb:copy() or nil
     local cover = W.cover(bb, d.title, d.authors, cover_w, cover_h)
     local text_w = inner - cover_w - px(18)
     local info = VerticalGroup:new{ align = "left" }
@@ -420,21 +491,28 @@ function RT.buildPanel(menu, plugin)
         line(p.chapter, 13, { color = UI.COLOR.text2 })
     end
     if p.main then
-        local status = d.status_label and ("  ·  " .. d.status_label) or ""
-        line(p.main .. status, 13, { bold = true, gap = 10 })
-        local bar_h = px(3)
+        -- page on the left, percentage on the right, the bar under them;
+        -- the reading status on its own line (three different facts)
+        local row_h = px(24)
+        table.insert(info, VerticalSpan:new{ width = px(10) })
+        table.insert(info, OverlapGroup:new{ dimen = Geom:new{ w = text_w, h = row_h },
+            LeftContainer:new{ dimen = Geom:new{ w = text_w, h = row_h },
+                UI.text(p.page, 13, { bold = true, max_width = text_w - px(60) }) },
+            RightContainer:new{ dimen = Geom:new{ w = text_w, h = row_h },
+                UI.text(p.percent, 13, { bold = true }) } })
+        local bar_h = px(4)
         local done = math.max(1, math.floor(text_w * d.percent))
         local track = HorizontalGroup:new{
             LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = done, h = bar_h } } }
         if text_w - done > 0 then
             table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = text_w - done, h = bar_h } })
         end
-        table.insert(info, VerticalSpan:new{ width = px(5) })
+        table.insert(info, VerticalSpan:new{ width = px(4) })
         table.insert(info, track)
-    elseif d.status_label then
-        line(d.status_label, 13, { bold = true })
+        table.insert(info, VerticalSpan:new{ width = px(4) })
     end
-    line(p.times, 12, { color = UI.COLOR.text2, gap = 5 })
+    line(d.status_label, 12, { bold = true, color = UI.COLOR.text2, gap = 6 })
+    line(p.times, 12, { color = UI.COLOR.text2, gap = 3 })
     local info_h = math.max(cover_h, info:getSize().h)
     add(HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = px(18) },
         LeftContainer:new{ dimen = Geom:new{ w = text_w, h = info_h }, info } }, px(14))
@@ -479,6 +557,20 @@ function RT.buildPanel(menu, plugin)
         local warmth = Quick.warmthRange(Device)
         local gap = px(24)
         local sw = warmth and math.floor((inner - gap) / 2) or inner
+        -- the value in numbers above each slider, as in the quick panel
+        local values = Quick.valueLabels(light, warmth)
+        local lh = px(26)
+        local function titled(label, value)
+            return OverlapGroup:new{ dimen = Geom:new{ w = sw, h = lh },
+                LeftContainer:new{ dimen = Geom:new{ w = sw, h = lh }, UI.text(label, 13, { color = UI.COLOR.text2 }) },
+                RightContainer:new{ dimen = Geom:new{ w = sw, h = lh }, UI.text(value, 13, { bold = true }) } }
+        end
+        local heads = HorizontalGroup:new{ align = "center", titled("Luce", values.light) }
+        if warmth then
+            table.insert(heads, HorizontalSpan:new{ width = gap })
+            table.insert(heads, titled("Calore", values.warmth))
+        end
+        add(heads)
         local sliders = HorizontalGroup:new{ align = "center", UI.slider{
             width = sw, name = "rt_brightness", min = light.min, max = light.max, step = 1,
             value = light.value, left_icon = "sun-low", right_icon = "sun",
@@ -559,13 +651,20 @@ local function renderPanel(self, plugin)
     self.page_info_left_chev:showHide(false)
     self.page_info_right_chev:showHide(false)
 
-    -- clock and battery, as TouchMenu:updateItems writes them
-    local txt = datetime.secondsToHour(os.time(), G_reader_settings:isTrue("twelve_hour_clock"))
-    if Device:hasBattery() then
-        local powerd = Device:getPowerDevice()
-        local lvl = powerd:getCapacity()
-        local sym = powerd:getBatterySymbol(powerd:isCharged(), powerd:isCharging(), lvl)
-        txt = BD.wrap(txt) .. " " .. BD.wrap("⌁") .. BD.wrap(sym) .. BD.wrap(lvl .. "%")
+    -- clock, Wi-Fi and battery with the same text as the Home and Library status
+    -- bar; KOReader's own format if that fails
+    local okS, left, right = pcall(function() return require("librimela/standalone/widgets").statusText() end)
+    local txt
+    if okS and left then
+        txt = (right and right ~= "") and (left .. "  ·  " .. right) or left
+    else
+        txt = datetime.secondsToHour(os.time(), G_reader_settings:isTrue("twelve_hour_clock"))
+        if Device:hasBattery() then
+            local powerd = Device:getPowerDevice()
+            local lvl = powerd:getCapacity()
+            local sym = powerd:getBatterySymbol(powerd:isCharged(), powerd:isCharging(), lvl)
+            txt = BD.wrap(txt) .. " " .. BD.wrap("⌁") .. BD.wrap(sym) .. BD.wrap(lvl .. "%")
+        end
     end
     self.time_info:setText(txt)
 
@@ -604,9 +703,21 @@ local function orig(Class, name) return RT._orig and RT._orig[Class] and RT._ori
 
 local function pluginPath() return RT.plugin and RT.plugin.path end
 
+local installAll
+
+--- Install once (later calls only change the plugin instance). D4.11: all or
+-- nothing; an error half-way puts back every method already wrapped.
 function RT.install(plugin, RM, TM, CD)
     RT.plugin = plugin
     if RT._orig then return true end -- already installed: only the instance changes
+    local ok, err = pcall(installAll, plugin, RM, TM, CD)
+    if ok then return true end
+    RT.uninstall()
+    logger.warn("LibriMela reader tab: not installed, KOReader's menus kept:", err)
+    return false
+end
+
+installAll = function(plugin, RM, TM, CD)
     if not RM then -- real classes (tests pass their own, and a ConfigDialog only if they want it)
         RM = require("apps/reader/modules/readermenu")
         TM = require("ui/widget/touchmenu")
@@ -732,8 +843,12 @@ function RT.install(plugin, RM, TM, CD)
             local next_tab = self.tab_item_table and self.tab_item_table[idx + 1]
             if next_tab and not self._lm_rt_fallback then
                 self._lm_rt_fallback = true
-                self.bar:switchToTab(idx + 1)
+                local okS, errS = pcall(self.bar.switchToTab, self.bar, idx + 1)
                 self._lm_rt_fallback = nil
+                if not okS then error(errS, 0) end
+            else
+                -- D4.11: no other tab (or already falling back): KOReader's own drawing
+                return orig(TM, "updateItems")(self, target_page, target_item_id)
             end
         end
     end)

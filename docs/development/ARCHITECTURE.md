@@ -65,9 +65,13 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   installati una volta da `LibriMela:init` (libreria e lettore): `TouchMenu.updateItems`
   (dopo il metodo di KOReader cambia solo l'interno delle righe, la barra e le linee, in
   `pcall`), `ReaderToc.onShowToc` e `ReaderBookmark.onShowBookmark` (segnano l'elenco in
-  creazione) e `Menu.init` (opzioni e icone solo per quell'elenco). Originali in
+  creazione) e `Menu.init` (opzioni e icone solo per quell'elenco). Da D4.10 anche
+  `Menu.updateItems` (dopo: colore di puntini e numeri di pagina delle righe dell'Indice,
+  in `pcall`) e il testo dell'orologio del menu in alto (`statusFooter`). Originali in
   `touch_menu._hooks`; `uninstall()` rimette solo quelli ancora nostri. Attivo solo in
-  standalone con `menu_restyle` acceso (D51–D55).
+  standalone con `menu_restyle` acceso (D51–D55, D70). Da D4.11 `install()` di
+  `touch_menu`, `dialogs` e `reader_tab` è tutto o niente: un errore a metà chiama
+  `uninstall()` e lascia i metodi di KOReader (D71).
 - Finestre di KOReader (`librimela/dialogs.lua`, D4.8): hook **di classe** installati
   una volta da `LibriMela:init`, dopo il metodo di KOReader che costruisce la cornice:
   `init` di ButtonDialog, ConfirmBox, MultiConfirmBox, InfoMessage, InputDialog; `update`
@@ -76,7 +80,11 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   `IconWidget.init`: per i nomi di `dialogs.ICONS` (triangoli, frecce di pagina, chiudi,
   menu) dà il file svg di LibriMela prima che KOReader cerchi l'icona. Originali in
   `dialogs._hooks`; `uninstall()` rimette solo quelli ancora nostri. Stessa condizione di
-  `touch_menu` (standalone, `menu_restyle`) (D56–D59).
+  `touch_menu` (standalone, `menu_restyle`) (D56–D59). Da D4.9 anche: `TitleBar.init`
+  (prima: serif per i titoli a schermo intero, linea chiara), `NumberPickerWidget.init`,
+  `InputText.initTextBox`/`unfocus`, `Notification.init`, `KeyValuePage._populateItems`,
+  `FrontLightWidget.layout`, `DictQuickLookup.init` (dopo) e `Button._undoFeedbackHighlight`
+  (rimette il raggio delle sole pillole di LibriMela) (D60–D62).
 
 Nessuna modifica ai file di KOReader.
 
