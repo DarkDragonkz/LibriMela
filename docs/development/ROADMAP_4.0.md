@@ -18,7 +18,7 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
   - [ ] D4.2 — Design system condiviso (palette giorno/notte, tipografia, pulsanti, slider,
     switch, fogli) e pannello rapido globale al posto del ButtonDialog di `quick.lua`,
     con slider trascinabili e tutti i livelli di calore; servizi condivisi con la tendina.
-  - [ ] D4.3 — Libreria: Tutti · Libri · Manga · Comics, filtri secondari in un foglio,
+  - [x] D4.3 — Libreria: Tutti · Libri · Manga · Comics, filtri secondari in un foglio,
     righe con ⋯, griglia 3/4/5 colonne, raccolte native, persistenza.
   - [ ] D4.4 — Menu nativi: matrice per schermata (componente, integrazione, stile,
     modifiche, rischi, test), adapter con fallback. **Obbligatorio: menu inferiore

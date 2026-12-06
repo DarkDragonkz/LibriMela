@@ -1,12 +1,15 @@
 --[[
 LibriMela 4 - "Libreria" screen (Apple Books "Library" tab), standalone.
 
-Books of KOReader's home folder (scanned read-only, sidecar folders skipped),
-as a paged cover grid: filter by type (Tutti · Libri · Fumetti · PDF), sort
-(Recenti · Titolo · Aggiunti), page arrows and left/right swipes (no scrolling:
-E-Ink). Data per visible tile only (title, cover, percent from KOReader).
-Filter, sort and page are kept in Router.state.library, so closing a book
-opened here comes back to the same page.
+Books of KOReader's home folder (scanned read-only, sidecar folders skipped)
+and provider items, as a paged cover grid (3, 4 or 5 columns) or a list:
+main filters Tutti · Libri · Manga · Comics, the rest (order, view, reading
+status, format, KOReader collection, offline only) in the "Ordina e filtra"
+sheet (librimela/sheet). Page arrows and left/right swipes (no scrolling: E-Ink).
+Data per visible tile only (title, cover, percent from KOReader).
+State in Router.state.library (closing a book comes back to the same page);
+the choices (not the page or the search) are saved in librimela.lua and
+restored at the next start (D4.3). ⋯ on list rows / long press = book actions.
 The native file browser stays underneath (Altro > File manager di KOReader).
 --]]
 local Blitbuffer = require("ffi/blitbuffer")
@@ -56,24 +59,61 @@ function Library:load()
     self.last_read = Data.lastReadMap()
 end
 
-function Library:state() return Router.state.library end
+--------------------------------------------------------------------------
+-- Saved choices (D4.3): kept across restarts, validated on load
+--------------------------------------------------------------------------
+Library.PREF_KEYS = { "filter", "sort", "view", "cols", "status", "format", "collection", "offline" }
 
-local function chip(label, on, callback, name, max_w)
-    local FrameContainer = require("ui/widget/container/framecontainer")
-    local TextWidget = require("ui/widget/textwidget")
-    local h = W.px(44)
-    local t = TextWidget:new{ text = label, face = UI.face(14), bold = on, padding = 0,
-        max_width = max_w and math.max(W.px(40), max_w - 2 * W.px(18) - 2 * W.px(1)) or nil,
-        fgcolor = on and Blitbuffer.COLOR_WHITE or Blitbuffer.COLOR_BLACK }
-    local frame = FrameContainer:new{
-        padding = 0, padding_left = W.px(18), padding_right = W.px(18),
-        padding_top = math.floor((h - t:getSize().h) / 2), padding_bottom = math.floor((h - t:getSize().h) / 2),
-        margin = 0, radius = math.floor(h / 2), bordersize = W.px(1),
-        color = W.hex(on and W.C.ink or W.C.card_border),
-        background = on and Blitbuffer.COLOR_BLACK or W.hex(W.C.card),
-        t,
-    }
-    return UI.Tap:new{ name = name, callback = callback, frame }
+--- Only known values of a saved table are kept (an old "pdf" filter becomes the PDF format).
+function Library.validPrefs(t)
+    local out = {}
+    if type(t) ~= "table" then return out end
+    if t.filter == "pdf" then out.format = "pdf"
+    elseif Data.FILTER_LABELS[t.filter] then out.filter = t.filter end
+    if Data.SORT_LABELS[t.sort] then out.sort = t.sort end
+    if t.view == "grid" or t.view == "list" then out.view = t.view end
+    for _, c in ipairs(Data.COLS) do if t.cols == c then out.cols = c end end
+    if Data.STATUS_LABELS[t.status] then out.status = t.status end
+    if Data.FORMAT_LABELS[t.format] then out.format = t.format end
+    if type(t.collection) == "string" and t.collection ~= "" then out.collection = t.collection end
+    if t.offline == true then out.offline = true end
+    return out
+end
+
+function Library:state()
+    local st = Router.state.library
+    if not st._restored then
+        st._restored = true
+        local ok, Settings = pcall(require, "librimela/settings")
+        if ok then
+            for k, v in pairs(Library.validPrefs(Settings.read("library_prefs"))) do st[k] = v end
+        end
+        if not Data.FILTER_LABELS[st.filter] then st.filter = "all" end
+    end
+    return st
+end
+
+function Library:savePrefs()
+    local st = self:state()
+    local t = {}
+    for _, k in ipairs(Library.PREF_KEYS) do t[k] = st[k] end
+    local ok, Settings = pcall(require, "librimela/settings")
+    if ok then Settings.save("library_prefs", Library.validPrefs(t)); Settings.flush() end
+end
+
+--- Active secondary filters, as one line ("In lettura · PDF · Preferiti"), or nil.
+function Library.summary(st, coll_label)
+    local parts = {}
+    if st.status and st.status ~= "any" then table.insert(parts, Data.STATUS_LABELS[st.status]) end
+    if st.format and st.format ~= "any" then table.insert(parts, Data.FORMAT_LABELS[st.format]) end
+    if st.collection then table.insert(parts, coll_label or st.collection) end
+    if st.offline then table.insert(parts, "Solo offline") end
+    return #parts > 0 and table.concat(parts, " · ") or nil, #parts
+end
+
+local function collectionLabel(id)
+    if id == "favorites" then return "Preferiti" end
+    return id
 end
 
 function Library:build()
@@ -96,8 +136,11 @@ function Library:build()
     local nav_h = W.px(W.NAV_H)
     self.missing = {}
     local selected = Data.select(self.all, { status = st.status, query = st.query })
+    selected = Data.refine(selected, { format = st.format, collection = st.collection,
+        in_collection = Data.inCollection, offline_only = st.offline })
     self.items = Data.arrange(selected, st.filter, st.sort, self.last_read)
-    local narrowed = (st.status ~= "any") or (st.query ~= nil) or (st.filter ~= "all")
+    local summary, n_sec = Library.summary(st, st.collection and collectionLabel(st.collection))
+    local narrowed = n_sec > 0 or (st.query ~= nil) or (st.filter ~= "all")
 
     local content = VerticalGroup:new{ align = "left" }
     local used = 0
@@ -122,44 +165,43 @@ function Library:build()
         RightContainer:new{ dimen = Geom:new{ w = w, h = th }, W.text(count, 14, { color = W.C.text2, max_width = math.floor(w * 0.6) }) },
     }, th)
 
-    -- filters left, sort right
-    local chips = HorizontalGroup:new{ align = "center" }
-    for i, f in ipairs(Data.FILTERS) do
-        if i > 1 then table.insert(chips, HorizontalSpan:new{ width = W.px(10) }) end
-        table.insert(chips, chip(Data.FILTER_LABELS[f], st.filter == f, function() self:setFilter(f) end, "filter:" .. f))
+    -- main filters (segmented, as Apple Books) + search + "Ordina e filtra"
+    local bsz = 46
+    local bw = W.px(bsz)
+    local seg_w = w - 2 * (bw + W.px(10))
+    local seg = {}
+    for _, f in ipairs(Data.FILTERS) do
+        table.insert(seg, { text = Data.FILTER_LABELS[f], size = 15, selected = st.filter == f,
+            name = "filter:" .. f, callback = function() self:setFilter(f) end })
     end
-    local sort_chip = chip("Ordina: " .. Data.SORT_LABELS[st.sort], false, function() self:showSortMenu() end, "sort")
-    local ch = W.px(44)
-    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = ch },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = ch }, chips },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = ch }, sort_chip },
-    }, ch)
-    add(VerticalSpan:new{ width = W.px(10) }, W.px(10))
+    add(HorizontalGroup:new{ align = "center",
+        UI.segmented{ width = seg_w, height = bsz, items = seg },
+        HorizontalSpan:new{ width = W.px(10) },
+        UI.round{ icon = "search", size = bsz, icon_size = 22, name = "search", callback = function() self:showSearch() end },
+        HorizontalSpan:new{ width = W.px(10) },
+        UI.round{ icon = "filter", size = bsz, icon_size = 22, name = "filters", callback = function() self:showFilters() end },
+    }, bw)
 
-    -- reading status left, search right
-    local srow = HorizontalGroup:new{ align = "center" }
-    for i, k in ipairs(Data.STATUSES) do
-        if i > 1 then table.insert(srow, HorizontalSpan:new{ width = W.px(10) }) end
-        local label = k == "any" and "Ogni stato" or Data.STATUS_LABELS[k]
-        table.insert(srow, chip(label, st.status == k, function() self:setStatus(k) end, "status:" .. k))
-    end
-    local search_chip
-    if st.query then
-        -- the query itself is shown next to the title; the chip only clears it
-        search_chip = chip("  ✕  ", true, function() self:setQuery(nil) end, "search:clear",
-            w - srow:getSize().w - W.px(10))
+    -- active secondary filters and search: one line, with "Azzera"
+    if summary or st.query then
+        local text = summary or ""
+        if st.query then text = (summary and (summary .. " · ") or "") .. "«" .. st.query .. "»" end
+        local lh = W.px(40)
+        add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = lh },
+            LeftContainer:new{ dimen = Geom:new{ w = w, h = lh },
+                W.text(text, 14, { color = W.C.text2, max_width = w - W.px(120) }) },
+            RightContainer:new{ dimen = Geom:new{ w = w, h = lh },
+                UI.Tap:new{ name = "filters:reset", callback = function() self:resetFilters() end,
+                    CenterContainer:new{ dimen = Geom:new{ w = W.px(110), h = lh }, W.text("Azzera", 14, { bold = true }) } } },
+        }, lh)
     else
-        search_chip = chip("Cerca", false, function() self:showSearch() end, "search")
+        add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
     end
-    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = ch },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = ch }, srow },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = ch }, search_chip },
-    }, ch)
-    add(VerticalSpan:new{ width = W.px(14) }, W.px(14))
+    add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
 
     -- grid
-    local cols = Library.COLS
-    local gap = W.px(18)
+    local cols = st.cols or Library.COLS
+    local gap = W.px(cols >= 5 and 14 or 18)
     local tw = math.floor((w - (cols - 1) * gap) / cols)
     local tile_h = W.tileHeight(tw)
     local pager_h = W.px(50)
@@ -264,7 +306,8 @@ function Library:row(fp, w)
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
         percent = info.percent, caption = info.caption, width = w, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
-        hold_callback = function() require("librimela/standalone/nav").showInFolder(fp, self, "library") end,
+        hold_callback = function() self:showBookActions(fp, info) end,
+        more_callback = function() self:showBookActions(fp, info) end,
     }
 end
 
@@ -274,7 +317,7 @@ function Library:tile(fp, tw)
         name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
         width = tw, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
-        hold_callback = function() require("librimela/standalone/nav").showInFolder(fp, self, "library") end,
+        hold_callback = function() self:showBookActions(fp, info) end,
     }
 end
 
@@ -285,6 +328,7 @@ function Library:setFilter(f)
     local st = self:state()
     if st.filter == f then return end
     st.filter, st.page = f, 1
+    self:savePrefs()
     self:refresh()
 end
 
@@ -292,6 +336,7 @@ function Library:setStatus(k)
     local st = self:state()
     if st.status == k then return end
     st.status, st.page = k, 1
+    self:savePrefs()
     self:refresh()
 end
 
@@ -345,25 +390,120 @@ function Library:showSearch()
     dialog:onShowKeyboard()
 end
 
---- "Ordina" chip: sort order and view (Griglia / Elenco) in one small sheet.
-function Library:showSortMenu()
+--- ⋯ / long press on a book: KOReader's own actions, nothing destructive.
+-- Provider items: the provider's own actions (as in the Home).
+function Library:showBookActions(fp, info)
+    local Nav = require("librimela/standalone/nav")
+    if Data.isExt(fp) then
+        return Nav.showInFolder(fp, self, "library") -- provider items: their actions menu
+    end
     local ButtonDialog = require("ui/widget/buttondialog")
-    local st = self:state()
     local dialog
-    local buttons = {}
-    local function row(text, on, fn)
-        table.insert(buttons, { { text = (on and "✓  " or "     ") .. text, align = "left", callback = function()
-            UIManager:close(dialog)
-            fn()
-        end } })
+    local function act(fn) return function() UIManager:close(dialog); fn() end end
+    local buttons = {
+        { { text = "Apri", callback = act(function() Nav.openBook(fp, self, "library") end) } },
+    }
+    local fm = Nav.fm()
+    if fm and fm.bookinfo and type(fm.bookinfo.show) == "function" then
+        table.insert(buttons, { { text = "Informazioni sul libro", callback = act(function() fm.bookinfo:show(fp) end) } })
     end
-    for _, s in ipairs(Data.SORTS) do
-        row(Data.SORT_LABELS[s], st.sort == s, function() self:setSort(s) end)
-    end
-    row("Vista a griglia", st.view ~= "list", function() self:setView("grid") end)
-    row("Vista a elenco", st.view == "list", function() self:setView("list") end)
-    dialog = ButtonDialog:new{ title = "Ordina e mostra", title_align = "left", buttons = buttons }
+    local fav = Data.inCollection(fp, "favorites")
+    table.insert(buttons, { { text = fav and "Togli dai Preferiti" or "Aggiungi ai Preferiti", callback = act(function()
+        Data.toggleFavorite(fp)
+        if self:state().collection then self:refresh() end
+    end) } })
+    table.insert(buttons, { { text = "Mostra nella cartella", callback = act(function() Nav.showInFolder(fp, self, "library") end) } })
+    dialog = ButtonDialog:new{ title = info and info.title or Data.fileTitle(fp), title_align = "left", buttons = buttons }
     UIManager:show(dialog)
+end
+
+--- "Ordina e filtra" sheet: order, view, reading status, format, collection, offline.
+-- Every choice applies at once (the Libreria below is redrawn) and is saved.
+function Library:showFilters()
+    local Sheet = require("librimela/sheet")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local VerticalSpan = require("ui/widget/verticalspan")
+    local CenterContainer = require("ui/widget/container/centercontainer")
+    local sheet
+    local function apply(fn)
+        return function()
+            fn()
+            local st = self:state()
+            st.page = 1
+            self:savePrefs()
+            self:refresh()
+            if sheet then sheet:rebuild() end
+        end
+    end
+    sheet = Sheet:new{ title = "Ordina e filtra", build = function(_, w)
+        local st = self:state()
+        local vg = VerticalGroup:new{ align = "left" }
+        local function sec(label, items, max)
+            table.insert(vg, Sheet.section(label, w))
+            table.insert(vg, Sheet.choices{ width = w, items = items, max = max })
+            table.insert(vg, VerticalSpan:new{ width = W.px(8) })
+        end
+        local items = {}
+        for _, k in ipairs(Data.SORTS) do
+            table.insert(items, { text = Data.SORT_LABELS[k], size = 15, selected = st.sort == k, name = "sort:" .. k,
+                callback = apply(function() st.sort = k end) })
+        end
+        sec("Ordina per", items)
+        items = {}
+        for _, c in ipairs(Data.COLS) do
+            table.insert(items, { text = "Griglia " .. c, size = 15, selected = st.view ~= "list" and (st.cols or Library.COLS) == c,
+                name = "cols:" .. c, callback = apply(function() st.view = "grid"; st.cols = c end) })
+        end
+        table.insert(items, { text = "Elenco", size = 15, selected = st.view == "list", name = "view:list",
+            callback = apply(function() st.view = "list" end) })
+        sec("Vista", items)
+        items = {}
+        for _, k in ipairs(Data.STATUSES) do
+            table.insert(items, { text = k == "any" and "Tutti" or Data.STATUS_LABELS[k], size = 15,
+                selected = (st.status or "any") == k, name = "status:" .. k, callback = apply(function() st.status = k end) })
+        end
+        sec("Stato", items)
+        items = {}
+        for _, k in ipairs(Data.FORMATS) do
+            table.insert(items, { text = Data.FORMAT_LABELS[k], size = 15, selected = (st.format or "any") == k,
+                name = "format:" .. k, callback = apply(function() st.format = k end) })
+        end
+        sec("Formato", items)
+        local colls = Data.collections()
+        if #colls > 0 then
+            items = { { text = "Tutte", size = 15, selected = st.collection == nil, name = "coll:none",
+                callback = apply(function() st.collection = nil end) } }
+            for _, c in ipairs(colls) do
+                table.insert(items, { text = c.label, size = 15, selected = st.collection == c.id, name = "coll:" .. c.id,
+                    callback = apply(function() st.collection = c.id end) })
+            end
+            sec("Raccolta di KOReader", items, 4)
+        end
+        if require("librimela/content/registry").hasProviders() then
+            sec("Disponibilità", {
+                { text = "Tutto", size = 15, selected = not st.offline, name = "offline:no", callback = apply(function() st.offline = nil end) },
+                { text = "Solo offline", size = 15, selected = st.offline == true, name = "offline:yes", callback = apply(function() st.offline = true end) },
+            })
+        end
+        local _, n = Library.summary(st)
+        if n > 0 then
+            table.insert(vg, UI.Tap:new{ name = "filters:reset", callback = function()
+                    self:resetFilters()
+                    sheet:rebuild()
+                end,
+                CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(48) }, W.text("Azzera i filtri", 16, { bold = true }) } })
+        end
+        return vg
+    end }
+    UIManager:show(sheet)
+end
+
+--- Secondary filters and search back to "everything" (order and view stay).
+function Library:resetFilters()
+    local st = self:state()
+    st.status, st.format, st.collection, st.offline, st.query, st.page = "any", "any", nil, nil, nil, 1
+    self:savePrefs()
+    self:refresh()
 end
 
 function Library:setSort(s)
@@ -371,6 +511,7 @@ function Library:setSort(s)
     if st.sort == s then return end
     st.sort = s
     st.page = 1
+    self:savePrefs()
     self:refresh()
 end
 
@@ -379,6 +520,7 @@ function Library:setView(v)
     if (st.view or "grid") == v then return end
     st.view = v
     st.page = 1
+    self:savePrefs()
     self:refresh()
 end
 

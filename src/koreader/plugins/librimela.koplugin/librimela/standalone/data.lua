@@ -268,19 +268,58 @@ function Data.scanBooks(root, env)
     return out
 end
 
-Data.FILTERS = { "all", "books", "comics", "pdf" }
-Data.FILTER_LABELS = { all = "Tutti", books = "Libri", comics = "Fumetti", pdf = "PDF" }
+-- D4.3: main filters as Apple Books' library (PDF are books; the format is a
+-- secondary filter). Manga vs comics: a provider says it (item.kind); a local
+-- comic file is a manga when its path says so or KOReader reads it right-to-left.
+Data.FILTERS = { "all", "books", "manga", "comics" }
+Data.FILTER_LABELS = { all = "Tutti", books = "Libri", manga = "Manga", comics = "Comics" }
 Data.SORTS = { "recent", "title", "author", "added" }
 Data.SORT_LABELS = { recent = "Recenti", title = "Titolo", author = "Autore", added = "Aggiunti" }
+Data.FORMATS = { "any", "epub", "pdf", "other" }
+Data.FORMAT_LABELS = { any = "Tutti", epub = "EPUB", pdf = "PDF", other = "Altri" }
+Data.COLS = { 3, 4, 5 }
 
-local FILTER_KIND = { books = "Libro", comics = "Fumetto", pdf = "PDF" }
+--- File format: "epub" | "pdf" | "other" (provider items: nil, they are not files).
+function Data.format(fp)
+    if Data.isExt(fp) then return nil end
+    local ext = (tostring(fp):match("%.([^%./]+)$") or ""):lower()
+    if ext == "epub" or ext == "kepub" then return "epub" end
+    if ext == "pdf" then return "pdf" end
+    return "other"
+end
+
+--- A local comic read right-to-left in KOReader (sidecar, read only), or nil.
+function Data.rtlSetting(fp)
+    local DS = req("docsettings")
+    if not (DS and type(DS.hasSidecarFile) == "function" and DS:hasSidecarFile(fp)) then return nil end
+    local ok, ds = pcall(DS.open, DS, fp)
+    if not (ok and ds) then return nil end
+    return ds:readSetting("inverse_reading_order")
+end
+
+--- "books" | "manga" | "comics". rtl_of(fp) (default Data.rtlSetting) is asked
+-- only for local comic files whose path doesn't say "manga".
+function Data.category(fp, rtl_of)
+    if Data.isExt(fp) then
+        local _, it = Data.extLookup(fp)
+        local k = it and it.kind
+        if k == "manga" then return "manga" end
+        if k == "comic" then return "comics" end
+        return "books"
+    end
+    if Data.kind(fp) ~= "Fumetto" then return "books" end
+    if Data.fold(fp):find("manga", 1, true) then return "manga" end
+    if (rtl_of or Data.rtlSetting)(fp) == true then return "manga" end
+    return "comics"
+end
 
 --- Filter by kind and sort. `last_read` = { [file] = time } from the history.
 -- `authors_of(file)` (sort "author"; default: Data.bookInfo) is asked once per item.
-function Data.arrange(items, filter, sort, last_read, authors_of)
+function Data.arrange(items, filter, sort, last_read, authors_of, rtl_of)
     local out = {}
+    local valid = Data.FILTER_LABELS[filter] and filter ~= "all"
     for _, it in ipairs(items) do
-        if filter == "all" or not FILTER_KIND[filter] or Data.kind(it.file) == FILTER_KIND[filter] then
+        if not valid or Data.category(it.file, rtl_of) == filter then
             table.insert(out, it)
         end
     end
@@ -381,6 +420,60 @@ function Data.select(items, opts)
         if ok then table.insert(out, it) end
     end
     return out
+end
+
+--- Secondary filters (the "Filtri" sheet). opts = { format = "any"|"epub"|"pdf"|"other",
+-- collection = name|nil, in_collection = fn(file, name) -> bool, offline_only = bool }
+-- Provider items have no format and no collection: a format or a collection hides
+-- them; "offline only" hides those whose provider said offline = false.
+function Data.refine(items, opts)
+    opts = opts or {}
+    local fmt = Data.FORMAT_LABELS[opts.format] and opts.format or "any"
+    local coll = opts.collection
+    if fmt == "any" and not coll and not opts.offline_only then return items end
+    local out = {}
+    for _, it in ipairs(items) do
+        local ok = true
+        if fmt ~= "any" then ok = Data.format(it.file) == fmt end
+        if ok and coll then ok = not it.ext and opts.in_collection ~= nil and opts.in_collection(it.file, coll) == true end
+        if ok and opts.offline_only and it.ext then ok = it.ext.item.offline ~= false end
+        if ok then table.insert(out, it) end
+    end
+    return out
+end
+
+--- KOReader's collections, read only: { { id, label }, ... } ("favorites" first).
+function Data.collections()
+    local RC = req("readcollection")
+    if not (RC and type(RC.coll) == "table") then return {} end
+    local out = {}
+    for name in pairs(RC.coll) do
+        if name ~= "favorites" then table.insert(out, { id = name, label = name }) end
+    end
+    table.sort(out, function(a, b) return Data.fold(a.label) < Data.fold(b.label) end)
+    if RC.coll.favorites then table.insert(out, 1, { id = "favorites", label = "Preferiti" }) end
+    return out
+end
+
+function Data.inCollection(fp, name)
+    local RC = req("readcollection")
+    if not (RC and type(RC.isFileInCollection) == "function") then return false end
+    local ok, yes = pcall(RC.isFileInCollection, RC, fp, name)
+    return ok and yes or false
+end
+
+--- Add to / remove from KOReader's Favorites (the user's own tap). Returns the new state.
+function Data.toggleFavorite(fp)
+    local RC = req("readcollection")
+    if not (RC and type(RC.coll) == "table" and RC.coll.favorites) or Data.isExt(fp) then return nil end
+    if Data.inCollection(fp, "favorites") then
+        RC:removeItem(fp, "favorites")
+        return false
+    end
+    local ok = pcall(RC.addItem, RC, fp, "favorites")
+    if not ok then return nil end
+    RC:write({ favorites = true })
+    return true
 end
 
 --- Scan of `root`, reused for `max_age` seconds (0 = always fresh; the Libreria

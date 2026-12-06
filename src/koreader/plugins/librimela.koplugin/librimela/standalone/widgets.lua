@@ -186,7 +186,8 @@ function W.listRow(o)
     local row_h = px(W.LIST_ROW_H)
     local cover_w = px(W.LIST_COVER_W)
     local cover_h = math.floor(cover_w * 3 / 2)
-    local text_w = o.width - cover_w - px(16)
+    local more_w = o.more_callback and px(56) or 0
+    local text_w = o.width - cover_w - px(16) - more_w
     local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
     local info = VerticalGroup:new{
         align = "left",
@@ -198,13 +199,20 @@ function W.listRow(o)
         TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(13),
             fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
     }
-    local body = VerticalGroup:new{
+    local main = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
+        LeftContainer:new{ dimen = Geom:new{ w = o.width - more_w, h = row_h - px(1) },
+            HorizontalGroup:new{ align = "center", o.cover(cover_w, cover_h), HorizontalSpan:new{ width = px(16) }, info } } }
+    local line = HorizontalGroup:new{ main }
+    if o.more_callback then
+        -- ⋯ at the end of the row (Apple Books): the book's actions
+        table.insert(line, UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
+            CenterContainer:new{ dimen = Geom:new{ w = more_w, h = row_h - px(1) }, UI.icon("more", 26) } })
+    end
+    return VerticalGroup:new{
         align = "left",
-        LeftContainer:new{ dimen = Geom:new{ w = o.width, h = row_h - px(1) },
-            HorizontalGroup:new{ align = "center", o.cover(cover_w, cover_h), HorizontalSpan:new{ width = px(16) }, info } },
+        line,
         LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = o.width, h = px(1) } },
     }
-    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, body }
 end
 
 function W.tileHeight(width)

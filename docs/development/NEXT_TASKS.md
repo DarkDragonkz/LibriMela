@@ -10,7 +10,7 @@
 6. ~~C2 — Adattatore Tascabile~~ fatto: prerelease Tascabile v0.12.0-alpha.1.
 7. **C3 — Ritorno dai capitoli**: capitolo letto da «Riprendi» (voce in Home/Libreria)
    → alla chiusura scheda della serie sopra la stessa schermata; provare con la rete.
-8. **C4 — Offline**: filtro «Disponibili offline» nella Libreria (`item.offline`).
+8. ~~C4 — Offline~~ fatto con D4.3: «Solo offline» nel foglio dei filtri (`item.offline`).
 
 9. ~~D1 — Reading Insights~~ fatto (alpha.7): schermata «Lettura» da Home e Altro.
 10. ~~D2 — Pannello rapido~~ fatto (alpha.8): tocco sulla barra di stato o Altro.
@@ -18,8 +18,8 @@
     dell'obiettivo settimanale, come Apple Books), finiti nell'anno, dettaglio del giorno.
 12. **D4 — Full UI Overhaul** (piano in `ROADMAP_4.0.md`, priorità dell'utente: D4.1 poi D4.3):
     - ~~D4.1 — Tendina del lettore~~ fatto (alpha.10): prima scheda del menu superiore.
-    - **D4.3 — Libreria**: Tutti · Libri · Manga · Comics, filtri secondari in un foglio,
-      righe con ⋯, griglia 3/4/5 colonne, raccolte native, persistenza al riavvio.
+    - ~~D4.3 — Libreria~~ fatto (non ancora in prerelease): Tutti · Libri · Manga · Comics,
+      foglio «Ordina e filtra», ⋯ con Preferiti, griglia 3/4/5, raccolte, persistenza.
     - **D4.2 — Design system + pannello rapido** (slider trascinabili, tutti i livelli di
       calore del Colorsoft, servizi condivisi con la tendina; sostituisce il ButtonDialog).
     - **D4.4 — Menu nativi** con matrice schermata/componente/integrazione/stile/modifiche/

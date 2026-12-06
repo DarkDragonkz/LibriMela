@@ -2,6 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non ancora pubblicato
+Libreria ridisegnata.
+- **Tutti · Libri · Manga · Comics** in alto; i PDF sono tra i Libri.
+- Pulsante **filtri** (tre righe): un foglio dal basso con ordine, vista (griglia a 3, 4 o 5 colonne, oppure elenco), stato, formato (EPUB, PDF, altri), raccolta di KOReader e «Solo offline» per Tascabile.
+- Sotto l'intestazione, i filtri attivi e «Azzera».
+- **⋯** a destra di ogni riga (o pressione su una copertina): Apri, Informazioni sul libro, Aggiungi/Togli dai Preferiti, Mostra nella cartella.
+- Vista, ordine e filtri restano dopo il riavvio.
+
 ## 4.0.0-alpha.10 — 06/12/2026 (prova, non stabile)
 Tendina del lettore.
 - **Nuova prima scheda nel menu in alto del lettore** (tocco al centro del bordo superiore): copertina, titolo, autore, capitolo, pagina e %, tempo letto e rimasto, pagine alla fine del capitolo, stato del libro.

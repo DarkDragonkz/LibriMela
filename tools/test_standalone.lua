@@ -167,10 +167,28 @@ do
     Data.SCAN_MAX_FILES = 2
     check("scan: capped", #Data.scanBooks("/b", env) == 2)
     Data.SCAN_MAX_FILES = saved
-    local comics = Data.arrange(items, "comics", "title")
-    check("filter comics + sort title", #comics == 2 and comics[1].file == "/b/Manga/op1.cbz")
-    check("filter pdf", #Data.arrange(items, "pdf", "title") == 1)
-    check("filter books", #Data.arrange(items, "books", "title") == 1)
+    local ltr = function() return nil end
+    local manga = Data.arrange(items, "manga", "title", nil, nil, ltr)
+    check("filter manga (folder name) + sort title", #manga == 2 and manga[1].file == "/b/Manga/op1.cbz")
+    check("filter comics: none here", #Data.arrange(items, "comics", "title", nil, nil, ltr) == 0)
+    check("filter books: EPUB and PDF", #Data.arrange(items, "books", "title", nil, nil, ltr) == 2)
+    check("unknown filter (old 'pdf'): all", #Data.arrange(items, "pdf", "title", nil, nil, ltr) == 4)
+    check("format pdf via refine", #Data.refine(items, { format = "pdf" }) == 1)
+    check("format epub via refine", #Data.refine(items, { format = "epub" }) == 1)
+    check("format other via refine", #Data.refine(items, { format = "other" }) == 2)
+    check("refine without options: same list", Data.refine(items, {}) == items)
+    check("format of files", Data.format("/a/x.EPUB") == "epub" and Data.format("/a/x.kepub") == "epub"
+        and Data.format("/a/x.pdf") == "pdf" and Data.format("/a/x.cbz") == "other")
+    check("category: comic read right to left is manga", Data.category("/c/Batman 1.cbz", function() return true end) == "manga")
+    check("category: comic left to right is comics", Data.category("/c/Batman 1.cbz", ltr) == "comics")
+    check("category: 'manga' in the path wins, rtl not asked",
+        Data.category("/c/MANGA/x.cbz", function() error("asked") end) == "manga")
+    check("category: EPUB is a book, rtl not asked", Data.category("/c/x.epub", function() error("asked") end) == "books")
+    local coll = { ["/b/a.epub"] = true, ["/b/Manga/op1.cbz"] = true }
+    local inc = function(f, name) return name == "favorites" and coll[f] == true end
+    check("collection filter", #Data.refine(items, { collection = "favorites", in_collection = inc }) == 2)
+    check("collection + format", #Data.refine(items, { collection = "favorites", in_collection = inc, format = "epub" }) == 1)
+    check("collection without a checker: nothing", #Data.refine(items, { collection = "favorites" }) == 0)
     local added = Data.arrange(items, "all", "added")
     check("sort added: newest first", added[1].file == "/b/z.pdf" and added[4].file == "/b/a.epub")
     local recent = Data.arrange(items, "all", "recent", { ["/b/a.epub"] = 999 })
@@ -464,7 +482,11 @@ do
     local found = Data.select(lib, { query = "ワンピース" })
     check("search: provider search_text", #found == 1 and found[1].file == p1)
     check("search: by author", #Data.select(lib, { query = "oda" }) == 1)
-    check("filter comics: both series", #Data.arrange(lib, "comics", "title") == 2)
+    check("filter manga: provider kind manga", #Data.arrange(lib, "manga", "title", nil, nil, function() return nil end) == 1)
+    check("filter comics: provider kind comic", #Data.arrange(lib, "comics", "title") == 1)
+    check("filter books: local EPUB only", #Data.arrange(lib, "books", "title") == 1)
+    check("format filter hides provider series", #Data.refine(lib, { format = "epub" }) == 1)
+    check("offline only: series without offline=false kept", #Data.refine(lib, { offline_only = true }) == 3)
     local rec = Data.arrange(lib, "all", "recent", { ["/b/dune.epub"] = 400 })
     check("sort recent: provider recent_time counts", rec[1].file == p1 and rec[2].file == "/b/dune.epub")
     local tbr = Data.shelf(lib, { n = 8, unread_only = true, last_read = {},
@@ -866,6 +888,42 @@ check("alpha.2 newer than alpha.1", U.newer("4.0.0-alpha.2", "4.0.0-alpha.1"))
 check("4.0.0-alpha.1 not newer than 4.0.0", not U.newer("4.0.0-alpha.1", "4.0.0"))
 check("plain versions unchanged", U.newer("3.4.2", "3.4.1") and not U.newer("3.4.1", "3.4.2"))
 check("meta version with suffix", U.metaVersion('version = "4.0.0-alpha.1",') == "4.0.0-alpha.1")
+
+print("== Library (D4.3): saved preferences and summary")
+do
+    local names = { "ffi/blitbuffer", "device", "ui/geometry", "ui/gesturerange",
+        "ui/widget/container/inputcontainer", "librimela/standalone/widgets", "librimela/ui" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+    package.loaded["ffi/blitbuffer"] = saved["ffi/blitbuffer"] or {}
+    package.loaded["device"] = saved["device"] or { screen = {} }
+    package.loaded["ui/geometry"] = saved["ui/geometry"] or {}
+    package.loaded["ui/gesturerange"] = saved["ui/gesturerange"] or {}
+    package.loaded["ui/widget/container/inputcontainer"] = { extend = function(_, t) return t end }
+    package.loaded["librimela/standalone/widgets"] = {}
+    package.loaded["librimela/ui"] = saved["librimela/ui"] or {}
+    local Lib = assert(loadfile(PLUGIN .. "/librimela/standalone/library.lua"))()
+    for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+    local v = Lib.validPrefs({ filter = "pdf", sort = "title", view = "grid", cols = 5 })
+    check("old 'pdf' filter becomes the PDF format", v.filter == nil and v.format == "pdf" and v.sort == "title"
+        and v.view == "grid" and v.cols == 5)
+    v = Lib.validPrefs({ filter = "manga", sort = "x", view = "tiles", cols = 7, status = "reading",
+        format = "doc", collection = "", offline = "yes" })
+    check("unknown values dropped", v.filter == "manga" and v.sort == nil and v.view == nil and v.cols == nil
+        and v.status == "reading" and v.format == nil and v.collection == nil and v.offline == nil)
+    check("not a table: empty", next(Lib.validPrefs("x")) == nil and next(Lib.validPrefs(nil)) == nil)
+    v = Lib.validPrefs({ collection = "Da rileggere", offline = true, format = "epub" })
+    check("collection, offline and format kept", v.collection == "Da rileggere" and v.offline == true and v.format == "epub")
+    local text, n = Lib.summary({ status = "any", format = "any" })
+    check("summary: nothing active", text == nil and n == 0)
+    text, n = Lib.summary({ status = "reading", format = "pdf", collection = "favorites", offline = true }, "Preferiti")
+    check("summary: all active, in order", text == "In lettura · PDF · Preferiti · Solo offline" and n == 4, text)
+    for _, k in ipairs({ "filter", "sort", "view", "cols", "status", "format", "collection", "offline" }) do
+        local found = false
+        for _, kk in ipairs(Lib.PREF_KEYS) do if kk == k then found = true end end
+        check("pref key saved: " .. k, found)
+    end
+end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

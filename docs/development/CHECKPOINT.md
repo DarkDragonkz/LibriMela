@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4.0
 
-Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completata, **D4 (Full UI Overhaul) in corso: D4.1 tendina del lettore fatta**.
+Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completata, **D4 (Full UI Overhaul) in corso: D4.1 tendina del lettore e D4.3 Libreria fatte** (D4.3 non ancora in prerelease).
 
 ## Stato
 
@@ -9,8 +9,8 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 | Branch | `feature/librimela-4-standalone` (da `main` @ `ed94d5c`, 3.4.2) |
 | Commit di riferimento | vedi `git log -1` |
 | Versione | `4.0.0-alpha.10` (`_meta.lua`, `main.lua`, `tools/build.py`) |
-| Ultimo incremento | D4.1 — tendina del lettore: prima scheda del menu superiore di KOReader (copertina, titolo, autore, capitolo e pagine al fine capitolo, pagina/%/barra sottile e stato nella colonna del libro, tempo letto e rimasto, Wi-Fi/notte/aggiorna/⏻, luce e calore affiancati); azioni rapide in cima al menu inferiore; menu in alto e in basso separati; `describe(path)` facoltativo nella Content API |
-| Ultima build | `dist/LibriMela-v4.0.0-alpha.10.zip` (5214 KiB, senza `docs/development`) |
+| Ultimo incremento | D4.3 — Libreria (dopo alpha.10, non pubblicata): filtri principali Tutti · Libri · Manga · Comics (manga = cartella «manga» o lettura da destra; PDF ora tra i Libri con il formato nei filtri), pulsanti tondi ricerca e filtri, foglio «Ordina e filtra» (`librimela/sheet.lua`: ordine, vista Griglia 3/4/5 o Elenco, stato, formato, raccolta di KOReader, solo offline, Azzera), riga di riepilogo con «Azzera», ⋯ nelle righe (e pressione) con Apri/Informazioni/Preferiti/Mostra nella cartella, scelte salvate in `library_prefs`. Prima: D4.1 — tendina del lettore: prima scheda del menu superiore di KOReader (copertina, titolo, autore, capitolo e pagine al fine capitolo, pagina/%/barra sottile e stato nella colonna del libro, tempo letto e rimasto, Wi-Fi/notte/aggiorna/⏻, luce e calore affiancati); azioni rapide in cima al menu inferiore; menu in alto e in basso separati; `describe(path)` facoltativo nella Content API |
+| Ultima build | `dist/LibriMela-v4.0.0-alpha.10.zip` rifatta in locale con D4.3 (5219 KiB, stessa versione, non pubblicata); la prerelease alpha.10 pubblicata era di 5214 KiB |
 | SHA-256 | `68b68bf642d4e896dbd5e53d7b57aa7de24c0ef2b51240caf71d3588f8641845` (calcolato con `sha256sum`; la build locale scrive il `.sha256` solo per l'aggiornamento in-app) |
 | Aggiornamento in-app | `dist/librimela-update-v4.0.0-alpha.10.zip` (+ `.sha256`) |
 | Build precedenti | alpha.9 (D3, SHA `876218e3…`, pubblicata come prerelease), alpha.8 (D2, SHA `411a42ca…`), alpha.7 (D1, SHA `ffabcf70…`), alpha.6 (B2-bis, SHA `10f82f00…`), alpha.5 (C1+C2, SHA `fdbf3811…`), alpha.4 (B3), alpha.3 (B2), alpha.2 (B1), alpha.1 (A) |
@@ -23,6 +23,7 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 ## Moduli 4.0 (`librimela/standalone/`)
 
 router · data · widgets · nav · home · library · insights · quick · glue — vedi `ARCHITECTURE.md`.
+`librimela/sheet.lua` — foglio dal basso condiviso (maniglia, titolo, «Fine», sezioni e scelte segmentate): primo pezzo del design system D4.2.
 `librimela/reader_tab.lua` — tendina del lettore (D4.1): hook di classe reversibili su ReaderMenu e TouchMenu.
 `librimela/content/registry.lua` — Content Provider API 1, vedi `CONTENT_API.md`.
 Modificati della 3.x: `main.lua` (init FileManager, azione Dispatcher, menu, versione,
@@ -74,7 +75,7 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 ## Manca / problemi noti
 
 - **D4 non conclusa**: la sostituzione di SimpleUI non è completa sul piano grafico
-  (D4.2 design system e pannello rapido, D4.3 Libreria, D4.4 menu nativi **incluso il
+  (D4.2 design system e pannello rapido, D4.4 menu nativi **incluso il
   ridisegno obbligatorio del menu inferiore ConfigDialog**, D4.5 API UI per Tascabile,
   D4.6 revisione visiva). Piano in `ROADMAP_4.0.md`.
 - Tendina: azioni rapide (`reader_tab_actions`), apertura sulla tendina
@@ -89,8 +90,12 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
   («Riprendi») con ritorno, «Cerca nelle fonti di Tascabile».
 - Profilo dell'emulatore: `simpleui_library.lua` del ramo installato nella copia di
   Tascabile; originale in `~/koreader-dev/backup/tascabile.koplugin-pre-lm-content`.
-- Libreria: niente raggruppamento per serie/autori (solo ordine); ordine e vista non
-  sopravvivono al riavvio di KOReader; la ricerca non guarda dentro il testo dei libri.
+- Libreria: niente raggruppamento per serie/autori (solo ordine); la ricerca non guarda
+  dentro il testo dei libri. Il menu ⋯ è ancora un ButtonDialog nativo (da ridisegnare in
+  D4.2/D4.4). Manga e Comics per i file locali: cartella con «manga» nel percorso o lettura
+  da destra salvata nel sidecar (letto, mai scritto); un manga mai aperto fuori da una
+  cartella «manga» finisce in Comics. Raccolte: solo «Preferiti» e quelle create in KOReader;
+  aggiunta solo ai Preferiti dal menu ⋯.
 - Ordine per autore: chiede i metadati di ogni libro (BookInfoManager) una volta per
   apertura; tempi con migliaia di libri da misurare sul Kindle.
 - Stato «Da leggere» = mai aperto (`new`); i libri abbandonati compaiono solo in «Ogni stato».
@@ -108,13 +113,12 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 
 ## Test
 
-- `test_librimela.lua` 279/279 · `test_standalone.lua` 259/259 · Tascabile 170 + 2 noti su Windows · sintassi 31 file OK (Tascabile 76).
-- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6, C.1–C.7, D.1–D.4, D1.1–D1.5, D2.1–D2.7, D3.1–D3.7, D4.1.1–D4.1.16).
+- `test_librimela.lua` 279/279 · `test_standalone.lua` 290/290 · Tascabile 170 + 2 noti su Windows · sintassi 32 file OK (Tascabile 76).
+- Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6, C.1–C.7, D.1–D.4, D1.1–D1.5, D2.1–D2.7, D3.1–D3.7, D4.1.1–D4.1.16, D4.3.1–D4.3.10).
 
 ## Prossimo task preciso
 
-D4.3 — ridisegno della Libreria (seconda priorità dell'utente dopo D4.1): filtri principali
-Tutti · Libri · Manga · Comics, secondari in un foglio, righe migliori con ⋯, griglia a
-3/4/5 colonne, raccolte native, scelte che sopravvivono al riavvio. Poi D4.2 (design
-system, pannello rapido con slider e tutti i livelli di calore), D4.4 (menu nativi e
-ConfigDialog), D4.5, D4.6. Restano anche C3, C4 ed E. Vedi `NEXT_TASKS.md`.
+D4.2 — design system condiviso (`librimela/ui` + `sheet.lua`: palette giorno/notte,
+pulsanti, slider trascinabili, interruttori) e nuovo pannello rapido globale al posto del
+ButtonDialog di `quick.lua`, con tutti i livelli di calore e servizi condivisi con la tendina.
+Poi D4.4 (menu nativi e ConfigDialog), D4.5, D4.6. Restano C3 ed E. Vedi `NEXT_TASKS.md`.

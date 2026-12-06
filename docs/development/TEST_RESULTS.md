@@ -246,5 +246,26 @@ pieno, barra di avanzamento troppo grande, i due menu che si aprono insieme):
 Gli screenshot 101–103 mostrano la prima versione (azioni nella tendina, slider uno sotto
 l'altro): dati e comportamento sono gli stessi.
 
+## D4.3 — Libreria (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici: `test_standalone.lua` 290/290 (categorie, formato, `refine` con raccolte e
+offline, preferenze salvate e vecchio filtro «pdf», riga di riepilogo).
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.3.1 | Intestazione: Tutti · Libri · Manga · Comics + ricerca e filtri tondi, «18 titoli» | OK | — |
+| D4.3.2 | Manga: One Piece (Tascabile, kind manga) e i due Berserk (cartella manga), «3 di 18 titoli» | OK | 110 |
+| D4.3.3 | Foglio «Ordina e filtra»: maniglia, Fine, sei sezioni segmentate; cresce verso l'alto con «Azzera i filtri» | OK | 111 |
+| D4.3.4 | Griglia 5 colonne + stato «In lettura»: riga «In lettura · Azzera» sotto l'intestazione | OK | 110 |
+| D4.3.5 | Vista Elenco: righe con ⋯ a destra | OK | — |
+| D4.3.6 | ⋯ su Dune: Apri, Informazioni sul libro, Aggiungi ai Preferiti, Mostra nella cartella | OK | 113 |
+| D4.3.7 | Aggiungi ai Preferiti + Raccolta «Preferiti»: resta solo Dune, «In lettura · Preferiti» | OK | 112 |
+| D4.3.8 | Riavvio di KOReader: Libreria riaperta con Elenco, In lettura e Preferiti | OK | — |
+| D4.3.9 | «Azzera»: tornano tutti i titoli, vista invariata | OK | — |
+| D4.3.10 | Comics: solo Fumetto-prova (CBZ fuori da cartelle manga, non da destra) | OK | — |
+
+Nessun errore nel log di KOReader durante le prove. Non provati: «Solo offline» con una serie
+di Tascabile non scaricata (serve la rete), «Mostra nella cartella», raccolte create in KOReader.
+
 Non provati: Wi-Fi dalla tendina con una rete vera, «Aggiorna» e ⏻, PDF con indice,
 slider del calore sul Colorsoft reale, Kindle reale, risoluzione Paperwhite.

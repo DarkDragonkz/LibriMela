@@ -10,7 +10,7 @@
 | Libri recenti | tessere «Recenti» | ✅ A |
 | Obiettivo giornaliero / giorni di fila | anello + streak da statistics.sqlite3 | ✅ A |
 | Da leggere (TBR) | scaffale «Da leggere» (mai aperti) + «Aggiunti» | ✅ B3 |
-| Library a copertine, filtri, ordinamento | Libreria LibriMela (griglia, tipo, ordine, pagine) | ✅ B2 (stato, ricerca, elenco, autore; manca il raggruppamento per serie) |
+| Library a copertine, filtri, ordinamento | Libreria LibriMela (griglia, tipo, ordine, pagine) | ✅ B2 + D4.3 (Tutti/Libri/Manga/Comics, foglio filtri, griglia 3/4/5, ⋯, Preferiti e raccolte, persistenza; manca il raggruppamento per serie) |
 | Ricerca | Cerca locale (titolo/autore) + FileSearcher nativo | ✅ B2 |
 | Contenuti esterni (Tascabile) | Content Provider API 1: serie come voci in Home, Libreria, Cerca | ✅ C1/C2 (con il Tascabile del ramo) |
 | Statistiche estese, heatmap | schermata «Lettura» (barre, calendario, più letti, obiettivi, giorno) | ✅ D1/D3 |
