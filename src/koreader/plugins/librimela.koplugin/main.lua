@@ -41,6 +41,8 @@ local Settings = require("librimela/settings")
 -- Content Provider API: loaded now so that plugins initialised after LibriMela
 -- (Tascabile) find it in package.loaded (docs/development/CONTENT_API.md)
 require("librimela/content/registry")
+-- UI Integration API (D4.5): same reason (docs/development/UI_API.md)
+require("librimela/integration/ui")
 local Themes = require("librimela/themes")
 
 --- Module proxy: the real module is required on the first field access.
@@ -64,8 +66,8 @@ local VERSION = "4.0.0-alpha.10"
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
-                  "panel", "personalize", "reader_tab", "config_panel", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
-                  "content/registry", "standalone/data", "standalone/glue", "standalone/home", "standalone/insights", "standalone/library", "standalone/nav", "standalone/quick",
+                  "actions", "panel", "personalize", "reader_tab", "config_panel", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
+                  "content/registry", "integration/ui", "standalone/data", "standalone/glue", "standalone/home", "standalone/insights", "standalone/library", "standalone/nav", "standalone/quick",
                   "standalone/router", "standalone/widgets" }
 
 local LibriMela = WidgetContainer:extend{
@@ -232,6 +234,8 @@ function LibriMela:onLibriMelaPower() return self:showPowerSheet() end
 function LibriMela:onLibriMelaHome() return require("librimela/standalone/glue").homeAction(self) end
 
 function LibriMela:initFileManager()
+    -- UI Integration API: the FileManager instance (tabs, quick panel, screens)
+    pcall(function() require("librimela/integration/ui")._setPlugin(self) end)
     -- Home LibriMela modules inside SimpleUI (registry kept in memory: every start)
     pcall(function() require("librimela/simpleui").register() end)
     UIManager:nextTick(function()

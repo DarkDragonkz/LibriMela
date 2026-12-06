@@ -326,3 +326,47 @@ Incidente: `tools/emulatore.sh stop` chiudeva KOReader a metà scrittura e `hist
 rimasto vuoto (solo nel profilo di prova). Avanzamento e note nei sidecar erano intatti; la
 cronologia è stata ricostruita dai sidecar. `stop` ora attende fino a 15 s l'uscita di
 KOReader. Dopo la correzione la cronologia viene salvata (613 byte).
+
+## D4.5 — Tascabile dentro LibriMela (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 367/367. Coprono:
+  - righe, titolo e altezza delle righe del foglio d'azioni;
+  - voci di «Altro»; con una finestra ospite sopra, il file manager la chiude prima e la
+    Cronologia no;
+  - versione, `active()` (FileManager, modalità, SimpleUI), rifiuti di `attach`, azioni
+    delle schede, colori;
+- `test_librimela.lua` 279/279;
+- sintassi 35 file OK;
+- Tascabile 171 superati più i 2 noti su Windows; sintassi 77 file OK. Il nuovo test usa
+  un'API finta e verifica:
+  - integrazione, stile e tema `librimela`, titoli serif;
+  - menu come foglio, e ripiego sul menu nativo se il foglio non si apre;
+  - «Esplora» gestita da Tascabile, la scheda accesa che lo chiude, `host_origin`;
+  - API di versione diversa, LibriMela non attivo o in errore: ignorati.
+
+Nell'emulatore: Tascabile del ramo copiato nel profilo di prova (copia di prima in
+`~/koreader-dev/backup/tascabile.koplugin-pre-d45`).
+
+| # | Prova | Esito | Screenshot (prima / dopo) |
+|---|---|---|---|
+| D4.5.1 | «Esplora» dalla barra: Tascabile dentro le barre di LibriMela, Esplora accesa, sezioni come schede nel titolo, titoli serif | OK | 141 / 144 |
+| D4.5.2 | Sezione Libreria di Tascabile | OK | — / 148 |
+| D4.5.3 | Scheda di One Piece: pulsanti a pillola, «Riprendi» nero | OK | 142 / 145 |
+| D4.5.4 | ⋯ della serie: foglio d'azioni con 12 voci, tutte visibili | OK | 143 / 146 |
+| D4.5.5 | «Stato di lettura…»: secondo foglio con la scelta attuale spuntata, «Fine» lo chiude | OK | — |
+| D4.5.6 | Tocco sulla barra di stato: pannello rapido di LibriMela sopra Tascabile | OK | 147 |
+| D4.5.7 | Scheda «Home» da Tascabile: Tascabile chiuso, Home di LibriMela | OK | — |
+| D4.5.8 | Serie aperta dalla card della Home: scheda «Home» accesa (prima versione: «Libreria», corretta con `host_origin`) | OK | 149 |
+| D4.5.9 | «Altro» sopra Tascabile → «Statistiche di lettura»: Tascabile chiuso, schermata Lettura (prima versione: schermata aperta sotto Tascabile, corretta) | OK | 151 |
+| D4.5.10 | ⋯ di Dune nella Libreria: foglio d'azioni (Apri, Informazioni, Preferiti, Mostra nella cartella) | OK | 150 |
+| D4.5.11 | Capitolo di Tascabile: menu inferiore ridisegnato (caso non provato in D4.4) | OK | 140 |
+
+Nessun errore nel log. Tocco su una copertina della Home di Tascabile (vecchio aspetto):
+riprende il capitolo nel lettore, come prima.
+
+Non provati:
+- modalità notte con Tascabile integrato;
+- Paperwhite e Kindle reale;
+- ricerca nelle fonti e download (serve la rete);
+- ritorno dal lettore dopo un capitolo: la scheda accesa diventa «Libreria».

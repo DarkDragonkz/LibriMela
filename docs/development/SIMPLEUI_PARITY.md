@@ -13,6 +13,7 @@
 | Library a copertine, filtri, ordinamento | Libreria LibriMela (griglia, tipo, ordine, pagine) | ✅ B2 + D4.3 (Tutti/Libri/Manga/Comics, foglio filtri, griglia 3/4/5, ⋯, Preferiti e raccolte, persistenza; manca il raggruppamento per serie) |
 | Ricerca | Cerca locale (titolo/autore) + FileSearcher nativo | ✅ B2 |
 | Contenuti esterni (Tascabile) | Content Provider API 1: serie come voci in Home, Libreria, Cerca | ✅ C1/C2 (con il Tascabile del ramo) |
+| Tascabile dentro le barre (BarInjection di SimpleUI) | UI Integration API 1: barre, stile, menu e pannello rapido di LibriMela | ✅ D4.5 (con il Tascabile del ramo) |
 | Statistiche estese, heatmap | schermata «Lettura» (barre, calendario, più letti, obiettivi, giorno) | ✅ D1/D3 |
 | Pannello rapido (Wi-Fi, luce, notte) | foglio dalla barra di stato | ✅ D2 + D4.2 (foglio LibriMela con slider e tutti i livelli di calore) |
 | **Tendina nel lettore** (scheda Quick Settings nel menu superiore) | prima scheda del TouchMenu: libro, avanzamento, azioni, sistema, luce/calore (`reader_tab.lua`) | ✅ D4.1 (alpha.10) |

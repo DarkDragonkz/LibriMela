@@ -397,24 +397,21 @@ function Library:showBookActions(fp, info)
     if Data.isExt(fp) then
         return Nav.showInFolder(fp, self, "library") -- provider items: their actions menu
     end
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local dialog
-    local function act(fn) return function() UIManager:close(dialog); fn() end end
-    local buttons = {
-        { { text = "Apri", callback = act(function() Nav.openBook(fp, self, "library") end) } },
+    -- LibriMela's action sheet (D4.5), the same menu other plugins get from the UI API
+    local items = {
+        { text = "Apri", callback = function() Nav.openBook(fp, self, "library") end },
     }
     local fm = Nav.fm()
     if fm and fm.bookinfo and type(fm.bookinfo.show) == "function" then
-        table.insert(buttons, { { text = "Informazioni sul libro", callback = act(function() fm.bookinfo:show(fp) end) } })
+        table.insert(items, { text = "Informazioni sul libro", callback = function() fm.bookinfo:show(fp) end })
     end
     local fav = Data.inCollection(fp, "favorites")
-    table.insert(buttons, { { text = fav and "Togli dai Preferiti" or "Aggiungi ai Preferiti", callback = act(function()
+    table.insert(items, { text = fav and "Togli dai Preferiti" or "Aggiungi ai Preferiti", callback = function()
         Data.toggleFavorite(fp)
         if self:state().collection then self:refresh() end
-    end) } })
-    table.insert(buttons, { { text = "Mostra nella cartella", callback = act(function() Nav.showInFolder(fp, self, "library") end) } })
-    dialog = ButtonDialog:new{ title = info and info.title or Data.fileTitle(fp), title_align = "left", buttons = buttons }
-    UIManager:show(dialog)
+    end })
+    table.insert(items, { text = "Mostra nella cartella", callback = function() Nav.showInFolder(fp, self, "library") end })
+    require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
 end
 
 --- "Ordina e filtra" sheet: order, view, reading status, format, collection, offline.

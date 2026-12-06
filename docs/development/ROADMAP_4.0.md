@@ -29,7 +29,7 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
     (callback, eventi, default, pressione lunga, salvataggio per documento); layout per
     EPUB, PDF, fumetti e capitoli di Tascabile; Aa resta il pannello semplificato;
     hook reversibili con ripiego al ConfigDialog originale; prove EPUB/PDF/CBZ prima/dopo.
-  - [ ] D4.5 — UI Integration API pubblica e versionata per Tascabile (separata dalla
+  - [x] D4.5 — UI Integration API pubblica e versionata per Tascabile (separata dalla
     Content API).
   - [ ] D4.6 — Revisione visiva: 15 schermate nell'emulatore, prima e dopo.
 - [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino

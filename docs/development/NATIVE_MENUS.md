@@ -20,8 +20,9 @@ Regole per ogni adattamento:
 | Menu superiore, altre schede | `TouchMenu` | nessuna | nativo | ⏳ | — | — |
 | Pannello rapido | prima `ButtonDialog` | sostituito da un foglio LibriMela (`sheet.lua`) | foglio «Controlli» con slider | ✅ D4.2 | — | D4.2.1–D4.2.5 |
 | Libreria: ordina e filtra | — | foglio LibriMela | segmenti, maniglia | ✅ D4.3 | — | D4.3.3 |
-| Libreria: menu ⋯ | `ButtonDialog` (`standalone/library.lua`) | chiamato dal plugin | nativo | ⏳ da portare sul foglio | — | D4.3.6 |
-| Altro, voce di Tascabile | `ButtonDialog` (`standalone/nav.lua`) | chiamato dal plugin | nativo | ⏳ | — | — |
+| Libreria: menu ⋯ | prima `ButtonDialog` | foglio d'azioni LibriMela (`actions.lua`) | righe in una scheda bianca, testo che va a capo | ✅ D4.5 | — | D4.5.10, screenshot 150 |
+| Altro, azioni di una voce di Tascabile | prima `ButtonDialog` | foglio d'azioni (`actions.lua`) | come sopra | ✅ D4.5 | — | D4.5.9, screenshot 151 |
+| Finestra di Tascabile dentro LibriMela | finestra di Tascabile | UI Integration API 1 (`integration/ui.lua`, `UI_API.md`) | barre, colori, caratteri, menu e pannello rapido di LibriMela | ✅ D4.5 | API diversa o LibriMela spento: Tascabile resta com'è | D4.5.1–D4.5.9, screenshot 141–149 |
 | Obiettivi | `ButtonDialog` (`standalone/insights.lua`) | chiamato dal plugin | nativo | ⏳ | — | D3 |
 | Ricerca nella Libreria | `InputDialog` e tastiera | chiamato dal plugin | nativo | ⏳ (la tastiera resta nativa) | — | — |
 | Conferme, messaggi | `ConfirmBox`, `InfoMessage`, `Notification` | chiamati dal plugin e da KOReader | nativo | ⏳ | molte chiamate in KOReader: serve un hook di classe | — |

@@ -3,6 +3,13 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non ancora pubblicato
+Tascabile dentro LibriMela (serve il Tascabile del ramo di prova).
+- «Esplora» e le serie di Tascabile si aprono con le barre di LibriMela: ora e batteria in alto (un tocco apre i controlli), Home · Libreria · Esplora · Cerca · Altro in basso.
+- Stessi caratteri, pulsanti e menu: i menu di Tascabile sono fogli dal basso come quelli di LibriMela.
+- Senza LibriMela, Tascabile resta com'era.
+
+Menu ⋯ e «Altro» come fogli dal basso, con il testo che va a capo.
+
 Menu inferiore del lettore ridisegnato.
 - Una scheda con gli angoli arrotondati e la maniglia; schede con icona e nome (Schermo, Margini, Adatta, Pagina, Testo, Contrasto, Altro).
 - Scelte a segmenti e barre da trascinare, con − e + per i passi fini; piccole anteprime per margini, interlinea e spaziatura.

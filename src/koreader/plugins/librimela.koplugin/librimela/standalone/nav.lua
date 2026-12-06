@@ -59,37 +59,40 @@ function Nav.go(plugin, id, current, here)
     end
 end
 
-function Nav.showMore(plugin, current)
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local dialog
-    local function act(fn) return function() UIManager:close(dialog); fn() end end
+--- Items of the «Altro» sheet (pure order, tested). `leave` (optional): closes a
+-- plugin window shown over LibriMela (UI Integration API) before an item that
+-- shows a LibriMela screen or the file browser, which would stay hidden under it.
+function Nav.moreItems(plugin, current, leave)
     local f = Nav.fm()
-    local buttons = {
-        { { text = "Impostazioni di KOReader", callback = act(function()
-            if f and f.menu then f.menu:onShowMenu() end end) } },
-        { { text = "Statistiche di lettura", callback = act(function()
+    local function away(fn) return function() if leave then pcall(leave) end fn() end end
+    return {
+        { text = "Impostazioni di KOReader", callback = function()
+            if f and f.menu then f.menu:onShowMenu() end end },
+        { text = "Statistiche di lettura", callback = away(function()
             require("librimela/standalone/glue").openScreen(plugin, "insights") end) },
-          { text = "Luce, Wi-Fi, notte", callback = act(function()
-            require("librimela/standalone/quick").show(plugin) end) } },
-        { { text = "Cronologia", callback = act(function()
-            if f and f.history then f.history:onShowHist() end end) },
-          { text = "Raccolte", callback = act(function()
-            if f and f.collections then f.collections:onShowColl() end end) } },
-        { { text = "File manager di KOReader", callback = act(function()
-            if current then UIManager:close(current) end end) } },
-        { { text = "Spegni, riavvia, sospendi (⏻)", callback = act(function()
+        { text = "Luce, Wi-Fi, notte", callback = function()
+            require("librimela/standalone/quick").show(plugin) end },
+        { text = "Cronologia", callback = function()
+            if f and f.history then f.history:onShowHist() end end },
+        { text = "Raccolte", callback = function()
+            if f and f.collections then f.collections:onShowColl() end end },
+        { text = "File manager di KOReader", callback = away(function()
+            if current then UIManager:close(current) end end) },
+        { text = "Spegni, riavvia, sospendi (⏻)", callback = function()
             local UI = require("librimela/ui")
             if plugin and plugin.path then UI.path = plugin.path end
             UIManager:show(require("librimela/controls").PowerSheet:new{})
-        end) } },
-        { { text = "Torna all'interfaccia nativa", callback = act(function()
+        end },
+        { text = "Torna all'interfaccia nativa", callback = away(function()
             require("librimela/standalone/glue").setMode(plugin, "native")
             local Notification = require("ui/widget/notification")
             UIManager:show(Notification:new{ text = "Interfaccia nativa di KOReader. Per tornare: LibriMela > Home e interfaccia." })
-        end) } },
+        end) },
     }
-    dialog = ButtonDialog:new{ title = "Altro", title_align = "center", buttons = buttons }
-    UIManager:show(dialog)
+end
+
+function Nav.showMore(plugin, current, leave)
+    return require("librimela/actions").show{ title = "Altro", items = Nav.moreItems(plugin, current, leave) }
 end
 
 --- Open a book from a LibriMela screen; closing the book comes back to `screen`.
@@ -129,22 +132,14 @@ function Nav.showActions(fp, screen)
     local R = require("librimela/content/registry")
     local p, it = Data.extLookup(fp)
     if not (p and it) then return end
-    local ButtonDialog = require("ui/widget/buttondialog")
-    local dialog
-    local buttons = {}
-    local function row(text, fn)
-        table.insert(buttons, { { text = text, align = "left", callback = function()
-            UIManager:close(dialog)
-            fn()
-        end } })
-    end
+    local items = {}
     for _, r in ipairs(R.actions(p, it.key, screen)) do
-        row(r.text, function() pcall(r.callback) end)
+        local cb = r.callback
+        table.insert(items, { text = r.text, callback = function() pcall(cb) end })
     end
-    if #buttons == 0 then row("Apri", function() R.open(p, it.key, screen) end) end
-    dialog = ButtonDialog:new{ title = it.title .. ((p.label and p.label ~= "") and (" · " .. p.label) or ""),
-        title_align = "left", buttons = buttons }
-    UIManager:show(dialog)
+    if #items == 0 then table.insert(items, { text = "Apri", callback = function() R.open(p, it.key, screen) end }) end
+    require("librimela/actions").show{ title = it.title .. ((p.label and p.label ~= "") and (" · " .. p.label) or ""),
+        items = items }
 end
 
 --- Close the screen and show the file in the native file browser

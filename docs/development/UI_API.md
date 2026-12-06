@@ -1,0 +1,133 @@
+# UI Integration API di LibriMela (versione 1)
+
+Permette a un altro plugin (oggi Tascabile) di mostrare la **sua** finestra dentro
+LibriMela, con l'aspetto di LibriMela:
+- la barra di stato in alto, che con un tocco apre il pannello rapido;
+- la barra in basso, con accesa la scheda da cui si è arrivati;
+- gli stessi colori, caratteri e misure;
+- lo stesso menu contestuale (foglio d'azioni);
+- lo stesso pannello rapido.
+
+È **separata** dalla Content Provider API (`CONTENT_API.md`). Quella dice *cosa* compare
+nelle liste di LibriMela; questa dice *come appare* la finestra dell'ospite.
+Un plugin può usarne una, l'altra o entrambe.
+
+Codice: `librimela/integration/ui.lua`, foglio d'azioni in `librimela/actions.lua`.
+Test: `tools/test_standalone.lua`, sezione «Action sheet and UI Integration API».
+
+## Come trovarla
+
+LibriMela carica il modulo insieme al suo plugin. Lo trova quindi anche un plugin che
+parte dopo. L'ospite lo cerca solo tra i moduli già caricati, senza `require`:
+
+```lua
+local api = package.loaded["librimela/integration/ui"]
+if type(api) == "table" and api.API_VERSION == 1 and api.active() then
+    -- dentro LibriMela
+end
+```
+
+`active()` vale `true` solo se tutte queste condizioni sono vere:
+- LibriMela è acceso, in modalità standalone, con un FileManager;
+- SimpleUI **non** gestisce la schermata.
+
+Negli altri casi l'ospite resta com'è.
+
+## Versioni
+
+- `API_VERSION = 1`. Le aggiunte non cambiano la versione: sale `MINOR`. Prima di usare
+  una funzione aggiunta dopo, controllare che esista.
+- Un cambiamento che rompe gli ospiti fa salire `API_VERSION`. Un ospite che conosce
+  solo la 1 la ignora e resta com'è.
+- Ogni funzione è protetta. Un errore restituisce `nil`/`false` e scrive nel registro di
+  KOReader: non blocca mai l'ospite.
+
+## Funzioni
+
+| Funzione | Descrizione |
+|---|---|
+| `active()` | `true` se l'interfaccia di LibriMela è quella sullo schermo |
+| `tokens()` | dati di stile, vedi sotto (solo dati, nessun widget) |
+| `area()` | `{ x, y, w, h }`: lo spazio dell'ospite tra le due barre |
+| `attach(window, o)` | mette le barre attorno a `window` e restituisce `area()`; `nil` se non attivo o se gli argomenti non vanno bene |
+| `update(window)` | ridisegna le barre (ora, batteria, Wi-Fi); da chiamare quando l'ospite si ridisegna |
+| `setTab(window, id)` | accende un'altra scheda e ridisegna le barre |
+| `menu{ title, items, on_close }` | foglio d'azioni di LibriMela (vedi sotto); restituisce il widget o `nil` |
+| `quickPanel()` | apre il pannello rapido (luce, calore, Wi-Fi, notte, aggiorna, spegni) |
+| `iconFile(name)` | percorso di un'icona di LibriMela (`lm-<name>.svg`), `nil` se non esiste |
+| `tabAction(o, id, handled)` | uso interno e test: cosa fa un tocco su una scheda |
+
+### `attach(window, o)`
+
+| Campo di `o` | Obbligatorio | Uso |
+|---|---|---|
+| `root` | sì | widget del contenuto. LibriMela lo mette tra le barre; l'ospite lo riempie a `area().w × area().h` |
+| `close` | sì | chiude l'ospite, che salva il suo stato. LibriMela la chiama prima di mostrare una sua schermata |
+| `tab` | no | scheda da accendere: `"home"`, `"library"`, `"explore"` (predefinita), `"search"`, `"more"` |
+| `on_tab(id)` | no | l'ospite gestisce da sé quella scheda e restituisce `true` (Tascabile: «Esplora») |
+| `on_reselect()` | no | tocco sulla scheda già accesa |
+
+`attach` sostituisce `window[1]` con le barre più `root`. Un ospite che ricostruisce la
+schermata deve riempire `root`, non sostituire `window[1]`.
+
+`window` resta a schermo intero (`covers_fullscreen`). Il refresh dopo un ridisegno deve
+coprire tutto lo schermo, così le barre restano aggiornate.
+
+Cosa succede con un tocco su una scheda:
+1. **`on_tab`**: se restituisce `true`, l'ospite ha gestito il tocco.
+2. **«Altro»**: il foglio di LibriMela si apre sopra l'ospite. Le voci che mostrano una
+   schermata di LibriMela o il file manager chiudono prima l'ospite.
+3. **Scheda già accesa**: si chiama `on_reselect`.
+4. **Altre schede**: LibriMela chiude l'ospite (`close`) e mostra la sua schermata.
+
+### `tokens()`
+
+```lua
+{
+  version = 1,
+  night = false,           -- modalità notte = inversione dello schermo di KOReader
+  colors = { bg, text, text2, text3, card, card_border, rule, fill, border,
+             accent, on_accent, track, disabled },   -- "#RRGGBB"
+  fonts = { ui = "cfont", serif = <file o nil>, serif_bold = <file o nil> },
+  font_sizes = { title = 26, heading = 20, body = 17, caption = 13, tab = 12 },  -- punti
+  lengths = { margin, status_h, nav_h, radius_card, radius_button, radius_cover, gap, row_h },  -- px già scalati
+}
+```
+
+In modalità notte, LibriMela **non** usa un'altra tavolozza: KOReader inverte tutto lo
+schermo (decisione D36). L'ospite disegna con i colori chiari, come LibriMela.
+
+### `menu{ … }`: foglio d'azioni
+
+Le voci hanno la stessa forma di `ButtonDialog`: `items = { { text, callback, enabled }, … }`,
+una riga per voce.
+
+- Le voci senza testo vengono scartate.
+- Con `enabled = false`, o con un `callback` che non è una funzione, la voce è grigia.
+- Il testo lungo va a capo.
+- Un titolo lungo va nella scheda.
+- Con molte voci le righe si abbassano (minimo 34 px logici), così stanno nello schermo.
+
+Lo stesso foglio sostituisce, in LibriMela:
+- il ⋯ della Libreria;
+- le azioni di una voce di Tascabile;
+- «Altro».
+
+## Tascabile
+
+Ramo `feature/librimela-content` di Tascabile, `tascabile/ui/librimela.lua`. Senza
+LibriMela, con LibriMela spento o con un'altra versione dell'API non cambia nulla.
+
+Con LibriMela attivo, la finestra di Tascabile:
+- si apre con le barre di LibriMela (scheda accesa: Home, Libreria o Esplora, secondo da
+  dove si arriva);
+- ha le sezioni come schede nel titolo (Libreria · Novità · Esplora · Altro), senza una
+  Home propria;
+- usa lo stile interno `librimela`: titoli serif, pulsanti a pillola, bordi sottili,
+  niente ombre;
+- mostra i menu come fogli d'azioni;
+- in «Altro», chiama le impostazioni di stile e tema «Stile senza LibriMela» e «Tema senza
+  LibriMela».
+
+Il fornitore della Content API passa a Tascabile l'origine di LibriMela (`host_origin`).
+Con quella si sceglie la scheda da accendere.

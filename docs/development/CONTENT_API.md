@@ -10,6 +10,9 @@ SimpleUI (API 1, `features/library/sui_external_content`): un fornitore scritto 
 l'una funziona con l'altra, e un plugin può registrarsi presso entrambe con lo stesso
 oggetto.
 
+L'aspetto della finestra del fornitore dentro LibriMela (barre, stile, menu) è un'altra API:
+`UI_API.md` (UI Integration API, D4.5).
+
 Codice: `librimela/content/registry.lua`. Test: `tools/test_standalone.lua`
 (sezioni «Content Provider API»).
 

@@ -306,10 +306,9 @@ print("== Nav: Lettura (statistics)")
 Glue._current = nil
 home_opens, ins_opens = 0, 0
 closed = {}
-Nav.showMore(p0, nil)
 local stat_btn
-for _, row in ipairs(last_dialog and last_dialog.buttons or {}) do
-    for _, b in ipairs(row) do if b.text == "Statistiche di lettura" then stat_btn = b end end
+for _, b in ipairs(Nav.moreItems(p0, nil)) do
+    if b.text == "Statistiche di lettura" then stat_btn = b end
 end
 check("Altro lists Statistiche di lettura", stat_btn ~= nil)
 if stat_btn then stat_btn.callback() end
@@ -582,10 +581,9 @@ check("light without warmth", Quick.lightRange(fakeDevice{ natural = false }) ~=
     and Quick.warmthRange(fakeDevice{ natural = false }) == nil)
 net.on = false
 check("Wi-Fi off state", Quick.state(dev, net).wifi == false)
-Nav.showMore(p0, nil)
 local qb
-for _, row in ipairs(last_dialog and last_dialog.buttons or {}) do
-    for _, b in ipairs(row) do if b.text == "Luce, Wi-Fi, notte" then qb = b end end
+for _, b in ipairs(Nav.moreItems(p0, nil)) do
+    if b.text == "Luce, Wi-Fi, notte" then qb = b end
 end
 check("Altro lists Luce, Wi-Fi, notte", qb ~= nil)
 
@@ -1008,6 +1006,75 @@ do
     Router.setMode("native")
     check("enabled: native mode -> off", CP.enabled() == false)
     Router.setMode("standalone")
+end
+
+print("== Action sheet and UI Integration API (D4.5)")
+do
+    local Actions = require("librimela/actions")
+    local f = function() end
+    local rows = Actions.rows({ { text = "Apri", callback = f }, { text = "" }, { callback = f }, "x",
+        { text = "Spento", callback = f, enabled = false }, { text = "Rotto", callback = 3 } })
+    check("actions: rows without text dropped", #rows == 3 and rows[1].text == "Apri" and rows[1].enabled)
+    check("actions: enabled = false kept greyed", rows[2].text == "Spento" and rows[2].enabled == false)
+    check("actions: a callback that is not a function -> disabled", rows[3].enabled == false and rows[3].callback == nil)
+    check("actions: not a table -> no rows", #Actions.rows(nil) == 0)
+    local short, long = Actions.splitTitle("Dune")
+    check("actions: short title in the title row", short == "Dune" and long == nil)
+    short, long = Actions.splitTitle("Stile dell'interfaccia (cambia anche tema e vista della libreria)")
+    check("actions: long title wrapped in the card", short == "" and long ~= nil)
+    short = Actions.splitTitle(("è"):rep(34))
+    check("actions: title length counted in characters (UTF-8)", short ~= "")
+    local id = function(v) return v end
+    check("actions: few rows keep 52 px", Actions.rowHeight(3, 1696, id) == 52)
+    check("actions: twelve rows shrink to fit", Actions.rowHeight(30, 1696, id) < 52 and Actions.rowHeight(30, 1696, id) >= 34)
+    check("actions: never under 34 px", Actions.rowHeight(80, 1696, id) == 34)
+
+    local more = Nav.moreItems(p0, nil)
+    local texts = {}
+    for _, it in ipairs(more) do table.insert(texts, it.text) end
+    check("Altro: eight actions, KOReader settings first, native interface last", #more == 8
+        and texts[1] == "Impostazioni di KOReader" and texts[8] == "Torna all'interfaccia nativa")
+    local left = 0
+    local over = Nav.moreItems(p0, nil, function() left = left + 1 end)
+    over[6].callback() -- File manager di KOReader
+    check("Altro over a plugin window: the file manager closes it first", left == 1)
+    over[4].callback() -- Cronologia: a window on top, the plugin window stays
+    check("Altro over a plugin window: Cronologia keeps it", left == 1)
+
+    local API = require("librimela/integration/ui")
+    check("UI API: version 1", API.API_VERSION == 1 and type(API.MINOR) == "number")
+    check("UI API: separate from the Content API", API ~= require("librimela/content/registry")
+        and require("librimela/content/registry").API_VERSION == 1)
+    local saved_plugin = API._plugin
+    Router.setMode("standalone")
+    Settings.save("enabled", true)
+    API._setPlugin(nil)
+    check("UI API: no FileManager -> not active", API.active() == false)
+    API._setPlugin({ ui = {} })
+    check("UI API: standalone with a FileManager -> active", API.active() == true)
+    API._setPlugin({ ui = { simpleui = {} } })
+    check("UI API: SimpleUI in charge -> not active", API.active() == false)
+    API._setPlugin({ ui = {} })
+    Router.setMode("native")
+    check("UI API: native mode -> not active", API.active() == false)
+    check("UI API: attach refused when not active", API.attach({}, { root = {}, close = f }) == nil)
+    Router.setMode("standalone")
+    check("UI API: attach needs root and close", API.attach({}, { root = {} }) == nil
+        and API.attach({}, { close = f }) == nil and API.attach(nil, { root = {}, close = f }) == nil)
+    check("UI API: update/setTab on a window never attached", API.update({}) == false and API.setTab({}, "home") == false)
+    local o = { tab = "explore" }
+    check("UI API tab: handled by the guest", API.tabAction(o, "home", true) == "guest")
+    check("UI API tab: Altro opens the sheet over the guest", API.tabAction(o, "more", false) == "more")
+    check("UI API tab: lit tab -> reselect", API.tabAction(o, "explore", false) == "reselect")
+    check("UI API tab: Cerca always leaves", API.tabAction({ tab = "search" }, "search", false) == "leave")
+    check("UI API tab: another tab -> leave", API.tabAction(o, "library", false) == "leave")
+    check("UI API: icon names checked", API.iconFile("../x") == nil and API.iconFile(nil) == nil)
+    check("UI API: menu needs a table", API.menu(nil) == nil)
+    for _, k in ipairs({ "bg", "text", "text2", "card", "rule", "accent", "on_accent", "track" }) do
+        check("UI API colour token: " .. k, type(API.COLORS[k]) == "string" and API.COLORS[k]:match("^#%x%x%x%x%x%x$") ~= nil)
+    end
+    check("UI API: lengths and font sizes", API.LENGTHS.status_h > 0 and API.LENGTHS.nav_h == 74 and API.FONT_SIZES.body > 0)
+    API._setPlugin(saved_plugin)
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))
