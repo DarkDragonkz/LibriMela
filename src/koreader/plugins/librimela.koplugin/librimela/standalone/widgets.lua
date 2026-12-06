@@ -1,0 +1,247 @@
+--[[
+LibriMela 4 - components of the standalone Home (Apple Books look, E-Ink rules:
+neutral greys, thin borders, no shadows/blur/animation). Built only from
+KOReader's native widgets and librimela/ui (Tap, face, icon).
+
+The "Continua a leggere" card is the one of the 3.x SimpleUI Home
+(librimela/simpleui.lua), made independent of SimpleUI's ctx: it takes plain
+values (title, authors, percent, cover widget, callbacks).
+--]]
+local Blitbuffer = require("ffi/blitbuffer")
+local CenterContainer = require("ui/widget/container/centercontainer")
+local Device = require("device")
+local Font = require("ui/font")
+local FrameContainer = require("ui/widget/container/framecontainer")
+local Geom = require("ui/geometry")
+local HorizontalGroup = require("ui/widget/horizontalgroup")
+local HorizontalSpan = require("ui/widget/horizontalspan")
+local LeftContainer = require("ui/widget/container/leftcontainer")
+local LineWidget = require("ui/widget/linewidget")
+local OverlapGroup = require("ui/widget/overlapgroup")
+local RightContainer = require("ui/widget/container/rightcontainer")
+local TextWidget = require("ui/widget/textwidget")
+local VerticalGroup = require("ui/widget/verticalgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
+local Widget = require("ui/widget/widget")
+local UI = require("librimela/ui")
+local Screen = Device.screen
+
+local W = {}
+
+local function hex(c) return Blitbuffer.colorFromString(c) end
+W.hex = hex
+W.C = {
+    ink = "#000000", text2 = "#555555", text3 = "#6B6B6B",
+    card = "#F2F2F2", card_border = "#CFCFCF", rule = "#D6D6D6",
+    placeholder = "#E0E0E0", placeholder_border = "#A8A8A8", bar = "#1C1C1C",
+}
+
+local function px(v) return Screen:scaleBySize(v) end
+W.px = px
+
+--- Editorial serif (bundled Source Serif 4 / Literata), UI font as fallback.
+function W.serifFace(size, bold)
+    local ok, Typo = pcall(require, "librimela/typography")
+    local file = ok and Typo and (Typo.fontFile("Source Serif 4", bold and "bold") or Typo.fontFile("Literata", bold and "bold"))
+    return Font:getFace(file or "cfont", size)
+end
+
+local function text(t, size, opts)
+    opts = opts or {}
+    return TextWidget:new{
+        text = t, face = opts.face or UI.face(size), bold = opts.bold, padding = 0,
+        max_width = opts.max_width, fgcolor = opts.color and hex(opts.color) or nil,
+    }
+end
+W.text = text
+
+--------------------------------------------------------------------------
+-- Daily goal ring (own painter: no SimpleUI needed)
+--------------------------------------------------------------------------
+function W.ring(d, frac, track, fill)
+    local t = math.max(2, math.floor(d * 0.11))
+    local ring = Widget:extend{ dimen = Geom:new{ w = d, h = d } }
+    function ring:getSize() return self.dimen end
+    function ring:paintTo(bb, x, y)
+        self.dimen.x, self.dimen.y = x, y
+        local r = d / 2
+        local cx, cy = x + r, y + r
+        bb:paintCircle(cx, cy, r, hex(track or W.C.rule), t)
+        if frac and frac > 0 then
+            local c = hex(fill or W.C.bar)
+            local steps = math.max(8, math.ceil(2 * math.pi * r * math.min(1, frac)))
+            local span = 2 * math.pi * math.min(1, frac)
+            for i = 0, steps do
+                local a = -math.pi / 2 + span * i / steps
+                local ca, sa = math.cos(a), math.sin(a)
+                for k = 0, t - 1 do
+                    local rr = r - k - 0.5
+                    bb:paintRect(math.floor(cx + rr * ca), math.floor(cy + rr * sa), 2, 2, c)
+                end
+            end
+        end
+    end
+    return ring:new{}
+end
+
+--------------------------------------------------------------------------
+-- Covers
+--------------------------------------------------------------------------
+
+--- Plain cover with the title (books without a cached cover).
+function W.placeholder(title, authors, w, h)
+    local TextBoxWidget = require("ui/widget/textboxwidget")
+    local b = px(1)
+    local inner_w = w - 2 * b - 2 * px(8)
+    local vg = VerticalGroup:new{ align = "center",
+        TextBoxWidget:new{ text = title or "", face = W.serifFace(math.max(10, math.floor(h / px(14))), true),
+            width = inner_w, alignment = "center", height = math.floor(h * 0.6), height_adjust = true,
+            height_overflow_show_ellipsis = true },
+    }
+    if authors and authors ~= "" and h > px(120) then
+        table.insert(vg, VerticalSpan:new{ width = px(6) })
+        table.insert(vg, TextWidget:new{ text = authors, face = UI.face(10), max_width = inner_w,
+            fgcolor = hex(W.C.text2), padding = 0 })
+    end
+    return FrameContainer:new{ padding = 0, margin = 0, bordersize = b,
+        color = hex(W.C.placeholder_border), background = hex(W.C.placeholder),
+        CenterContainer:new{ dimen = Geom:new{ w = w - 2 * b, h = h - 2 * b }, vg } }
+end
+
+--- Cover widget from a blitbuffer (freed with the widget), else placeholder.
+function W.cover(bb, title, authors, w, h)
+    if bb then
+        local ImageWidget = require("ui/widget/imagewidget")
+        local img = ImageWidget:new{ image = bb, image_disposable = true, width = bb:getWidth(), height = bb:getHeight() }
+        -- thin border like the 3.x cards, bottom-aligned in the w x h box
+        local framed = FrameContainer:new{ padding = 0, margin = 0, bordersize = px(1), color = hex(W.C.card_border), img }
+        local BottomContainer = require("ui/widget/container/bottomcontainer")
+        return BottomContainer:new{ dimen = Geom:new{ w = w, h = h }, framed }
+    end
+    return W.placeholder(title, authors, w, h)
+end
+
+--------------------------------------------------------------------------
+-- "Continua a leggere" card (same look as the 3.x SimpleUI module)
+--------------------------------------------------------------------------
+-- o = { name, title, authors, kind, percent (0..1|nil), cover = function(cw, ch) -> widget,
+--       width, height, callback, hold_callback }
+function W.continueCard(o)
+    local pad = px(12)
+    local cover_h = o.height - 2 * pad
+    local cover_w = math.floor(cover_h * 2 / 3)
+    local cover = o.cover(cover_w, cover_h)
+    local text_w = o.width - cover_w - 3 * pad - 2
+    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
+    local bar_w = pct and math.max(1, math.floor(text_w * pct / 100)) or 0
+    local info = VerticalGroup:new{
+        align = "left",
+        TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 },
+        VerticalSpan:new{ width = px(3) },
+        TextWidget:new{ text = (o.authors and o.authors ~= "") and o.authors or " ", face = UI.face(15),
+            max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 },
+        VerticalSpan:new{ width = px(3) },
+        TextWidget:new{ text = o.kind .. (pct and (" · " .. pct .. "%") or ""), face = UI.face(14),
+            fgcolor = hex(W.C.text2), padding = 0 },
+    }
+    if pct then
+        table.insert(info, VerticalSpan:new{ width = px(8) })
+        table.insert(info, LeftContainer:new{ dimen = Geom:new{ w = text_w, h = px(4) },
+            LineWidget:new{ background = hex(W.C.bar), dimen = Geom:new{ w = bar_w, h = px(4) } } })
+    end
+    local frame = FrameContainer:new{
+        width = o.width, height = o.height, padding = pad, margin = 0,
+        radius = px(20), bordersize = px(1),
+        color = hex(W.C.card_border), background = hex(W.C.card),
+        HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = pad }, info },
+    }
+    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, frame }
+end
+
+--------------------------------------------------------------------------
+-- Cover tile (grid of recent books): cover, title, "Libro · 40%"
+--------------------------------------------------------------------------
+function W.coverTile(o)
+    local cover_h = math.floor(o.width * 3 / 2)
+    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
+    local vg = VerticalGroup:new{
+        align = "left",
+        o.cover(o.width, cover_h),
+        VerticalSpan:new{ width = px(6) },
+        TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = o.width, padding = 0 },
+        TextWidget:new{ text = o.kind .. (pct and (" · " .. pct .. "%") or ""), face = UI.face(12),
+            fgcolor = hex(W.C.text2), max_width = o.width, padding = 0 },
+    }
+    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, vg }
+end
+
+function W.tileHeight(width)
+    return math.floor(width * 3 / 2) + px(6) + px(40)
+end
+
+--------------------------------------------------------------------------
+-- Section title ("Continua a leggere", "Recenti")
+--------------------------------------------------------------------------
+function W.sectionTitle(label, w)
+    return LeftContainer:new{ dimen = Geom:new{ w = w, h = px(46) },
+        TextWidget:new{ text = label, face = W.serifFace(26, true), bold = true, padding = 0 } }
+end
+
+--------------------------------------------------------------------------
+-- Status bar: time left, Wi-Fi and battery right (text only)
+--------------------------------------------------------------------------
+function W.statusText()
+    local right = {}
+    local okN, NetworkMgr = pcall(require, "ui/network/manager")
+    if okN and type(NetworkMgr) == "table" and type(NetworkMgr.isWifiOn) == "function" then
+        local ok, on = pcall(NetworkMgr.isWifiOn, NetworkMgr)
+        if ok and on then table.insert(right, "Wi-Fi") end
+    end
+    if Device.hasBattery and Device:hasBattery() then
+        local ok, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
+        if ok and tonumber(cap) then table.insert(right, tostring(cap) .. "%") end
+    end
+    return os.date("%H:%M"), table.concat(right, "  ·  ")
+end
+
+function W.statusBar(w)
+    local h = px(30)
+    local left, right = W.statusText()
+    return OverlapGroup:new{
+        dimen = Geom:new{ w = w, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, text(left, 13, { bold = true }) },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = h }, text(right, 13, { color = W.C.text2 }) },
+    }
+end
+
+--------------------------------------------------------------------------
+-- Bottom navigation bar: icon over label, active tab in black
+--------------------------------------------------------------------------
+-- tabs = { { id, label, icon } ... }, active = id, on_tap(id)
+W.NAV_H = 74
+
+function W.navBar(w, tabs, active, on_tap)
+    local h = px(W.NAV_H)
+    local n = #tabs
+    local tw = math.floor(w / n)
+    local row = HorizontalGroup:new{ align = "center" }
+    for _, t in ipairs(tabs) do
+        local on = t.id == active
+        local cell = CenterContainer:new{
+            dimen = Geom:new{ w = tw, h = h - px(1) },
+            VerticalGroup:new{ align = "center",
+                UI.icon(t.icon, 28),
+                VerticalSpan:new{ width = px(3) },
+                TextWidget:new{ text = t.label, face = UI.face(12), bold = on, padding = 0,
+                    fgcolor = hex(on and W.C.ink or W.C.text3) },
+            },
+        }
+        table.insert(row, UI.Tap:new{ name = "tab:" .. t.id, callback = function() on_tap(t.id) end, cell })
+    end
+    return VerticalGroup:new{ align = "center",
+        LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = w, h = px(1) } },
+        row,
+    }
+end
+
+return W

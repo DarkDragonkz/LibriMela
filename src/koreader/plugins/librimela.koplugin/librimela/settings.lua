@@ -70,6 +70,11 @@ M.DEFAULTS = {
 
     -- Updates from GitHub Releases (librimela/updater)
     auto_update_check = true,       -- once a day, only with Wi-Fi already on; install always asks
+
+    -- LibriMela 4 interface (librimela/standalone/router): "native" | "standalone" | "simpleui"
+    ui_mode = "native",             -- nothing changes until the user picks the Home
+    home_at_start = true,           -- standalone: KOReader starts in the Home
+    home_daily_goal_min = 0,        -- 0 = no goal ring, only today's minutes
 }
 
 -- A build may ship librimela/defaults_override.lua (e.g. the "minimal" test build,

@@ -1,0 +1,187 @@
+--[[
+Unit tests for LibriMela 4 standalone logic (router, streak, house-icon hook,
+updater prerelease order), on LuaJIT with minimal stubs.
+Widgets are verified in the emulator (docs/development/TEST_RESULTS.md).
+Usage: python -I tools/run_tests.py <lupa dir> <plugin_dir> test_standalone.lua
+--]]
+local PLUGIN = assert(arg and arg[1] or PLUGIN_DIR, "plugin dir required")
+package.path = PLUGIN .. "/?.lua;" .. package.path
+
+local passed, failed = 0, 0
+local function check(name, cond, extra)
+    if cond then passed = passed + 1; print("  ok   " .. name)
+    else failed = failed + 1; print("  FAIL " .. name .. (extra ~= nil and ("  -> " .. tostring(extra)) or "")) end
+end
+
+-- stubs ------------------------------------------------------------------
+local store = {}
+local LuaSettings = {}
+LuaSettings.__index = LuaSettings
+function LuaSettings:open() return setmetatable({ data = store }, LuaSettings) end
+function LuaSettings:readSetting(k) return self.data[k] end
+function LuaSettings:saveSetting(k, v) self.data[k] = v; return self end
+function LuaSettings:flush() end
+function LuaSettings:reset(t) self.data = t end
+package.loaded["luasettings"] = LuaSettings
+package.loaded["datastorage"] = { getSettingsDir = function() return "/tmp/ko" end }
+package.loaded["util"] = { tableDeepCopy = function(t) local c = {}; for k, v in pairs(t) do c[k] = v end; return c end }
+package.loaded["logger"] = { warn = function() end, dbg = function() end }
+local shown, closed = {}, {}
+package.loaded["ui/uimanager"] = {
+    show = function(_, w) table.insert(shown, w) end,
+    close = function(_, w) table.insert(closed, w) end,
+    nextTick = function(_, f) f() end,
+}
+package.loaded["ui/widget/notification"] = { new = function(_, o) o.kind = "notification"; return o end }
+package.loaded["ui/widget/infomessage"] = { new = function(_, o) o.kind = "info"; return o end }
+package.loaded["ui/event"] = { new = function(_, name) return { name = name } end }
+-- a fake Home module: records opens
+local home_opens = 0
+package.loaded["librimela/ui"] = { path = "." }
+package.loaded["librimela/standalone/home"] = {
+    open = function() home_opens = home_opens + 1; return { _shown = true } end,
+}
+
+local Settings = require("librimela/settings")
+local Router = require("librimela/standalone/router")
+local Glue = require("librimela/standalone/glue")
+local Data = require("librimela/standalone/data")
+
+print("== Router: modes")
+check("default mode is native (nothing changes on update)", Router.mode() == "native")
+Router.setMode("bogus")
+check("unknown mode falls back to native", Router.mode() == "native")
+Router.setMode("standalone")
+check("standalone mode", Router.isStandalone())
+
+print("== Router: start-up and return decisions")
+Router._reset()
+local show, why = Router.decideOnFileManager(false)
+check("first FileManager in standalone with home_at_start: Home", show and why == "start", why)
+show, why = Router.decideOnFileManager(false)
+check("later FileManager without return mark: native list", not show and why == "none", why)
+Router.markReturnHome()
+show, why = Router.decideOnFileManager(false)
+check("book opened from the Home: back to the Home", show and why == "return", why)
+show = Router.decideOnFileManager(false)
+check("return mark consumed once", not show)
+Router.markReturnHome()
+show, why = Router.decideOnFileManager(true)
+check("SimpleUI loaded: never our Home", not show and why == "simpleui", why)
+Router._reset()
+Router.setMode("native")
+show, why = Router.decideOnFileManager(false)
+check("native mode: never", not show and why == "mode", why)
+Router.setMode("simpleui")
+Router._reset()
+show, why = Router.decideOnFileManager(false)
+check("simpleui mode: never our Home", not show and why == "mode", why)
+
+print("== Router: crash guard")
+Router.setMode("standalone")
+Router._reset()
+Router.bootBegin()
+show, why = Router.decideOnFileManager(false)
+check("Home did not finish last time: native library once", not show and why == "guard", why)
+check("guard cleared", Settings.read("home_boot_pending") == nil)
+Router._reset()
+show, why = Router.decideOnFileManager(false)
+check("next start: Home again", show and why == "start", why)
+Router.bootBegin(); Router.bootDone()
+check("bootDone clears the flag", Settings.read("home_boot_pending") == nil)
+Settings.save("home_at_start", false)
+Router._reset()
+show, why = Router.decideOnFileManager(false)
+check("home_at_start off: native library at start", not show and why == "none", why)
+Settings.save("home_at_start", true)
+
+print("== Router: tabs history")
+Router._reset()
+Router.go("library"); Router.go("search")
+check("go: active tab", Router.state.tab == "search")
+check("back: previous tab", Router.back() == "library")
+check("back: first tab", Router.back() == "home")
+check("back with empty history stays", Router.back() == "home")
+for _ = 1, 30 do Router.go("library"); Router.go("home") end
+check("history bounded", #Router.state.history <= 10, #Router.state.history)
+
+print("== Data: streak and kinds")
+local before = Data._dayBefore
+check("day before across a month", before("2026-12-01") == "2026-11-30", before("2026-12-01"))
+check("day before across a year", before("2026-01-01") == "2025-12-31")
+check("streak: three days ending today", Data.streak({ "2026-12-06", "2026-12-05", "2026-12-04", "2026-12-01" }, "2026-12-06", before) == 3)
+check("streak: nothing yet today, counts from yesterday", Data.streak({ "2026-12-05", "2026-12-04" }, "2026-12-06", before) == 2)
+check("streak: broken", Data.streak({ "2026-12-03" }, "2026-12-06", before) == 0)
+check("streak: empty", Data.streak({}, "2026-12-06", before) == 0)
+check("kind cbz", Data.kind("/a/b/One Piece 01.cbz") == "Fumetto")
+check("kind pdf", Data.kind("/a/x.PDF") == "PDF")
+check("kind epub", Data.kind("/a/x.epub") == "Libro")
+check("file title", Data.fileTitle("/mnt/us/Books/Il nome della rosa.epub") == "Il nome della rosa")
+check("recentFiles without ReadHistory: empty", #Data.recentFiles(5) == 0)
+package.loaded["readhistory"] = { hist = {
+    { file = "/nope/a.epub" }, { file = PLUGIN .. "/main.lua" }, { file = PLUGIN .. "/_meta.lua", dim = true },
+} }
+local rf = Data.recentFiles(5)
+check("recentFiles skips missing and dimmed (deleted) files", #rf == 1 and rf[1] == PLUGIN .. "/main.lua", #rf)
+check("readingStats without statistics db: nil (Home hides it)", Data.readingStats() == nil)
+
+print("== Glue: house icon hook (instance only, reversible)")
+local FMClass = {}
+FMClass.__index = FMClass
+local native_calls = 0
+function FMClass:onHome() native_calls = native_calls + 1; return true end
+local fm = setmetatable({}, FMClass)
+local plugin = { ui = fm, path = "." }
+Router.setMode("standalone")
+check("hook installed", Glue.hookHomeIcon(plugin))
+check("hook idempotent", not Glue.hookHomeIcon(plugin))
+home_opens = 0
+Glue.openHome(plugin); Glue.openHome(plugin)
+check("no duplicate Home while one is shown", home_opens == 1)
+package.loaded["librimela/standalone/home"].current = nil
+home_opens = 0
+fm:onHome()
+check("house icon opens the LibriMela Home", home_opens == 1 and native_calls == 0)
+Router.setMode("native")
+fm:onHome()
+check("native mode: house icon goes to the home folder again", native_calls == 1)
+Glue.unhookHomeIcon(plugin)
+check("unhook restores the class method", rawget(fm, "onHome") == nil and fm._lm_orig_onHome == nil)
+check("class untouched", FMClass.onHome ~= nil and rawget(FMClass, "_lm_orig_onHome") == nil)
+
+print("== Glue: onFileManager")
+Router.setMode("standalone"); Router._reset()
+local fm2 = setmetatable({}, FMClass)
+package.loaded["librimela/standalone/home"].current = nil
+home_opens = 0
+Glue.onFileManager({ ui = fm2 })
+check("start: Home opened and boot guard armed", home_opens == 1 and Settings.read("home_boot_pending") == true)
+Settings.save("home_boot_pending", nil)
+Router._reset(); shown = {}
+local fm3 = setmetatable({ simpleui = {} }, FMClass)
+home_opens = 0
+Glue.onFileManager({ ui = fm3 })
+check("with SimpleUI loaded: no Home, no hook, one warning", home_opens == 0 and rawget(fm3, "_lm_orig_onHome") == nil and #shown == 1)
+Router._reset(); shown = {}
+Glue.onFileManager({ ui = setmetatable({ simpleui = {} }, FMClass) })
+check("warning shown only once", #shown == 0)
+
+print("== Glue: home action from the reader")
+Router._reset()
+local sent
+local reader = { document = {}, handleEvent = function(_, ev) sent = ev.name end }
+Glue.homeAction({ ui = reader })
+check("in a book: Home event sent and return marked", sent == "Home" and Router.state.return_to == "home")
+
+print("== Updater: prerelease order")
+local U = require("librimela/updater")
+check("4.0.0-alpha.1 parsed", U.parseVersion("4.0.0-alpha.1") and U.parseVersion("4.0.0-alpha.1").pre == "alpha.1")
+check("stable 4.0.0 newer than 4.0.0-alpha.1", U.newer("4.0.0", "4.0.0-alpha.1"))
+check("3.4.3 not newer than 4.0.0-alpha.1", not U.newer("3.4.3", "4.0.0-alpha.1"))
+check("alpha.2 newer than alpha.1", U.newer("4.0.0-alpha.2", "4.0.0-alpha.1"))
+check("4.0.0-alpha.1 not newer than 4.0.0", not U.newer("4.0.0-alpha.1", "4.0.0"))
+check("plain versions unchanged", U.newer("3.4.2", "3.4.1") and not U.newer("3.4.1", "3.4.2"))
+check("meta version with suffix", U.metaVersion('version = "4.0.0-alpha.1",') == "4.0.0-alpha.1")
+
+print(("\n%d passati, %d falliti"):format(passed, failed))
+if failed > 0 then error("test falliti: " .. failed) end

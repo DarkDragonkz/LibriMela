@@ -1,0 +1,220 @@
+--[[
+LibriMela 4 - data for the standalone Home, read from KOReader's own sources
+(never a second book database):
+  * ReadHistory.hist                  recent books, most recent first
+  * BookInfoManager (Cover Browser)   title, authors, cached cover
+  * DocSettings / BookList            percent_finished, status (sidecar .sdr)
+  * statistics.sqlite3                today's reading time and the streak
+Every source is optional: when one is missing the value is nil and the Home
+hides what it cannot show (no invented numbers).
+APIs checked on KOReader master (dec. 2026): frontend/readhistory.lua,
+frontend/ui/widget/booklist.lua, frontend/docsettings.lua,
+plugins/coverbrowser.koplugin/bookinfomanager.lua,
+plugins/statistics.koplugin/main.lua (page_stat_data: start_time, duration).
+--]]
+local logger = require("logger")
+
+local Data = {}
+
+local function req(name)
+    local ok, m = pcall(require, name)
+    if ok and type(m) == "table" then return m end
+    return nil
+end
+
+local function fileExists(path)
+    local lfs = req("libs/libkoreader-lfs")
+    if lfs and lfs.attributes then return lfs.attributes(path, "mode") == "file" end
+    local f = io.open(path, "rb")
+    if f then f:close(); return true end
+    return false
+end
+Data._fileExists = fileExists
+
+--- "Libro" | "Fumetto" | "PDF" from the extension.
+function Data.kind(fp)
+    local ext = (tostring(fp):match("%.([^%./]+)$") or ""):lower()
+    if ext == "cbz" or ext == "cbr" or ext == "cb7" or ext == "cbt" then return "Fumetto" end
+    if ext == "pdf" or ext == "djvu" then return "PDF" end
+    return "Libro"
+end
+
+function Data.fileTitle(fp)
+    return (tostring(fp):match("([^/]+)%.[^%./]+$")) or tostring(fp):match("([^/]+)$") or tostring(fp)
+end
+
+--------------------------------------------------------------------------
+-- Recent books
+--------------------------------------------------------------------------
+
+--- Up to n existing files from the reading history, most recent first.
+function Data.recentFiles(n)
+    local RH = req("readhistory")
+    local out = {}
+    if not (RH and type(RH.hist) == "table") then return out end
+    for _, item in ipairs(RH.hist) do
+        if #out >= n then break end
+        local fp = type(item) == "table" and item.file
+        if type(fp) == "string" and not item.dim and fileExists(fp) then
+            table.insert(out, fp)
+        end
+    end
+    return out
+end
+
+local function bim()
+    -- the Cover Browser plugin folder is on package.path once it is loaded
+    return req("bookinfomanager")
+end
+Data._bim = bim
+
+--- Title, authors, percent (0..1 or nil), status, kind.
+function Data.bookInfo(fp)
+    local info = { file = fp, kind = Data.kind(fp) }
+    local BIM = bim()
+    if BIM and type(BIM.getBookInfo) == "function" then
+        local ok, bi = pcall(BIM.getBookInfo, BIM, fp, false)
+        if ok and type(bi) == "table" then
+            info.title = bi.title
+            info.authors = bi.authors
+            info.has_cover = bi.has_cover and true or false
+            info.indexed = true
+        end
+    end
+    local BookList = req("ui/widget/booklist")
+    if BookList and type(BookList.getBookInfo) == "function" then
+        local ok, b = pcall(BookList.getBookInfo, fp)
+        if ok and type(b) == "table" then
+            info.percent = tonumber(b.percent_finished)
+            info.status = b.been_opened and b.status or "new"
+        end
+    end
+    if info.percent == nil or not info.title then
+        local DS = req("docsettings")
+        if DS and type(DS.hasSidecarFile) == "function" and DS:hasSidecarFile(fp) then
+            local ok, ds = pcall(DS.open, DS, fp)
+            if ok and ds then
+                if info.percent == nil then info.percent = tonumber(ds:readSetting("percent_finished")) end
+                local props = ds:readSetting("doc_props")
+                if not info.title and type(props) == "table" then
+                    info.title = props.title
+                    info.authors = info.authors or props.authors
+                end
+                if not info.status then
+                    local summary = ds:readSetting("summary")
+                    info.status = type(summary) == "table" and summary.status or "reading"
+                end
+            end
+        end
+    end
+    if type(info.title) ~= "string" or info.title == "" then info.title = Data.fileTitle(fp) end
+    if type(info.authors) == "string" then
+        info.authors = info.authors:gsub("\n", ", ")
+    else
+        info.authors = nil
+    end
+    return info
+end
+
+--- Cover blitbuffer scaled to fit w x h (caller owns it), or nil.
+-- Only the Cover Browser cache is used: no document is opened here.
+function Data.cover(fp, w, h)
+    local BIM = bim()
+    if not (BIM and type(BIM.getBookInfo) == "function") then return nil end
+    local ok, bi = pcall(BIM.getBookInfo, BIM, fp, true)
+    if not (ok and type(bi) == "table" and bi.cover_bb) then return nil end
+    local bb = bi.cover_bb
+    local RenderImage = req("ui/renderimage")
+    local bw, bh = bb:getWidth(), bb:getHeight()
+    if RenderImage and bw > 0 and bh > 0 then
+        local s = math.min(w / bw, h / bh)
+        local nw, nh = math.max(1, math.floor(bw * s)), math.max(1, math.floor(bh * s))
+        local ok2, scaled = pcall(RenderImage.scaleBlitBuffer, RenderImage, bb, nw, nh, true)
+        if ok2 and scaled then return scaled end
+    end
+    return bb
+end
+
+--- Ask the Cover Browser to index files not in its cache yet (background
+-- subprocess, as the mosaic view does). Returns true if a job started.
+function Data.indexInBackground(files, cover_w, cover_h)
+    local BIM = bim()
+    if not (BIM and type(BIM.extractInBackground) == "function") or #files == 0 then return false end
+    local list = {}
+    for _, fp in ipairs(files) do
+        table.insert(list, { filepath = fp, cover_specs = { max_cover_w = cover_w, max_cover_h = cover_h } })
+    end
+    local ok, launched = pcall(BIM.extractInBackground, BIM, list)
+    if not ok then logger.warn("LibriMela: background indexing failed", launched) end
+    return ok and launched and true or false
+end
+
+function Data.isIndexing()
+    local BIM = bim()
+    if not (BIM and type(BIM.isExtractingInBackground) == "function") then return false end
+    local ok, r = pcall(BIM.isExtractingInBackground, BIM)
+    return ok and r and true or false
+end
+
+--------------------------------------------------------------------------
+-- Reading statistics (statistics plugin database, read only)
+--------------------------------------------------------------------------
+
+--- Consecutive days ending today (or yesterday, if nothing read yet today).
+-- @param days  list of "YYYY-MM-DD" (any order, duplicates allowed)
+-- @param today "YYYY-MM-DD"
+-- @param day_before function(day) -> previous day string
+function Data.streak(days, today, day_before)
+    local set = {}
+    for _, d in ipairs(days) do set[d] = true end
+    local d = today
+    if not set[d] then d = day_before(d) end
+    local n = 0
+    while set[d] do
+        n = n + 1
+        d = day_before(d)
+    end
+    return n
+end
+
+local function dayBefore(d)
+    local y, m, dd = d:match("^(%d+)-(%d+)-(%d+)$")
+    local t = os.time{ year = tonumber(y), month = tonumber(m), day = tonumber(dd), hour = 12 }
+    return os.date("%Y-%m-%d", t - 86400)
+end
+Data._dayBefore = dayBefore
+
+--- { today_secs, streak } or nil if the statistics database is not there.
+function Data.readingStats()
+    local DataStorage = req("datastorage")
+    if not DataStorage then return nil end
+    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+    if not fileExists(db) then return nil end
+    local SQ3 = req("lua-ljsqlite3/init")
+    if not SQ3 then return nil end
+    local ok, res = pcall(function()
+        local conn = SQ3.open(db)
+        local now_t = os.date("*t")
+        local start_today = os.time() - (now_t.hour * 3600 + now_t.min * 60 + now_t.sec)
+        local secs = conn:rowexec(string.format(
+            "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;", start_today))
+        local days = {}
+        local since = start_today - 400 * 86400
+        local rows = conn:exec(string.format(
+            "SELECT DISTINCT date(start_time, 'unixepoch', 'localtime') FROM page_stat_data WHERE start_time >= %d;",
+            since))
+        if rows and rows[1] then
+            for _, d in ipairs(rows[1]) do table.insert(days, tostring(d)) end
+        end
+        conn:close()
+        return { today_secs = tonumber(secs) or 0,
+                 streak = Data.streak(days, os.date("%Y-%m-%d"), dayBefore) }
+    end)
+    if not ok then
+        logger.warn("LibriMela: statistics not readable", res)
+        return nil
+    end
+    return res
+end
+
+return Data

@@ -1,0 +1,151 @@
+--[[
+LibriMela 4 - glue between main.lua and the standalone interface.
+
+Hooks (only in "standalone" mode and only when SimpleUI is not loaded, so the
+two Homes never compete):
+  * the house icon of the FileManager title bar (FileManager:onHome, an
+    INSTANCE override: it disappears with that FileManager and the original is
+    kept as fm._lm_orig_onHome) opens the LibriMela Home. Long-press on the
+    icon keeps KOReader's folder menu.
+Everything else uses public KOReader calls. See docs/development/ARCHITECTURE.md.
+--]]
+local UIManager = require("ui/uimanager")
+local Router = require("librimela/standalone/router")
+local Settings = require("librimela/settings")
+
+local Glue = {}
+
+local function notify(text)
+    local Notification = require("ui/widget/notification")
+    UIManager:show(Notification:new{ text = text })
+end
+
+function Glue.simpleUIActive(fm)
+    return type(fm) == "table" and type(fm.simpleui) == "table"
+end
+
+--- Install (once per FileManager instance) the house-icon override.
+function Glue.hookHomeIcon(plugin)
+    local fm = plugin.ui
+    if type(fm) ~= "table" or fm._lm_orig_onHome or type(fm.onHome) ~= "function" then return false end
+    fm._lm_orig_onHome = fm.onHome
+    fm.onHome = function(this, ...)
+        if Router.isStandalone() and not Glue.simpleUIActive(this) then
+            Glue.openHome(plugin)
+            return true
+        end
+        return this:_lm_orig_onHome(...)
+    end
+    return true
+end
+
+--- Remove the override (mode switched away from standalone).
+function Glue.unhookHomeIcon(plugin)
+    local fm = plugin.ui
+    if type(fm) == "table" and fm._lm_orig_onHome then
+        fm.onHome = nil -- back to FileManager.onHome through the metatable
+        fm._lm_orig_onHome = nil
+    end
+end
+
+function Glue.openHome(plugin)
+    local Home = require("librimela/standalone/home")
+    if Home.current and Home.current._shown then return Home.current end
+    require("librimela/ui").path = plugin.path or require("librimela/ui").path
+    Home.current = Home.open(plugin)
+    return Home.current
+end
+
+--- Called by LibriMela:initFileManager (nextTick) for every new FileManager.
+function Glue.onFileManager(plugin)
+    local fm = plugin.ui
+    local sui = Glue.simpleUIActive(fm)
+    if Router.isStandalone() and not sui then Glue.hookHomeIcon(plugin) end
+    local show, reason = Router.decideOnFileManager(sui)
+    if show then
+        if reason == "start" then Router.bootBegin() end
+        Glue.openHome(plugin)
+    elseif reason == "guard" then
+        notify("La Home di LibriMela non si era aperta: questa volta la libreria di KOReader.")
+    elseif reason == "simpleui" and not Settings.read("standalone_sui_warned") then
+        Settings.save("standalone_sui_warned", true)
+        Settings.flush()
+        local InfoMessage = require("ui/widget/infomessage")
+        UIManager:show(InfoMessage:new{
+            text = "Home autonoma di LibriMela attiva, ma SimpleUI è ancora acceso e gestisce la schermata iniziale.\n\n"
+                .. "Per usare la Home di LibriMela: Strumenti > Gestione plugin > togli la spunta a SimpleUI e riavvia KOReader.",
+        })
+    end
+    return show, reason
+end
+
+--- Gesture / menu "LibriMela: Home".
+function Glue.homeAction(plugin)
+    if plugin.ui and plugin.ui.document then
+        -- in a book: close it (progress saved by ReaderUI:onClose) and come back to the Home
+        Router.markReturnHome()
+        local Event = require("ui/event")
+        plugin.ui:handleEvent(Event:new("Home"))
+    else
+        Glue.openHome(plugin)
+    end
+    return true
+end
+
+function Glue.setMode(plugin, mode)
+    Router.setMode(mode)
+    if mode == "standalone" then
+        Settings.save("standalone_sui_warned", nil)
+        Settings.flush()
+        if not (plugin.ui and plugin.ui.document) then
+            if Glue.simpleUIActive(plugin.ui) then
+                notify("Disattiva SimpleUI in Gestione plugin e riavvia per usare la Home di LibriMela.")
+            else
+                Glue.hookHomeIcon(plugin)
+                Glue.openHome(plugin)
+            end
+        end
+    else
+        Glue.unhookHomeIcon(plugin)
+        local Home = require("librimela/standalone/home")
+        if Home.current and Home.current._shown then UIManager:close(Home.current) end
+    end
+end
+
+--- "Home e interfaccia" submenu.
+function Glue.menu(plugin)
+    local function mode(label, id, help, sep)
+        return {
+            text = label, radio = true, help_text = help, separator = sep,
+            checked_func = function() return Router.mode() == id end,
+            callback = function() Glue.setMode(plugin, id) end,
+        }
+    end
+    local goals = {}
+    for _, m in ipairs({ 0, 5, 10, 15, 20, 30, 45, 60 }) do
+        table.insert(goals, {
+            text = m == 0 and "Nessun obiettivo (solo i minuti di oggi)" or (m .. " minuti al giorno"),
+            radio = true,
+            checked_func = function() return (tonumber(Settings.read("home_daily_goal_min")) or 0) == m end,
+            callback = function() Settings.save("home_daily_goal_min", m); Settings.flush() end,
+        })
+    end
+    return {
+        { text = "Apri la Home", enabled_func = function() return Router.isStandalone() end,
+          callback = function() Glue.homeAction(plugin) end, separator = true },
+        mode("Home LibriMela (autonoma, alpha)", "standalone",
+            "Home in stile Apple Books sopra la libreria di KOReader, senza SimpleUI. La libreria nativa resta sotto: «Libreria» o «Altro > File manager»."),
+        mode("Home di SimpleUI con i moduli LibriMela", "simpleui",
+            "Come LibriMela 3.x: serve SimpleUI installato e attivo."),
+        mode("Interfaccia nativa di KOReader", "native",
+            "Nessuna Home: la libreria di KOReader come sempre. Le funzioni di lettura di LibriMela restano attive.",
+            true),
+        { text = "Avvia KOReader nella Home", separator = true,
+          enabled_func = function() return Router.isStandalone() end,
+          checked_func = function() return Settings.isOn("home_at_start") end,
+          callback = function() Settings.toggle("home_at_start"); Settings.flush() end },
+        { text = "Obiettivo di lettura giornaliero", sub_item_table = goals },
+    }
+end
+
+return Glue
