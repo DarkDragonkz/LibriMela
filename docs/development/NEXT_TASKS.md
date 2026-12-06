@@ -1,6 +1,6 @@
 # Prossimi task (in ordine)
 
-1. **Prova sul Kindle** delle prerelease LibriMela v4.0.0-alpha.9 (o alpha.10 se pubblicata) + Tascabile v0.12.0-alpha.1 (utente), con il Tascabile del ramo: criteri 1–10, con `crash.log` se
+1. **Prova sul Kindle** delle prerelease LibriMela v4.0.0-alpha.10 + Tascabile v0.12.0-alpha.2 (utente), in particolare la tendina in alto e il menu inferiore, con il Tascabile del ramo: criteri 1–10, con `crash.log` se
    qualcosa non va.
 2. ~~B1 — Libreria LibriMela~~ fatto (alpha.2).
 3. ~~B2 — Filtri per stato e ricerca locale~~ fatto (alpha.3); ~~B2-bis — elenco e
