@@ -54,7 +54,6 @@ elenco moduli), `settings.lua` (3 chiavi), `updater.lua` (semver prerelease),
 
 ## Prossimo task preciso
 
-B2: filtri per stato nella Libreria (In lettura · Terminati · Da leggere, da
-`BookList.getBookStatus`) calcolati solo sulla pagina? No: sullo stato in cache di
-BookList per tutti gli elementi filtrati (sidecar letto una volta). Poi B3 (ricerca
-locale per titolo/autore). Vedi `NEXT_TASKS.md`.
+B2: nella Libreria, filtri per stato (In lettura · Terminati · Da leggere) da
+`BookList.getBookStatus` (sidecar letto una volta per file, in cache di BookList),
+poi ricerca locale per titolo/autore. Vedi `NEXT_TASKS.md`.
