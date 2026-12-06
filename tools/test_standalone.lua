@@ -366,7 +366,11 @@ do -- D4.6: switches for the reader drawer and the redesigned bottom menu
     local items = Glue.menu({})
     local byText = {}
     for _, it in ipairs(items) do byText[it.text] = it end
-    local rt = byText["Tendina del libro nel menu in alto"]
+    local sub = byText["Tendina del libro"]
+    local rt
+    for _, it in ipairs(sub and sub.sub_item_table or {}) do
+        if it.text == "Tendina del libro nel menu in alto" then rt = it end
+    end
     local cp = byText["Menu inferiore del lettore ridisegnato"]
     check("Home e interfaccia: both switches listed", rt ~= nil and cp ~= nil)
     Settings.save("config_restyle", nil)
@@ -717,6 +721,54 @@ check("provider: chapter replaces TOC", d.chapter == "Cap. 1100")
 check("provider: no chapter-pages line", d.chapter_left == nil)
 p = RT.progressLines(d)
 check("provider: progress is the chapter's", p.main == "Capitolo · pagina 5 di 20 · 25%", p.main)
+check("provider: page and percent apart", p.page == "Capitolo · pagina 5 di 20" and p.percent == "25%")
+
+print("== Reader drawer (D4.10): progress, time left, settings")
+p = RT.progressLines(RT.bookData(fakeUi{ toc = toc, stats = stats }))
+check("page and percent are separate texts", p.page == "Pagina 50 di 200" and p.percent == "25%", p.page)
+do
+    local ui = fakeUi{ stats = stats }
+    ui.document.getTotalPagesLeft = function(_, pn) return pn == 50 and 120 or 0 end
+    check("time left uses KOReader's pages left (hidden flows)", RT.bookData(ui).left_secs == 120 * 100)
+end
+check("withAction: off keeps the order", table.concat(RT.withAction({ "home", "toc", "aa" }, "toc", false), ",") == "home,aa")
+check("withAction: on goes to its place", table.concat(RT.withAction({ "toc", "aa" }, "search", true), ",") == "toc,search,aa")
+check("withAction: on at the start", table.concat(RT.withAction({ "aa", "home" }, "toc", true), ",") == "toc,aa,home")
+check("withAction: unknown id ignored", table.concat(RT.withAction({ "toc" }, "nope", true), ",") == "toc")
+check("withAction: no duplicates", table.concat(RT.withAction({ "toc" }, "toc", true), ",") == "toc")
+do
+    local Glue = require("librimela/standalone/glue")
+    require("librimela/standalone/router").setMode("standalone")
+    local items = RT.menuItems(Glue.toggle)
+    local by = {}
+    for _, it in ipairs(items) do by[it.text] = it end
+    local first, sep = by["Apri il menu in alto sulla tendina"], by["Menu in alto e in basso separati"]
+    check("settings: the three switches", by["Tendina del libro nel menu in alto"] and first and sep)
+    Settings.save("reader_tab_open_first", nil); Settings.save("reader_tab_separate_menus", nil)
+    check("settings: on by default", first.checked_func() and sep.checked_func() and RT.openFirst() and RT.separateMenus())
+    first.callback(); sep.callback()
+    check("settings: off is saved", Settings.read("reader_tab_open_first") == false and not RT.openFirst()
+        and Settings.read("reader_tab_separate_menus") == false and not RT.separateMenus())
+    first.callback(); sep.callback()
+    check("settings: on again", RT.openFirst() and RT.separateMenus())
+    local acts = by["Azioni rapide"].sub_item_table
+    local search, reset
+    for _, it in ipairs(acts) do
+        if it.text == "Cerca" then search = it end
+        if it.text == "Ripristina le azioni predefinite" then reset = it end
+    end
+    Settings.save("reader_tab_actions", nil)
+    check("actions: one item per action + reset", #acts == #RT.ACTION_ORDER + 1 and search and reset)
+    check("actions: defaults checked, reset disabled", search.checked_func() and not reset.enabled_func())
+    search.callback()
+    check("actions: unchecked -> saved list without it", not search.checked_func()
+        and table.concat(Settings.read("reader_tab_actions"), ",") == "toc,bookmarks,goto,aa,home")
+    search.callback()
+    check("actions: checked again in its place", table.concat(RT.actions(), ",") == "toc,bookmarks,search,goto,aa,home")
+    reset.callback()
+    check("actions: reset = defaults", Settings.read("reader_tab_actions") == nil)
+    Settings.save("reader_tab_open_first", nil); Settings.save("reader_tab_separate_menus", nil)
+end
 
 print("== Reader drawer: tab insertion")
 local function menuWith(n, last)
@@ -1637,6 +1689,25 @@ do
     local cont, rest = D.continueSplit({ "a", "b", "c", "d" }, 3, function(f) return st[f] end)
     check("continueSplit: abandoned and finished books stay out", #cont == 2 and cont[1] == "a" and cont[2] == "d"
         and #rest == 2)
+end
+
+print("== Top menu footer (D4.10)")
+do
+    local TMR = require("librimela/touch_menu")
+    local W = require("librimela/standalone/widgets")
+    local real = W.statusText
+    W.statusText = function() return "22:35", "Wi-Fi  ·  80%" end
+    local got, reset = nil, 0
+    local menu = { time_info = { setText = function(_, t) got = t end },
+        device_info = { resetLayout = function() reset = reset + 1 end },
+        footer = { resetLayout = function() reset = reset + 1 end } }
+    check("footer: same text as the status bar", TMR.statusFooter(menu) and got == "22:35  ·  Wi-Fi  ·  80%", got)
+    check("footer: groups measured again", reset == 2)
+    W.statusText = function() return "22:35", "" end
+    TMR.statusFooter(menu)
+    check("footer: only the time when nothing else", got == "22:35", got)
+    check("footer: no time_info -> untouched", TMR.statusFooter({}) == false)
+    W.statusText = real
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

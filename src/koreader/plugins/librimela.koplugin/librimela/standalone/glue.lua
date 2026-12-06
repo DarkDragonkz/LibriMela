@@ -186,8 +186,9 @@ function Glue.menu(plugin)
           checked_func = function() return Settings.isOn("home_at_start") end,
           callback = function() Settings.toggle("home_at_start"); Settings.flush() end },
         -- D4.6: the two reader restylings can be switched off (KOReader's own menus come back)
-        Glue.toggle("Tendina del libro nel menu in alto", "reader_tab",
-            "Prima scheda del menu in alto: copertina, avanzamento, luce e azioni rapide. Spenta: il menu in alto di KOReader com'è."),
+        -- D4.10: the drawer's settings (on/off, first tab, separate menus, quick actions)
+        { text = "Tendina del libro", enabled_func = function() return Router.isStandalone() end,
+          sub_item_table = require("librimela/reader_tab").menuItems(Glue.toggle) },
         Glue.toggle("Menu inferiore del lettore ridisegnato", "config_restyle",
             "Il menu in basso del lettore (carattere, margini, pagina) con l'aspetto di LibriMela, con le stesse opzioni di KOReader. Spento: il pannello nativo."),
         -- D4.7: the other tabs of the top menu (reader and library), KOReader's settings included

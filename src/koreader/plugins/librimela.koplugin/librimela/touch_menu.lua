@@ -382,6 +382,21 @@ local function hook(Class, name, make)
     return true
 end
 
+--- D4.10: the clock at the bottom right of the menu with the text of the Home and
+-- Library status bar ("22:35  ·  Wi-Fi  ·  80%"); the time_info button (tap =
+-- date, hold = battery statistics) stays KOReader's.
+function TMR.statusFooter(menu)
+    local ti = menu and menu.time_info
+    if not (ti and type(ti.setText) == "function") then return false end
+    local left, right = require("librimela/standalone/widgets").statusText()
+    if not left then return false end
+    ti:setText((right and right ~= "") and (left .. "  ·  " .. right) or left)
+    -- the footer groups cache their size: measure them again
+    if menu.device_info and menu.device_info.resetLayout then menu.device_info:resetLayout() end
+    if menu.footer and menu.footer.resetLayout then menu.footer:resetLayout() end
+    return true
+end
+
 --- Install the hooks (once): TouchMenu always; Menu, ReaderToc, ReaderBookmark
 -- when given or loadable (reader). Tests pass their own classes.
 function TMR.install(TM, classes)
@@ -397,6 +412,8 @@ function TMR.install(TM, classes)
             local fn = t._lm_reader_tab and TMR.restyleBar or TMR.restyle
             local ok, err = pcall(fn, self)
             if not ok then logger.warn("LibriMela top menu: KOReader's rows kept:", err) end
+            local okF, errF = pcall(TMR.statusFooter, self)
+            if not okF then logger.warn("LibriMela top menu: KOReader's clock kept:", errF) end
         end
         return r
     end end)
