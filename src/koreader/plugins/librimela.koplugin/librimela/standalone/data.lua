@@ -726,4 +726,136 @@ function Data.readingInsights()
     return res
 end
 
+--------------------------------------------------------------------------
+-- Goals and history (D3)
+--------------------------------------------------------------------------
+Data.DAILY_GOALS = { 0, 5, 10, 15, 20, 30, 45, 60 }   -- minutes (setting home_daily_goal_min)
+Data.YEARLY_GOALS = { 0, 6, 12, 24, 36, 52 }         -- books (setting home_yearly_goal_books)
+
+--- Text of a goal choice.
+function Data.goalLabel(kind, v)
+    if kind == "daily" then
+        return v == 0 and "Nessun obiettivo (solo i minuti di oggi)" or (v .. " minuti al giorno")
+    end
+    return v == 0 and "Nessun obiettivo (solo i libri finiti)" or (v .. " libri all'anno")
+end
+
+Data.MONTHS = { "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio",
+    "agosto", "settembre", "ottobre", "novembre", "dicembre" }
+Data.WEEKDAYS = { "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica" }
+
+local function splitDay(day)
+    if not parseDay(day) then return nil end
+    local y, m, d = tostring(day):match("^(%d+)-(%d+)-(%d+)$")
+    y, m, d = tonumber(y), tonumber(m), tonumber(d)
+    if m < 1 or m > 12 or d < 1 or d > 31 then return nil end
+    return y, m, d
+end
+
+--- "2026-12-05" -> "sabato 5 dicembre 2026" (nil for an invalid day).
+function Data.dayLabel(day)
+    local y, m, d = splitDay(day)
+    if not y then return nil end
+    return string.format("%s %d %s %d", Data.WEEKDAYS[Data.weekday(day)], d, Data.MONTHS[m], y)
+end
+
+--- Books finished in `year`: entries = { { status, modified = "YYYY-MM-DD", title } }
+-- (KOReader writes summary.modified when the status changes). Returns count, titles.
+function Data.countFinished(entries, year)
+    local prefix = tostring(year) .. "-"
+    local n, titles = 0, {}
+    for _, e in ipairs(entries or {}) do
+        if e.status == "complete" and type(e.modified) == "string" and e.modified:sub(1, #prefix) == prefix then
+            n = n + 1
+            table.insert(titles, e.title)
+        end
+    end
+    return n, titles
+end
+
+Data.FINISHED_MAX = 2000 -- history entries looked at (sidecars are small, but on E-Ink time counts)
+
+--- Status entries of the books in KOReader's history (sidecar summary, read only).
+function Data.historyStatuses()
+    local RH, DS = req("readhistory"), req("docsettings")
+    local out = {}
+    if not (RH and type(RH.hist) == "table" and DS) then return out end
+    for i, item in ipairs(RH.hist) do
+        if i > Data.FINISHED_MAX then break end
+        local fp = type(item) == "table" and item.file
+        if type(fp) == "string" and not Data.isExt(fp) and DS:hasSidecarFile(fp) then
+            local ok, ds = pcall(DS.open, DS, fp)
+            local summary = ok and ds and ds:readSetting("summary")
+            if type(summary) == "table" and summary.status == "complete" then
+                local props = ds:readSetting("doc_props")
+                local title = type(props) == "table" and props.title ~= "" and props.title or nil
+                table.insert(out, { status = summary.status, modified = summary.modified,
+                    title = title or Data.fileTitle(fp) })
+            end
+        end
+    end
+    return out
+end
+
+--- "Continua a leggere": the first n entries whose status is not "complete";
+-- the others (finished ones included) keep their order for the Recenti shelf.
+function Data.continueSplit(entries, n, status_of)
+    status_of = status_of or Data.status
+    local cont, rest = {}, {}
+    for _, fp in ipairs(entries or {}) do
+        if #cont < n and status_of(fp) ~= "complete" then
+            table.insert(cont, fp)
+        else
+            table.insert(rest, fp)
+        end
+    end
+    return cont, rest
+end
+
+--- Calendar cell under (x, y), relative to the grid's top-left corner, or nil.
+function Data.heatCellAt(heat, x, y, c, gap)
+    if x < 0 or y < 0 or c <= 0 then return nil end
+    local col, row = math.floor(x / (c + gap)) + 1, math.floor(y / (c + gap)) + 1
+    if x - (col - 1) * (c + gap) >= c or y - (row - 1) * (c + gap) >= c then return nil end -- in a gap
+    if row > 7 or not heat.cells[col] then return nil end
+    return heat.cells[col][row] or nil
+end
+
+--- One day of reading: { secs, pages, books = { { title, secs } } } or nil.
+function Data.dayDetail(day)
+    local y, m, d = splitDay(day)
+    if not y then return nil end
+    local DataStorage = req("datastorage")
+    if not DataStorage then return nil end
+    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+    if not fileExists(db) then return nil end
+    local SQ3 = req("lua-ljsqlite3/init")
+    if not SQ3 then return nil end
+    local ok, res = pcall(function()
+        local conn = SQ3.open(db)
+        local from = os.time{ year = y, month = m, day = d, hour = 0 }
+        local to = os.time{ year = y, month = m, day = d + 1, hour = 0 }
+        local out = { secs = 0, pages = 0, books = {} }
+        local r = conn:exec(string.format([[
+            SELECT b.title, sum(p.duration) AS s, count(DISTINCT p.page) FROM page_stat_data p
+            JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d AND p.start_time < %d
+            GROUP BY p.id_book ORDER BY s DESC;]], from, to))
+        if r and r[1] then
+            for i = 1, #r[1] do
+                local secs = tonumber(r[2][i]) or 0
+                out.secs = out.secs + secs
+                out.pages = out.pages + (tonumber(r[3][i]) or 0)
+                table.insert(out.books, { title = tostring(r[1][i] or ""), secs = secs })
+            end
+        end
+        conn:close()
+        return out
+    end)
+    if not ok then
+        logger.warn("LibriMela: day detail not readable", res)
+        return nil
+    end
+    return res
+end
+
 return Data

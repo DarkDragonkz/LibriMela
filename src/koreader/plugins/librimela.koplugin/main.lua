@@ -59,7 +59,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.0.0-alpha.8"
+local VERSION = "4.0.0-alpha.9"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.

@@ -34,8 +34,16 @@ function Insights:init()
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
     end
-    self.data = Data.readingInsights()
+    self:loadData()
     self:build()
+end
+
+function Insights:loadData()
+    self.data = Data.readingInsights()
+    self.year = tonumber(os.date("%Y"))
+    local ok, n = pcall(function() return (Data.countFinished(Data.historyStatuses(), self.year)) end)
+    self.finished = ok and n or nil
+    if not ok then logger.warn("LibriMela: finished books not readable", n) end
 end
 
 --- One "big number over a label" block.
@@ -78,12 +86,18 @@ function Insights:build()
 
     -- header: "‹ Lettura" goes back to the Home
     local th = W.px(72)
-    add(UI.Tap:new{ name = "back", callback = function() self:goHome() end,
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
-            HorizontalGroup:new{ align = "center",
-                W.text("‹", nil, { face = W.serifFace(40, true), color = W.C.text2 }),
-                HorizontalSpan:new{ width = W.px(12) },
-                W.text("Lettura", nil, { face = W.serifFace(40, true), bold = true }) } } }, th)
+    local RightContainer = require("ui/widget/container/rightcontainer")
+    local back = UI.Tap:new{ name = "back", callback = function() self:goHome() end,
+        HorizontalGroup:new{ align = "center",
+            W.text("‹", nil, { face = W.serifFace(40, true), color = W.C.text2 }),
+            HorizontalSpan:new{ width = W.px(12) },
+            W.text("Lettura", nil, { face = W.serifFace(40, true), bold = true }) } }
+    local goals = UI.Tap:new{ name = "goals", callback = function() self:showGoals() end,
+        require("ui/widget/container/centercontainer"):new{ dimen = Geom:new{ w = W.px(140), h = th },
+            W.text("Obiettivi", 16, { color = W.C.text2 }) } }
+    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = th },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = th }, back },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = th }, goals } }, th)
 
     local d = self.data
     local avail = sh - nav_h - W.px(10)
@@ -104,7 +118,8 @@ function Insights:build()
         local streak_label = (s.streak == 1 and "giorno di fila" or "giorni di fila")
             .. ((s.best_streak or 0) > s.streak and (" · record " .. s.best_streak) or "")
         add(HorizontalGroup:new{ align = "center",
-            stat(Data.formatDuration(s.today_secs), today_label, cw),
+            UI.Tap:new{ name = "goal:daily", callback = function() self:chooseGoal("daily") end,
+                stat(Data.formatDuration(s.today_secs), today_label, cw) },
             stat(Data.formatDuration(s.week_secs), "ultimi 7 giorni", cw),
             stat(tostring(s.streak), streak_label, w - 2 * cw) }, W.px(84))
         add(VerticalSpan:new{ width = W.px(14) }, W.px(14))
@@ -113,7 +128,7 @@ function Insights:build()
         -- last 7 days
         add(W.sectionTitle("Ultimi 7 giorni", w), W.px(46))
         local bars_h = W.px(150)
-        add(W.barChart(s.week, w, bars_h), bars_h)
+        add(W.barChart(s.week, w, bars_h, function(day) self:showDay(day) end), bars_h)
         add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
 
         -- calendar (left) and the books read most in the last 7 days (right)
@@ -122,7 +137,7 @@ function Insights:build()
         local letters_w, side_gap = W.px(24), W.px(28)
         local today = s.week[#s.week] and s.week[#s.week].day
         local grid_max_h = math.min(W.px(160), avail - used - totals_h - legend_h)
-        local grid, c = W.heatmap(s.heat, math.floor(w * 0.56) - letters_w, grid_max_h, Data.heatLevel, today)
+        local grid, c, gap = W.heatmap(s.heat, math.floor(w * 0.56) - letters_w, grid_max_h, Data.heatLevel, today)
         local gsize = grid:getSize()
         local letters = VerticalGroup:new{ align = "left" }
         for r = 1, 7 do
@@ -131,7 +146,13 @@ function Insights:build()
                 W.text((r % 2 == 1) and Data.WEEKDAY_LETTERS[r] or "", 12, { color = W.C.text2 }) })
         end
         local cal = VerticalGroup:new{ align = "left",
-            HorizontalGroup:new{ align = "top", letters, grid },
+            HorizontalGroup:new{ align = "top", letters, UI.Tap:new{ name = "calendar",
+                callback = function(ges)
+                    local pos, gd = ges and ges.pos, grid.dimen
+                    if not (pos and gd and gd.x) then return end
+                    local cell = Data.heatCellAt(s.heat, pos.x - gd.x, pos.y - gd.y, c, gap)
+                    if cell then self:showDay(cell.day) end
+                end, grid } },
             LeftContainer:new{ dimen = Geom:new{ w = letters_w + gsize.w, h = legend_h },
                 HorizontalGroup:new{ align = "center", HorizontalSpan:new{ width = letters_w }, W.heatLegend(W.px(12)) } } }
         local block = HorizontalGroup:new{ align = "top", cal }
@@ -158,18 +179,23 @@ function Insights:build()
         add(block, gsize.h + legend_h)
         add(VerticalSpan:new{ width = W.px(16) }, W.px(16))
 
-        -- month / year
-        local half = math.floor(w / 2)
-        local function total(label, secs, books)
-            return LeftContainer:new{ dimen = Geom:new{ w = half, h = W.px(56) },
+        -- month / year / books finished this year (tap: yearly goal)
+        local third = math.floor(w / 3)
+        local function total(label, value, cw)
+            return LeftContainer:new{ dimen = Geom:new{ w = cw, h = W.px(56) },
                 VerticalGroup:new{ align = "left",
-                    W.text(label, 13, { color = W.C.text2, max_width = half - W.px(10) }),
-                    W.text(Data.formatDuration(secs) .. " · " .. plural(books or 0, "libro", "libri"), 18,
-                        { bold = true, max_width = half - W.px(10) }) } }
+                    W.text(label, 13, { color = W.C.text2, max_width = cw - W.px(10) }),
+                    W.text(value, 18, { bold = true, max_width = cw - W.px(10) }) } }
         end
+        local goal_books = tonumber(Settings.read("home_yearly_goal_books")) or 0
+        local fin = self.finished
+        local fin_value = fin == nil and "—" or (goal_books > 0 and (fin .. " di " .. goal_books) or tostring(fin))
         add(HorizontalGroup:new{ align = "center",
-            total("Questo mese · " .. plural(s.month_days or 0, "giorno", "giorni") .. " di lettura", s.month_secs, d.books_month),
-            total("Quest'anno", s.year_secs, d.books_year) }, W.px(56))
+            total("Questo mese · " .. plural(d.books_month or 0, "libro", "libri"), Data.formatDuration(s.month_secs), third),
+            total("Quest'anno · " .. plural(d.books_year or 0, "libro", "libri"), Data.formatDuration(s.year_secs), third),
+            UI.Tap:new{ name = "goal:yearly", callback = function() self:chooseGoal("yearly") end,
+                total((fin == 1 and "Finito nel " or "Finiti nel ") .. self.year, fin_value, w - 2 * third) },
+        }, W.px(56))
     end
 
     local bottom = W.navBar(sw, Nav.tabs(), "home",
@@ -186,6 +212,69 @@ function Insights:build()
     }
 end
 
+--------------------------------------------------------------------------
+-- Goals and days (D3)
+--------------------------------------------------------------------------
+Insights.GOALS = {
+    daily = { key = "home_daily_goal_min", title = "Obiettivo giornaliero" },
+    yearly = { key = "home_yearly_goal_books", title = "Libri all'anno" },
+}
+
+--- Choice of a goal (radio list); saved in LibriMela's settings, screen rebuilt.
+function Insights:chooseGoal(kind)
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local g = Insights.GOALS[kind]
+    local cur = tonumber(Settings.read(g.key)) or 0
+    local dialog
+    local buttons = {}
+    for _, v in ipairs(kind == "daily" and Data.DAILY_GOALS or Data.YEARLY_GOALS) do
+        table.insert(buttons, { { text = (v == cur and "✓ " or "") .. Data.goalLabel(kind, v), callback = function()
+            UIManager:close(dialog)
+            Settings.save(g.key, v)
+            Settings.flush()
+            if self._shown then self:refresh() end
+        end } })
+    end
+    dialog = ButtonDialog:new{ title = g.title, title_align = "center", buttons = buttons }
+    UIManager:show(dialog)
+end
+
+function Insights:showGoals()
+    local ButtonDialog = require("ui/widget/buttondialog")
+    local daily = tonumber(Settings.read("home_daily_goal_min")) or 0
+    local yearly = tonumber(Settings.read("home_yearly_goal_books")) or 0
+    local dialog
+    local function pick(kind) return function() UIManager:close(dialog); self:chooseGoal(kind) end end
+    dialog = ButtonDialog:new{ title = "Obiettivi", title_align = "center", buttons = {
+        { { text = "Ogni giorno: " .. (daily > 0 and (daily .. " minuti") or "nessuno"), callback = pick("daily") } },
+        { { text = "Ogni anno: " .. (yearly > 0 and (yearly .. " libri") or "nessuno"), callback = pick("yearly") } },
+    } }
+    UIManager:show(dialog)
+end
+
+--- Text of one day: date, minutes, pages, books with their minutes.
+function Insights.dayText(day, detail)
+    local lines = { Data.dayLabel(day) or day }
+    if not detail or (detail.secs or 0) <= 0 then
+        table.insert(lines, "")
+        table.insert(lines, "Nessuna lettura registrata.")
+        return table.concat(lines, "\n")
+    end
+    local function dur(secs) return secs < 30 and "meno di 1 min" or Data.formatDuration(secs) end
+    table.insert(lines, dur(detail.secs)
+        .. (detail.pages > 0 and (" · " .. plural(detail.pages, "pagina", "pagine")) or ""))
+    table.insert(lines, "")
+    for _, b in ipairs(detail.books) do
+        table.insert(lines, "• " .. (b.title ~= "" and b.title or "Senza titolo") .. " — " .. dur(b.secs))
+    end
+    return table.concat(lines, "\n")
+end
+
+function Insights:showDay(day)
+    local InfoMessage = require("ui/widget/infomessage")
+    UIManager:show(InfoMessage:new{ text = Insights.dayText(day, Data.dayDetail(day)), show_icon = false })
+end
+
 function Insights:goHome()
     local Glue = require("librimela/standalone/glue")
     require("librimela/standalone/router").go("home")
@@ -197,7 +286,7 @@ end
 -- Life cycle
 --------------------------------------------------------------------------
 function Insights:refresh()
-    self.data = Data.readingInsights()
+    self:loadData()
     self:free()
     self:build()
     UIManager:setDirty(self, "ui", self.dimen)

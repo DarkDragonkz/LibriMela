@@ -75,6 +75,7 @@ M.DEFAULTS = {
     ui_mode = "native",             -- nothing changes until the user picks the Home
     home_at_start = true,           -- standalone: KOReader starts in the Home
     home_daily_goal_min = 0,        -- 0 = no goal ring, only today's minutes
+    home_yearly_goal_books = 0,     -- 0 = no yearly goal, only the books finished (D3)
 }
 
 -- A build may ship librimela/defaults_override.lua (e.g. the "minimal" test build,

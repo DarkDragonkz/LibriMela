@@ -561,6 +561,61 @@ for _, row in ipairs(last_dialog and last_dialog.buttons or {}) do
 end
 check("Altro lists Luce, Wi-Fi, notte", qb ~= nil)
 
+print("== Goals and history (D3)")
+check("day label in Italian", Data.dayLabel("2026-12-05") == "sabato 5 dicembre 2026"
+    and Data.dayLabel("2026-01-01") == "giovedì 1 gennaio 2026")
+check("day label: invalid day", Data.dayLabel("2026-13-01") == nil and Data.dayLabel("ieri") == nil)
+local fin, titles = Data.countFinished({
+    { status = "complete", modified = "2026-03-02", title = "A" },
+    { status = "complete", modified = "2025-12-31", title = "B" },
+    { status = "reading", modified = "2026-05-01", title = "C" },
+    { status = "complete", title = "D" },
+    { status = "complete", modified = "2026-11-30", title = "E" },
+}, 2026)
+check("finished in 2026: only complete with a 2026 date", fin == 2 and titles[1] == "A" and titles[2] == "E")
+check("finished: empty list", Data.countFinished(nil, 2026) == 0)
+check("goal labels", Data.goalLabel("daily", 30) == "30 minuti al giorno"
+    and Data.goalLabel("yearly", 12) == "12 libri all'anno" and Data.goalLabel("yearly", 0):find("Nessun") == 1)
+do
+    local heat = { weeks = 2, cells = { { { day = "a", secs = 1 }, false, false, false, false, false, false },
+        { { day = "b", secs = 2 }, { day = "c", secs = 0 }, false, false, false, false, false } } }
+    check("heat cell: first cell", (Data.heatCellAt(heat, 5, 5, 20, 4) or {}).day == "a")
+    check("heat cell: second column, second row", (Data.heatCellAt(heat, 30, 30, 20, 4) or {}).day == "c")
+    check("heat cell: in a gap", Data.heatCellAt(heat, 21, 5, 20, 4) == nil)
+    check("heat cell: future day (false) and outside", Data.heatCellAt(heat, 5, 30, 20, 4) == nil
+        and Data.heatCellAt(heat, 80, 5, 20, 4) == nil and Data.heatCellAt(heat, -1, 5, 20, 4) == nil
+        and Data.heatCellAt(heat, 5, 200, 20, 4) == nil)
+end
+do
+    -- history with sidecars: one finished this year, one reading, one without sidecar
+    local saved_rh, saved_ds = package.loaded["readhistory"], package.loaded["docsettings"]
+    package.loaded["readhistory"] = { hist = { { file = "/b/one.epub" }, { file = "/b/two.epub" }, { file = "/b/three.epub" },
+        { file = "librimela-ext://tascabile/x" } } }
+    local sidecars = {
+        ["/b/one.epub"] = { summary = { status = "complete", modified = "2026-02-03" }, doc_props = { title = "Uno" } },
+        ["/b/two.epub"] = { summary = { status = "reading", modified = "2026-02-04" } },
+    }
+    package.loaded["docsettings"] = {
+        hasSidecarFile = function(_, fp) return sidecars[fp] ~= nil end,
+        open = function(_, fp) return { readSetting = function(_, k) return sidecars[fp][k] end } end,
+    }
+    local st = Data.historyStatuses()
+    check("history statuses: only finished books, with title", #st == 1 and st[1].title == "Uno"
+        and st[1].modified == "2026-02-03")
+    check("history statuses -> 1 finished in 2026", Data.countFinished(st, 2026) == 1)
+    package.loaded["readhistory"], package.loaded["docsettings"] = saved_rh, saved_ds
+end
+do
+    local st = { a = "complete", b = "reading", c = "new", d = "reading", e = "complete" }
+    local cont, rest = Data.continueSplit({ "a", "b", "c", "d", "e" }, 2, function(fp) return st[fp] end)
+    check("Continua a leggere skips finished books", #cont == 2 and cont[1] == "b" and cont[2] == "c")
+    check("finished and older books stay for Recenti, in order", #rest == 3 and rest[1] == "a"
+        and rest[2] == "d" and rest[3] == "e")
+    local c2 = Data.continueSplit({ "a", "e" }, 2, function(fp) return st[fp] end)
+    check("all finished: nothing to continue", #c2 == 0)
+end
+check("goal settings have defaults", Settings.read("home_yearly_goal_books") == 0)
+
 print("== Updater: prerelease order")
 local U = require("librimela/updater")
 check("4.0.0-alpha.1 parsed", U.parseVersion("4.0.0-alpha.1") and U.parseVersion("4.0.0-alpha.1").pre == "alpha.1")

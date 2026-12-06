@@ -137,15 +137,20 @@ function Glue.menu(plugin)
             callback = function() Glue.setMode(plugin, id) end,
         }
     end
-    local goals = {}
-    for _, m in ipairs({ 0, 5, 10, 15, 20, 30, 45, 60 }) do
-        table.insert(goals, {
-            text = m == 0 and "Nessun obiettivo (solo i minuti di oggi)" or (m .. " minuti al giorno"),
-            radio = true,
-            checked_func = function() return (tonumber(Settings.read("home_daily_goal_min")) or 0) == m end,
-            callback = function() Settings.save("home_daily_goal_min", m); Settings.flush() end,
-        })
+    local Data = require("librimela/standalone/data")
+    local function goalItems(kind, key, values)
+        local items = {}
+        for _, v in ipairs(values) do
+            table.insert(items, {
+                text = Data.goalLabel(kind, v), radio = true,
+                checked_func = function() return (tonumber(Settings.read(key)) or 0) == v end,
+                callback = function() Settings.save(key, v); Settings.flush() end,
+            })
+        end
+        return items
     end
+    local goals = goalItems("daily", "home_daily_goal_min", Data.DAILY_GOALS)
+    local yearly = goalItems("yearly", "home_yearly_goal_books", Data.YEARLY_GOALS)
     return {
         { text = "Apri la Home", enabled_func = function() return Router.isStandalone() end,
           callback = function() Glue.homeAction(plugin) end, separator = true },
@@ -161,6 +166,7 @@ function Glue.menu(plugin)
           checked_func = function() return Settings.isOn("home_at_start") end,
           callback = function() Settings.toggle("home_at_start"); Settings.flush() end },
         { text = "Obiettivo di lettura giornaliero", sub_item_table = goals },
+        { text = "Obiettivo di libri all'anno", sub_item_table = yearly },
     }
 end
 

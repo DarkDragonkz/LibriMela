@@ -82,22 +82,26 @@ function Home:build()
         add(VerticalSpan:new{ width = W.px(12) }, W.px(12))
         add(W.text("Tocca «Libreria» per scegliere un libro.", 16, { color = W.C.text2 }), W.px(26))
     else
-        -- Continua a leggere: the two most recent
+        -- Continua a leggere: the two most recent not finished (finished ones stay in Recenti)
+        local cont, rest = Data.continueSplit(recent, 2)
         add(VerticalSpan:new{ width = W.px(10) }, W.px(10))
         add(W.sectionTitle("Continua a leggere", w), W.px(46))
         local gap = W.px(14)
         local ch = W.px(150)
         local cw = math.floor((w - gap) / 2)
         local row = HorizontalGroup:new{ align = "top" }
-        for i = 1, math.min(2, #recent) do
-            table.insert(row, self:card(recent[i], cw, ch))
-            if i < math.min(2, #recent) then table.insert(row, HorizontalSpan:new{ width = gap }) end
+        for i = 1, #cont do
+            table.insert(row, self:card(cont[i], cw, ch))
+            if i < #cont then table.insert(row, HorizontalSpan:new{ width = gap }) end
+        end
+        if #cont == 0 then
+            row = require("ui/widget/container/leftcontainer"):new{ dimen = Geom:new{ w = w, h = ch },
+                W.text("Hai finito i libri recenti: scegli il prossimo da «Da leggere» o dalla Libreria.", 16,
+                    { color = W.C.text2, max_width = w }) }
         end
         add(row, ch)
 
         -- one shelf, three views (Recenti · Da leggere · Aggiunti), as many rows as fit
-        local rest = {}
-        for i = 3, #recent do table.insert(rest, recent[i]) end
         local cols = 4
         local tgap = W.px(18)
         local tw = math.floor((w - (cols - 1) * tgap) / cols)

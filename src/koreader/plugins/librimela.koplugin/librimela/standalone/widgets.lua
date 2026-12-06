@@ -305,7 +305,8 @@ end
 
 --- Bars of the last days. days = { { secs, letter, today }, ... }, oldest first.
 -- Today in black, the other days in grey; minutes over each bar that has some.
-function W.barChart(days, w, h)
+-- on_tap(day) (optional): a tap on a column.
+function W.barChart(days, w, h, on_tap)
     local n = math.max(1, #days)
     local slot = math.floor(w / n)
     local top_h, label_h = px(22), px(26)
@@ -316,20 +317,24 @@ function W.barChart(days, w, h)
     for _, d in ipairs(days) do
         local secs = d.secs or 0
         local mins = math.floor(secs / 60 + 0.5)
-        table.insert(row, VerticalGroup:new{ align = "center",
+        local col = VerticalGroup:new{ align = "center",
             CenterContainer:new{ dimen = Geom:new{ w = slot, h = top_h },
                 text(mins > 0 and tostring(mins) or " ", 12, { bold = d.today, color = d.today and W.C.ink or W.C.text2 }) },
             barCell(slot, bar_h, max > 0 and secs / max or 0, d.today and W.C.ink or "#9A9A9A"),
             CenterContainer:new{ dimen = Geom:new{ w = slot, h = label_h },
                 text(d.letter or "", 14, { bold = d.today, color = d.today and W.C.ink or W.C.text2 }) },
-        })
+        }
+        if on_tap then
+            col = UI.Tap:new{ name = "day:" .. tostring(d.day), callback = function() on_tap(d.day) end, col }
+        end
+        table.insert(row, col)
     end
     return row
 end
 
 --- Calendar heatmap: heat = { weeks, cells[col][row] = { day, secs } | false },
 -- columns = weeks (Monday on top), `level_of(secs)` -> 0..4, `today` = "YYYY-MM-DD"
--- gets a black outline. Returns the widget and its cell size.
+-- gets a black outline. Returns the widget, its cell size and the gap.
 function W.heatmap(heat, w, max_h, level_of, today)
     local weeks = math.max(1, heat.weeks or #heat.cells)
     local gap = px(4)
@@ -352,7 +357,7 @@ function W.heatmap(heat, w, max_h, level_of, today)
             end
         end
     end
-    return grid:new{}, c
+    return grid:new{}, c, gap
 end
 
 --- "Meno ■■■■■ Più" legend for the heatmap.

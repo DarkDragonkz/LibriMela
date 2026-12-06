@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.9 — 06/12/2026 (prova, non stabile)
+Obiettivi e storico.
+- **Obiettivi**: nella schermata «Lettura» il pulsante «Obiettivi» (o un tocco sui minuti di oggi / sui libri finiti) sceglie i minuti al giorno e i **libri all'anno**. Anche da LibriMela > Home e interfaccia.
+- **Libri finiti nell'anno**: «Finiti nel 2026: 3 di 12» conta i libri segnati come terminati quest'anno (dallo stato del libro in KOReader).
+- **Un giorno alla volta**: tocca una barra o un quadratino del calendario per vedere data, minuti, pagine e i libri letti quel giorno.
+- **Continua a leggere** non mostra più i libri terminati: restano nello scaffale Recenti.
+
 ## 4.0.0-alpha.8 — 06/12/2026 (prova, non stabile)
 Pannello rapido.
 - **Tocca l'ora o la batteria** in cima alla Home, alla Libreria o alla Lettura (oppure Altro > Luce, Wi-Fi, notte): si apre un pannello con Wi-Fi acceso/spento, luce − / + (tocco al centro: accesa o spenta), calore − / + (solo sui dispositivi che lo hanno), modalità notte, aggiornamento completo dello schermo, «Altre regolazioni» (la finestra della luce di KOReader) e ⏻.
