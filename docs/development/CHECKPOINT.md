@@ -128,6 +128,7 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 ## Test
 
 - `test_librimela.lua` 279/279 · `test_standalone.lua` 622/622 · Tascabile 172 + 2 noti su Windows · sintassi 37 file OK (Tascabile 77).
+- CI (06/12/2026): `ci.yml` esegue le due suite (passi «Integration tests» e «Standalone tests (4.0)»), come già `release.yml`; prima la CI lanciava solo la 3.x. Verificato in locale (LuaJIT 2.1 via lupa) che un test fallito iniettato in ciascuna suite fa uscire `run_tests.py` con 1 (anche un file di test inesistente); `run_tests.py` ora stampa `LUA ERROR` dopo l'output dei test. Esecuzione su GitHub Actions dopo il push: da controllare.
 - Emulatore: `TEST_RESULTS.md` (prove A1–A13, B1–B6, B2.1–B2.8, B3.1–B3.6, C.1–C.7, D.1–D.4, D1.1–D1.5, D2.1–D2.7, D3.1–D3.7, D4.1.1–D4.1.16, D4.3.1–D4.3.10, D4.2.1–D4.2.5, D4.4.1–D4.4.10, D4.5.1–D4.5.11, D4.6.1–D4.6.12, D4.7.1–D4.7.10, D4.8.1–D4.8.8, D4.9.1–D4.9.9, D4.10.1–D4.10.16, D4.11.1–D4.11.14).
 
 ## Prossimo task preciso
