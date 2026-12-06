@@ -24,7 +24,7 @@ Aggiornato: 06/12/2026, Milestone A e B completate, C al passo C1+C2, D completa
 router · data · widgets · nav · home · library · insights · quick · glue — vedi `ARCHITECTURE.md`.
 `librimela/content/registry.lua` — Content Provider API 1, vedi `CONTENT_API.md`.
 Modificati della 3.x: `main.lua` (init FileManager, azione Dispatcher, menu, versione,
-elenco moduli), `settings.lua` (3 chiavi), `updater.lua` (semver prerelease),
+elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 `tools/build.py` (prerelease, niente `docs/development` nel pacchetto), `tools/run_tests.py`.
 
 ## Funziona (verificato nell'emulatore)

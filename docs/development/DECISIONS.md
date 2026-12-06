@@ -24,3 +24,6 @@
 | D20 | 06/12/2026 | Push automatico a fine sessione dei due rami di lavoro (decisione dell'utente) | mai `main`, tag, release o pull request senza autorizzazione esplicita |
 | D21 | 06/12/2026 | Pannello rapido come ButtonDialog nativo con etichette aggiornate sul posto (`getButtonById` + `setText`), azioni con le stesse chiamate dei menu di KOReader | nessun widget nuovo da mantenere; comportamento identico a KOReader (salvataggio della luce alla ripresa, notte, Wi-Fi interattivo) |
 | D22 | 06/12/2026 | Il pannello si apre dalla barra di stato (ora/batteria), non da uno swipe dall'alto | uno swipe in alto può già essere un gesto di KOReader; il tocco è scopribile e non entra in conflitto |
+| D23 | 06/12/2026 | Obiettivi come Apple Books: minuti al giorno + libri all'anno (niente obiettivo settimanale) | due obiettivi chiari; la settimana è già nelle barre dei 7 giorni |
+| D24 | 06/12/2026 | Libri finiti = libri della cronologia con `summary.status = "complete"` e `summary.modified` dell'anno (sidecar in sola lettura, max 2000) | è la data che KOReader scrive quando cambia lo stato; nessun dato nuovo da salvare |
+| D25 | 06/12/2026 | «Continua a leggere» esclude i libri terminati (restano in Recenti) | un libro finito non va «continuato»; nessun libro sparisce dalla Home |

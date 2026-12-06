@@ -184,3 +184,26 @@ Emulatore (dispositivo emulato con luce e calore):
 Non provati: barra di stato della Lettura e voce di Altro dall'emulatore (stesso codice;
 la voce è nei test), ⏻ dal pannello (stesso foglio di Altro), Kindle reale (scala della
 luce, calore del Colorsoft, Wi-Fi vero).
+
+## D3 — Obiettivi e storico (4.0.0-alpha.9)
+
+Automatici: 279/279 · `test_standalone.lua` 180/180 (data in italiano, libri finiti
+nell'anno, sidecar della cronologia con libro terminato / in lettura / senza sidecar /
+voce di un fornitore, cella del calendario sotto il dito con spazi e giorni futuri,
+etichette degli obiettivi, «Continua a leggere» senza terminati) · sintassi 30 file.
+
+Emulatore (profilo di prova; «Romeo and Juliet» segnato terminato nel sidecar per la
+prova e poi ripristinato dal backup):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D3.1 | Lettura: «Obiettivi» in alto, totali Mese · Anno · «Finito nel 2026: 1» | OK | 90 |
+| D3.2 | Tocco sulla barra di sabato → «sabato 5 dicembre 2026 · 28 min · 30 pagine» e libri | OK | 91 |
+| D3.3 | Tocco su un quadratino → sabato 28 novembre, 57 min (uguale al database) | OK | — |
+| D3.4 | Obiettivi → Ogni anno → 12 libri: «1 di 12» subito | OK | 92 |
+| D3.5 | Tocco su «oggi» → 30 minuti al giorno: «oggi · obiettivo 30 min»; anello nella Home | OK | 93 |
+| D3.6 | Home: libro terminato fuori da «Continua a leggere», primo in Recenti | OK | 94 |
+| D3.7 | Errori Lua nel registro | nessuno | — |
+
+Non provati: obiettivi dal menu LibriMela > Home e interfaccia (stesse funzioni, nei
+test), messaggio «Hai finito i libri recenti» (tutti terminati), Kindle reale.
