@@ -15,7 +15,7 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
 | `nav.lua` | schede della barra, cambio scheda, foglio «Altro», apertura libro con ritorno | router, glue |
 | `home.lua` | finestra Home a schermo intero sopra il FileManager | data, router, widgets, nav |
 | `home.lua` (scaffale) | Recenti · Da leggere · Aggiunti: `Data.shelf` + `Data.libraryItems` (scansione in cache 5 min + voci dei fornitori); vista in `Router.state.home_shelf` | data, router |
-| `library.lua` | Libreria: scansione della cartella home, griglia paginata adattiva, filtri tipo/stato, ordine, ricerca locale (`Data.select`) | data, router, widgets, nav |
+| `library.lua` | Libreria: scansione della cartella home, griglia paginata adattiva o elenco (`W.listRow`), filtri tipo/stato, ordine (anche per autore), menu «Ordina e mostra», ricerca locale (`Data.select`) | data, router, widgets, nav |
 | `glue.lua` | collegamento con `main.lua`: init FileManager, icona casa, azione Home, menu | router, home |
 | `../content/registry.lua` | **Content Provider API 1** (`CONTENT_API.md`): fornitori, voci in cache, `owns`, `changed` → schermate aperte ridisegnate | logger |
 
@@ -37,7 +37,7 @@ Tocco = `open` del fornitore sopra la schermata; pressione = `actions`.
    ritorno (vale anche per Tascabile aperto sopra la Home).
 5. Chiusura libro (✕ dei controlli = evento `Home`, oppure menu): `ReaderUI:onHome` →
    `onClose` (salva avanzamento, statistiche, cronologia) → nuovo FileManager → punto 1
-   → `return_to` → stessa schermata (Libreria: pagina/filtro/ordine/stato/ricerca in `Router.state.library`).
+   → `return_to` → stessa schermata (Libreria: pagina/filtro/ordine/stato/ricerca/vista in `Router.state.library`).
 
 Ordine dei plugin: PluginLoader ordina per percorso, quindi `librimela` si inizializza
 prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sopra la Home.

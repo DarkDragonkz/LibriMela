@@ -170,6 +170,13 @@ do
     local recent = Data.arrange(items, "all", "recent", { ["/b/a.epub"] = 999 })
     check("sort recent: read books first, then newest", recent[1].file == "/b/a.epub" and recent[2].file == "/b/z.pdf")
     check("scan without root: empty", #Data.scanBooks(nil, env) == 0)
+    local au = { ["/b/a.epub"] = "Zola", ["/b/z.pdf"] = "Àlvarez", ["/b/Manga/op1.cbz"] = "oda" }
+    local asked = 0
+    local by = Data.arrange(items, "all", "author", {}, function(f) asked = asked + 1; return au[f] end)
+    check("sort author: accents/case ignored, no author last",
+        by[1].file == "/b/z.pdf" and by[2].file == "/b/Manga/op1.cbz" and by[3].file == "/b/a.epub"
+        and by[4].file == "/b/Manga/op2.cbz", by[1].file .. "," .. by[2].file)
+    check("sort author: authors asked once per item", asked == 4, asked)
 end
 
 print("== Data: status and search")

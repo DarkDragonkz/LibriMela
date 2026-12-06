@@ -270,13 +270,14 @@ end
 
 Data.FILTERS = { "all", "books", "comics", "pdf" }
 Data.FILTER_LABELS = { all = "Tutti", books = "Libri", comics = "Fumetti", pdf = "PDF" }
-Data.SORTS = { "recent", "title", "added" }
-Data.SORT_LABELS = { recent = "Recenti", title = "Titolo", added = "Aggiunti" }
+Data.SORTS = { "recent", "title", "author", "added" }
+Data.SORT_LABELS = { recent = "Recenti", title = "Titolo", author = "Autore", added = "Aggiunti" }
 
 local FILTER_KIND = { books = "Libro", comics = "Fumetto", pdf = "PDF" }
 
 --- Filter by kind and sort. `last_read` = { [file] = time } from the history.
-function Data.arrange(items, filter, sort, last_read)
+-- `authors_of(file)` (sort "author"; default: Data.bookInfo) is asked once per item.
+function Data.arrange(items, filter, sort, last_read, authors_of)
     local out = {}
     for _, it in ipairs(items) do
         if filter == "all" or not FILTER_KIND[filter] or Data.kind(it.file) == FILTER_KIND[filter] then
@@ -287,6 +288,18 @@ function Data.arrange(items, filter, sort, last_read)
     local function title(it) return Data.fileTitle(it.file):lower() end
     if sort == "title" then
         table.sort(out, function(a, b) return title(a) < title(b) end)
+    elseif sort == "author" then
+        -- by author (accents and case ignored), then title; books without an author last
+        authors_of = authors_of or function(f) return (Data.bookInfo(f) or {}).authors end
+        local key = {}
+        for _, it in ipairs(out) do
+            local au = authors_of(it.file)
+            key[it] = (type(au) == "string" and au ~= "") and Data.fold(au) or "­"
+        end
+        table.sort(out, function(a, b)
+            if key[a] ~= key[b] then return key[a] < key[b] end
+            return title(a) < title(b)
+        end)
     elseif sort == "added" then
         table.sort(out, function(a, b)
             if a.mtime ~= b.mtime then return a.mtime > b.mtime end

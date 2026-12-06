@@ -119,6 +119,21 @@ Emulatore (copia del Kindle: 3 serie in libreria, capitoli letti online in crono
 
 Non provati (richiedono la rete): «Riprendi» con lettura e ritorno; ricerca online.
 
+## B2-bis — Elenco e ordine per autore (4.0.0-alpha.6)
+
+Automatici: 279/279 · `test_standalone.lua` 128/128 (ordine per autore senza accenti né
+maiuscole, senza autore in fondo, autore chiesto una volta per voce) · sintassi 28 file.
+
+Emulatore (copia del Kindle, 18 titoli con 3 serie di Tascabile):
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D.1 | Chip «Ordina» → menu: Recenti ✓ · Titolo · Autore · Aggiunti · Vista a griglia ✓ · Vista a elenco | OK | 60 |
+| D.2 | Vista a elenco: 5 righe con copertina, titolo, autore, tipo · % o capitolo della serie | OK | 61 |
+| D.3 | Ordine per autore: Herbert (F), LibriMela, MIURA ×2, ODA… | OK | 62 |
+| D.4 | Dune aperto dall'elenco → ✕ → elenco per autore, stessa pagina | OK (registro) | 63 |
+| — | Errori Lua nel registro | nessuno | — |
+
 ### Non ancora provato
 
 - Kindle Colorsoft reale (da fare: installazione dello ZIP, punti 1–10 dei criteri).

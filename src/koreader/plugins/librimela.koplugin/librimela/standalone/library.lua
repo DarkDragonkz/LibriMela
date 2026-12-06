@@ -128,7 +128,7 @@ function Library:build()
         if i > 1 then table.insert(chips, HorizontalSpan:new{ width = W.px(10) }) end
         table.insert(chips, chip(Data.FILTER_LABELS[f], st.filter == f, function() self:setFilter(f) end, "filter:" .. f))
     end
-    local sort_chip = chip("Ordina: " .. Data.SORT_LABELS[st.sort], false, function() self:nextSort() end, "sort")
+    local sort_chip = chip("Ordina: " .. Data.SORT_LABELS[st.sort], false, function() self:showSortMenu() end, "sort")
     local ch = W.px(44)
     add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = ch },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = ch }, chips },
@@ -178,6 +178,11 @@ function Library:build()
         end
     end
     local per_page = rows * cols
+    local list_h = W.px(W.LIST_ROW_H)
+    if st.view == "list" then
+        rows = math.max(1, math.floor(avail / list_h))
+        per_page = rows
+    end
     self.pages = math.max(1, math.ceil(#self.items / per_page))
     st.page = math.max(1, math.min(st.page or 1, self.pages))
 
@@ -190,6 +195,13 @@ function Library:build()
             msg = self.root and ("Nessun libro in " .. self.root) or "Cartella home dei libri non impostata."
         end
         add(W.text(msg, 16, { color = W.C.text2, max_width = w }), W.px(26))
+    elseif st.view == "list" then
+        local first = (st.page - 1) * per_page
+        for r = 1, rows do
+            local it = self.items[first + r]
+            if not it then break end
+            add(self:row(it.file, w), list_h)
+        end
     else
         local first = (st.page - 1) * per_page
         for r = 1, rows do
@@ -237,17 +249,30 @@ function Library:build()
     }
 end
 
+function Library:coverFn(fp, info)
+    return function(cw, ch)
+        local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))
+        if bb then self.has_images = true end
+        if not bb and not info.indexed then table.insert(self.missing, fp) end
+        return W.cover(bb, info.title, info.authors, cw, ch)
+    end
+end
+
+function Library:row(fp, w)
+    local info = Data.bookInfo(fp)
+    return W.listRow{
+        name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
+        percent = info.percent, caption = info.caption, width = w, cover = self:coverFn(fp, info),
+        callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
+        hold_callback = function() require("librimela/standalone/nav").showInFolder(fp, self, "library") end,
+    }
+end
+
 function Library:tile(fp, tw)
     local info = Data.bookInfo(fp)
     return W.coverTile{
         name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
-        width = tw,
-        cover = function(cw, ch)
-            local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))
-            if bb then self.has_images = true end
-            if not bb and not info.indexed then table.insert(self.missing, fp) end
-            return W.cover(bb, info.title, info.authors, cw, ch)
-        end,
+        width = tw, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
         hold_callback = function() require("librimela/standalone/nav").showInFolder(fp, self, "library") end,
     }
@@ -320,11 +345,39 @@ function Library:showSearch()
     dialog:onShowKeyboard()
 end
 
-function Library:nextSort()
+--- "Ordina" chip: sort order and view (Griglia / Elenco) in one small sheet.
+function Library:showSortMenu()
+    local ButtonDialog = require("ui/widget/buttondialog")
     local st = self:state()
-    local idx = 1
-    for i, s in ipairs(Data.SORTS) do if s == st.sort then idx = i end end
-    st.sort = Data.SORTS[idx % #Data.SORTS + 1]
+    local dialog
+    local buttons = {}
+    local function row(text, on, fn)
+        table.insert(buttons, { { text = (on and "✓  " or "     ") .. text, align = "left", callback = function()
+            UIManager:close(dialog)
+            fn()
+        end } })
+    end
+    for _, s in ipairs(Data.SORTS) do
+        row(Data.SORT_LABELS[s], st.sort == s, function() self:setSort(s) end)
+    end
+    row("Vista a griglia", st.view ~= "list", function() self:setView("grid") end)
+    row("Vista a elenco", st.view == "list", function() self:setView("list") end)
+    dialog = ButtonDialog:new{ title = "Ordina e mostra", title_align = "left", buttons = buttons }
+    UIManager:show(dialog)
+end
+
+function Library:setSort(s)
+    local st = self:state()
+    if st.sort == s then return end
+    st.sort = s
+    st.page = 1
+    self:refresh()
+end
+
+function Library:setView(v)
+    local st = self:state()
+    if (st.view or "grid") == v then return end
+    st.view = v
     st.page = 1
     self:refresh()
 end

@@ -177,6 +177,36 @@ function W.coverTile(o)
     return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, vg }
 end
 
+--------------------------------------------------------------------------
+-- List row (Libreria, vista Elenco): small cover, title, authors, "Libro · 40%"
+--------------------------------------------------------------------------
+W.LIST_COVER_W, W.LIST_ROW_H = 50, 80 -- 5 rows on a 1272×1696 page (the grid shows 8)
+-- o = { name, title, authors, kind, percent, caption, cover = function(cw, ch), width, callback, hold_callback }
+function W.listRow(o)
+    local row_h = px(W.LIST_ROW_H)
+    local cover_w = px(W.LIST_COVER_W)
+    local cover_h = math.floor(cover_w * 3 / 2)
+    local text_w = o.width - cover_w - px(16)
+    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
+    local info = VerticalGroup:new{
+        align = "left",
+        TextWidget:new{ text = o.title, face = UI.face(16), bold = true, max_width = text_w, padding = 0 },
+        VerticalSpan:new{ width = px(2) },
+        TextWidget:new{ text = (o.authors and o.authors ~= "") and o.authors or " ", face = UI.face(14),
+            max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 },
+        VerticalSpan:new{ width = px(2) },
+        TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(13),
+            fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
+    }
+    local body = VerticalGroup:new{
+        align = "left",
+        LeftContainer:new{ dimen = Geom:new{ w = o.width, h = row_h - px(1) },
+            HorizontalGroup:new{ align = "center", o.cover(cover_w, cover_h), HorizontalSpan:new{ width = px(16) }, info } },
+        LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = o.width, h = px(1) } },
+    }
+    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, body }
+end
+
 function W.tileHeight(width)
     return math.floor(width * 3 / 2) + px(6) + px(40)
 end

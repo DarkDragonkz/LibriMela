@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0-alpha.6 — 06/12/2026 (prova, non stabile)
+Libreria a elenco e ordine per autore.
+- **Ordina e mostra**: il chip «Ordina» apre un piccolo menu con Recenti · Titolo · **Autore** · Aggiunti e **Vista a griglia / a elenco**.
+- **Elenco**: una riga per libro con copertina piccola, titolo, autore e tipo con percentuale (per le serie di Tascabile, il capitolo): 5 righe per pagina, con titoli lunghi e autori leggibili per intero.
+- **Per autore**: maiuscole e accenti non contano; i libri senza autore vanno in fondo. L'autore è ordinato come scritto nei metadati («Frank Herbert» sotto la F).
+- Ordine e vista restano dopo la lettura (fino al riavvio di KOReader).
+
 ## 4.0.0-alpha.5 — 06/12/2026 (prova, non stabile)
 Tascabile dentro LibriMela, una voce per serie.
 - **Contenuti di altri plugin**: LibriMela offre la stessa interfaccia dei contenuti esterni di SimpleUI (API 1). Un plugin che la usa mostra le sue voci nella Home (Continua a leggere, Recenti, Da leggere, Aggiunti), nella Libreria e in Cerca.
