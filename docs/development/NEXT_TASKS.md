@@ -18,17 +18,17 @@
     dell'obiettivo settimanale, come Apple Books), finiti nell'anno, dettaglio del giorno.
 12. **D4 — Full UI Overhaul** (piano in `ROADMAP_4.0.md`, priorità dell'utente: D4.1 poi D4.3):
     - ~~D4.1 — Tendina del lettore~~ fatto (alpha.10): prima scheda del menu superiore.
-    - ~~D4.3 — Libreria~~ fatto (non ancora in prerelease): Tutti · Libri · Manga · Comics,
+    - ~~D4.3 — Libreria~~ fatto (alpha.11): Tutti · Libri · Manga · Comics,
       foglio «Ordina e filtra», ⋯ con Preferiti, griglia 3/4/5, raccolte, persistenza.
-    - ~~D4.2 — Design system + pannello rapido~~ fatto (non ancora in prerelease): foglio
+    - ~~D4.2 — Design system + pannello rapido~~ fatto (alpha.11): foglio
       «Controlli», interruttori neri, livelli nativi del calore, servizi condivisi; vedi
       `docs/03-design-system.md` §7.
-    - ~~D4.4 — Menu nativi~~ fatto (non ancora in prerelease): menu inferiore ridisegnato
+    - ~~D4.4 — Menu nativi~~ fatto (alpha.11): menu inferiore ridisegnato
       da `config_panel.lua` con ripiego nativo; matrice in `NATIVE_MENUS.md` (le altre
       finestre native restano da adattare: ⋯ della Libreria, Altro, Obiettivi, conferme).
-    - ~~D4.5 — UI Integration API~~ fatto (non ancora in prerelease): `UI_API.md`,
+    - ~~D4.5 — UI Integration API~~ fatto (alpha.11): `UI_API.md`,
       `integration/ui.lua`, foglio d'azioni; Tascabile `ui/librimela.lua` sul suo ramo.
-    - ~~D4.6 — Revisione visiva~~ fatto (non ancora in prerelease): 15 schermate
+    - ~~D4.6 — Revisione visiva~~ fatto (alpha.11): 15 schermate
       nell'emulatore, prima e dopo, in `VISUAL_REVIEW_D4.md`; sette correzioni (copertine,
       autore vuoto, Raccolte, pulsante «Libreria», interruttori, ritorno da Tascabile, notte
       con Tascabile).

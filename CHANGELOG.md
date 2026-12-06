@@ -2,7 +2,7 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non ancora pubblicato
+## 4.0.0-alpha.11 — 06/12/2026 (prova, non stabile)
 Revisione delle schermate.
 - «Altro › Raccolte» mostra le tue raccolte: toccane una per vedere i suoi libri nella Libreria.
 - Nel menu in basso del lettore il pulsante si chiama «Libreria» quando il libro è stato aperto dalla Libreria.
@@ -11,7 +11,7 @@ Revisione delle schermate.
 - Niente riga vuota per i libri senza autore; le copertine non escono mai dalla card.
 - In «LibriMela › Home e interfaccia» puoi spegnere la tendina del libro e il menu in basso ridisegnato.
 
-Tascabile dentro LibriMela (serve il Tascabile del ramo di prova).
+Tascabile dentro LibriMela (serve Tascabile 0.12.0-alpha.3, anch'essa di prova).
 - «Esplora» e le serie di Tascabile si aprono con le barre di LibriMela: ora e batteria in alto (un tocco apre i controlli), Home · Libreria · Esplora · Cerca · Altro in basso.
 - Stessi caratteri, pulsanti e menu: i menu di Tascabile sono fogli dal basso come quelli di LibriMela.
 - Senza LibriMela, Tascabile resta com'era.
