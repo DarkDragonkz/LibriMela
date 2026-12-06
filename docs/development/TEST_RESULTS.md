@@ -401,3 +401,34 @@ Non provati:
 - Kindle reale e Paperwhite;
 - interruttori spenti nell'emulatore (solo test automatici);
 - ricerca e download di Tascabile (serve la rete).
+
+## D4.7 — Menu in alto, Indice e Segnalibri (emulatore Kindle 1272×1696, 06/12/2026)
+
+Automatici:
+- `test_standalone.lua` 437/437 (+49: tipi di riga, freccia del sottomenu, icone delle
+  schede, hook dopo `updateItems`, pagina vuota, tendina, interruttore, modalità nativa,
+  errore contenuto, `uninstall`, linee di Indice/Segnalibri, segno dell'elenco anche con
+  un errore di KOReader, interruttore in «Home e interfaccia»);
+- `test_librimela.lua` 279/279; sintassi 36 file.
+
+| # | Prova | Esito | Screenshot |
+|---|---|---|---|
+| D4.7.1 | Libreria, menu in alto: strumenti, impostazioni, impostazioni della libreria (casella per «Read timer», interruttori, ›) | OK | 186–188 (prima: 183–185) |
+| D4.7.2 | Sottomenu «LibriMela» e ritorno | OK | 189 |
+| D4.7.3 | «Night mode» dall'interruttore: notte accesa e spenta | OK | 190 |
+| D4.7.4 | Lettore (Dune): tendina con la nuova barra; schede testo, impostazioni, navigazione (voci spente in grigio) | OK | 191–193, 200 (prima: 198, 199) |
+| D4.7.5 | Elenco dei caratteri: ogni nome nel proprio carattere, ✓ sulla scelta | OK | 194 |
+| D4.7.6 | «Typography rules»: interruttori accesi e spenti | OK | — |
+| D4.7.7 | «Menu di KOReader ridisegnati» spento: righe native subito; riacceso: righe ridisegnate | OK | 196, 197 |
+| D4.7.8 | Indice: titolo in serif, icone LibriMela, linee sottili; righe di KOReader | OK | 201 (prima: 195) |
+| D4.7.9 | Segnalibri: vuoto e con un segnalibro di prova (aggiunto e poi tolto dall'angolo) | OK | 202 |
+| D4.7.10 | Errori Lua nel log; `history.lua` intatto (786 byte) | nessuno; intatto | — |
+
+Corretti durante la prova: linee sottili spostate a metà schermo (`resetLayout()` del
+gruppo dopo lo scambio) e linea coperta dalla sottolineatura bianca della riga (altezza
+del contenuto nativo); icona della libreria doppia nel lettore (D55).
+
+Non provati:
+- Kindle reale e Paperwhite (bianco e nero);
+- lingue da destra a sinistra (le righe restano native per scelta);
+- menu con molte pagine di plugin di terze parti.

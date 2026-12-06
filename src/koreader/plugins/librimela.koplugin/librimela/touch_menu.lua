@@ -1,5 +1,5 @@
 --[[--
-LibriMela 4 - KOReader's top menu (TouchMenu) redrawn (D4.7).
+LibriMela 4 - KOReader's top menu (TouchMenu) redrawn, Indice and Segnalibri restyled (D4.7).
 
 The top menu of the reader and of the file browser is KOReader's TouchMenu:
 a bar of tab icons, then the rows of the current tab (TouchMenuItem), then a
@@ -27,7 +27,8 @@ tab instead of KOReader's boxed tab.
 If anything is not as expected (another version of KOReader, a plugin that
 changed the rows) the restyle gives up for that page and KOReader's rows stay
 (pcall in the hook). Right-to-left layouts keep KOReader's rows.
-Switch: "Menu in alto ridisegnato" (setting menu_restyle), standalone only.
+Indice and Segnalibri (KOReader's Menu) get a lighter restyle, see below.
+Switch: "Menu di KOReader ridisegnati" (setting menu_restyle), standalone only.
 ]]
 
 local logger = require("logger")
@@ -135,6 +136,26 @@ local function tabLineClass()
     return TabLine
 end
 
+--- Put a LibriMela icon in a KOReader IconButton (same size, same button:
+-- tap, hold and highlight stay the button's). False when the button is not
+-- built as expected (KOReader's icon stays).
+function TMR.swapIcon(ib, name)
+    if not (name and ib and ib.horizontal_group and ib.image and ib.horizontal_group[2] == ib.image) then
+        return false
+    end
+    local IconWidget = req("ui/widget/iconwidget")
+    local UI = req("librimela/ui")
+    local size = ib.image:getSize()
+    local img = IconWidget:new{
+        file = UI.path .. "/icons/lm-" .. name .. ".svg",
+        width = ib.width or size.w, height = ib.height or size.h, alpha = true,
+        original_in_nightmode = false,
+    }
+    ib.image = img
+    ib.horizontal_group[2] = img
+    return true
+end
+
 --- The tab bar: no boxes around the current tab, LibriMela icons, underline.
 function TMR.restyleBar(menu)
     local bar = menu and menu.bar
@@ -146,24 +167,13 @@ function TMR.restyleBar(menu)
     if not (vg and vg[2] and vg[2] == bar.bar_sep and bar.bar_sep.dimen) then
         error("tab bar: unknown layout")
     end
-    local IconWidget = req("ui/widget/iconwidget")
-    local UI = req("librimela/ui")
     local drawer = false
     for _, tab in ipairs(menu.tab_item_table or {}) do
         if tab._lm_reader_tab then drawer = true end
     end
     for i, ib in ipairs(bar.icon_widgets or {}) do
         local tab = menu.tab_item_table and menu.tab_item_table[i]
-        local name = tab and TMR.icon(tab.icon, drawer)
-        if name and ib.horizontal_group and ib.image and ib.horizontal_group[2] == ib.image then
-            local img = IconWidget:new{
-                file = UI.path .. "/icons/lm-" .. name .. ".svg",
-                width = ib.width, height = ib.height, alpha = true,
-                original_in_nightmode = false,
-            }
-            ib.image = img
-            ib.horizontal_group[2] = img
-        end
+        TMR.swapIcon(ib, tab and TMR.icon(tab.icon, drawer))
     end
     vg[2] = tabLineClass():new{ bar = bar, width = bar.bar_sep.dimen.w, height = bar.bar_sep.dimen.h }
     bar._lm_restyled = true
@@ -313,17 +323,73 @@ function TMR.restyle(menu)
 end
 
 --------------------------------------------------------------------------
+-- Indice (ReaderToc) and Segnalibri (ReaderBookmark): KOReader's Menu
+--------------------------------------------------------------------------
+-- Both lists are KOReader's Menu widget, created inside ReaderToc:onShowToc and
+-- ReaderBookmark:onShowBookmark. While one of those runs, TMR._list says which
+-- list it is; Menu:init then gets LibriMela's look through the Menu's own
+-- options (title face, line colours, line under the title) and LibriMela icons
+-- in its title bar. Rows, numbers, expand/collapse, paging, the left menu
+-- (settings of the list) and every action stay KOReader's.
+
+--- Line between rows: a hairline where KOReader draws a dark line (bookmarks
+-- with "Show separator between items") or none at all (table of contents);
+-- bookmarks with the separator turned off keep none (the user's choice).
+-- current: "dark" | "white" | other. Returns "hair" or nil (unchanged).
+function TMR.listLine(kind, current)
+    if current == "dark" then return "hair" end
+    if current == "white" and kind == "toc" then return "hair" end
+    return nil
+end
+
+local function colorName(c)
+    local Blitbuffer = req("ffi/blitbuffer")
+    if c == Blitbuffer.COLOR_DARK_GRAY then return "dark" end
+    if c == Blitbuffer.COLOR_WHITE then return "white" end
+    return nil
+end
+
+--- Before Menu:init: the Menu's own options.
+function TMR.prepareList(m, kind)
+    if TMR.listLine(kind, colorName(m.line_color)) then m.line_color = hex(TMR.COLOR.tab_rule) end
+    m.with_bottom_line = true
+    m.bottom_line_color = hex(TMR.COLOR.tab_rule)
+    local okW, W = pcall(require, "librimela/standalone/widgets")
+    if okW and W.serifFace then m.title_face = W.serifFace(24, true) end
+    m._lm_list = kind
+end
+
+--- After Menu:init: LibriMela icons in the title bar.
+function TMR.finishList(m)
+    local tb = m.title_bar
+    if not tb then return end
+    if m.title_bar_left_icon == "appbar.menu" then TMR.swapIcon(tb.left_button, "menu") end
+    TMR.swapIcon(tb.right_button, "close")
+end
+
+--------------------------------------------------------------------------
 -- Hook (class level, once; reversible)
 --------------------------------------------------------------------------
-TMR._orig, TMR._mine, TMR._class = nil, nil, nil
+TMR._hooks = nil -- { { Class, name, original, ours }, ... } while installed
+TMR._list = nil  -- "toc" | "bookmarks" while that list is being created
 
-function TMR.install(TM)
-    if TMR._orig then return true end
+local function hook(Class, name, make)
+    if not (Class and type(Class[name]) == "function") then return false end
+    local original = Class[name]
+    local mine = make(original)
+    Class[name] = mine
+    table.insert(TMR._hooks, { Class, name, original, mine })
+    return true
+end
+
+--- Install the hooks (once): TouchMenu always; Menu, ReaderToc, ReaderBookmark
+-- when given or loadable (reader). Tests pass their own classes.
+function TMR.install(TM, classes)
+    if TMR._hooks then return true end
     TM = TM or require("ui/widget/touchmenu")
     if type(TM.updateItems) ~= "function" then return false end
-    local orig = TM.updateItems
-    TMR._orig, TMR._class = orig, TM
-    TMR._mine = function(self, ...)
+    TMR._hooks = {}
+    hook(TM, "updateItems", function(orig) return function(self, ...)
         local r = orig(self, ...)
         -- the reader drawer (reader_tab) draws its own panel: only the bar there
         local t = self.item_table
@@ -333,18 +399,54 @@ function TMR.install(TM)
             if not ok then logger.warn("LibriMela top menu: KOReader's rows kept:", err) end
         end
         return r
+    end end)
+
+    if classes == nil then
+        classes = {}
+        for k, path in pairs({ Menu = "ui/widget/menu", Toc = "apps/reader/modules/readertoc",
+                               Bookmark = "apps/reader/modules/readerbookmark" }) do
+            local ok, C = pcall(require, path)
+            if ok and type(C) == "table" then classes[k] = C end
+        end
     end
-    TM.updateItems = TMR._mine
+    if classes.Menu then
+        hook(classes.Menu, "init", function(orig) return function(self, ...)
+            local kind = TMR._list
+            if kind and TMR.enabled() then
+                local ok, err = pcall(TMR.prepareList, self, kind)
+                if not ok then logger.warn("LibriMela lists: KOReader's look kept:", err) end
+            end
+            local r = orig(self, ...)
+            if rawget(self, "_lm_list") then
+                local ok, err = pcall(TMR.finishList, self)
+                if not ok then logger.warn("LibriMela lists: KOReader's icons kept:", err) end
+            end
+            return r
+        end end)
+        local function flagged(kind) return function(orig) return function(self, ...)
+            local prev = TMR._list
+            TMR._list = kind
+            local ok, r = pcall(orig, self, ...)
+            TMR._list = prev
+            if not ok then error(r, 0) end
+            return r
+        end end end
+        if classes.Toc then hook(classes.Toc, "onShowToc", flagged("toc")) end
+        if classes.Bookmark then hook(classes.Bookmark, "onShowBookmark", flagged("bookmarks")) end
+    end
     return true
 end
 
---- Restore KOReader's method (only if nobody wrapped on top of ours).
+--- Restore KOReader's methods (each only if nobody wrapped on top of ours).
 function TMR.uninstall()
-    if not TMR._orig then return end
-    if TMR._class.updateItems == TMR._mine then TMR._class.updateItems = TMR._orig end
-    TMR._orig, TMR._mine, TMR._class = nil, nil, nil
+    if not TMR._hooks then return end
+    for i = #TMR._hooks, 1, -1 do
+        local h = TMR._hooks[i]
+        if h[1][h[2]] == h[4] then h[1][h[2]] = h[3] end
+    end
+    TMR._hooks, TMR._list = nil, nil
 end
 
-function TMR.installed() return TMR._orig ~= nil end
+function TMR.installed() return TMR._hooks ~= nil end
 
 return TMR

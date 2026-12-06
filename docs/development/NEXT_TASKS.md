@@ -1,6 +1,6 @@
 # Prossimi task (in ordine)
 
-1. **Prova sul Kindle** delle prerelease LibriMela v4.0.0-alpha.10 + Tascabile v0.12.0-alpha.2 (utente), in particolare la tendina in alto e il menu inferiore, con il Tascabile del ramo: criteri 1–10, con `crash.log` se
+1. **Prova sul Kindle** delle prerelease LibriMela v4.0.0-alpha.11 + Tascabile v0.12.0-alpha.3 (utente), in particolare la tendina in alto e il menu inferiore, con il Tascabile del ramo: criteri 1–10, con `crash.log` se
    qualcosa non va.
 2. ~~B1 — Libreria LibriMela~~ fatto (alpha.2).
 3. ~~B2 — Filtri per stato e ricerca locale~~ fatto (alpha.3); ~~B2-bis — elenco e
@@ -32,10 +32,15 @@
       nell'emulatore, prima e dopo, in `VISUAL_REVIEW_D4.md`; sette correzioni (copertine,
       autore vuoto, Raccolte, pulsante «Libreria», interruttori, ritorno da Tascabile, notte
       con Tascabile).
-    - **D4.7 — Schermate native rimaste** (proposta, da approvare): altre schede del menu
-      superiore (`TouchMenu`), Indice e Segnalibri (`ReaderToc`, `ReaderBookmark`),
-      impostazioni di KOReader. Finché restano native, la parità grafica con SimpleUI non è
-      raggiunta.
+    - ~~D4.7 — Menu in alto, Indice, Segnalibri~~ fatto (non pubblicato): `touch_menu.lua`,
+      tutte le schede del menu in alto (lettore e libreria, impostazioni di KOReader
+      comprese); Indice e Segnalibri con titolo, linee e icone di LibriMela; interruttore
+      «Menu di KOReader ridisegnati». Screenshot 183–202.
+    - **D4.8 — Finestre native rimaste** (proposta, da approvare): righe di Indice e
+      Segnalibri (triangoli, puntini, numeri), finestre aperte dai menu (scelte numeriche,
+      «Book map», «Page browser»), Obiettivi, conferme e messaggi, «Altre regolazioni della
+      luce», informazioni sul libro, gestione delle raccolte. Finché restano native, la parità
+      grafica con SimpleUI non è raggiunta.
 13. **E — Stabilizzazione**: prove sul Kindle, prestazioni con librerie grandi, Paperwhite.
 
 Comandi utili: vedi `CLAUDE.md` (test, emulatore, build).

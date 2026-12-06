@@ -95,16 +95,46 @@ Per ogni schermata:
 
 Non sono adattate. La sostituzione di SimpleUI e la parità grafica **non** sono complete.
 
-- Altre schede del menu superiore (`TouchMenu`): impostazioni di lettura, strumenti,
-  ricerca, menu principale.
-- Impostazioni di KOReader nel file manager, compreso il menu di LibriMela.
-- Indice (`ReaderToc`) e Segnalibri (`ReaderBookmark`).
+- ~~Altre schede del menu superiore e impostazioni di KOReader~~: ridisegnate in D4.7
+  (sezione sotto).
+- Indice e Segnalibri: ridisegno leggero in D4.7 (titolo, linee, icone); le righe
+  (puntini, numeri, triangoli espandi/comprimi) restano quelle di KOReader.
+- Finestre aperte dalle voci dei menu (finestre di scelta numerica, dialoghi, elenchi
+  di KOReader come «Book map» o «Page browser»).
 - Gestione delle raccolte (`FileManagerCollection`).
 - Obiettivi, conferme e messaggi, «Altre regolazioni della luce», informazioni sul libro,
   dizionario: vedi `NATIVE_MENUS.md`.
 
 Nell'emulatore, l'indice nativo mostra a sinistra le lettere della tastiera (Q W E…).
 Le aggiunge KOReader per i Kindle con tastiera; sul Colorsoft non ci sono.
+
+## D4.7 — Menu in alto, Indice e Segnalibri (emulatore, 06/12/2026)
+
+| Schermata | Prima | Dopo |
+|---|---|---|
+| Libreria, menu in alto: strumenti | 183 | 186 |
+| Libreria, menu in alto: impostazioni | 184 | 187 (190 di notte) |
+| Libreria, menu in alto: impostazioni della libreria | 185 | 188 |
+| Sottomenu «LibriMela» | — | 189 |
+| Lettore: tendina con la nuova barra | — | 191 |
+| Lettore: scheda testo | 198 | 192 (194: elenco dei caratteri) |
+| Lettore: scheda impostazioni | 199 | 193 |
+| Lettore: scheda navigazione (voci spente in grigio) | — | 200 |
+| «Home e interfaccia» con il nuovo interruttore | — | 196; spento: 197 |
+| Indice | 195 | 201 |
+| Segnalibri (uno di prova, poi tolto) | — | 202 |
+
+Cosa cambia: barra delle schede senza riquadro attorno alla scheda accesa, icone LibriMela
+(la scheda «file manager» del lettore diventa la casa, perché la tendina usa già l'icona
+della libreria), sottolineatura nera sotto la scheda accesa; righe nel font dell'interfaccia
+con interruttore, «›», ✓ o casella; linee sottili tra le righe, più scure tra i gruppi.
+Indice e Segnalibri: titolo in serif come le schermate di LibriMela, linea chiara sotto il
+titolo e tra le righe, icone LibriMela.
+
+Due difetti trovati e corretti durante la prova: le linee sottili partivano a metà schermo
+(KOReader misura la colonna delle righe prima del ridisegno: ora `resetLayout()`), e la
+casella di una riga, più alta del contenuto nativo, faceva coprire la linea di separazione
+dalla sottolineatura bianca della riga (ora la riga ha l'altezza del contenuto nativo).
 
 ## Non provato
 

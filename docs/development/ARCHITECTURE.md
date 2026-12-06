@@ -61,6 +61,13 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   ripiego al pannello nativo; vedi `NATIVE_MENUS.md`). Originali in `reader_tab._orig`; `uninstall()` rimette solo
   quelli ancora nostri. La scheda compare solo in modalità standalone e senza la scheda
   di SimpleUI; un errore nel pannello mostra la scheda nativa successiva (D27–D29).
+- Menu di KOReader ridisegnati (`librimela/touch_menu.lua`, D4.7): hook **di classe**
+  installati una volta da `LibriMela:init` (libreria e lettore): `TouchMenu.updateItems`
+  (dopo il metodo di KOReader cambia solo l'interno delle righe, la barra e le linee, in
+  `pcall`), `ReaderToc.onShowToc` e `ReaderBookmark.onShowBookmark` (segnano l'elenco in
+  creazione) e `Menu.init` (opzioni e icone solo per quell'elenco). Originali in
+  `touch_menu._hooks`; `uninstall()` rimette solo quelli ancora nostri. Attivo solo in
+  standalone con `menu_restyle` acceso (D51–D55).
 
 Nessuna modifica ai file di KOReader.
 

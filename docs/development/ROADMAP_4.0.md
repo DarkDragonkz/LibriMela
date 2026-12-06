@@ -33,8 +33,10 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
     Content API).
   - [x] D4.6 — Revisione visiva: 15 schermate nell'emulatore, prima e dopo
     (`VISUAL_REVIEW_D4.md`).
-  - [ ] D4.7 — (proposta) Schermate native rimaste: altre schede del menu superiore,
-    Indice, Segnalibri, impostazioni.
+  - [x] D4.7 — Menu in alto (tutte le schede, impostazioni di KOReader comprese), Indice e
+    Segnalibri (ridisegno leggero), interruttore «Menu di KOReader ridisegnati».
+  - [ ] D4.8 — (proposta) Finestre native rimaste: righe di Indice e Segnalibri, finestre
+    aperte dai menu, Obiettivi, conferme, regolazioni della luce, informazioni sul libro.
 - [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino
   completo, ottimizzazioni, compatibilità (Bookshelf, ProjectTitle), documentazione, RC.
 

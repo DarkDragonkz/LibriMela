@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non ancora pubblicato
+I menu di KOReader con l'aspetto di LibriMela.
+- Il menu in alto (nel libro e nella libreria, comprese le impostazioni di KOReader) ha interruttori, frecce › e le icone di LibriMela.
+- Indice e Segnalibri hanno il titolo, le linee e le icone di LibriMela.
+- Si può tornare all'aspetto di KOReader da «LibriMela › Home e interfaccia › Menu di KOReader ridisegnati».
+
 ## 4.0.0-alpha.11 — 06/12/2026 (prova, non stabile)
 Revisione delle schermate.
 - «Altro › Raccolte» mostra le tue raccolte: toccane una per vedere i suoi libri nella Libreria.

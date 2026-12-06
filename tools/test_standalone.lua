@@ -1262,11 +1262,48 @@ do
     check("uninstall: a wrapper on top of ours is left alone", TM.updateItems == theirs)
     TMR.restyle, TMR.restyleBar = real_restyle, real_bar
 
+    -- Indice and Segnalibri: KOReader's Menu, flagged while the list is created
+    check("list line: toc (none in KOReader) -> hairline", TMR.listLine("toc", "white") == "hair")
+    check("list line: bookmarks with separator -> hairline", TMR.listLine("bookmarks", "dark") == "hair")
+    check("list line: bookmarks without separator -> unchanged (user's choice)",
+        TMR.listLine("bookmarks", "white") == nil)
+    check("list line: other colours unchanged", TMR.listLine("toc", nil) == nil)
+    local inits, seen = 0, {}
+    local Menu = {}
+    function Menu.init(self) inits = inits + 1; seen[#seen + 1] = TMR._list end
+    local menu_init = Menu.init
+    local Toc, Bookmark = {}, {}
+    function Toc.onShowToc(self) Menu.init({}); return "toc shown" end
+    function Bookmark.onShowBookmark(self) Menu.init({}); error("bm boom") end
+    local TM2 = { updateItems = function() end }
+    local real_prep, real_fin = TMR.prepareList, TMR.finishList
+    local prepared, finished = {}, 0
+    TMR.prepareList = function(m, kind) prepared[#prepared + 1] = kind; m._lm_list = kind end
+    TMR.finishList = function() finished = finished + 1 end
+    check("install with Menu/Toc/Bookmark classes", TMR.install(TM2, { Menu = Menu, Toc = Toc, Bookmark = Bookmark }))
+    Menu.init({})
+    check("Menu outside the lists: untouched", inits == 1 and #prepared == 0 and finished == 0)
+    check("Indice: KOReader's result, list flagged during the call",
+        Toc.onShowToc({}) == "toc shown" and prepared[1] == "toc" and finished == 1 and TMR._list == nil)
+    local okb = pcall(Bookmark.onShowBookmark, {})
+    check("Segnalibri: flagged, and an error in KOReader's code still clears the flag",
+        not okb and prepared[2] == "bookmarks" and TMR._list == nil)
+    Settings.save("menu_restyle", false)
+    Toc.onShowToc({})
+    check("lists: switch off -> KOReader's look", #prepared == 2 and finished == 2)
+    Settings.save("menu_restyle", nil)
+    TMR.prepareList = function() error("prep boom") end
+    check("lists: an error before init is contained", pcall(Toc.onShowToc, {}) and inits == 5)
+    TMR.uninstall()
+    check("uninstall: Menu, Toc and Bookmark restored", Menu.init == menu_init
+        and Toc.onShowToc ~= nil and rawget(Toc, "onShowToc") ~= nil and TMR._list == nil)
+    TMR.prepareList, TMR.finishList = real_prep, real_fin
+
     -- the switch in "Home e interfaccia"
     local Glue = require("librimela/standalone/glue")
     local found
     for _, it in ipairs(Glue.menu({})) do
-        if it.text == "Menu in alto ridisegnato" then found = it end
+        if it.text == "Menu di KOReader ridisegnati" then found = it end
     end
     check("switch: listed", found ~= nil and found.checked_func() == true)
     found.callback()
