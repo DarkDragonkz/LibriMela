@@ -3341,5 +3341,39 @@ do
     package.loaded["librimela/standalone/more"] = saved
 end
 
+print("== Cronologia: capitoli dei provider con il loro nome (4.10.2)")
+do
+    local Data = require("librimela/standalone/data")
+    local R = require("librimela/content/registry")
+    -- aliases keep the file and the chapter; an old alias without them gets them
+    local m, ch = Data.mergeAliases({ a = { key = "t\nBerserk\nM", title = "Berserk", source = "M" } },
+        { a = { key = "t\nBerserk\nM", title = "Berserk", source = "M", file = "/t/x9f3.cbz", chapter = "Capitolo 12" } })
+    check("aliases: file and chapter stored (old alias updated)", ch == true and m.a.file == "/t/x9f3.cbz" and m.a.chapter == "Capitolo 12")
+    local m2, ch2 = Data.mergeAliases(m, { a = { key = "t\nBerserk\nM", title = "Berserk", source = "M" } })
+    check("aliases: a scan without file/chapter keeps the stored ones, no write", ch2 == false and m2.a.file == "/t/x9f3.cbz")
+    local by = Data.aliasesByFile({ a = m.a, b = { key = "k", title = "T" }, c = "bad" })
+    check("aliasesByFile: only aliases with a file", by["/t/x9f3.cbz"] == m.a and next(by, next(by)) == nil)
+    -- provider loaded: it names the chapter
+    R.register({ id = "tasc4102", items = function() return {} end, open = function() end,
+        owns = function(f) return f:find("^/t/") ~= nil end,
+        describe = function(f) if f == "/t/live.cbz" then return { series = "One Piece", chapter = "Capitolo 1100", source = "MangaWorld" } end end })
+    local n1 = Data.providerName("/t/live.cbz", by)
+    check("providerName: from the provider", n1 and n1.series == "One Piece" and n1.chapter == "Capitolo 1100" and n1.source == "MangaWorld")
+    local n2 = Data.providerName("/t/x9f3.cbz", by)
+    check("providerName: provider silent -> stored alias of the path", n2 and n2.series == "Berserk" and n2.chapter == "Capitolo 12")
+    R.unregister("tasc4102")
+    local n3 = Data.providerName("/t/x9f3.cbz", by)
+    check("providerName: provider not loaded -> stored alias", n3 and n3.series == "Berserk")
+    check("providerName: a plain book -> nil (nothing guessed)", Data.providerName("/b/dune.epub", by) == nil
+        and Data.providerName("/t/unknown.cbz", by) == nil and Data.providerName("/t/x9f3.cbz", nil) == nil)
+    local function read(f) local h = io.open(PLUGIN_DIR .. "/" .. f, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
+    local hist = read("librimela/standalone/history.lua")
+    check("Cronologia: rows use the provider name, aliases read once per screen",
+        hist:find("local info = self:info(fp)", 1, true) and hist:find("Data.providerName(fp, self:aliasFiles())", 1, true)
+        and hist:find("if not self._alias_files then", 1, true) and true or false)
+    local data = read("librimela/standalone/data.lua")
+    check("scanHistory stores the file and the chapter", data:find("file = fp, chapter = d.chapter", 1, true) ~= nil)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

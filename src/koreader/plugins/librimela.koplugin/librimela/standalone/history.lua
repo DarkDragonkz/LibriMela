@@ -75,9 +75,32 @@ function History:coverFn(fp, info)
     end
 end
 
+--- 4.10.2: stored provider aliases by path, read once per screen (the same
+-- associations the statistics use, LM-116), for chapters whose provider is off.
+function History:aliasFiles()
+    if not self._alias_files then
+        local ok, a = pcall(Data.statsAliases)
+        self._alias_files = Data.aliasesByFile(ok and a or nil)
+    end
+    return self._alias_files
+end
+
+--- Book info for a row: a chapter of a content provider (Tascabile) is shown by
+-- its series and chapter instead of its code file name.
+function History:info(fp)
+    local info = Data.bookInfo(fp)
+    local named = Data.providerName(fp, self:aliasFiles())
+    if not named then return info end
+    local out = {}
+    for k, v in pairs(info) do out[k] = v end
+    out.title = named.series
+    out.authors = named.chapter or named.source
+    return out
+end
+
 function History:row(e, w)
     local fp = e.file
-    local info = Data.bookInfo(fp)
+    local info = self:info(fp)
     local status = info.status and Data.STATUS_ROW and Data.STATUS_ROW[info.status] or nil
     local when = HM.time(e.time)
     local kind = info.kind

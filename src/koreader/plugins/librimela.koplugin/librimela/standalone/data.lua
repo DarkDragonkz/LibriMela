@@ -1040,7 +1040,7 @@ function Data.scanHistory(want_files)
                 if type(md5) == "string" and md5 ~= "" then
                     if series then
                         aliases[md5] = { key = tostring(p.id) .. "\n" .. series .. "\n" .. (d.source or ""),
-                            title = series, source = d.source }
+                            title = series, source = d.source, file = fp, chapter = d.chapter }
                     end
                     if want_files and not files[md5] then files[md5] = { file = fp, rank = i } end
                 end
@@ -1064,8 +1064,14 @@ function Data.mergeAliases(stored, found)
     end
     for md5, a in pairs(found or {}) do
         local s = out[md5]
-        if not s or s.key ~= a.key or s.title ~= a.title or s.source ~= a.source then
-            out[md5] = { key = a.key, title = a.title, source = a.source }
+        -- 4.10.2: also the file and the chapter, so the history can name a chapter
+        -- of a provider that is not loaded (a stored file/chapter is kept when the
+        -- provider no longer says it)
+        local file = a.file or (s and s.file)
+        local chapter = a.chapter or (s and s.chapter)
+        if not s or s.key ~= a.key or s.title ~= a.title or s.source ~= a.source
+            or s.file ~= file or s.chapter ~= chapter then
+            out[md5] = { key = a.key, title = a.title, source = a.source, file = file, chapter = chapter }
             changed = true
         end
     end
@@ -1094,6 +1100,31 @@ function Data.statsAliases(want_files)
     end)
     if not ok then logger.warn("LibriMela: stats aliases not saved", err) end
     return found, files
+end
+
+--- Pure: stored aliases by file path ({ [file] = alias }), for the files whose
+-- provider is not loaded now (one path is one chapter).
+function Data.aliasesByFile(aliases)
+    local out = {}
+    for _, a in pairs(aliases or {}) do
+        if type(a) == "table" and type(a.file) == "string" and type(a.title) == "string" then
+            out[a.file] = a
+        end
+    end
+    return out
+end
+
+--- 4.10.2: the name of a chapter of a content provider (Tascabile's online
+-- chapters have code file names): { series, chapter, source } from the provider
+-- that owns the file, else from the stored alias of that path, else nil.
+-- `by_file` = Data.aliasesByFile(...). Nothing is guessed from the file name.
+function Data.providerName(fp, by_file)
+    local okR, R = pcall(registry)
+    local d = okR and R and R.describe and R.describe(fp)
+    if d and d.series then return { series = d.series, chapter = d.chapter, source = d.source } end
+    local a = by_file and by_file[fp]
+    if a then return { series = a.title, chapter = a.chapter, source = a.source } end
+    return nil
 end
 
 --- Pure: the file of a merged statistics entry (its most recently read file in
