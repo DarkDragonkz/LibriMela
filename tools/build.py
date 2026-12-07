@@ -111,10 +111,12 @@ def zwrite(z, path, arc, when):
     """Add a file or folder with a fixed time and plain permissions (reproducible)."""
     if os.path.isdir(path):
         info = zipfile.ZipInfo(arc if arc.endswith("/") else arc + "/", when)
+        info.create_system = 3  # same bytes on Windows and on the CI (Linux)
         info.external_attr = (0o40755 << 16) | 0x10
         z.writestr(info, b"")
         return
     info = zipfile.ZipInfo(arc, when)
+    info.create_system = 3
     info.external_attr = 0o100644 << 16
     info.compress_type = zipfile.ZIP_DEFLATED
     with open(path, "rb") as fh:
