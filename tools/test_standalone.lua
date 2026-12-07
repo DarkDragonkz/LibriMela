@@ -170,6 +170,22 @@ package.loaded["readhistory"] = { hist = {
 local rf = Data.recentFiles(5)
 check("recentFiles skips missing and dimmed (deleted) files", #rf == 1 and rf[1] == PLUGIN .. "/main.lua", #rf)
 check("readingStats without statistics db: nil (Home hides it)", Data.readingStats() == nil)
+do -- 4.10.6: the statistics connection is closed even when a query fails
+    local saved = { ds = package.loaded["datastorage"], lfs = package.loaded["libs/libkoreader-lfs"],
+        sq = package.loaded["lua-ljsqlite3/init"] }
+    local closes = 0
+    package.loaded["datastorage"] = { getSettingsDir = function() return "/s" end }
+    package.loaded["libs/libkoreader-lfs"] = { attributes = function(p) return p == "/s/statistics.sqlite3" and "file" or nil end }
+    package.loaded["lua-ljsqlite3/init"] = { open = function()
+        return { close = function() closes = closes + 1 end,
+                 rowexec = function() error("database is locked") end, exec = function() error("database is locked") end }
+    end }
+    check("statistics query fails: nil, connection closed", Data.readingStats() == nil and closes == 1)
+    check("top books, query fails: closed too", Data.topBooks(0) == nil and closes == 2)
+    local v = Data._withStats(function() return 42 end)
+    check("withStats: result returned, connection closed", v == 42 and closes == 3)
+    package.loaded["datastorage"], package.loaded["libs/libkoreader-lfs"], package.loaded["lua-ljsqlite3/init"] = saved.ds, saved.lfs, saved.sq
+end
 
 print("== Data: library scan, filter, sort")
 do

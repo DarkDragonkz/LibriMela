@@ -1026,16 +1026,33 @@ local function dayBefore(d)
 end
 Data._dayBefore = dayBefore
 
---- { today_secs, streak } or nil if the statistics database is not there.
-function Data.readingStats()
+--- 4.10.6: runs fn(conn) on statistics.sqlite3 (opened as KOReader's statistics
+--- plugin does) and closes the connection even when a query fails. Returns fn's
+--- result, or nil when the database is missing or unreadable.
+local function withStats(fn)
     local DataStorage = req("datastorage")
     if not DataStorage then return nil end
     local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
     if not fileExists(db) then return nil end
     local SQ3 = req("lua-ljsqlite3/init")
     if not SQ3 then return nil end
+    local conn
     local ok, res = pcall(function()
-        local conn = SQ3.open(db)
+        conn = SQ3.open(db)
+        return fn(conn)
+    end)
+    if conn then pcall(conn.close, conn) end
+    if not ok then
+        logger.warn("LibriMela: statistics not readable", res)
+        return nil
+    end
+    return res
+end
+Data._withStats = withStats
+
+--- { today_secs, streak } or nil if the statistics database is not there.
+function Data.readingStats()
+    local res = withStats(function(conn)
         local start_today = Data.dayStart()
         local secs = conn:rowexec(string.format(
             "SELECT sum(duration) FROM page_stat_data WHERE start_time >= %d;", start_today))
@@ -1047,14 +1064,9 @@ function Data.readingStats()
         if rows and rows[1] then
             for _, d in ipairs(rows[1]) do table.insert(days, tostring(d)) end
         end
-        conn:close()
         return { today_secs = tonumber(secs) or 0,
                  streak = Data.streak(days, os.date("%Y-%m-%d"), dayBefore) }
     end)
-    if not ok then
-        logger.warn("LibriMela: statistics not readable", res)
-        return nil
-    end
     return res
 end
 
@@ -1321,14 +1333,7 @@ end
 -- { summary (Data.summarize), books_week, books_month, books_year,
 --   top = { { title, authors, secs }, ... } (last 7 days, at most 3) }
 function Data.readingInsights()
-    local DataStorage = req("datastorage")
-    if not DataStorage then return nil end
-    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
-    if not fileExists(db) then return nil end
-    local SQ3 = req("lua-ljsqlite3/init")
-    if not SQ3 then return nil end
-    local ok, res = pcall(function()
-        local conn = SQ3.open(db)
+    local res = withStats(function(conn)
         local today = os.date("%Y-%m-%d")
         local t = os.date("*t")
         local start_today = Data.dayStart()
@@ -1366,13 +1371,8 @@ function Data.readingInsights()
         end
         local out = { summary = Data.summarize(rows, today), books_week = count(week_start),
             books_month = count(month_start), books_year = count(year_start), top = top }
-        conn:close()
         return out
     end)
-    if not ok then
-        logger.warn("LibriMela: statistics not readable", res)
-        return nil
-    end
     return res
 end
 
@@ -1380,18 +1380,10 @@ end
 -- as in Data.mergeBooks, most read first, each with the file to open it again
 -- when the history still knows it (e.file, else nil). nil without the database.
 function Data.topBooks(since)
-    local DataStorage = req("datastorage")
-    if not DataStorage then return nil end
-    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
-    if not fileExists(db) then return nil end
-    local SQ3 = req("lua-ljsqlite3/init")
-    if not SQ3 then return nil end
-    local ok, res = pcall(function()
-        local conn = SQ3.open(db)
+    local res = withStats(function(conn)
         local r = conn:exec(string.format([[
             SELECT p.id_book, b.md5, b.title, b.authors, sum(p.duration), count(DISTINCT p.page) FROM page_stat_data p
             JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d GROUP BY p.id_book;]], tonumber(since) or 0))
-        conn:close()
         local rows = {}
         if r and r[1] then
             for i = 1, #r[1] do
@@ -1405,10 +1397,6 @@ function Data.topBooks(since)
         for _, e in ipairs(list) do e.file = Data.entryFile(e, files) end
         return list
     end)
-    if not ok then
-        logger.warn("LibriMela: statistics not readable", res)
-        return nil
-    end
     return res
 end
 
@@ -1618,14 +1606,7 @@ end
 function Data.dayDetail(day)
     local y, m, d = splitDay(day)
     if not y then return nil end
-    local DataStorage = req("datastorage")
-    if not DataStorage then return nil end
-    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
-    if not fileExists(db) then return nil end
-    local SQ3 = req("lua-ljsqlite3/init")
-    if not SQ3 then return nil end
-    local ok, res = pcall(function()
-        local conn = SQ3.open(db)
+    local res = withStats(function(conn)
         local from = os.time{ year = y, month = m, day = d, hour = 0 }
         local to = os.time{ year = y, month = m, day = d + 1, hour = 0 }
         local out = { secs = 0, pages = 0, books = {} }
@@ -1645,13 +1626,8 @@ function Data.dayDetail(day)
             out.pages = out.pages + e.pages
             table.insert(out.books, { title = e.title, secs = e.secs })
         end
-        conn:close()
         return out
     end)
-    if not ok then
-        logger.warn("LibriMela: day detail not readable", res)
-        return nil
-    end
     return res
 end
 
