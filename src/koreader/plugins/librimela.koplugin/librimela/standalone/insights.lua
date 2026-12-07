@@ -160,7 +160,7 @@ function Insights:build()
         if d.top and #d.top > 0 and side_w >= W.px(150) then
             local row_h = W.px(46)
             local side = VerticalGroup:new{ align = "left",
-                W.text("Più letti · ultimi 7 giorni", 13, { color = W.C.text2, max_width = side_w }),
+                W.text("Più letti · ultimi 7 giorni ›", 13, { color = W.C.text2, max_width = side_w }),
                 VerticalSpan:new{ width = W.px(10) } }
             local room = gsize.h + legend_h - W.px(30)
             for _, b in ipairs(d.top) do
@@ -174,7 +174,9 @@ function Insights:build()
                         W.text(line2, 12, { color = W.C.text2, max_width = side_w }) } })
             end
             table.insert(block, HorizontalSpan:new{ width = side_gap })
-            table.insert(block, side)
+            -- LM-114 (4.8): the whole list opens «Più letti»
+            table.insert(block, UI.Tap:new{ name = "top:week", callback = function() self:openList("top", "week") end,
+                side })
         end
         add(block, gsize.h + legend_h)
         add(VerticalSpan:new{ width = W.px(16) }, W.px(16))
@@ -190,11 +192,15 @@ function Insights:build()
         local goal_books = tonumber(Settings.read("home_yearly_goal_books")) or 0
         local fin = self.finished
         local fin_value = fin == nil and "—" or (goal_books > 0 and (fin .. " di " .. goal_books) or tostring(fin))
+        -- LM-114/115 (4.8): month and year open «Più letti», «Finiti nel» the finished
+        -- books (the yearly goal stays in Obiettivi, top right)
         add(HorizontalGroup:new{ align = "center",
-            total("Questo mese · " .. plural(d.books_month or 0, "libro", "libri"), Data.formatDuration(s.month_secs), third),
-            total("Quest'anno · " .. plural(d.books_year or 0, "libro", "libri"), Data.formatDuration(s.year_secs), third),
-            UI.Tap:new{ name = "goal:yearly", callback = function() self:chooseGoal("yearly") end,
-                total((fin == 1 and "Finito nel " or "Finiti nel ") .. self.year, fin_value, w - 2 * third) },
+            UI.Tap:new{ name = "top:month", callback = function() self:openList("top", "month") end,
+                total("Questo mese · " .. plural(d.books_month or 0, "libro", "libri") .. " ›", Data.formatDuration(s.month_secs), third) },
+            UI.Tap:new{ name = "top:year", callback = function() self:openList("top", "year") end,
+                total("Quest'anno · " .. plural(d.books_year or 0, "libro", "libri") .. " ›", Data.formatDuration(s.year_secs), third) },
+            UI.Tap:new{ name = "finished", callback = function() self:openList("finished") end,
+                total((fin == 1 and "Finito nel " or "Finiti nel ") .. self.year .. " ›", fin_value, w - 2 * third) },
         }, W.px(56))
     end
 
@@ -291,6 +297,12 @@ end
 function Insights:showDay(day)
     local InfoMessage = require("ui/widget/infomessage")
     UIManager:show(InfoMessage:new{ text = Insights.dayText(day, Data.dayDetail(day)), show_icon = false })
+end
+
+--- «Più letti» (mode "top", with a period) or «Finiti nel» (mode "finished").
+function Insights:openList(mode, period)
+    UIManager:close(self)
+    require("librimela/standalone/booklist").show(self.plugin, mode, period)
 end
 
 function Insights:goHome()
