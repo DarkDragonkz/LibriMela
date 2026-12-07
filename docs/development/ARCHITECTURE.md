@@ -85,7 +85,7 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   `touch_menu` (standalone, `menu_restyle`) (D56–D59). Da D4.9 anche: `TitleBar.init`
   (prima: serif per i titoli a schermo intero, linea chiara), `NumberPickerWidget.init`,
   `InputText.initTextBox`/`unfocus`, `Notification.init`, `KeyValuePage._populateItems`,
-  `FrontLightWidget.layout`, `DictQuickLookup.init` (dopo) e `Button._undoFeedbackHighlight`
+  `FrontLightWidget.layout`, `DictQuickLookup.init`, `NetworkSetting.init`, `VirtualKeyboard.addKeys` (dopo; gli ultimi due dalla 4.1.0) e `Button._undoFeedbackHighlight`
   (rimette il raggio delle sole pillole di LibriMela) (D60–D62).
 
 Nessuna modifica ai file di KOReader.

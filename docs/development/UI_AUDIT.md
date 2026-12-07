@@ -1,4 +1,4 @@
-# Audit dell'interfaccia (D5, 07/12/2026)
+# Audit dell'interfaccia (D5, 07/12/2026; finestre di KOReader e API 1.3: 4.1.0)
 
 Inventario delle schermate raggiungibili con LibriMela in modalità standalone, confrontate
 con i riferimenti iOS 26 di Apple Books forniti dall'utente (`../riferimenti-chat/`, fuori
@@ -44,6 +44,13 @@ Si aggiungono:
 - `Actions.show` con icone (colonna di 44 px);
 - icone nuove: `chart`, `clock`, `folder`, `native`.
 
+Con la 4.1.0 (UI API MINOR 3, firme in `TASCABILE_INTEGRATION_HANDOFF.md`):
+- `UI.row` con `subtitle` (seconda riga grigia 14 pt, riga 66 px) e interruttore;
+- `UI.round` con contatore (disco nero, «99+» oltre 99);
+- `UI.progress` (nera su `#D2D2D2`, estremi tondi), `UI.emptyState` (icona 48, titolo
+  20 pt, testo grigio, pulsante a capsula), `UI.backButton` (chevron, bersaglio 48 px);
+- icona nuova: `warning`.
+
 Colori invariati: inchiostro `#000`, testo secondario `#555`, riempimento `#EFEFEF`,
 bordi `#BDBDBD`, filetti `#E2E2E2`. Niente ombre, sfocature o animazioni.
 
@@ -87,6 +94,46 @@ bordi `#BDBDBD`, filetti `#E2E2E2`. Niente ombre, sfocature o animazioni.
 | R15 | Orizzontale | menu › Ruota | vedi R03 | — | — | A093–A095 | — | Verificato |
 | R16 | Paperwhite (1236×1648) | `W=1236 H=1648 SEP=1` | nessuno su Altro e Cerca (le altre schermate erano state controllate in D4.11) | — | — | A100, A101 | — | Verificato |
 
+### Finestre di KOReader aperte una per una (4.1.0)
+
+Aperte nell'emulatore con il codice della 4.1.0, profilo isolato `lm-inst` (schermo :79,
+nessun contatto con l'istanza di Tascabile su :87). Nel profilo è attiva
+`virtual_keyboard_enabled`: sul PC KOReader nasconde la tastiera virtuale perché c'è
+quella fisica; sul Kindle compare sempre. L'elenco delle reti Wi-Fi si apre con il plugin
+di prova `tools/audit/lmprobe.koplugin` (reti finte), perché l'emulatore non ha
+`wpa_supplicant`: la finestra è quella vera di KOReader, i dati no.
+
+| ID | Finestra · file | Percorso | Problemi trovati | Intervento | Prio | Foto | Test | Stato |
+|---|---|---|---|---|---|---|---|---|
+| K01 | Dizionario · `dictquicklookup` (hook `dialogs.lua`) | pressione lunga su una parola | nessuno: cornice grigia arrotondata, titolo e pulsanti di LibriMela. Il profilo di prova non ha dizionari installati: il testo dice «Non ci sono dizionari abilitati» | — | — | A150 | 4.0: KOReader windows and icons (D4.8) | Verificato |
+| K02 | Evidenziazione: menu · `ButtonDialog` | tocco su un'evidenziazione | la seconda riga usa le icone di KOReader per estendere/ridurre la selezione | nessuno: sono icone di funzione senza equivalente in LibriMela (vedi «Eccezioni») | P3 | A151, A152 | 4.0: KOReader windows and icons (D4.8) | Coerente |
+| K03 | Nota · `InputDialog` a tutto schermo | evidenziazione › Note | nessuno: titolo, campo e pulsanti come le altre finestre; il bordo nero del campo segna il fuoco, come nelle altre finestre di LibriMela | — | — | A153 | 4.0: Inside KOReader's windows (D4.9) | Coerente |
+| K04 | Note ed evidenziazioni · `ReaderBookmark` (hook `touch_menu.lua`) | menu a pillole › Segnalibri ed evidenziazioni | nessuno: titolo serif, righe di LibriMela; la «Q» è una scorciatoia dell'emulatore | — | — | A154 | 4.0: ToC and bookmarks (D4.10): colours | Verificato |
+| K05 | Mappa del libro · `BookMapWidget` | tendina › Navigazione › Mappa del libro | titolo serif già messo dagli hook; il grafico (capitoli in riquadri neri, istogramma della lettura) è di KOReader | nessuno: vedi «Eccezioni» | P3 | A155 | — | Eccezione tecnica motivata |
+| K06 | Navigatore di pagina · `PageBrowserWidget` | tendina › Navigazione › Navigatore di pagina | titolo serif già messo; miniature con bordo nero e pagina corrente a bordo spesso | nessuno: il bordo spesso è l'indicatore della pagina corrente (vedi «Eccezioni») | P3 | A156 | — | Eccezione tecnica motivata |
+| K07 | Cronologia · nativa (CoverBrowser) | Altro › Cronologia | come S07 | nessuno | P3 | A157 | — | Eccezione tecnica motivata |
+| K08 | Gestione estensioni · menu di KOReader | Impostazioni di KOReader › Strumenti › Altri strumenti › Gestione estensioni | nessuno: interruttori iOS di LibriMela. I doppioni «Simple UI» e «Tascabile» sono del profilo di prova (plugin installati due volte), non di LibriMela | — | — | A159 | 4.0: Top menu restyle (D4.7) | Verificato |
+| K09 | Tendina con più pagine · `touch_menu.lua` | Impostazioni di KOReader › Strumenti | **l'ora «09:33 · Wi-Fi · 0%» copriva la freccia › di «Pagina 1 di 2»**: KOReader dà all'ora un terzo del piè di pagina e il testo di LibriMela era più largo | il testo si accorcia solo se non ci sta: senza «Wi-Fi», poi la sola ora; con una pagina sola usa anche la colonna centrale vuota (`TMR.footerSlot`) | P1 | B158, A158, A164, A169 | 4.0: Top menu footer (D4.10), 5 controlli nuovi | Ridisegnato |
+| K10 | Reti Wi-Fi · `NetworkSetting` | Impostazioni › Rete › Connessione Wi-Fi (pressione lunga); in prova: plugin `lmprobe` | bordo nero spesso e angoli vivi: era l'unica finestra senza raggio, che `restyleWindow` non riconosceva | cornice grigia arrotondata con margine interno per gli angoli (`DL.restyleNetworkList`); righe a strisce, icone del segnale e barra delle pagine restano di KOReader | P2 | B160, A160 | 4.0: KOReader windows and icons (D4.8), 3 controlli nuovi | Ridisegnato |
+| K11 | Password Wi-Fi e tastiera · `InputDialog` + `VirtualKeyboard` | tocco su una rete protetta | finestra già coerente; la tastiera aveva la cornice esterna nera (nessun colore impostato) | cornice della tastiera grigia (`DL.restyleKeyboard`, dopo ogni `addKeys`, così resta grigia anche cambiando livello); tasti, livelli e popup restano di KOReader. Provati: scrittura (4 caratteri mascherati) e maiuscole | P3 | B161, A161, A162 | 4.0: KOReader windows and icons (D4.8), 2 controlli nuovi | Ridisegnato |
+
+### UI Integration API 1.3 nell'emulatore
+
+Una schermata ospite costruita solo con l'API (plugin di prova, scheda Esplora accesa):
+pulsante indietro, titolo grande, pulsanti tondi con contatore «3» e «99+», interruttore,
+righe con sottotitolo e con interruttore, barre di avanzamento (con e senza percentuale),
+stato di errore e stato vuoto. Provati anche i wrapper: `confirm` (avviso iOS con titolo
+in grassetto), `input` (tastiera aperta) e `toast` (si chiude dopo 2 s). Il pulsante
+indietro chiude l'ospite e torna ad Altro.
+
+| Foto | Cosa mostra |
+|---|---|
+| A163 | `backButton`, `roundButton{ count }`, `switch`, `group` con `subtitle`/`switch`, `progressBar`, `errorState` |
+| A165 | `confirm{ title, text, ok_label }` |
+| A166 | `emptyState` con azione |
+| A167 | `input{ title, text, hint }` con la tastiera virtuale |
+| A168 | `toast` |
+
 ### Non verificato in questo audit
 
 Elenco onesto di quello che non è stato aperto, con la ragione:
@@ -95,8 +142,8 @@ Elenco onesto di quello che non è stato aperto, con la ragione:
 |---|---|---|
 | Interfaccia in inglese | le stringhe di LibriMela sono in italiano; KOReader in inglese cambia solo i menu nativi | lingua di KOReader in inglese nel profilo separato |
 | Lettore di Tascabile (capitoli online) | serve la rete e il gateway; le credenziali vanno solo nel profilo di prova | profilo `lm-inst` con le credenziali copiate dal Kindle in sola lettura |
-| Tastiera, dizionario, evidenziazioni, mappa del libro, sfoglia pagine | finestre native di KOReader restilizzate da `dialogs.lua`, non aperte una per una | percorso manuale dal lettore |
-| Gestione plugin, dialoghi di aggiornamento, Wi-Fi | — | Altro › Impostazioni di KOReader |
+| Elenco reti Wi-Fi con reti vere, connessione | l'emulatore non ha `wpa_supplicant`: la finestra è stata aperta con reti finte (K10) | sul Kindle, Controlli › pressione lunga su Wi-Fi |
+| Dizionario con un dizionario installato | il profilo di prova non ne ha | sul Kindle, con i dizionari dell'utente |
 | Libreria vuota | il profilo di prova ha 19 titoli; controllata in D4.11 (alpha.12), non ripetuta | profilo nuovo senza libri |
 | Kindle reale | per regola, il dispositivo si aggiorna solo con le Release | dopo la pubblicazione, con l'updater |
 
@@ -112,17 +159,32 @@ Elenco onesto di quello che non è stato aperto, con la ragione:
   usata. «Whole words» va tradotto in KOReader, non in LibriMela.
 - **Icone di zoom e direzione nei PDF (R06).** Le disegna il pannello di KOReader per i
   documenti a pagina fissa; LibriMela sostituisce solo la riga delle categorie.
+- **Mappa del libro (K05).** È un grafico: riquadri dei capitoli, istogramma dei tempi di
+  lettura, segni delle evidenziazioni, numeri di pagina a lato. I tratti neri sono i dati
+  stessi; schiarirli a `#BDBDBD` toglierebbe contrasto proprio dove l'E-Ink ne ha meno
+  bisogno di perdere. LibriMela mette solo il titolo serif.
+- **Navigatore di pagina (K06).** Le miniature sono pagine vere; il bordo spesso indica
+  la pagina corrente e la barra in basso è il cursore per scorrere. Restano di KOReader.
+- **Icone di estensione/riduzione della selezione (K02).** Sono quattro icone di funzione
+  di KOReader (estendi a sinistra, riduci, …) senza equivalente nel set di LibriMela.
+- **Tasti della tastiera virtuale (K11).** Disposizione, carattere monospaziato, popup dei
+  tasti tenuti premuti e inversione al tocco sono di KOReader e cambiano per lingua; si
+  ridisegna solo la cornice esterna.
 
 ## Riepilogo
 
 | Stato | Schermate |
 |---|---|
-| Ridisegnato | S04, S05, S06, S08, S11, R03, R04 |
-| Verificato | S01, S02, S09, S10, R01, R02, R12, R13, R14, R15, R16 |
-| Coerente | S12, R05, R07, R08, R10, R11 |
+| Ridisegnato | S04, S05, S06, S08, S11, R03, R04, K09, K10, K11 |
+| Verificato | S01, S02, S09, S10, R01, R02, R12, R13, R14, R15, R16, K01, K04, K08 |
+| Coerente | S12, R05, R07, R08, R10, R11, K02, K03 |
 | Parzialmente coerente | S03, R06, R09 |
-| Eccezione tecnica motivata | S07 |
+| Eccezione tecnica motivata | S07, K05, K06, K07 |
 | Non verificato | vedi sezione |
 
-Test automatici al termine: 3.x **282** passati, 4.0 **650** passati, sintassi 39 file
-senza errori.
+Test automatici al termine della D5: 3.x **282** passati, 4.0 **650** passati, sintassi 39
+file senza errori. Al termine della 4.1.0: 3.x **288**, 4.0 **690**, sintassi 39 file.
+
+Regressioni controllate nell'emulatore dopo le modifiche della 4.1.0: Home, Libreria,
+Cerca, Altro, tendina del lettore (scheda libro, «09:52 · Wi-Fi · 0%» intero), foglio
+Spegni e avviso «Sei sicuro di voler spegnere il dispositivo?».
