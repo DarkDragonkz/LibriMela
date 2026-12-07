@@ -1,0 +1,106 @@
+--[[
+LibriMela 4.2 - update centre model (D6.1): pure logic behind the «Aggiornamenti»
+screen (standalone/updates.lua), without widgets, so it is unit-tested.
+--]]
+local UC = {}
+
+UC.STATE_TEXT = {
+    current = "Aggiornato", available = "Aggiornamento disponibile", error = "Controllo non riuscito",
+    unknown = "Mai controllato", offline = "Senza connessione", incompatible = "Versione non compatibile",
+}
+
+--- "oggi 12:05", "ieri 21:10", "3 dic 2026" (pure, tested; `now` for the tests).
+UC.MONTHS = { "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic" }
+function UC.when(t, now)
+    t = tonumber(t)
+    if not t or t <= 0 then return nil end
+    now = now or os.time()
+    local d, n = os.date("*t", t), os.date("*t", now)
+    local function day(x) return os.time{ year = x.year, month = x.month, day = x.day, hour = 12 } end
+    local diff = math.floor((day(n) - day(d)) / 86400 + 0.5)
+    local hm = string.format("%02d:%02d", d.hour, d.min)
+    if diff == 0 then return "oggi " .. hm end
+    if diff == 1 then return "ieri " .. hm end
+    return string.format("%d %s %d", d.day, UC.MONTHS[d.month], d.year)
+end
+
+--- Grey lines of a row from a status table (pure, tested):
+-- { installed, latest, state, checked, error, note } ->
+-- { "Installata 4.2.0 · ultima 4.3.0", "Aggiornamento disponibile · controllo oggi 12:05", note / error }.
+function UC.lines(st, now)
+    if type(st) ~= "table" then return {} end
+    local lines = {}
+    local v = {}
+    if st.installed then v[#v + 1] = "Installata " .. st.installed end
+    if st.latest and st.latest ~= st.installed then v[#v + 1] = "ultima " .. st.latest end
+    if #v > 0 then lines[#lines + 1] = table.concat(v, " · ") end
+    local s = {}
+    local w = UC.when(st.checked, now)
+    local state = st.state
+    if state == "unknown" and w then state = nil end -- checked, outcome not recorded (before 4.2)
+    if state and UC.STATE_TEXT[state] then s[#s + 1] = UC.STATE_TEXT[state] end
+    if w then s[#s + 1] = "controllo " .. w end
+    if #s > 0 then lines[#lines + 1] = table.concat(s, " · ") end
+    if st.state == "error" and st.error then lines[#lines + 1] = tostring(st.error) end
+    if st.note then lines[#lines + 1] = st.note end
+    return lines
+end
+
+--- The same on one line (tests, logs).
+function UC.subtitle(st, now) return table.concat(UC.lines(st, now), " · ") end
+
+--- A plugin method that may be wrapped by KOReader (HandlerSandbox): callable?
+local function callable(m) return require("librimela/standalone/nav").callable(m) end
+
+--- Rows (pure enough to test: plugin, FileManager and Device are passed in).
+-- Each row: { id, label, status = {...}, action_label, action = function or nil }.
+function UC.components(plugin, f, Dev)
+    local rows = {}
+    if plugin and type(plugin.updateStatus) == "function" then
+        local ok, st = pcall(plugin.updateStatus, plugin)
+        rows[#rows + 1] = { id = "librimela", label = "LibriMela", status = ok and st or { state = "error", error = st },
+            action_label = (ok and st and st.state == "available") and "Aggiorna" or "Controlla",
+            action = type(plugin.checkUpdatesNow) == "function" and function(done) plugin:checkUpdatesNow(done) end or nil }
+    end
+    local tasc = type(f) == "table" and type(f.tascabile) == "table" and f.tascabile or nil
+    if tasc then
+        local st
+        if callable(tasc.librimelaUpdateStatus) then
+            local ok, r = pcall(function() return tasc:librimelaUpdateStatus() end)
+            st = ok and type(r) == "table" and r or { state = "error", error = ok and "stato non leggibile" or r }
+        else
+            local ctx = package.loaded["tascabile/core/context"]
+            st = { installed = type(ctx) == "table" and type(ctx.VERSION) == "string" and ctx.VERSION or nil }
+        end
+        local row = { id = "tascabile", label = "Tascabile E-Ink", status = st }
+        if callable(tasc.onTascabileCheckUpdates) then
+            row.action_label = st.state == "available" and "Aggiorna" or "Controlla"
+            row.action = function() tasc:onTascabileCheckUpdates() end
+        elseif callable(tasc.onTascabileOpen) then
+            -- Tascabile 0.13.0 and older: no public check, its updater is in its own screen
+            st.note = st.note or "Questa versione si aggiorna da Tascabile › Altro"
+            row.action_label = "Apri Tascabile"
+            row.action = function() tasc:onTascabileOpen() end
+        end
+        rows[#rows + 1] = row
+    end
+    local ko_version
+    pcall(function() ko_version = require("version"):getShortVersion() end)
+    local ko = { id = "koreader", label = "KOReader", status = { installed = ko_version } }
+    if type(Dev) == "table" and type(Dev.hasOTAUpdates) == "function" and Dev:hasOTAUpdates() then
+        ko.action_label = "Controlla"
+        ko.action = function()
+            -- KOReader's own manager: it asks before downloading and installing
+            local OTAManager = require("ui/otamanager")
+            local okN, NetworkMgr = pcall(require, "ui/network/manager")
+            local run = function() OTAManager:fetchAndProcessUpdate() end
+            if okN and type(NetworkMgr.runWhenOnline) == "function" then NetworkMgr:runWhenOnline(run) else run() end
+        end
+    else
+        ko.status.note = "Aggiornamento integrato non disponibile su questo dispositivo"
+    end
+    rows[#rows + 1] = ko
+    return rows
+end
+
+return UC

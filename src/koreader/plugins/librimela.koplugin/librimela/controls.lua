@@ -325,13 +325,39 @@ end
 --------------------------------------------------------------------------
 -- ⏻ on its own (library / SimpleUI tab / gesture, no book open)
 --------------------------------------------------------------------------
-local PowerSheet = InputContainer:extend{}
+local PowerSheet = InputContainer:extend{ above_bar = false }
+
+--- Seconds on a monotonic clock (KOReader's ui/time), or nil when it is missing.
+function Controls.clock()
+    local ok, t = pcall(require, "ui/time")
+    if ok and type(t) == "table" and type(t.now) == "function" and type(t.to_s) == "function" then
+        local okN, v = pcall(function() return t.to_s(t.now()) end)
+        if okN then return v end
+    end
+    return nil
+end
+
+--- A tap may act on a destructive sheet only GUARD_S after it opened (pure, tested).
+Controls.GUARD_S = 0.4
+function Controls.tapReady(shown_at, now)
+    if not shown_at then return true end
+    now = now or Controls.clock()
+    if not now then return true end
+    return now - shown_at >= Controls.GUARD_S
+end
 
 function PowerSheet:init()
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
     local w = math.floor(sw * 0.78)
-    local card = UI.actionCard{ width = w, actions = Controls.powerActions(function() UIManager:close(self) end) }
+    -- D6.1: no action for a tap that arrives right after the sheet opened (a second tap
+    -- meant for the bar or the row under it): Riavvia and Esci act without asking
+    local actions = Controls.powerActions(function() UIManager:close(self) end)
+    for _, a in ipairs(actions) do
+        local cb = a.callback
+        a.callback = function(...) if Controls.tapReady(self._shown_at) then return cb(...) end end
+    end
+    local card = UI.actionCard{ width = w, actions = actions }
     local cancel = UI.pill{ width = w, name = "cancel", label = "Annulla", callback = function() UIManager:close(self) end }
     self[1] = BottomContainer:new{
         dimen = Geom:new{ w = sw, h = sh },
@@ -340,9 +366,11 @@ function PowerSheet:init()
             card,
             VerticalSpan:new{ width = UI.px(UI.SIZE.gap) },
             cancel,
-            VerticalSpan:new{ width = UI.px(UI.SIZE.pad) },
+            -- D6.1 (audit LM-036): above LibriMela's bottom bar, not over its tabs
+            VerticalSpan:new{ width = UI.px(UI.SIZE.pad) + (self.above_bar and UI.px(74) or 0) },
         },
     }
+    self._shown_at = Controls.clock()
     self.ges_events = { TapClose = { GestureRange:new{ ges = "tap", range = Geom:new{ x = 0, y = 0, w = sw, h = sh } } } }
     if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
 end
