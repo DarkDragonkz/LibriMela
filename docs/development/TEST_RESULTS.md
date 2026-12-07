@@ -1256,3 +1256,5 @@ Il timeout totale usa `socketutil.table_sink` di KOReader: provato solo con i te
 | Libro aperto dalla Home, tocco in alto | tendina di LibriMela | `emu-G2-autonoma-lettore-tendina` |
 
 Kindle: non provato.
+
+Aggiornamento in-app 4.10.6 → 4.10.7 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.7 · Aggiornato» (`emu-D7-aggiorna-4107-1`…`3`).

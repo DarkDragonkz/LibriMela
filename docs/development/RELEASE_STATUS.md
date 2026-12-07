@@ -1,6 +1,23 @@
 # Stato delle release
 
-## Corrente: v4.10.6 (07/12/2026)
+## Corrente: v4.10.7 (07/12/2026)
+
+Interfaccia nativa senza hook, impostazioni e aggiornamenti più protetti. Release in due job (build senza permessi di scrittura, poi pubblicazione); anche lo ZIP completo ha il suo `.sha256`, verificato. Workflow run `47913885670`: success.
+Tag `v4.10.7` sul commit `2fe6a93` di `main`, release normale (non bozza, non prerelease), **Latest**.
+URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.10.7
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.10.7.zip` | 5 474 915 | `26c9fb18691c54cc87b75249e63b0047357348c1fe0c46e9c443f879234ba2d7` |
+| `librimela-update-v4.10.7.zip` | 294 902 | `66cfa02328d99357e7c47d134945b3e0808b55ddfb578f3567d515935d6b4644` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.10.7.zip.sha256` | 95 | — |
+| `LibriMela-v4.10.7.zip.sha256` | 88 | — (uguale allo ZIP completo, scaricato e verificato) |
+
+Updater 4.10.6 → 4.10.7: **provato nell'emulatore** (profilo isolato): offerta con le note, SHA-256
+verificato, riavvio, «Installata 4.10.7 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-4107-1…3`).
+Kindle: non provato.
+
+## Precedente: v4.10.6 (07/12/2026)
 
 Orizzontale, filtro «Scaricati», updater più sicuro. Workflow run `47908622988`: success.
 Tag `v4.10.6` sul commit `db630a3` di `main`, release normale (non bozza, non prerelease), **Latest**.
@@ -16,7 +33,7 @@ Updater 4.10.5 → 4.10.6: **provato nell'emulatore** (profilo isolato): offerta
 verificato, riavvio, «Installata 4.10.6 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-4106-1…3`).
 Kindle: non provato.
 
-## Precedente: v4.10.5 (07/12/2026)
+## Prima: v4.10.5 (07/12/2026)
 
 Finestre native residue, menu in italiano, Terminati aggiornati subito. Workflow run `47895621040`: success.
 Tag `v4.10.5` sul commit `b95015c` di `main`, release normale (non bozza, non prerelease), **Latest**.
