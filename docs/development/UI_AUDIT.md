@@ -85,6 +85,7 @@ bordi `#BDBDBD`, filetti `#E2E2E2`. Niente ombre, sfocature o animazioni.
 | R13 | CBZ · `comics.lua` | Libreria › Comics | vedi R03 | — | — | A081–A083 | 3.x: Comics: Aa panel, Status bar in comics | Verificato |
 | R14 | Modalità notte | Controlli › Notte | nessuno: le copertine non si invertono, i controlli restano leggibili | — | — | A090–A092 | — | Verificato |
 | R15 | Orizzontale | menu › Ruota | vedi R03 | — | — | A093–A095 | — | Verificato |
+| R16 | Paperwhite (1236×1648) | `W=1236 H=1648 SEP=1` | nessuno su Altro e Cerca (le altre schermate erano state controllate in D4.11) | — | — | A100, A101 | — | Verificato |
 
 ### Non verificato in questo audit
 
@@ -92,12 +93,11 @@ Elenco onesto di quello che non è stato aperto, con la ragione:
 
 | Area | Perché | Come verificarla |
 |---|---|---|
-| Kindle Paperwhite (1236×1648) | richiede un altro profilo dell'emulatore | `W=1236 H=1648` con `SEP=1` |
 | Interfaccia in inglese | le stringhe di LibriMela sono in italiano; KOReader in inglese cambia solo i menu nativi | lingua di KOReader in inglese nel profilo separato |
 | Lettore di Tascabile (capitoli online) | serve la rete e il gateway; le credenziali vanno solo nel profilo di prova | profilo `lm-inst` con le credenziali copiate dal Kindle in sola lettura |
 | Tastiera, dizionario, evidenziazioni, mappa del libro, sfoglia pagine | finestre native di KOReader restilizzate da `dialogs.lua`, non aperte una per una | percorso manuale dal lettore |
 | Gestione plugin, dialoghi di aggiornamento, Wi-Fi | — | Altro › Impostazioni di KOReader |
-| Libreria vuota | il profilo di prova ha 19 titoli | profilo nuovo senza libri |
+| Libreria vuota | il profilo di prova ha 19 titoli; controllata in D4.11 (alpha.12), non ripetuta | profilo nuovo senza libri |
 | Kindle reale | per regola, il dispositivo si aggiorna solo con le Release | dopo la pubblicazione, con l'updater |
 
 ## Eccezioni motivate
@@ -118,7 +118,7 @@ Elenco onesto di quello che non è stato aperto, con la ragione:
 | Stato | Schermate |
 |---|---|
 | Ridisegnato | S04, S05, S06, S08, S11, R03, R04 |
-| Verificato | S01, S02, S09, S10, R01, R02, R12, R13, R14, R15 |
+| Verificato | S01, S02, S09, S10, R01, R02, R12, R13, R14, R15, R16 |
 | Coerente | S12, R05, R07, R08, R10, R11 |
 | Parzialmente coerente | S03, R06, R09 |
 | Eccezione tecnica motivata | S07 |
