@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.9.0 — 07/12/2026
+Librerie grandi: fino a 10000 libri, elenco più veloce.
+- **Fino a 10000 libri.** La Libreria mostra fino a 10000 file della cartella dei libri; prima si fermava a 3000.
+- **Ordine più rapido.** Ordinare la Libreria per titolo, data di aggiunta o recenti è circa venti volte più veloce con molti libri. Lo stesso vale per gli scaffali della Home.
+- **Pagine senza attese.** Sfogliare le pagine della Libreria o vedere comparire le copertine non riordina più tutto l'elenco.
+- Con 500 o più titoli, KOReader scrive nel suo registro (`crash.log`) quanto hanno richiesto la lettura della cartella e l'ordinamento.
+
 ## 4.8.2 — 07/12/2026
 Titoli lunghi delle finestre di KOReader interi (LM-129).
 - **Titolo su due righe.** Nelle liste di KOReader con un titolo lungo, come il selettore delle cartelle («Premi a lungo sul nome della cartella per sceglierlo»), il titolo va a capo invece di essere tagliato con «…». I titoli corti restano su una riga. Vale con l'interruttore «Menu e finestre di KOReader ridisegnati» acceso.

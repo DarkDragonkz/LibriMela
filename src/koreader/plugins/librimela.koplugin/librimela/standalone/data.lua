@@ -274,7 +274,9 @@ end
 --------------------------------------------------------------------------
 -- Local library: scan of the home folder (read only, rebuilt on demand)
 --------------------------------------------------------------------------
-Data.SCAN_MAX_FILES = 3000
+-- E (4.9): 10000 files (3000 before). Measured on a PC: 71 ms for the scan and
+-- 85 ms for the sort of 10000 books, see TEST_RESULTS «Fase E».
+Data.SCAN_MAX_FILES = 10000
 Data.SCAN_MAX_DEPTH = 8
 
 --- Books under `root`: { { file, mtime }, ... } (no order).
@@ -406,9 +408,12 @@ function Data.arrange(items, filter, sort, last_read, authors_of, rtl_of)
         end
     end
     last_read = last_read or {}
-    local function title(it) return Data.fileTitle(it.file):lower() end
+    -- E (4.9): keys computed once per book, not at every comparison (10000 books:
+    -- 1.3-1.9 s of sorting on a PC before, see TEST_RESULTS «Fase E»)
+    local tk = Data.titleKeys(out)
+    local function byTitle(a, b) return tk[a] < tk[b] end
     if sort == "title" then
-        table.sort(out, function(a, b) return title(a) < title(b) end)
+        table.sort(out, byTitle)
     elseif sort == "author" then
         -- by author (accents and case ignored), then title; books without an author last
         authors_of = authors_of or function(f) return (Data.bookInfo(f) or {}).authors end
@@ -419,23 +424,33 @@ function Data.arrange(items, filter, sort, last_read, authors_of, rtl_of)
         end
         table.sort(out, function(a, b)
             if key[a] ~= key[b] then return key[a] < key[b] end
-            return title(a) < title(b)
+            return tk[a] < tk[b]
         end)
     elseif sort == "added" then
         table.sort(out, function(a, b)
             if a.mtime ~= b.mtime then return a.mtime > b.mtime end
-            return title(a) < title(b)
+            return tk[a] < tk[b]
         end)
     else -- recent: read books first (most recent), then the others by date added
-        local function rt(it) return last_read[it.file] or (it.ext and tonumber(it.ext.item.recent_time)) or 0 end
+        local rk = {}
+        for _, it in ipairs(out) do
+            rk[it] = last_read[it.file] or (it.ext and tonumber(it.ext.item.recent_time)) or 0
+        end
         table.sort(out, function(a, b)
-            local ra, rb = rt(a), rt(b)
+            local ra, rb = rk[a], rk[b]
             if ra ~= rb then return ra > rb end
             if a.mtime ~= b.mtime then return a.mtime > b.mtime end
-            return title(a) < title(b)
+            return tk[a] < tk[b]
         end)
     end
     return out
+end
+
+--- { [item] = lower-case title } for sorting, computed once per item.
+function Data.titleKeys(items)
+    local tk = {}
+    for _, it in ipairs(items or {}) do tk[it] = Data.fileTitle(it.file):lower() end
+    return tk
 end
 
 -- Reading status, as KOReader's BookList: "new" (never opened, no sidecar),
@@ -745,6 +760,19 @@ function Data.paginate(heights, avail, gap_before, keep)
     return pages
 end
 
+--- Milliseconds since `t0` (from Data.now()), for the log: big libraries are
+-- measured on the device from crash.log. nil without KOReader's clock (tests).
+function Data.now()
+    local T = req("ui/time")
+    return T and type(T.now) == "function" and T.now() or nil
+end
+function Data.sinceMs(t0)
+    local T = req("ui/time")
+    if not (t0 and T and type(T.since) == "function" and type(T.to_ms) == "function") then return nil end
+    return T.to_ms(T.since(t0))
+end
+Data.LOG_MIN_ITEMS = 500
+
 --- Scan of `root`, reused for `max_age` seconds (0 = always fresh; the Libreria
 -- rescans on every open, the Home reuses that result).
 Data.SCAN_TTL = 300
@@ -766,10 +794,10 @@ function Data.shelf(items, opts)
     local status_of = opts.status_of or Data.status
     local sorted = {}
     for i, it in ipairs(items or {}) do sorted[i] = it end
-    local function title(it) return Data.fileTitle(it.file):lower() end
+    local tk = Data.titleKeys(sorted)
     table.sort(sorted, function(a, b)
         if a.mtime ~= b.mtime then return a.mtime > b.mtime end
-        return title(a) < title(b)
+        return tk[a] < tk[b]
     end)
     local out = {}
     for _, it in ipairs(sorted) do

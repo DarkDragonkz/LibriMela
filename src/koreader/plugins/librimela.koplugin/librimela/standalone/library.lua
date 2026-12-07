@@ -55,7 +55,12 @@ end
 function Library:load()
     local root = Data.homeDir()
     self.root = root
+    local t0 = Data.now()
     self.all = Data.libraryItems(root, 0, self.plugin and self.plugin.ui)
+    local ms = Data.sinceMs(t0)
+    if ms and #self.all >= Data.LOG_MIN_ITEMS then
+        logger.info("LibriMela: Libreria, scansione di", #self.all, "titoli in", ms, "ms")
+    end
     self.last_read = Data.lastReadMap()
 end
 
@@ -122,6 +127,24 @@ local function collectionLabel(id)
     return id
 end
 
+--- The filtered and sorted list. A page change keeps the list of the previous
+-- build (E, 4.9: 10000 books are not filtered and sorted again at every page).
+function Library:arrangeItems(st)
+    local keep = self._same_list and self.items
+    self._same_list = nil
+    if keep then return end
+    local t0 = Data.now()
+    local selected = Data.select(self.all, { status = st.status, query = st.query })
+    selected = Data.refine(selected, { format = st.format, collection = st.collection,
+        in_collection = Data.inCollection, offline_only = st.offline, source = st.source, new_only = st.new_only })
+    self.homonyms = Data.homonyms(self.all)
+    self.items = Data.arrange(selected, st.filter, st.sort, self.last_read)
+    local ms = Data.sinceMs(t0)
+    if ms and #self.all >= Data.LOG_MIN_ITEMS then
+        logger.info("LibriMela: Libreria, filtri e ordine", st.sort, "di", #self.all, "titoli in", ms, "ms")
+    end
+end
+
 function Library:build()
     local BottomContainer = require("ui/widget/container/bottomcontainer")
     local CenterContainer = require("ui/widget/container/centercontainer")
@@ -141,11 +164,7 @@ function Library:build()
     local w = sw - 2 * m
     local nav_h = W.px(W.NAV_H)
     self.missing = {}
-    local selected = Data.select(self.all, { status = st.status, query = st.query })
-    selected = Data.refine(selected, { format = st.format, collection = st.collection,
-        in_collection = Data.inCollection, offline_only = st.offline, source = st.source, new_only = st.new_only })
-    self.homonyms = Data.homonyms(self.all)
-    self.items = Data.arrange(selected, st.filter, st.sort, self.last_read)
+    self:arrangeItems(st)
     local summary, n_sec = Library.summary(st, st.collection and collectionLabel(st.collection))
     local narrowed = n_sec > 0 or (st.query ~= nil) or (st.filter ~= "all")
 
@@ -662,6 +681,7 @@ function Library:goPage(p)
     p = math.max(1, math.min(p, self.pages or 1))
     if p == st.page then return end
     st.page = p
+    self._same_list = true
     self:refresh()
 end
 
@@ -705,6 +725,8 @@ function Library:indexMissing()
             return
         end
         self._indexing = nil
+        -- new covers only: same list, unless the order depends on the new metadata
+        self._same_list = self:state().sort ~= "author"
         self:refresh()
     end
     self._poll = poll
