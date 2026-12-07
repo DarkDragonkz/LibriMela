@@ -2989,7 +2989,7 @@ do
     local Data = require("librimela/standalone/data")
     local Nav = require("librimela/standalone/nav")
     R._reset()
-    check("MINOR 1", R.MINOR == 1 and R.API_VERSION == 1)
+    check("MINOR 2 (4.10.10: updated_time)", R.MINOR == 2 and R.API_VERSION == 1)
     check("refused: run not a function", R.register({ id = "x", items = function() return {} end,
         open = function() end, run = 1 }) == nil)
     -- 1.0 provider: legacy rows, nothing else
@@ -3723,6 +3723,93 @@ do
     check("switch: native mode -> a missing key is off too", Settings.standaloneSwitch("no_such_switch") == false)
     Router.setMode("standalone")
     check("switch: a missing key counts as on", Settings.standaloneSwitch("no_such_switch") == true)
+end
+
+print("== Riconciliazione finale (4.10.10): griglia in orizzontale, scheda scorrevole, «Aggiornati»")
+do
+    -- load a UI module with every KOReader widget stubbed (only its pure functions are used)
+    local function stub()
+        local t = {}
+        t.extend = function(_, o) return setmetatable(o or {}, { __index = t }) end
+        t.new = t.extend
+        return setmetatable(t, { __index = function() return function() return {} end end })
+    end
+    local function loadUi(path)
+        local real_require = require
+        require = function(m)
+            if m:find("^librimela/") and m ~= "librimela/ui" then return real_require(m) end
+            local ok, mod = pcall(real_require, m)
+            if ok and type(mod) == "table" then return mod end
+            return stub()
+        end
+        local ok, mod = pcall(function() return assert(loadfile(PLUGIN .. path))() end)
+        require = real_require
+        return ok and mod or nil, mod
+    end
+    local Lib, err = loadUi("/librimela/standalone/library.lua")
+    check("library.lua loads for gridFit", Lib and type(Lib.gridFit) == "function", err)
+    if Lib and Lib.gridFit then
+        local px = function(v) return v end
+        local tileHeight = function(width) return math.floor(width * 3 / 2) + px(6) + px(40) end
+        -- Colorsoft landscape (1696 wide), 4 columns: Segnalazione 14
+        -- natural tile (391 px wide) is 632 px high: more than the 600 px left in landscape
+        local w, gap, avail = 1696 - 2 * 30, 24, 600
+        local tw, th = Lib.gridFit(w, 4, avail, gap, tileHeight)
+        check("Segn. 14: landscape, 4 columns -> the tile row fits above «Pagina 1 di N»", th <= avail, th .. " > " .. avail)
+        check("Segn. 14: landscape tiles are shrunk, not cut", tw > 0 and tw < math.floor((w - 3 * gap) / 4))
+        local _, _, cg = Lib.gridFit(w, 4, avail, gap, tileHeight)
+        check("Segn. 14: the narrower tiles spread over the full width", 4 * tw + 3 * cg <= w and cg >= gap)
+        -- portrait: unchanged (the tile keeps its natural width, two rows or more)
+        local pw, pavail = 1272 - 60, 1696 - 120 - 54 - 260
+        local ptw, pth, pcg = Lib.gridFit(pw, 4, pavail, gap, tileHeight)
+        check("portrait, 4 columns: natural width and gap", ptw == math.floor((pw - 3 * gap) / 4) and pcg == gap
+            and pth == tileHeight(ptw))
+        for _, cols in ipairs({ 3, 5 }) do
+            local _, lth = Lib.gridFit(w, cols, avail, gap, tileHeight)
+            check("landscape, " .. cols .. " columns: no row taller than the space", lth <= avail)
+        end
+    end
+    local Sheet, serr = loadUi("/librimela/sheet.lua")
+    check("sheet.lua loads for maxContentHeight", Sheet and type(Sheet.maxContentHeight) == "function", serr)
+    if Sheet and Sheet.maxContentHeight then
+        local px = function(v) return v end
+        check("sheet: content space = screen minus margins, handle, title row and paddings",
+            Sheet.maxContentHeight(1272, 10, 22, 1, 46, px) == 1272 - 20 - 8 - 22 - 2 - 14 - 46 - 6)
+    end
+    local src = io.open(PLUGIN .. "/librimela/sheet.lua"):read("*a")
+    check("sheet: content taller than the space scrolls inside the card (ScrollableContainer)",
+        src:find("size.h > max_h", 1, true) ~= nil and src:find("ScrollableContainer:new{", 1, true) ~= nil
+        and src:find("build(inner - sbw)", 1, true) ~= nil)
+    check("sheet: a rebuild keeps the scrolled place", src:find("self._scroll_offset = ok and off", 1, true) ~= nil
+        and src:find("setScrolledOffset", 1, true) ~= nil)
+
+    -- «Aggiornati» (Content API MINOR 2: updated_time)
+    local Data = require("librimela/standalone/data")
+    local R = require("librimela/content/registry")
+    check("Content API MINOR 2 (updated_time)", R.MINOR == 2)
+    local has
+    for _, s in ipairs(Data.SORTS) do if s == "updated" then has = true end end
+    check("sort «Aggiornati» offered", has and Data.SORT_LABELS.updated == "Aggiornati")
+    local ltr = function() return nil end
+    local items = {
+        { file = "/b/a.cbz", title = "A", mtime = 100, updated = 500 },
+        { file = "/b/b.cbz", title = "B", mtime = 900 },               -- no updated_time: added date
+        { file = "/b/c.cbz", title = "C", mtime = 50, updated = 1000 },
+        { file = "/b/d.cbz", title = "D", mtime = 500 },               -- tie with A: by title
+    }
+    local out = Data.arrange(items, nil, "updated", nil, nil, ltr)
+    local order = {}
+    for i, it in ipairs(out) do order[i] = it.title end
+    check("«Aggiornati»: newest content first, added date when missing, title on ties",
+        table.concat(order) == "CBAD", table.concat(order))
+    -- INV-060: one «Esplora» only, even with Tascabile seen twice
+    local Nav = require("librimela/standalone/nav")
+    local saved_has = Nav.hasTascabile
+    Nav.hasTascabile = function() return true end
+    local n = 0
+    for _, t in ipairs(Nav.tabs()) do if t.id == "explore" or t.label == "Esplora" or t.text == "Esplora" then n = n + 1 end end
+    Nav.hasTascabile = saved_has
+    check("INV-060: the tab bar has exactly one «Esplora»", n == 1, n)
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

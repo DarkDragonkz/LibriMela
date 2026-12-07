@@ -63,7 +63,9 @@ function Data.externalEntries()
     if not R then return out end
     for _, e in ipairs(R.allItems()) do
         table.insert(out, { file = Data.extPath(e.provider.id, e.item.key),
-            mtime = tonumber(e.item.added_time) or 0, ext = e })
+            mtime = tonumber(e.item.added_time) or 0, ext = e,
+            -- 4.10.10 (Content API MINOR 2): last new content, for «Aggiornati»
+            updated = tonumber(e.item.updated_time) })
     end
     return out
 end
@@ -379,8 +381,10 @@ end
 -- comic file is a manga when its path says so or KOReader reads it right-to-left.
 Data.FILTERS = { "all", "books", "manga", "comics" }
 Data.FILTER_LABELS = { all = "Tutti", books = "Libri", manga = "Manga", comics = "Comics" }
-Data.SORTS = { "recent", "title", "author", "added" }
-Data.SORT_LABELS = { recent = "Recenti", title = "Titolo", author = "Autore", added = "Aggiunti" }
+-- 4.10.10: «Aggiornati» (T-05, parity with the Libreria of Tascabile)
+Data.SORTS = { "recent", "title", "author", "added", "updated" }
+Data.SORT_LABELS = { recent = "Recenti", title = "Titolo", author = "Autore", added = "Aggiunti",
+    updated = "Aggiornati" }
 Data.FORMATS = { "any", "epub", "pdf", "other" }
 Data.FORMAT_LABELS = { any = "Tutti", epub = "EPUB", pdf = "PDF", other = "Altri" }
 Data.COLS = { 3, 4, 5 }
@@ -488,6 +492,15 @@ function Data.arrange(items, filter, sort, last_read, authors_of, rtl_of)
     elseif sort == "added" then
         table.sort(out, function(a, b)
             if a.mtime ~= b.mtime then return a.mtime > b.mtime end
+            return tk[a] < tk[b]
+        end)
+    elseif sort == "updated" then
+        -- 4.10.10: a provider's item by its last new content (updated_time), a local
+        -- file by its modification time; an item without updated_time by date added
+        local uk = {}
+        for _, it in ipairs(out) do uk[it] = tonumber(it.updated) or it.mtime or 0 end
+        table.sort(out, function(a, b)
+            if uk[a] ~= uk[b] then return uk[a] > uk[b] end
             return tk[a] < tk[b]
         end)
     else -- recent: read books first (most recent), then the others by date added

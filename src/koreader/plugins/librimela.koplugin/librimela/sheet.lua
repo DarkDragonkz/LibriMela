@@ -45,6 +45,12 @@ local Sheet = InputContainer:extend{
 Sheet.MARGIN = 10   -- logical px around the card (as the Aa panel)
 Sheet.PAD = 22
 
+--- Tallest content that fits on a screen `sh` px high: the card keeps its margins, the
+-- handle, the title row (`th`) and its paddings (`px` scales logical px).
+function Sheet.maxContentHeight(sh, margin, pad, bs, th, px)
+    return sh - 2 * margin - px(8) - pad - 2 * bs - px(14) - th - px(6)
+end
+
 function Sheet:init()
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     local margin = UI.px(Sheet.MARGIN)
@@ -65,10 +71,35 @@ function Sheet:init()
             UI.text(self.title or "", 20, { bold = true, max_width = inner - UI.px(100) }) },
         RightContainer:new{ dimen = Geom:new{ w = inner, h = th }, done },
     }
-    local ok, content = pcall(self.build, self, inner)
-    if not ok then
-        require("logger").warn("LibriMela sheet:", content)
-        content = UI.text("Non disponibile.", 16, { color = UI.COLOR.text2 })
+    local function build(width)
+        local ok, w = pcall(self.build, self, width)
+        if not ok then
+            require("logger").warn("LibriMela sheet:", w)
+            w = UI.text("Non disponibile.", 16, { color = UI.COLOR.text2 })
+        end
+        return w
+    end
+    local content = build(inner)
+    -- 4.10.10: content taller than the screen (Ordina e filtra in landscape) scrolls inside
+    -- the card, so the title and «Fine» stay on screen
+    local max_h = Sheet.maxContentHeight(sh, margin, pad, bs, th, UI.px)
+    local okh, size = pcall(function() return content:getSize() end)
+    if okh and size and size.h > max_h then
+        local ScrollableContainer = require("ui/widget/container/scrollablecontainer")
+        local sbw = ScrollableContainer:getScrollbarWidth()
+        if content.free then content:free() end
+        content = ScrollableContainer:new{
+            dimen = Geom:new{ w = inner, h = max_h },
+            show_parent = self,
+            build(inner - sbw),
+        }
+        -- a choice rebuilds the sheet: keep the place the user scrolled to
+        if self._scroll_offset and content.setScrolledOffset then
+            pcall(content.setScrolledOffset, content, self._scroll_offset)
+        end
+        self.scroller = content
+    else
+        self.scroller = nil
     end
     self.frame = FrameContainer:new{
         background = Blitbuffer.COLOR_WHITE,
@@ -132,6 +163,10 @@ end
 --- Rebuild in place after a change (the new choice shows selected at once).
 function Sheet:rebuild()
     local old = self.frame and self.frame.dimen and self.frame.dimen:copy()
+    if self.scroller and self.scroller.getScrolledOffset then
+        local ok, off = pcall(self.scroller.getScrolledOffset, self.scroller)
+        self._scroll_offset = ok and off or nil
+    end
     self:free()
     self:init()
     UIManager:setDirty(self, function()

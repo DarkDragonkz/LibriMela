@@ -35,6 +35,8 @@ cover_file, recent_time, added_time, offline, search_text, unread;
 since 4.0 D4.10 (optional, API 1 unchanged): source (name of the item's source,
 e.g. "MangaWorld": homonymous series of two sources stay apart and the Libreria
 filters on it) and new_count (number of new chapters, for "Con capitoli nuovi").
+since 4.10.10 (MINOR 2, optional): updated_time (seconds, last new content), for
+the Libreria order "Aggiornati"; without it the item counts as updated when added.
 ]]
 
 local logger = require("logger")
@@ -205,7 +207,9 @@ end
 -- before, and a 1.1 provider works with SimpleUI, which ignores the new fields.
 --------------------------------------------------------------------------
 
-R.MINOR = 1
+-- MINOR 2 (LibriMela 4.10.10): optional item field `updated_time` (seconds: when the
+-- item last got new content, e.g. a new chapter), for the Libreria order «Aggiornati».
+R.MINOR = 2
 
 --- Standard action ids, with LibriMela's own text and icon. A provider may
 -- give its own `text`; ids outside this list need `text`.

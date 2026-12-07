@@ -34,6 +34,40 @@ local Library = InputContainer:extend{
 Library.MARGIN = 28
 Library.COLS = 4
 
+--- Size of the covers in the grid: `w` wide, `cols` columns, `avail` px of height for the
+-- rows, `gap` between them; `tileHeight(width)` gives the height of a tile.
+-- Returns tile width, tile height, gap between columns.
+-- One full row would waste half the page: the covers shrink a little (never below 80 %)
+-- so that a second row fits, widening the column gap. 4.10.10 (Tascabile report 14): when
+-- not even one row fits (landscape, 4–5 columns) the covers shrink until it does, so the
+-- titles never run under the page bar.
+function Library.gridFit(w, cols, avail, gap, tileHeight)
+    local tw = math.floor((w - (cols - 1) * gap) / cols)
+    local tile_h = tileHeight(tw)
+    local col_gap = gap
+    local function widen()
+        if cols > 1 then col_gap = math.floor((w - cols * tw) / (cols - 1)) end
+    end
+    local rows = math.floor((avail + gap) / (tile_h + gap))
+    if rows < 2 then
+        local fit_w = math.floor((math.floor((avail - gap) / 2) - tileHeight(0)) * 2 / 3)
+        if fit_w >= math.floor(tw * 0.8) then
+            tw = fit_w
+            tile_h = tileHeight(tw)
+            widen()
+        end
+    end
+    if tile_h > avail then
+        local fit_w = math.floor((avail - tileHeight(0)) * 2 / 3)
+        if fit_w > 0 and fit_w < tw then
+            tw = fit_w
+            tile_h = tileHeight(tw)
+            widen()
+        end
+    end
+    return tw, tile_h, col_gap
+end
+
 function Library:init()
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
@@ -256,22 +290,9 @@ function Library:build()
     -- grid
     local cols = st.cols or Library.COLS
     local gap = W.px(cols >= 5 and 14 or 18)
-    local tw = math.floor((w - (cols - 1) * gap) / cols)
-    local tile_h = W.tileHeight(tw)
     local pager_h = W.px(54)
     local avail = sh - nav_h - pager_h - used
-    local rows = math.max(1, math.floor((avail + gap) / (tile_h + gap)))
-    -- One full row would waste half the page: shrink the covers a little
-    -- (never below 80 %) so that a second row fits, widening the column gap.
-    local col_gap = gap
-    if rows < 2 then
-        local fit_w = math.floor((math.floor((avail - gap) / 2) - W.tileHeight(0)) * 2 / 3)
-        if fit_w >= math.floor(tw * 0.8) then
-            tw = fit_w
-            tile_h = W.tileHeight(tw)
-            col_gap = math.floor((w - cols * tw) / (cols - 1))
-        end
-    end
+    local tw, tile_h, col_gap = Library.gridFit(w, cols, avail, gap, W.tileHeight)
     local list_h = W.px(W.LIST_ROW_H)
     local list_view = st.view == "list"
 
