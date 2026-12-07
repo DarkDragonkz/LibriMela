@@ -111,11 +111,69 @@ Nessuna modifica ai file di KOReader.
 ## Recupero
 
 - Errore nella costruzione della Home → messaggio, resta la libreria nativa.
-- Home non completata all'avvio → libreria nativa al riavvio successivo.
+- Home non completata all'avvio per due volte di fila → libreria nativa al riavvio successivo
+  (`Router.bootBegin`/`bootDone`, esito in *LibriMela › Avanzate › Informazioni*).
 - Menu LibriMela > Home e interfaccia > Interfaccia nativa; oppure Altro > Torna
   all'interfaccia nativa; oppure cancellare `ui_mode` da `settings/librimela.lua`.
 
-## Prossimi moduli previsti
+## Mappa delle dipendenze
 
-D4: revisione visiva (D4.6), adapter delle altre finestre native (matrice in
-`NATIVE_MENUS.md`). Vedi `ROADMAP_4.0.md`.
+Le frecce vanno solo verso il basso; ogni modulo di un livello usa solo moduli dei livelli sotto
+(o KOReader). I `require` di KOReader opzionali sono in `pcall`.
+
+```
+main.lua ─────────────── avvio, menu, versione, scelta degli hook per modo
+  │
+  ├─ standalone/glue.lua ── collega main.lua con l'interfaccia autonoma
+  │     └─ home, library, search, more, insights, booklist, history, updates   (schermate)
+  │           └─ nav.lua (barra, apertura libro, ritorno) ─ router.lua (modo, stato, avvio)
+  │                 └─ widgets.lua, ../sheet.lua, ../actions.lua               (componenti)
+  │                       └─ ../ui.lua (palette, font, pillole)                (design system)
+  │
+  ├─ hook di classe (solo modo autonomo): reader_tab, touch_menu, dialogs,
+  │     config_panel, annotations ─── Settings.standaloneSwitch(chiave)
+  ├─ lettura (ogni modo): themes, typography, footer, header, ribbon, highlights,
+  │     comics, panel, controls, personalize, sleepscreen, extras, library (3.x)
+  ├─ l10n.lua (ogni modo: solo voci che mancano al catalogo italiano)
+  ├─ simpleui.lua (modo SimpleUI)
+  └─ updater.lua ─────────── rete, SHA-256, ZIP, installazione, .old
+
+Dati, sotto tutto:
+  standalone/data.lua ── ReadHistory, BookInfoManager, DocSettings, statistics.sqlite3 (sola lettura)
+  settings.lua ───────── librimela.lua (openStore), openSafe per i registri, standaloneSwitch
+  backup.lua ─────────── copie controllate delle impostazioni di KOReader
+  content/registry.lua ─ Content Provider API (Tascabile e altri)
+  integration/ui.lua ─── UI Integration API (ospiti come Tascabile)
+```
+
+Modelli puri, senza widget, testati da soli: `booklist_model`, `history_model`,
+`annotations_model`, `update_center`, e le funzioni pure di `data.lua`.
+
+## Persistenza
+
+| File (`koreader/settings/`) | Contenuto | Scrittura |
+|---|---|---|
+| `librimela.lua` | impostazioni, stato delle schermate, istantanee SimpleUI e Cover Browser (`v = 2`) | `Settings.openStore` → `LuaSettings`; migrazione dalla 2.x solo se il file non esiste |
+| `librimela_finished.lua` | libri terminati (percorso, impronta, titolo, data) | `Settings.openSafe` |
+| `librimela_stats_aliases.lua` | capitoli dei fornitori → serie, per le statistiche | `Settings.openSafe` |
+| `librimela_backup/<data>/` | copie di `settings.reader.lua`, `gestures.lua`, `profiles.lua` | `Backup.copyChecked`: copia valida solo se riuscita e della stessa dimensione |
+
+`openSafe`: un file che esiste ma non si legge viene copiato in `.corrupt-<data>` (una volta per
+sessione) prima di ripartire vuoto. `statistics.sqlite3`, sidecar e cronologia sono di KOReader:
+LibriMela li legge; scrive solo con le API di KOReader su richiesta dell'utente (stato del libro,
+segnalibri e note).
+
+## Aggiornamenti
+
+`updater.lua`: `api.github.com/repos/DarkDragonkz/LibriMela/releases/latest` → confronto semver →
+download di `librimela-update-vX.Y.Z.zip` e `.sha256` (host consentiti, `verify = "peer"`, limite
+25 MB, timeout 15/120 s) → SHA-256 → `isZip` e `checkEntries` (solo file e cartelle, percorsi
+sicuri, 2000 voci, 64 MB) → estrazione in una cartella temporanea e controllo della dimensione →
+plugin attuale in `librimela.koplugin.old`, nuovo al suo posto, stili in `styletweaks/` → in caso
+di errore la versione precedente torna al suo posto. Sicurezza: `SECURITY.md` e
+`SECURITY_REVIEW.md`.
+
+## Prestazioni
+
+Scansione della Libreria limitata a 10 000 file e 8 livelli (riga di avviso oltre il limite), cache
+di 5 minuti per la Home, nessun indice persistente: `PERFORMANCE_REPORT.md`.
