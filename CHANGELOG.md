@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.5 — 07/12/2026
+Ultime finestre di KOReader con l'aspetto di LibriMela, menu in italiano, Terminati aggiornati subito.
+- **Stato di lettura del libro.** La schermata di KOReader (≡ › «Stato di lettura del libro», e alla fine di un libro) ha la barra di avanzamento di LibriMela, il riquadro della recensione arrotondato e lo stato Lettura / In attesa / Finito come i selettori di LibriMela. Stelle, statistiche e recensione funzionano come prima.
+- **Testi lunghi e «Scorri».** Le finestre con testi lunghi (per esempio la descrizione di un libro) e «Vai a › Scorri» hanno la cornice arrotondata grigia e i pulsanti di LibriMela.
+- **Menu in italiano.** 77 voci e messaggi di KOReader che erano ancora in inglese ora sono in italiano: «Esporta evidenziazioni e note» e il suo menu, il Timer di lettura, i numeri di pagina personalizzati, le opzioni della ricerca e dell'indice, i messaggi di errore della rete. Se KOReader aggiunge una sua traduzione, vale la sua.
+- **Terminati dalla Libreria.** «Stato… › Terminato» nel menu ⋯ di un libro lo mette subito tra i Terminati, e «In lettura» o «In pausa» lo toglie, senza doverlo riaprire.
+
 ## 4.10.4 — 07/12/2026
 I libri terminati restano tali anche dopo averli rinominati o spostati.
 - **Terminati dopo rinomina o spostamento.** LibriMela ricorda anche l'impronta del file (la stessa che KOReader usa per riconoscerlo), non solo il percorso. Se un libro terminato viene rinominato o spostato in un'altra cartella, alla riapertura resta nei Terminati con la data originale e non compare due volte. Se lo si ricomincia a leggere esce dai Terminati come prima.

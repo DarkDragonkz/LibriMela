@@ -1167,3 +1167,29 @@ Spostamento in un'altra cartella: solo test automatici (stesso meccanismo dell'i
 Nota sul profilo: il `settings.reader.lua` del profilo isolato (copiato a suo tempo da `kindle_us_lm4a`) aveva `home_dir` sulla cartella `Books` dell'altro profilo, quindi alcune prove precedenti hanno aperto quei libri. Ripristinato ciò che era certamente mio (data del riepilogo di Dune, `.sdr` di Calibrazione creata alle 19:26, spostata in un backup) e corretti i percorsi del profilo isolato verso i suoi `Books`; i file di Tascabile del profilo non sono stati toccati.
 
 Aggiornamento in-app 4.10.3 → 4.10.4 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.4 · Aggiornato» (`emu-D7-aggiorna-4104-1`…`3`).
+
+## 4.10.5 — finestre native residue, menu in italiano (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 322/322 |
+| 4.0 (`test_standalone.lua`) | 1020/1020 (nuovi: `TextViewer` e `SkimToWidget` agganciati dopo `init`; `restyleWindow` su una finestra tipo TextViewer; `restyleToggle`, `findToggles`, `restyleBookStatus` con barra, recensione e stato; hook di `BookStatusWidget`; `setBookStatus` che aggiorna il registro dei terminati con titolo e md5, anche quando il registro fallisce; segnaposto %1 %2 %3 nelle traduzioni; nuove voci di `l10n.lua`) |
+| sintassi | 48 file, 0 errori |
+
+Le 77 stringhe tradotte sono state scelte confrontando le stringhe `_("…")` del sorgente di KOReader installato con il catalogo `l10n/it_IT/koreader.po`: ciascuna esiste nel sorgente e non ha traduzione nel catalogo (controllo con uno script, nessuna eccezione).
+
+### Emulatore (profilo isolato, :79, codice di sviluppo)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| ≡ › «Stato di lettura del libro» prima e dopo | barra nera su grigio arrotondata, recensione arrotondata grigia, stato segmentato con «Finito» in pillola nera | `emu-D7-nativo-stato-prima`, `-dopo` |
+| Tocco su «In attesa», poi di nuovo «Finito» | la pillola nera si sposta, lo stato si salva | `emu-D7-nativo-stato-cambio` |
+| Menu inferiore › Vai a › Scorri | cornice arrotondata grigia, pulsanti a pillola, barra arrotondata | `emu-D7-nativo-scorri` |
+| Libreria › ⋯ › Informazioni sul libro › Descrizione | finestra di testo con cornice LibriMela | foto non salvata (testo dell'editore) |
+| Menu in alto › ⋯ e «Esporta evidenziazioni e note» | voci in italiano | `emu-D7-nativo-menu-tradotto`, `-2` |
+| Libreria › lente | finestra e campo di LibriMela, tastiera con cornice grigia | `emu-D7-nativo-ricerca-libreria` |
+| Libreria › ⋯ › Stato… › In lettura su un libro terminato | tolto subito dal registro; «Finiti nel 2026» mostra solo Dune | `emu-D7-terminati-stato-lettura` |
+
+Kindle: non provato.
