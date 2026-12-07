@@ -777,5 +777,6 @@ Non provato: un Tascabile che usa la 1.1 (non esiste ancora), Kindle reale.
 | Home | anello, barre di Continua a leggere e scheda Home arancio | `emu-D7-home-dopo` |
 | Notte: Home, Libreria, Lettura | arancio resta arancio (anello, barre, grafico, calendario, scheda); grigi invertiti come prima | `emu-D7-home-notte`, `-libreria-notte`, `-lettura-notte` |
 | Lettura di giorno | invariata | `emu-D7-lettura-giorno` |
+| Aggiornamento in-app 4.3.0 → 4.4.0 dalla release pubblicata | offerta con le note, SHA-256 verificato, riavvio, «Installata 4.4.0 · Aggiornato», nessun errore nel log | `emu-D7-aggiorna-1`…`3` |
 
 Non provato: modalità in bianco e nero (colori spenti) dopo il cambiamento (il codice usa il nero come prima, coperto dai test), foglio «Ordina per» della capsula Recenti, schede di Tascabile con l'API (`progressBar`), Kindle reale (inversione hardware: stessa regola, da verificare).
