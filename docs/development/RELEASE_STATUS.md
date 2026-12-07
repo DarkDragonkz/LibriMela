@@ -1,6 +1,52 @@
 # Stato delle release
 
-## Corrente: v4.0.1 (07/12/2026)
+## Corrente: v4.1.0 (07/12/2026)
+
+UI Integration API 1.3 (MINOR 3, solo aggiunte: `switch`, `progressBar`, `emptyState`,
+`errorState`, `backButton`, righe con `subtitle`/`switch`, `roundButton{ count }`, `confirm`,
+`alert`, `toast`, `input`) e finestre di KOReader aperte una per una nell'emulatore
+(`UI_AUDIT.md`, K01–K11), con tre correzioni: ora della tendina che copriva la freccia di
+pagina, elenco reti Wi-Fi e cornice della tastiera nei grigi di LibriMela. Numerazione:
+4.1.0 perché aggiunge funzioni (API) senza togliere nulla. Pubblicata dopo i test, senza
+chiedere conferma (autorizzazione dell'utente del 07/12/2026).
+
+| Voce | Valore |
+|---|---|
+| Tag | `v4.1.0`, annotato, sul commit `b686768` del ramo `feature/librimela-4-standalone` |
+| Tipo | release normale: `draft = false`, `prerelease = false`, **Latest** (`releases/latest` risponde `v4.1.0`) |
+| Test prima del tag | 3.x 288/288, 4.0 690/690, sintassi 0 errori; CI `47785057289`: success |
+| Workflow di release | run `47785081073`: success |
+| URL | https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.1.0 |
+
+| File | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.1.0.zip` | 5 406 902 | `40a280df40d4841d7c5e630d33dc1084d0c8dea95841a80f75e9d43c6d999cd3` |
+| `librimela-update-v4.1.0.zip` | 228 346 | `904a2d0d7313e576cf89e01b48e4e1f7868cd2538650614f76b71fc37000e0f6` (uguale al `.sha256`) |
+| `librimela-update-v4.1.0.zip.sha256` | 94 | — |
+
+Asset scaricati dalla release e ricalcolati in locale; nessuno dei due ZIP contiene il
+plugin di prova `tools/audit/lmprobe.koplugin`.
+
+### Prova dell'aggiornamento 4.0.1 → 4.1.0 (emulatore, profilo isolato `lm-inst`)
+
+| Passo | Esito | Foto |
+|---|---|---|
+| 1. Installata la 4.0.1 dalla sua release (ZIP SHA-256 `23a201a1…`, uguale a quello pubblicato) | `_meta.lua`: `4.0.1` | — |
+| 2. Istantanea di 221 file di dati (`settings/`, `history.lua`, `data/`, cartelle `.sdr`) e controllo automatico dovuto (`last_update_check = 0`) | — | — |
+| 3. Avvio | offerta «LibriMela 4.1.0 è disponibile (hai la 4.0.1)» con le note del CHANGELOG | A170 |
+| 4. «Aggiorna» | «aggiornato alla versione 4.1.0 (SHA-256 verificato)» | A171 |
+| 5. «Riavvia» | nuovo processo KOReader (09:58:51); Altro mostra «LibriMela 4.1.0»; `_meta.lua` e `main.lua` 4.1.0; nessuna cartella `librimela.koplugin.old` | A172 |
+| 6. Codice nuovo in uso | tendina su due pagine con la freccia › visibile e l'ora accorciata | A173 |
+| 7. Dati | 220 file su 221 identici; cambia solo `settings/librimela.lua` (data del controllo) | — |
+
+Kindle reale: non aggiornato in questa sessione; l'aggiornamento è dell'utente (Altro ›
+Aggiornamenti, o il controllo automatico).
+
+`main` è ancora alla 4.0.0 (merge `b0bd7d5`): per questo il `RELEASE_STATUS.md` di `main`
+indica la 4.0.0. Le release 4.0.1 e 4.1.0 vengono dal ramo di lavoro; portarle su `main`
+richiede una PR, da fare solo su richiesta dell'utente.
+
+## Precedente: v4.0.1 (07/12/2026)
 
 Correzioni dalle prove dell'utente sul Kindle: Sospendi/Riavvia/Esci/Spegni sopra la Home
 (`controls.lua`), icone − / + dei cursori con area larga (`ui.lua`), avvisi e conferme come su
@@ -26,7 +72,7 @@ verificato (A141), «Riavvia» → la 4.0.1 parte (`_meta.lua`), nessuna cartell
 di Spegni ha il nuovo aspetto (A142). Dati: 219 file su 220 identici (cambia solo la data del
 controllo in `librimela.lua`). Kindle reale: ha la alpha.13, l'aggiornamento è dell'utente.
 
-## Precedente: v4.0.0 (07/12/2026)
+## v4.0.0 (07/12/2026)
 
 Prima versione stabile della 4.0, chiesta dall'utente («Voglio che diventi la release v.4.0.0»).
 Stesso codice della alpha.13: cambiano solo il numero di versione e la sezione `## 4.0.0` del
