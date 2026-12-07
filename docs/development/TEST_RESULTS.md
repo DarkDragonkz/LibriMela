@@ -1258,3 +1258,16 @@ Il timeout totale usa `socketutil.table_sink` di KOReader: provato solo con i te
 Kindle: non provato.
 
 Aggiornamento in-app 4.10.6 → 4.10.7 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.7 · Aggiornato» (`emu-D7-aggiorna-4107-1`…`3`).
+
+## G3 — prestazioni della Libreria (07/12/2026, `main` dopo la 4.10.7)
+
+| Suite | Risultato |
+|---|---|
+| 3.x | 364/364 |
+| 4.0 | 1044/1044 (nuovi: scansione oltre il limite di file, limite esatto, cartelle troppo profonde, separatore delle migliaia) |
+| sintassi e globali | 49 file, 0 errori |
+| luacheck 1.1.2 su `src` e `tools` | 0 avvisi |
+
+Misure su PC (LuaJIT di KOReader, WSL): `PERFORMANCE_REPORT.md`. Emulatore, profilo isolato
+`lm-audit`: Libreria con 12 000 file collegati per la prova, riga «Mostrati i primi 10 000 file…»
+(`ui-audit/g3/emu-G3-libreria-12000.png`); collegamento tolto dopo la prova. Kindle: non misurato.

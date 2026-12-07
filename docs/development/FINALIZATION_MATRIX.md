@@ -66,8 +66,8 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 
 | ID | Origine | Prio | Stato | File | Causa | Implementazione | Test | Evidenza | Commit | Release | Limitazioni |
 |---|---|---|---|---|---|---|---|---|---|---|---|
-| E-1 indice persistente | RM, NT §4 | P2 | **Aperto (decisione con misure)** | `standalone/data.lua` | `SCAN_MAX_FILES = 10000`: i file oltre il limite spariscono senza avviso | misure 100–10 000 freddo/caldo, poi decidere; avviso se si supera il limite | — | — | — | — | tempi del Kindle non stimabili dal PC |
-| E-2 misure | RM | P2 | **Parziale** | — | misure 4.9.0 su PC/E | ripetere con la 4.10.6 | — | TR 4.9.0 | — | — | **Kindle** |
+| E-1 indice persistente | RM, NT §4 | P2 | **Chiuso: non introdotto (decisione motivata)** | `standalone/data.lua`, `standalone/library.lua` | i file oltre il limite sparivano senza avviso | la Libreria dice quando il limite di 10 000 file o di 8 livelli lascia fuori dei libri; indice non introdotto (`PERFORMANCE_REPORT.md`) | `scanBooks` info, `limitNotice` | 4 test scansione | 12 000 file: avviso (`ui-audit/g3/emu-G3-libreria-12000.png`) | `b77f69c` | tempi del Kindle non stimabili dal PC |
+| E-2 misure | RM | P2 | **Fatto su PC; Kindle da raccogliere** | `tools/bench_library.lua` | misure 4.9.0 su PC/E | 100, 1 000, 3 000, 10 000, 12 000 file, prima scansione e successive, ordinamenti, memoria; procedura per leggere i tempi dal log del Kindle | — | `PERFORMANCE_REPORT.md` | Libreria 12 000 | `b77f69c` | **Kindle**; nessun vero freddo (manca root) |
 
 ## G4 — persistenza, updater e sicurezza
 
