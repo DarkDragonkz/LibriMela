@@ -103,6 +103,27 @@ end
 
 --- v2.1 and older paused night mode while a comic was open; a flag left
 -- behind (KOReader closed on a comic) gives night mode back once.
+
+--- Every module under `root` ("standalone/home", ...), read from disk: 4.10.6, the
+--- fixed MODULES list had fallen behind (history, booklist, annotations...).
+function LibriMela.moduleNames(root, lfs)
+    local out = {}
+    local function walk(dir, prefix)
+        local ok, iter, obj = pcall(lfs.dir, dir)
+        if not ok or not iter then return end
+        for name in iter, obj do
+            if name ~= "." and name ~= ".." then
+                local p = dir .. "/" .. name
+                local mode = lfs.attributes(p, "mode")
+                if mode == "directory" then walk(p, prefix .. name .. "/")
+                elseif mode == "file" and name:match("%.lua$") then table.insert(out, prefix .. (name:gsub("%.lua$", ""))) end
+            end
+        end
+    end
+    walk(root, "")
+    table.sort(out)
+    return out
+end
 function LibriMela:resumeLegacyNight()
     if not Settings.read("night_suspended") then return end
     Settings.save("night_suspended", nil)
@@ -407,12 +428,19 @@ function LibriMela:installUpdate(rel)
     local msg = InfoMessage:new{ text = "Download di LibriMela " .. rel.version .. "…" }
     UIManager:show(msg)
     if UIManager.forceRePaint then UIManager:forceRePaint() end
-    for _, m in ipairs(MODULES) do pcall(require, "librimela/" .. m) end
+    local okl, lfs = pcall(require, "libs/libkoreader-lfs")
+    local names = okl and lfs and LibriMela.moduleNames(self.path .. "/librimela", lfs) or {}
+    if #names == 0 then names = MODULES end
+    for _, m in ipairs(names) do pcall(require, "librimela/" .. m) end
     local env = self:updaterEnv()
-    local ok, err
+    local ok, err, note
     local zip
-    zip, err = Updater.download(env, rel)
-    if zip then ok, err = Updater.install(env, zip, rel, self.path) end
+    -- 4.10.6: an unexpected error stays a message, it never takes KOReader down
+    local pok, perr = pcall(function()
+        zip, err = Updater.download(env, rel)
+        if zip then ok, note = Updater.install(env, zip, rel, self.path); if not ok then err = note; note = nil end end
+    end)
+    if not pok then ok, err = nil, "Errore imprevisto: " .. tostring(perr) end
     UIManager:close(msg)
     if not ok then
         UIManager:show(InfoMessage:new{ text = "Aggiornamento non installato.\n" .. tostring(err) })
@@ -421,7 +449,8 @@ function LibriMela:installUpdate(rel)
     Settings.save("update_skipped", nil)
     Settings.flush()
     UIManager:show(ConfirmBox:new{
-        text = "LibriMela aggiornato alla versione " .. rel.version .. " (SHA-256 verificato).\nRiavviare KOReader ora per usarla?",
+        text = "LibriMela aggiornato alla versione " .. rel.version .. " (SHA-256 verificato)."
+            .. (note and ("\n" .. note) or "") .. "\nRiavviare KOReader ora per usarla?",
         ok_text = "Riavvia",
         cancel_text = "Più tardi",
         ok_callback = function()

@@ -1203,6 +1203,17 @@ check("parseRelease: bad tag refused", U.parseRelease(releaseJson("latest")) == 
 check("parseSha", U.parseSha(string.rep("A", 64) .. "  librimela-update-v3.0.1.zip\n") == string.rep("a", 64) and U.parseSha("123 x") == nil)
 check("excerpt of the notes, without markdown marks", U.excerpt("## Novità\n- **Spegni**") == "Novità\n- Spegni")
 check("unsafe archive paths refused", not U.safeRelative("../x") and not U.safeRelative("/etc/x") and not U.safeRelative("a\\b") and U.safeRelative("koreader/plugins/x.lua"))
+-- 4.10.6
+check("'.' and empty segments refused", not U.safeRelative("koreader/./settings/x") and not U.safeRelative("a//b")
+    and not U.safeRelative("./a") and not U.safeRelative("a/") and U.safeRelative("a/.hidden"))
+check("extra files: style tweaks only", U.isExtraFile("koreader/styletweaks/AppleBooks/AB-01.css")
+    and not U.isExtraFile("koreader/styletweaks/") and not U.isExtraFile("koreader/patches/2-x.lua")
+    and not U.isExtraFile("koreader/settings.reader.lua") and not U.isExtraFile("koreader/./styletweaks/x.css")
+    and not U.isExtraFile("koreader/plugins/other.koplugin/main.lua") and not U.isExtraFile("koreader/history.lua"))
+check("CA: system bundle first", U.caFile({ get_system_ca = function() return "/etc/ssl/ca.pem" end }, function() return "file" end) == "/etc/ssl/ca.pem")
+check("CA: KOReader's bundle when the system one is unknown", U.caFile({}, function(p) return p == "data/ca-bundle.crt" and "file" or nil end) == "data/ca-bundle.crt"
+    and U.caFile(nil, function() return "file" end) == "data/ca-bundle.crt")
+check("CA: none found -> nil (no update)", U.caFile({ get_system_ca = function() error("x") end }, function() return nil end) == nil)
 check("metaVersion", U.metaVersion('return { version = "3.0.1", }') == "3.0.1")
 
 print("== Updater: download, verify, install (fake GitHub and file system)")
@@ -1248,7 +1259,7 @@ local function fakeEnv(opts)
     end
     function env.purge(p) for _, k in ipairs(under(p)) do fs[k] = nil end end
     function env.mkdirs() end
-    function env.copy(a, b) fs[b] = fs[a] end
+    function env.copy(a, b) if opts.fail_copy then return nil, "pieno" end fs[b] = fs[a]; return fs[a] ~= nil end
     function env.tempDir() return "/k/cache/librimela-update" end
     function env.dataDir() return "/k" end
     return env
@@ -1262,7 +1273,8 @@ do
     check("download: SHA-256 verified", zip == "/k/cache/librimela-update/librimela-update-v3.0.1.zip")
     local ok, err = U.install(env, zip, r, "/k/plugins/librimela.koplugin")
     check("install: plugin folder replaced, style tweaks copied, temp cleaned", ok and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "new main"
-        and env.fs["/k/styletweaks/AppleBooks/AB-01.css"] == "css" and env.exists("/k/plugins/librimela.koplugin.old") == nil
+        and env.fs["/k/styletweaks/AppleBooks/AB-01.css"] == "css"
+        and env.fs["/k/plugins/librimela.koplugin.old/main.lua"] == "old main" -- 4.10.6: kept as a backup
         and env.exists("/k/cache/librimela-update") == nil, err)
     check("only GitHub was contacted", #env.requests == 3 and env.requests[1]:find("api.github.com/repos/DarkDragonkz/LibriMela/releases/latest", 1, true))
 end
@@ -1292,6 +1304,57 @@ do
     local r = U.check(env, "3.0.0")
     local ok, err = U.install(env, U.download(env, r), r, "/k/plugins/librimela.koplugin")
     check("swap fails: previous version restored", not ok and tostring(err):find("ripristinata", 1, true) and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "old main")
+end
+do -- 4.10.6: the rollback fails too -> said plainly, with where the old version is
+    local env = fakeEnv()
+    local r = U.check(env, "3.0.0")
+    local zip = U.download(env, r)
+    local real = env.rename
+    env.rename = function(a, b)
+        if b == "/k/plugins/librimela.koplugin" then return nil, "disco pieno" end
+        return real(a, b)
+    end
+    local ok, err = U.install(env, zip, r, "/k/plugins/librimela.koplugin")
+    check("rollback fails: not called restored, old folder named", not ok and not tostring(err):find("ripristinata", 1, true)
+        and tostring(err):find("librimela.koplugin.old", 1, true) and env.fs["/k/plugins/librimela.koplugin.old/main.lua"] == "old main", err)
+end
+do -- 4.10.6: files outside the style tweaks are never copied out of the package
+    local env = fakeEnv({ zip = {
+        ["koreader/plugins/librimela.koplugin/main.lua"] = "new main",
+        ["koreader/plugins/librimela.koplugin/_meta.lua"] = 'version = "3.0.1"',
+        ["koreader/plugins/librimela.koplugin/librimela/settings.lua"] = "s",
+        ["koreader/plugins/librimela.koplugin/librimela/updater.lua"] = "u",
+        ["koreader/patches/2-evil.lua"] = "evil", ["koreader/history.lua"] = "x",
+        ["koreader/plugins/other.koplugin/main.lua"] = "other",
+        ["koreader/styletweaks/AppleBooks/AB-02.css"] = "css2" } })
+    local r = U.check(env, "3.0.0")
+    local ok = U.install(env, U.download(env, r), r, "/k/plugins/librimela.koplugin")
+    check("package: only style tweaks copied", ok and env.fs["/k/styletweaks/AppleBooks/AB-02.css"] == "css2"
+        and env.fs["/k/patches/2-evil.lua"] == nil and env.fs["/k/history.lua"] == nil and env.fs["/k/plugins/other.koplugin/main.lua"] == nil)
+end
+do -- 4.10.6: a copy that fails is reported, the plugin is still updated
+    local env = fakeEnv({ fail_copy = true })
+    local r = U.check(env, "3.0.0")
+    local ok, note = U.install(env, U.download(env, r), r, "/k/plugins/librimela.koplugin")
+    check("copy failure: plugin updated, note names the file", ok and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "new main"
+        and tostring(note):find("AB-01.css", 1, true))
+end
+do -- 4.10.6: modules listed from disk before the swap (fake lfs)
+    local tree = { ["/p/librimela"] = { "ui.lua", "standalone", "notes.txt" }, ["/p/librimela/standalone"] = { "history.lua", "home.lua" } }
+    local lfs = {
+        dir = function(d)
+            local list, i = tree[d], 0
+            if not list then error("no dir") end
+            local items = { ".", ".." }
+            for _, n in ipairs(list) do table.insert(items, n) end
+            return function() i = i + 1; return items[i] end, nil
+        end,
+        attributes = function(p, what) return tree[p] and "directory" or "file" end,
+    }
+    local AB = dofile(PLUGIN .. "/main.lua")
+    local names = AB.moduleNames("/p/librimela", lfs)
+    check("moduleNames: every .lua, subfolders included, sorted", table.concat(names, ",") == "standalone/history,standalone/home,ui", table.concat(names, ","))
+    check("moduleNames: missing folder -> empty", #AB.moduleNames("/nope", lfs) == 0)
 end
 
 print("== Updater in the plugin (menu, automatic check)")

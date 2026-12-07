@@ -1094,6 +1094,25 @@ local foreign = function() end
 RM.onShowMenu = foreign -- another patch wrapped on top of ours
 RT.uninstall()
 check("uninstall leaves a foreign wrapper alone", RM.onShowMenu == foreign and RM.setUpdateItemTable == orig_set)
+-- 4.10.6: a foreign wrapper that calls ours, after our uninstall and after a reinstall
+do
+    local base_calls = 0
+    local Klass = { onShowMenu = function() base_calls = base_calls + 1; return "base" end,
+        setUpdateItemTable = function() end, _getTabIndexFromLocation = function() return 1 end,
+        onReadSettings = function() end, onSaveSettings = function() end }
+    local TK = { updateItems = function() end }
+    RT.install({ path = "." }, Klass, TK)
+    local ours = Klass.onShowMenu
+    Klass.onShowMenu = function(...) return ours(...) end -- another patch, on top of ours
+    RT.uninstall()
+    local me = setmetatable({ tab_item_table = { {} } }, { __index = Klass })
+    local ok1, r1 = pcall(Klass.onShowMenu, me, 1, true)
+    check("foreign wrapper after our uninstall: reaches KOReader's method", ok1 and base_calls == 1, tostring(r1))
+    RT.install({ path = "." }, Klass, TK)
+    local ok2, r2 = pcall(Klass.onShowMenu, me, 1, true)
+    check("reinstall over a foreign wrapper: no recursion", ok2 and base_calls == 2, tostring(r2) .. " calls=" .. base_calls)
+    RT.uninstall()
+end
 
 print("== Library drawer: first tab of the file manager's top menu (4.1.1)")
 do

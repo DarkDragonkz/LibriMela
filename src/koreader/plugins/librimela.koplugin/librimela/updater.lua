@@ -134,8 +134,13 @@ function Updater.excerpt(notes, max_lines)
 end
 
 local function safeRelative(path)
-    return type(path) == "string" and path ~= "" and not path:find("..", 1, true)
-        and not path:match("^/") and not path:match("^%a:") and not path:find("\\", 1, true)
+    if not (type(path) == "string" and path ~= "" and not path:find("..", 1, true)
+        and not path:match("^/") and not path:match("^%a:") and not path:find("\\", 1, true)) then return false end
+    -- 4.10.6: no empty or "." segment ("koreader/./settings", "a//b")
+    for seg in (path .. "/"):gmatch("([^/]*)/") do
+        if seg == "" or seg == "." then return false end
+    end
+    return true
 end
 Updater.safeRelative = safeRelative
 
@@ -147,6 +152,31 @@ local function hostOf(url)
     return url:match("^https://([^/:]+)")
 end
 
+--- Certificates to check GitHub against (4.10.6). KOReader up to v2026.07 does not
+--- verify HTTPS peers unless asked: we always ask, with the system bundle KOReader
+--- finds (`ssl.get_system_ca`, newer builds) or its own data/ca-bundle.crt. No bundle,
+--- no update. The host name is checked by KOReader's LuaSec where it does so
+--- (builds after 23/10/2026); older builds check the chain only (KNOWN_LIMITATIONS).
+function Updater.caFile(ssl, exists)
+    if type(ssl) == "table" and type(ssl.get_system_ca) == "function" then
+        local ok, ca = pcall(ssl.get_system_ca)
+        if ok and type(ca) == "string" and ca ~= "" then return ca end
+    end
+    if exists and exists("data/ca-bundle.crt") == "file" then return "data/ca-bundle.crt" end
+    return nil
+end
+
+--- Files of the package copied outside the plugin folder: only style tweaks.
+Updater.EXTRA_PREFIXES = { "koreader/styletweaks/" }
+
+function Updater.isExtraFile(f)
+    if not safeRelative(f) then return false end
+    for _, pre in ipairs(Updater.EXTRA_PREFIXES) do
+        if f:sub(1, #pre) == pre and #f > #pre then return true end
+    end
+    return false
+end
+
 --- The real environment, built lazily on the device.
 function Updater.defaultEnv()
     local env = {}
@@ -156,18 +186,24 @@ function Updater.defaultEnv()
         local https = require("ssl.https")
         local ltn12 = require("ltn12")
         local socketutil = require("socketutil")
+        local okssl, ssl = pcall(require, "ssl")
+        local cafile = Updater.caFile(okssl and ssl or nil, env.exists)
+        if not cafile then return nil, "Certificati di sistema non trovati: impossibile verificare GitHub." end
         local hops = 0
         while true do
             local host = hostOf(url)
             if not host or not Updater.HOSTS[host] then return nil, "Indirizzo non consentito: " .. tostring(url) end
             local chunks = {}
             socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
-            local ok, _, code, headers = pcall(https.request, {
+            local ok, res, code, headers = pcall(https.request, {
                 url = url, method = "GET", redirect = false, sink = ltn12.sink.table(chunks),
+                verify = "peer", cafile = cafile,
                 headers = { ["User-Agent"] = "LibriMela-KOReader", ["Accept"] = "application/vnd.github+json" },
             })
             socketutil:reset_timeout()
             if not ok then return nil, "Errore di rete." end
+            -- a failed connection or certificate check: nil plus LuaSec's message
+            if res == nil then return nil, "Connessione non riuscita (" .. tostring(code) .. ")." end
             if (code == 301 or code == 302 or code == 303 or code == 307 or code == 308) and headers and headers.location then
                 hops = hops + 1
                 if hops > 5 then return nil, "Troppi reindirizzamenti." end
@@ -186,8 +222,9 @@ function Updater.defaultEnv()
         if not body then return nil, err end
         local f, ferr = io.open(path, "wb")
         if not f then return nil, ferr end
-        f:write(body)
-        f:close()
+        local wok, werr = f:write(body)
+        local cok = f:close()
+        if not wok or not cok then return nil, "Scrittura non riuscita: " .. tostring(werr) end
         return true
     end
     function env.jsonDecode(text)
@@ -233,10 +270,22 @@ function Updater.defaultEnv()
     end
     function env.rename(a, b) return os.rename(a, b) end
     function env.purge(path)
+        local lfs = require("libs/libkoreader-lfs")
+        -- 4.10.6: a symbolic link is removed as a link (purgeDir would empty its target)
+        if lfs.symlinkattributes(path, "mode") == "link" then os.remove(path); return end
         if env.exists(path) then require("ffi/util").purgeDir(path) end
     end
     function env.mkdirs(path) require("util").makePath(path) end
-    function env.copy(a, b) require("ffi/util").copyFile(a, b) end
+    function env.copy(a, b)
+        local data = env.readFile(a)
+        if not data then return nil, "lettura non riuscita" end
+        local f, ferr = io.open(b, "wb")
+        if not f then return nil, ferr end
+        local wok, werr = f:write(data)
+        local cok = f:close()
+        if not wok or not cok then return nil, tostring(werr or "scrittura non riuscita") end
+        return true
+    end
     function env.tempDir()
         return require("datastorage"):getDataDir() .. "/cache/librimela-update"
     end
@@ -306,31 +355,36 @@ function Updater.install(env, zip, rel, plugin_dir)
         env.purge(dir)
         return nil, "La versione nel pacchetto (" .. tostring(v) .. ") non coincide con la release " .. rel.tag .. "."
     end
-    -- swap the plugin folder, with rollback
+    -- swap the plugin folder, with rollback. 4.10.6: the previous version stays in
+    -- "<plugin>.old" (KOReader loads only folders ending in .koplugin) until the
+    -- next update, as a manual way back
     local old = plugin_dir .. ".old"
     env.purge(old)
     local ok, rerr = env.rename(plugin_dir, old)
     if not ok then env.purge(dir); return nil, "Impossibile spostare la versione installata: " .. tostring(rerr) end
     ok, rerr = env.rename(new_plugin, plugin_dir)
     if not ok then
-        env.rename(old, plugin_dir)
+        local back, berr = env.rename(old, plugin_dir)
         env.purge(dir)
+        if not back then
+            return nil, "Installazione non riuscita e ripristino non riuscito (" .. tostring(berr)
+                .. "): la versione precedente è in " .. old .. ". Rinomina la cartella in "
+                .. Updater.PLUGIN .. " prima di riavviare."
+        end
         return nil, "Installazione non riuscita, versione precedente ripristinata: " .. tostring(rerr)
     end
-    env.purge(old)
-    -- other files the package carries (style tweaks, fonts): copied over, never deleted
-    local prefix = "koreader/"
-    local plugin_prefix = prefix .. "plugins/" .. Updater.PLUGIN .. "/"
+    -- other files the package carries: only style tweaks, copied over, never deleted
+    local failed = {}
     for _, f in ipairs(files) do
-        if f:sub(1, #prefix) == prefix and f:sub(1, #plugin_prefix) ~= plugin_prefix
-                and not f:match("^koreader/plugins/") and not f:match("^koreader/settings") then
-            local rel_path = f:sub(#prefix + 1)
-            local target = env.dataDir() .. "/" .. rel_path
+        if Updater.isExtraFile(f) then
+            local target = env.dataDir() .. "/" .. f:sub(#"koreader/" + 1)
             env.mkdirs((target:match("^(.*)/[^/]+$")))
-            env.copy(staging .. "/" .. f, target)
+            local cok = env.copy(staging .. "/" .. f, target)
+            if not cok then table.insert(failed, f) end
         end
     end
     env.purge(dir)
+    if #failed > 0 then return true, "Plugin aggiornato; non copiati: " .. table.concat(failed, ", ") end
     return true
 end
 

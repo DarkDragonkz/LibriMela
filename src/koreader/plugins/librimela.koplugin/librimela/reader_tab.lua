@@ -713,7 +713,6 @@ local function wrap(Class, name, fn)
     Class[name] = fn
 end
 
-local function orig(Class, name) return RT._orig and RT._orig[Class] and RT._orig[Class][name] end
 
 local function pluginPath() return RT.plugin and RT.plugin.path end
 
@@ -740,9 +739,20 @@ installAll = function(plugin, RM, TM, CD)
     end
     RT._orig = {}
 
+    -- 4.10.6: this installation's originals, kept in the closure (never cleared by an
+    -- uninstall): a wrapper still called through another patch's chain after the
+    -- uninstall, or after a new install, reaches its own original, never nil or itself
+    local seen = {}
+    local function W(Class, name, fn)
+        seen[Class] = seen[Class] or {}
+        seen[Class][name] = Class[name]
+        wrap(Class, name, fn)
+    end
+    local function O(Class, name) return seen[Class] and seen[Class][name] end
+
     if CD and type(CD.update) == "function" then
-        wrap(CD, "update", function(self, ...)
-            local r = orig(CD, "update")(self, ...)
+        W(CD, "update", function(self, ...)
+            local r = O(CD, "update")(self, ...)
             local p = RT.plugin
             if not (p and p.ui and self.ui == p.ui) then return r end
             -- D4.4: LibriMela's bottom menu, drawn from the same native options;
@@ -764,14 +774,14 @@ installAll = function(plugin, RM, TM, CD)
         end)
     end
 
-    wrap(RM, "setUpdateItemTable", function(self, ...)
-        local r = orig(RM, "setUpdateItemTable")(self, ...)
+    W(RM, "setUpdateItemTable", function(self, ...)
+        local r = O(RM, "setUpdateItemTable")(self, ...)
         local ok, err = pcall(RT.prepare, self, RT.enabled(), pluginPath())
         if not ok then logger.warn("LibriMela reader tab: prepare failed:", err) end
         return r
     end)
 
-    wrap(RM, "onShowMenu", function(self, tab_index, do_not_show)
+    W(RM, "onShowMenu", function(self, tab_index, do_not_show)
         if self.tab_item_table == nil then self:setUpdateItemTable() end
         local ok, err = pcall(RT.prepare, self, RT.enabled(), pluginPath())
         if not ok then logger.warn("LibriMela reader tab: prepare failed:", err) end
@@ -779,12 +789,12 @@ installAll = function(plugin, RM, TM, CD)
             local ok2, idx = pcall(RT.resolve, self, tab_index, RT.openFirst())
             if ok2 then tab_index = idx end
         end
-        return orig(RM, "onShowMenu")(self, tab_index, do_not_show)
+        return O(RM, "onShowMenu")(self, tab_index, do_not_show)
     end)
 
     if RM._getTabIndexFromLocation then
-        wrap(RM, "_getTabIndexFromLocation", function(self, ges)
-            local idx = orig(RM, "_getTabIndexFromLocation")(self, ges)
+        W(RM, "_getTabIndexFromLocation", function(self, ges)
+            local idx = O(RM, "_getTabIndexFromLocation")(self, ges)
             -- the right and left thirds keep KOReader's meaning (last / first tab);
             -- the centre ("last tab") becomes the drawer when it is the default
             local Screen = require("device").screen
@@ -803,14 +813,14 @@ installAll = function(plugin, RM, TM, CD)
     -- the reader's ReaderConfig ignores ShowConfigMenu (instance field, restored).
     for _, name in ipairs({ "onTapShowMenu", "onSwipeShowMenu", "onPressMenu" }) do
         if type(RM[name]) == "function" then
-            wrap(RM, name, function(self, ...)
+            W(RM, name, function(self, ...)
                 local cfg = self.ui and self.ui.config
                 if not (cfg and RT.enabled() and RT.separateMenus()) then
-                    return orig(RM, name)(self, ...)
+                    return O(RM, name)(self, ...)
                 end
                 local had, saved = rawget(cfg, "onShowConfigMenu") ~= nil, rawget(cfg, "onShowConfigMenu")
                 cfg.onShowConfigMenu = function() end
-                local ok, r = pcall(orig(RM, name), self, ...)
+                local ok, r = pcall(O(RM, name), self, ...)
                 if had then cfg.onShowConfigMenu = saved else cfg.onShowConfigMenu = nil end
                 if not ok then error(r, 0) end
                 return r
@@ -818,8 +828,8 @@ installAll = function(plugin, RM, TM, CD)
         end
     end
 
-    wrap(RM, "onReadSettings", function(self, config, ...)
-        local r = orig(RM, "onReadSettings")(self, config, ...)
+    W(RM, "onReadSettings", function(self, config, ...)
+        local r = O(RM, "onReadSettings")(self, config, ...)
         self._lm_rt_shifted = nil -- the stored index is KOReader's numbering
         if tabIndex(self) then
             self._lm_rt_shifted = true
@@ -828,19 +838,19 @@ installAll = function(plugin, RM, TM, CD)
         return r
     end)
 
-    wrap(RM, "onSaveSettings", function(self, ...)
-        if not self._lm_rt_shifted then return orig(RM, "onSaveSettings")(self, ...) end
+    W(RM, "onSaveSettings", function(self, ...)
+        if not self._lm_rt_shifted then return O(RM, "onSaveSettings")(self, ...) end
         local li = self.last_tab_index
         self.last_tab_index = math.max(1, (tonumber(li) or 2) - 1)
-        local ok, r = pcall(orig(RM, "onSaveSettings"), self, ...)
+        local ok, r = pcall(O(RM, "onSaveSettings"), self, ...)
         self.last_tab_index = li
         if not ok then error(r) end
         return r
     end)
 
-    wrap(TM, "updateItems", function(self, target_page, target_item_id)
+    W(TM, "updateItems", function(self, target_page, target_item_id)
         if not (self.item_table and self.item_table._lm_reader_tab) then
-            return orig(TM, "updateItems")(self, target_page, target_item_id)
+            return O(TM, "updateItems")(self, target_page, target_item_id)
         end
         local fm_tab = self.item_table._lm_fm_tab
         local plugin_now = fm_tab and RT.fm_plugin or RT.plugin
@@ -863,7 +873,7 @@ installAll = function(plugin, RM, TM, CD)
                 if not okS then error(errS, 0) end
             else
                 -- D4.11: no other tab (or already falling back): KOReader's own drawing
-                return orig(TM, "updateItems")(self, target_page, target_item_id)
+                return O(TM, "updateItems")(self, target_page, target_item_id)
             end
         end
     end)
@@ -920,24 +930,35 @@ function RT.installFM(plugin, FMM, RM, TM, CD)
     end
     if RT._fm_installed then return true end
     local ok, err = pcall(function()
+
+    -- 4.10.6: this installation's originals, kept in the closure (never cleared by an
+    -- uninstall): a wrapper still called through another patch's chain after the
+    -- uninstall, or after a new install, reaches its own original, never nil or itself
+    local seen = {}
+    local function W(Class, name, fn)
+        seen[Class] = seen[Class] or {}
+        seen[Class][name] = Class[name]
+        wrap(Class, name, fn)
+    end
+    local function O(Class, name) return seen[Class] and seen[Class][name] end
         FMM = FMM or require("apps/filemanager/filemanagermenu")
-        wrap(FMM, "setUpdateItemTable", function(self, ...)
-            local r = orig(FMM, "setUpdateItemTable")(self, ...)
+        W(FMM, "setUpdateItemTable", function(self, ...)
+            local r = O(FMM, "setUpdateItemTable")(self, ...)
             local okP, errP = pcall(RT.prepare, self, RT.enabled(), pluginPath() or (RT.fm_plugin and RT.fm_plugin.path), true)
             if not okP then logger.warn("LibriMela drawer (library): prepare failed:", errP) end
             return r
         end)
-        wrap(FMM, "onShowMenu", function(self, tab_index, do_not_show)
+        W(FMM, "onShowMenu", function(self, tab_index, do_not_show)
             if self.tab_item_table == nil then self:setUpdateItemTable() end
             pcall(RT.prepare, self, RT.enabled(), RT.fm_plugin and RT.fm_plugin.path, true)
             local okR, idx = pcall(RT.fmResolve, self, tab_index, false,
                 RT.openFirst() and not do_not_show, fmStored())
             if okR then tab_index = idx end
-            return orig(FMM, "onShowMenu")(self, tab_index, do_not_show)
+            return O(FMM, "onShowMenu")(self, tab_index, do_not_show)
         end)
         if FMM._getTabIndexFromLocation then
-            wrap(FMM, "_getTabIndexFromLocation", function(self, ges)
-                local idx = orig(FMM, "_getTabIndexFromLocation")(self, ges)
+            W(FMM, "_getTabIndexFromLocation", function(self, ges)
+                local idx = O(FMM, "_getTabIndexFromLocation")(self, ges)
                 local Screen = require("device").screen
                 local centre = RT.isCentre(ges, Screen:getWidth())
                 local okR, r = pcall(RT.fmResolve, self, idx, centre, RT.openFirst(), fmStored())
@@ -945,9 +966,9 @@ function RT.installFM(plugin, FMM, RM, TM, CD)
                 return idx
             end)
         end
-        wrap(FMM, "onCloseFileManagerMenu", function(self, ...)
+        W(FMM, "onCloseFileManagerMenu", function(self, ...)
             local had = self.menu_container ~= nil and tabIndex(self) ~= nil
-            local r = orig(FMM, "onCloseFileManagerMenu")(self, ...)
+            local r = O(FMM, "onCloseFileManagerMenu")(self, ...)
             if had and G_reader_settings then
                 -- saved with the drawer counted: back to KOReader's numbering
                 G_reader_settings:saveSetting("filemanagermenu_tab_index", math.max(1, fmStored() - 1))
