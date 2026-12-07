@@ -59,7 +59,7 @@ la versione dall'updater integrato.
 | LM-113 | Anello dell'obiettivo aggiornato | analizzato (4.7.1): Home e Statistiche rileggono `statistics.sqlite3` a ogni apertura, senza cache; KOReader vi scrive il tempo di lettura alla chiusura del libro e in sospensione, con i suoi limiti per pagina. Nessun difetto riproducibile: da riprovare sul Kindle |
 | LM-026 | Libreria vuota senza percorso grezzo | fatto (4.7.1): stato vuoto con icona, titolo e testo (`Data.emptyLibraryText`): «La Libreria è vuota» con il solo nome della cartella, ricerca e filtri con parole loro; T, E per la ricerca senza risultati (`emu-D7-libreria-nessun-risultato`); Libreria davvero vuota: solo test automatici |
 | LM-007a | Primo avvio: testo che cita la Home | fatto (4.7.1): benvenuto riscritto per la 4.x (`LibriMela.welcomeText`): dove accendere la Home di LibriMela, menu in basso e tendina, configurazione consigliata; T; primo avvio con un profilo nuovo non provato nell'emulatore |
-| LM-020, LM-129 | Titoli troncati (menu copertine di Tascabile: lato Tascabile; selettore cartelle) | da fare |
+| LM-020, LM-129 | Titoli troncati (menu copertine di Tascabile: lato Tascabile; selettore cartelle) | LM-129 fatto (4.8.2): `TMR.prepareTitle` nell'hook di `Menu.init` attiva `title_multilines` di TitleBar (a capo solo se il titolo non ci sta; rispettate le scelte del chiamante). Emulatore: sì (`ui-audit/d7/emu-D7-selettore-cartelle-titolo`); Kindle: no. LM-020: menu di Tascabile, da fare nel suo repository (non modificato da qui) |
 | LM-056-T2, LM-094, LM-106 | Stringhe inglesi di KOReader | eccezione probabile: stringhe del core senza traduzione; valutare un override solo dove LibriMela ridisegna |
 
 ## Fase E — indice persistente e stabilità

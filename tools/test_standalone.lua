@@ -3118,5 +3118,22 @@ do
     check("drawer cover: cached per colour state, provider cover greyed too",
         rts:find("cache.color == color", 1, true) ~= nil and rts:find("Data.grayCover(Data.imageFile(", 1, true) ~= nil)
 end
+print("== Titoli lunghi delle liste di KOReader su due righe (LM-129)")
+do
+    local TMR = require("librimela/touch_menu")
+    local m = { title = "Premi a lungo sul nome della cartella per sceglierla" }
+    check("long title: wraps (TitleBar's title_multilines)", TMR.prepareTitle(m) == true and m.title_multilines == true)
+    local chosen = { title = "T", title_multilines = false }
+    check("caller's choice kept (multilines false)", TMR.prepareTitle(chosen) == false and chosen.title_multilines == false)
+    check("shrink to fit / own title bar / no title: unchanged",
+        TMR.prepareTitle({ title = "T", title_shrink_font_to_fit = true }) == false
+        and TMR.prepareTitle({ title = "T", custom_title_bar = {} }) == false
+        and TMR.prepareTitle({}) == false and TMR.prepareTitle({ title = "" }) == false and TMR.prepareTitle(nil) == false)
+    local inherited = setmetatable({ title = "T" }, { __index = { title_multilines = false } })
+    check("class default (not the caller's) -> wraps", TMR.prepareTitle(inherited) == true and rawget(inherited, "title_multilines") == true)
+    local f = io.open(PLUGIN_DIR .. "/librimela/touch_menu.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
+    check("Menu.init hook: titles prepared only with the restyle on, errors contained",
+        src:find("if TMR.enabled() then pcall(TMR.prepareTitle, self) end", 1, true) ~= nil)
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

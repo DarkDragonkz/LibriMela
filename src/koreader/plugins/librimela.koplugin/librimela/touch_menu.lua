@@ -366,6 +366,17 @@ function TMR.prepareList(m, kind)
     m._lm_list = kind
 end
 
+--- LM-129 (4.8.2): a long title of a KOReader list (the folder chooser's «Premi a
+-- lungo sul nome della cartella per sceglierla») goes on two lines instead of
+-- being cut with «…»: TitleBar's own title_multilines, which wraps only when the
+-- title does not fit. Not when the caller chose (multilines, shrink, own bar).
+function TMR.prepareTitle(m)
+    if type(m) ~= "table" or type(m.title) ~= "string" or m.title == "" then return false end
+    if rawget(m, "title_multilines") ~= nil or m.title_shrink_font_to_fit or m.custom_title_bar then return false end
+    m.title_multilines = true
+    return true
+end
+
 --- After Menu:init: LibriMela icons in the title bar.
 function TMR.finishList(m)
     local tb = m.title_bar
@@ -524,6 +535,7 @@ installAll = function(TM, classes)
                 local ok, err = pcall(TMR.prepareList, self, kind)
                 if not ok then logger.warn("LibriMela lists: KOReader's look kept:", err) end
             end
+            if TMR.enabled() then pcall(TMR.prepareTitle, self) end
             local r = orig(self, ...)
             if rawget(self, "_lm_list") then
                 local ok, err = pcall(TMR.finishList, self)
