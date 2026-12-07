@@ -30,7 +30,7 @@ local HL = {}
 -- name, slot (KOReader colour id), Apple-faithful code, Colorsoft-tuned code
 -- The E-Ink codes are more saturated: Kaleido 3 colour filters roughly halve
 -- the perceived chroma, pastel Apple tints would look grey. To be checked on
--- the device with the calibration book (docs/09-checklist-test.md).
+-- the device with the calibration book (docs/archivio/09-checklist-test.md).
 HL.PALETTE = {
     { slot = "yellow", name = "Giallo", apple = "#FFE36E", eink = "#FFCC00" },
     { slot = "green",  name = "Verde",  apple = "#A8E6A1", eink = "#6FD86A" },

@@ -2,7 +2,7 @@
 LibriMela - design kit (iOS 26 look, translated for E-Ink).
 
 Every LibriMela screen is built from these few pieces, so they all share the
-same shapes, sizes and greys (docs/LIBRIMELA-PIANO.md §4):
+same shapes, sizes and greys (docs/archivio/LIBRIMELA-PIANO.md §4):
   * pill        rounded row: label left, icon or count right, optional
                 progress line (the "Indice · 39 %" pill)
   * round       round icon button (✕, ☰, ⏻ ...)

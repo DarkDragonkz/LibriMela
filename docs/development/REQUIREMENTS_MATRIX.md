@@ -85,8 +85,5 @@ la versione dall'updater integrato.
 
 ## Eccezioni e limiti noti
 
-- **LM-128**: errori di rete non riproducibili nell'emulatore (resta online col Wi-Fi spento).
-- **LM-101**: nessun dizionario nel profilo di prova.
-- **Riga KOReader** del centro aggiornamenti: nell'emulatore non c'è OTA, quindi compare la nota
-  «Aggiornamento integrato non disponibile su questo dispositivo». Sul Kindle è da provare.
-- **Due «Esplora»**: visto solo con Tascabile caricato due volte; non riprodotto.
+Lista unica in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) (LM-128 → K-03, LM-101 → K-08,
+riga KOReader degli aggiornamenti → K-04, due «Esplora» → K-12).

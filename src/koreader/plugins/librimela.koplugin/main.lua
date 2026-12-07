@@ -3,7 +3,7 @@ LibriMela for KOReader
 Target: Amazon Kindle Colorsoft (KOReader model "KindleColorSoft"), works on
 any KOReader device with v2025.08 or newer; tuned for the nightly builds.
 
-Architecture (see docs/05-architettura-tecnica.md):
+Architecture (see docs/development/ARCHITECTURE.md):
   librimela/settings     single settings file (koreader/settings/librimela.lua)
   librimela/themes       page/text colours (reflowable books only)
   librimela/typography   editorial CSS + reading profiles

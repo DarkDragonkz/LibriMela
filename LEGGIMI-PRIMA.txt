@@ -1,33 +1,36 @@
-LIBRIMELA per KOReader - v3.0.0
-===============================
-(fino alla 2.2 si chiamava "Apple Books Experience")
+LIBRIMELA per KOReader - versione 4
+====================================
 
-PRIMA INSTALLAZIONE (Windows 11)
+PRIMA INSTALLAZIONE (Windows)
 1. Collega il Kindle al PC. Per sicurezza copia la cartella "koreader" del
-   Kindle sul Desktop.
-2. Se avevi Apple Books Experience: cancella dal Kindle la cartella
-   koreader/plugins/applebooks-experience.koplugin (le tue impostazioni
-   vengono riprese da LibriMela da sole).
-3. Trascina la cartella "koreader" di questo pacchetto nella RADICE del Kindle
+   Kindle sul PC (impostazioni, statistiche, note e plugin).
+2. Trascina la cartella "koreader" di questo pacchetto nella RADICE del Kindle
    e conferma "Unisci cartelle".
-4. Espelli il Kindle, avvia KOReader, apri un EPUB.
-5. Tocca in alto > scheda Tipografia > LibriMela > Configurazione consigliata.
+3. Espelli il Kindle e avvia KOReader.
+4. Scegli l'aspetto: menu in alto > Impostazioni (ingranaggio) > LibriMela >
+   Home e interfaccia:
+   - "Home LibriMela (autonoma)": Home, Libreria, Cerca e Altro;
+   - "Home di SimpleUI con i moduli LibriMela": come la 3.x, serve SimpleUI;
+   - "Interfaccia nativa di KOReader": nessuna Home (è la scelta iniziale).
 
-AGGIORNAMENTI: dalla 3.0 non serve più copiare i file.
-LibriMela > Avanzate > Aggiornamenti > Controlla ora.
-Il controllo automatico avviene una volta al giorno, solo con il Wi-Fi già
-acceso, e chiede sempre conferma prima di installare.
+AGGIORNAMENTI: non serve più copiare i file.
+Altro > Aggiornamenti, oppure LibriMela > Avanzate > Aggiornamenti > Controlla ora.
+Il controllo automatico avviene al massimo una volta al giorno, solo con il
+Wi-Fi già acceso, e chiede sempre conferma prima di installare.
 
-Requisiti: KOReader v2025.08 o successivo (consigliata la nightly).
-Impostazioni > Schermo > "Rendering a colori" attivo.
+Requisiti: KOReader v2025.08 o successivo.
+Per i colori: Impostazioni > Schermo > "Rendering a colori" attivo.
+
+I TUOI DATI: libri, avanzamento, note, segnalibri e statistiche non vengono
+mai modificati da LibriMela.
 
 DISINSTALLAZIONE: LibriMela > Avanzate > Backup e ripristino > Ripristina tutto
-(IMPORTANTE se usi i menu in Inter: va fatto PRIMA di cancellare i font), poi
-cancella le cartelle elencate in docs\07-disinstallazione-e-ripristino.md.
-Libri, avanzamento, note, segnalibri e statistiche non vengono mai modificati.
+e disattiva il plugin (se usi i menu in Inter: va fatto PRIMA di cancellare i
+font), poi cancella le cartelle elencate in docs\07-disinstallazione-e-ripristino.md.
 
 CARTELLA "opzionali": NON va copiata sul Kindle in blocco. Contiene la patch
-delle copertine, il tema per Bookshelf e il libro di calibrazione: ognuno ha
-la sua destinazione indicata nella documentazione.
+delle copertine per Cover Browser, il tema per Bookshelf e il libro di
+calibrazione: le destinazioni sono in docs\06-installazione.md.
 
 Integrità dei file: MANIFEST-SHA256.txt
+Licenze: LICENSE (LibriMela, GPL-3.0) e THIRD_PARTY_NOTICES.md (font).

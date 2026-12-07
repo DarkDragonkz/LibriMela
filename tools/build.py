@@ -10,8 +10,8 @@
           patches/2-applebooks-covers.lua
           bookshelf-theme/Apple Books/theme/{theme.json,colours.json}
           Calibrazione Apple Books.epub
-      docs/      (Italian documentation + mockups)
-      LICENSE, MANIFEST-SHA256.txt
+      docs/      (Italian user documentation and screenshots)
+      README.md, LICENSE, THIRD_PARTY_NOTICES.md, MANIFEST-SHA256.txt
 
   dist/LibriMela-v<ver>.zip                full package (manual install)
   dist/librimela-update-v<ver>.zip         update read by librimela/updater.lua:
@@ -185,11 +185,10 @@ def main():
     subprocess.check_call([sys.executable, "-I", os.path.join(ROOT, "tools", "make_calibration_epub.py"),
                            os.path.join(OUT, "opzionali", "Calibrazione Apple Books.epub")])
     # 4. docs + root files
-    # docs/development (checkpoints, emulator screenshots) is for development only
-    copytree(os.path.join(ROOT, "docs"), os.path.join(OUT, "docs"), skip_dirs=("development",))
-    shutil.copy2(os.path.join(ROOT, "docs", "development", "ALPHA-INSTALLAZIONE.md"),
-                 os.path.join(OUT, "docs", "ALPHA-INSTALLAZIONE.md"))
-    for f in ("LEGGIMI-PRIMA.txt", "LICENSE", "README.md"):
+    # docs/development (checkpoints, emulator screenshots) is for development only;
+    # docs/archivio holds the 3.x documents, kept in the repository for history
+    copytree(os.path.join(ROOT, "docs"), os.path.join(OUT, "docs"), skip_dirs=("development", "archivio"))
+    for f in ("LEGGIMI-PRIMA.txt", "LICENSE", "README.md", "THIRD_PARTY_NOTICES.md"):
         shutil.copy2(os.path.join(ROOT, f), os.path.join(OUT, f))
     shutil.copy2(os.path.join(ROOT, "LICENSE"), os.path.join(OUT, "koreader", "plugins",
                                                              "librimela.koplugin", "LICENSE"))

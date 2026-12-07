@@ -1,7 +1,7 @@
 --[[
 LibriMela - reading controls, as in Apple Books (iOS 26).
 
-Screens B and C of the approved mockups (docs/LIBRIMELA-PIANO.md §2):
+Screens B and C of the approved mockups (docs/archivio/LIBRIMELA-PIANO.md §2):
   * tap in the middle of the page -> "chrome": a strip at the top with the
     pages left in the chapter and a round ✕ (close the book), a strip at the
     bottom with "X di Y" and a round ☰ (reading menu);

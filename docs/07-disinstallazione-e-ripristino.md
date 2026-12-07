@@ -1,39 +1,83 @@
-# 07 · Disinstallazione e ripristino
+# Disinstallazione e ripristino (LibriMela 4)
 
-Libri, avanzamento, evidenziazioni, note, segnalibri (cartelle `.sdr`) e statistiche (`statistics.sqlite3`) **non vengono mai modificati** dal plugin: restano intatti in ogni scenario qui sotto.
+Libri, avanzamento, evidenziazioni, note, segnalibri (cartelle `.sdr`) e statistiche
+(`statistics.sqlite3`) **non vengono mai modificati** da LibriMela: restano intatti in ogni caso
+descritto qui sotto.
 
-## Livello 1 — Spegnere una sola funzione
-Apple Books > Avanzate > **Funzioni attive**: temi, CSS editoriale, barra di stato, intestazione, menu di selezione, nastro, colori reali dei fumetti si spengono singolarmente.
+## Livello 1 — Tornare all'aspetto di KOReader
 
-## Livello 2 — Disattivare il plugin (reversibile)
-KOReader > Strumenti > **Gestione plugin** > togli la spunta a *Apple Books Experience* > riavvia.
-KOReader torna al comportamento standard. Restano attive solo le impostazioni che avevi scelto di salvare come predefinite (profilo, palette, preset barra): per toglierle usa il livello 3 *prima* di disattivare.
+*LibriMela › Home e interfaccia › Interfaccia nativa di KOReader*. Niente Home, niente menu
+ridisegnati; restano temi, barra di stato e segnalibro di LibriMela. Si torna indietro dallo stesso
+menu, senza riavviare.
 
-## Livello 3 — Ripristino completo dal menu (consigliato prima di disinstallare)
-Apple Books > Avanzate > **Backup e ripristino** > **Ripristina tutto e disattiva il plugin…** > *Ripristina* > *Riavvia*.
-Rimette i valori originali di: font dei menu, profilo schermo E-Ink, azione di fine libro, salvaschermo, esportazione, lingue Wikipedia, font/dimensione/interlinea/margini predefiniti, lingua di sillabazione di riserva, colori delle evidenziazioni, barra di stato (ricarica il preset "Prima di Apple Books"), griglia di Cover Browser. Rimuove il preset "Apple Books". Il gesto dell'angolo in basso a destra resta: toglilo da *Impostazioni > Tocchi e gesti* oppure col livello 5.
+Per spegnere una funzione alla volta: *LibriMela › Avanzate › Funzioni attive*; per i menu e la
+tendina, gli interruttori in *Home e interfaccia*.
 
-## Livello 4 — Disinstallazione completa (con il Kindle collegato al PC)
-> **Attenzione** — se hai attivato *Accortezze > Menu in font Inter*, i menu di KOReader usano i file in `koreader/fonts/applebooks/inter/`. Esegui **prima** il livello 3 (oppure *Accortezze > Ripristina le accortezze*) e riavvia: solo dopo cancella la cartella dei font. Se l'hai già cancellata e KOReader non si avvia, ricopia `koreader/fonts/applebooks/` dallo ZIP, avvia, ripristina, poi cancella.
+## Livello 2 — Ripristino completo dal menu (prima di disinstallare)
+
+1. Se usi la Home di SimpleUI con i moduli LibriMela: *LibriMela › Salvaschermo e libreria* › togli
+   la spunta a «Home in stile Apple Books (SimpleUI)». Torna la Home di SimpleUI di prima; restano
+   le modifiche che hai fatto dopo in SimpleUI.
+2. *LibriMela › Avanzate › Backup e ripristino › Ripristina tutto e disattiva il plugin…* ›
+   *Ripristina* › *Riavvia*.
+
+Il ripristino rimette i valori originali delle impostazioni di KOReader che LibriMela aveva
+cambiato (profilo predefinito, colori delle evidenziazioni, barra di stato, griglia di Cover
+Browser, calore della luce) e disattiva il plugin.
+
+## Livello 3 — Disattivare il plugin (reversibile)
+
+*Strumenti › Gestione plugin* › togli la spunta a *LibriMela* › riavvia. KOReader torna al suo
+comportamento. Le impostazioni salvate come predefinite restano: per toglierle, livello 2 prima.
+
+## Livello 4 — Disinstallazione completa (Kindle collegato al PC)
+
+> **Attenzione** — se hai attivato *Accortezze › Menu in font Inter (stile iOS)*, i menu di KOReader usano i
+> file di `koreader/fonts/applebooks/inter/`. Esegui **prima** il livello 2 e riavvia; solo dopo
+> cancella i font. Se li hai già cancellati e KOReader non parte, ricopia
+> `koreader/fonts/applebooks/` dallo ZIP, avvia, ripristina e poi cancella.
 
 Elimina:
+
 ```
-koreader/plugins/applebooks-experience.koplugin/
+koreader/plugins/librimela.koplugin/
+koreader/plugins/librimela.koplugin.old/              (copia lasciata dall'ultimo aggiornamento)
 koreader/styletweaks/AppleBooks/
 koreader/fonts/applebooks/
-koreader/settings/applebooks_experience.lua
-koreader/patches/2-applebooks-covers.lua                 (se l'avevi copiata)
-koreader/settings/bookshelf/ornaments/Apple Books/       (se usavi Bookshelf)
+koreader/settings/librimela.lua                        (e i file librimela.lua.old / .corrupt-*)
+koreader/settings/librimela_finished.lua               (libri terminati)
+koreader/settings/librimela_stats_aliases.lua          (nomi dei capitoli di Tascabile)
+koreader/settings/simpleui/sui_icons/applebooks.svg    (se usavi SimpleUI)
+koreader/patches/2-applebooks-covers.lua               (se l'avevi copiata)
+koreader/settings/bookshelf/ornaments/Apple Books/     (se usavi Bookshelf)
 ```
-Conserva `koreader/settings/librimela_backup/` finché non sei sicuro, poi eliminala. Chi ha usato una versione precedente alla 3.0 (quando il plugin si chiamava diversamente) può trovare le copie più vecchie in `koreader/settings/applebooks_backup/`.
-Nota: se avevi attivato a mano qualche file di `styletweaks/AppleBooks` dal menu nativo, KOReader dimentica semplicemente le voci mancanti.
+
+Conserva `koreader/settings/librimela_backup/` finché non sei sicuro, poi eliminala. Chi ha usato
+una versione precedente alla 3.0 può trovare copie più vecchie in
+`koreader/settings/applebooks_backup/` e `koreader/settings/applebooks_experience.lua`.
 
 ## Livello 5 — Ripristino dei file originali (emergenza)
-Se qualcosa non va dopo un aggiornamento o un errore:
+
 1. Esci da KOReader e collega il Kindle al PC.
-2. Apri `koreader/settings/librimela_backup/` e scegli la cartella con la data **più vecchia** (copia del primo avvio).
-3. Copia `settings.reader.lua` in `koreader/` e `gestures.lua` / `profiles.lua` in `koreader/settings/`, sostituendo.
-4. In alternativa usa la copia della cartella `koreader` fatta sul Desktop al passo 1 dell'installazione.
+2. Apri `koreader/settings/librimela_backup/` e scegli la cartella con la data **più vecchia**
+   (copia del primo avvio).
+3. Copia `settings.reader.lua` in `koreader/` e `gestures.lua` / `profiles.lua` in
+   `koreader/settings/`, sostituendo.
+4. In alternativa usa la copia della cartella `koreader` fatta prima dell'installazione.
+
+## Tornare alla versione precedente di LibriMela
+
+Dopo un aggiornamento in-app la versione precedente resta in
+`koreader/plugins/librimela.koplugin.old/`. Con KOReader chiuso: rinomina
+`librimela.koplugin` (per esempio in `librimela.koplugin.nuova`), poi rinomina
+`librimela.koplugin.old` in `librimela.koplugin` e riavvia. In alternativa scarica lo ZIP della
+versione voluta dalle [release](https://github.com/DarkDragonkz/LibriMela/releases) e copia sopra la
+cartella del plugin. Le impostazioni restano: una versione più vecchia ignora le chiavi che non
+conosce.
 
 ## Dopo un aggiornamento di KOReader
-Gli aggiornamenti OTA cancellano solo file che facevano parte del pacchetto precedente: plugin, font e stili aggiunti restano. Se un aggiornamento futuro cambiasse un'API usata, alcune funzioni sono protette (la patch copertine si disattiva da sola, il CSS è calcolato in modo protetto), ma altre potrebbero dare errori: in quel caso disattiva il plugin dal livello 2 (o elimina la sua cartella) e controlla `koreader/crash.log`. KOReader torna subito al comportamento standard.
+
+Gli aggiornamenti di KOReader non cancellano plugin, font e stili aggiunti. Se una versione futura
+cambiasse un'API usata da LibriMela, le parti che modificano menu e finestre si spengono da sole e
+resta quella di KOReader; per il resto disattiva il plugin (livello 3) e manda
+`koreader/crash.log`.

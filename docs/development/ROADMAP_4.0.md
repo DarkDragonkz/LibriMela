@@ -4,14 +4,14 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
 
 - [x] **A — Standalone Core** (4.0.0-alpha.1): router, ciclo di vita, Home, barra,
   apertura/chiusura lettore, ritorno, fallback nativo, guardia d'avvio.
-- [ ] **B — Local Library** (B1 in alpha.2: griglia, filtri tipo, ordine, pagine, ritorno ✅; resta): schermata Libreria (griglia/elenco, paginata),
+- [x] **B — Local Library** (alpha.2–4.9.2): schermata Libreria (griglia/elenco, paginata),
   filtri tipo, ordinamento, ricerca locale, «Da leggere», «Aggiunti di recente».
-- [ ] **C — Unified Content** (alpha.3): Content Provider API versionata in LibriMela,
+- [x] **C — Unified Content** (alpha.3–4.10.6; ritorno dai capitoli C3 provato nell'emulatore con Tascabile 0.22.1): Content Provider API versionata in LibriMela,
   adattatore in Tascabile (ramo separato di Tascabile), una voce per serie,
   deduplicazione CBZ per `library.paths`, «Continua» unificato, ritorno alla scheda serie.
 - [x] **D — Reading Insights** (alpha.7–alpha.9): obiettivi, statistiche, calendario,
   dettaglio del giorno, pannello rapido (Wi-Fi, luce, calore, notte, refresh), ⏻.
-- [ ] **D4 — Full UI Overhaul** (richiesta del 06/12/2026; non si dichiara completa la
+- [x] **D4 — Full UI Overhaul** (chiusa con D4.11 e la revisione 4.10.5; parti native rimaste in `KNOWN_LIMITATIONS.md` §1) (richiesta del 06/12/2026; non si dichiara completa la
   sostituzione di SimpleUI né la parità grafica finché restano schermate native non adattate):
   - [x] D4.1 — Tendina di SimpleUI nel lettore: prima scheda del TouchMenu di KOReader
     (non un ButtonDialog), apribile per prima, dati reali o nascosti (alpha.10).
@@ -45,8 +45,9 @@ Ordine vincolante: non si passa alla milestone successiva con regressioni blocca
     (valori, avanzamento, voci di menu), Indice (puntini e numeri), statistiche (`data.lua`).
   - [x] D4.11 — Revisione tecnica degli hook e QA completa nell'emulatore in italiano;
     chiusura della Milestone D4 (prerelease alpha.12).
-- [ ] **E — Stabilizzazione**: migrazione facoltativa da SimpleUI con backup, ripristino
-  completo, ottimizzazioni, compatibilità (Bookshelf, ProjectTitle), documentazione, RC.
+- [x] **E — Stabilizzazione** (4.9.0–4.10.7 e missione di finalizzazione): migrazione facoltativa
+  da SimpleUI con backup, ripristino completo, ottimizzazioni (`PERFORMANCE_REPORT.md`),
+  compatibilità (`docs/08-matrice-compatibilita.md`), documentazione. Resta la prova sul Kindle (utente).
 
 Future possibilità (non prioritarie): Tiny Critter, citazioni, wallpaper, pacchetti di
 icone, animazioni copertine, editor Home a griglia libera, schermate multiple.

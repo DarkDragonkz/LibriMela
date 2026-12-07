@@ -337,7 +337,7 @@ function Glue.menu(plugin)
     return {
         { text = "Apri la Home", enabled_func = function() return Router.isStandalone() end,
           callback = function() Glue.homeAction(plugin) end, separator = true },
-        mode("Home LibriMela (autonoma, alpha)", "standalone",
+        mode("Home LibriMela (autonoma)", "standalone",
             "Home in stile Apple Books sopra la libreria di KOReader, senza SimpleUI. La libreria nativa resta sotto: «Libreria» o «Altro > File manager»."),
         mode("Home di SimpleUI con i moduli LibriMela", "simpleui",
             "Come LibriMela 3.x: serve SimpleUI installato e attivo."),

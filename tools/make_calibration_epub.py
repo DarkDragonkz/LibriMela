@@ -1,6 +1,6 @@
 """Build "Calibrazione Apple Books.epub": a small EPUB 3 used on the Kindle
 Colorsoft to calibrate themes, Seppia E-Ink levels, fonts, highlights,
-hyphenation and ghosting (phase 8, docs/09-checklist-test.md).
+hyphenation and ghosting (phase 8, docs/archivio/09-checklist-test.md).
 
 Only the Python standard library is used. Text: original sentences written
 for this project + the opening of "I promessi sposi" (A. Manzoni, 1840,

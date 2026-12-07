@@ -59,7 +59,7 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | A-08 require inutilizzati | §5 | P3 | **Chiuso** | `header.lua`, `standalone/home.lua` | residui | rimossi | T, controllo globali | — | `f90d1b5` | 4.10.7 | — |
 | A-09 backup segnato come fatto anche se fallisce | §7 | P2 | **Chiuso** | `backup.lua`, `main.lua` | `file_backup_done` scritto senza controllare le copie | `Backup.copyChecked` (stessa dimensione); backup incompleto non segnato; angoli dei gesti non assegnati senza copia | T | TR 4.10.7 | `f90d1b5` | 4.10.7 | `migrated_v3` resta segnato: la rinomina dei preset è facoltativa e protetta da pcall |
 | A-10 I/O nei percorsi di UI | §8 | P2 | **Aperto** | `widgets.lua`, `typography.lua`, `data.lua` | font e statistiche riletti a ogni build | memo e cache (§11 n.8–9) | — | — | — | — | misure solo su PC |
-| A-11 `.luacheckrc`, convenzioni | §12 | P3 | **Aperto** | radice | luacheck non installato in CI | file di configurazione + documento | — | — | — | — | — |
+| A-11 `.luacheckrc`, convenzioni | §12 | P3 | **Chiuso** | `.luacheckrc`, CI, release | luacheck non installato in CI | `.luacheckrc`, passo luacheck in `ci.yml` e `release.yml`; convenzioni in `CONTRIBUTING.md` | luacheck 0 avvisi | CI | `02e32fd` | — | — |
 | A-12 refactoring grandi (data.lua, main.lua, screen mixin) | §11 n.10–15 | P3 | **Rinviato** | — | rischio alto senza test di caratterizzazione completi | non in questa missione salvo necessità | — | — | — | — | — |
 
 ## G3 — indice persistente e prestazioni
@@ -95,27 +95,24 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 
 | ID | Origine | Prio | Stato | Note |
 |---|---|---|---|---|
-| X-02 README/LEGGIMI 4.x | inv. req. | P2 | **Aperto** | il README descrive la 3.x ed entra nello ZIP |
-| CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES, template issue/PR | spec G5 | P3 | **Aperto** | — |
-| CHECKPOINT obsoleto | inv. req. §4 | P2 | **Aperto** | versioni ferme alla 4.1/4.3, «max 3000», Tascabile alpha |
-| NT / RM con LM-032, LM-038b, LM-055 aperte | inv. req. §4 | P2 | **Aperto** | chiuse nella 4.10.6 |
-| ROADMAP B e C non spuntate | inv. req. | P3 | **Aperto** | B consegnata, C3 provata in E |
-| Eccezioni in 4 liste diverse | inv. req. §3 | P3 | **Aperto** | lista unica in `KNOWN_LIMITATIONS.md`; EX-18 obsoleta |
-| Archivio documenti vecchi | spec G5 | P3 | **Aperto** | `docs/archive/` |
+| X-02 README/LEGGIMI 4.x | inv. req. | P2 | **Chiuso** | README con schermate di prova (`docs/immagini/`), modi, installazione, aggiornamenti, dati, licenza; LEGGIMI-PRIMA, `docs/06`–`08` riscritti per la 4.x |
+| CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES, template issue/PR | spec G5 | P3 | **Chiuso** | file nella radice; moduli `.github/ISSUE_TEMPLATE/` e `pull_request_template.md`; THIRD_PARTY_NOTICES entra nello ZIP |
+| CHECKPOINT obsoleto | inv. req. §4 | P2 | **Chiuso** | riscritto in forma breve; la versione lunga resta nella storia di git |
+| NT / RM con LM-032, LM-038b, LM-055 aperte | inv. req. §4 | P2 | **Chiuso** | `NEXT_TASKS.md` aggiornato; eccezioni spostate in `KNOWN_LIMITATIONS.md` |
+| ROADMAP B e C non spuntate | inv. req. | P3 | **Chiuso** | A–E spuntate, con le versioni |
+| Eccezioni in 4 liste diverse | inv. req. §3 | P3 | **Chiuso** | lista unica `KNOWN_LIMITATIONS.md` (EX, L, S, K, T, A); gli altri documenti rimandano lì |
+| Archivio documenti vecchi | spec G5 | P3 | **Chiuso** | 3.x e alpha in `docs/archivio/` (con `git mv`), escluso dallo ZIP; commenti del codice aggiornati; etichetta «(autonoma, alpha)» corretta |
 
 ## G6 — test e compatibilità
 
 | ID | Origine | Prio | Stato | Note |
 |---|---|---|---|---|
 | X-27 test sul testo del sorgente | inv. req. §2.3 | P2 | **Aperto** | 28 check leggono il sorgente invece del comportamento |
-| X-04 matrice di compatibilità 4.x | ROADMAP E | P3 | **Aperto** | `08-matrice-compatibilita.md` è della 2.x |
+| X-04 matrice di compatibilità 4.x | ROADMAP E | P3 | **Chiuso** | `docs/08-matrice-compatibilita.md` riscritta: KOReader, dispositivi, plugin, lingue, formati, con T/E/K per riga |
 | X-12 collaudo completo | spec §28 | P1 | **Kindle** | inglese, Paperwhite, sospensione, offline, B/N non provati |
 | Revisione indipendente | spec G6 | P1 | **Aperto** | a fine missione, agente distinto |
 | NT-1 / NT-2 prova sul Kindle | NT | P1 | **Kindle** | installazione dall'updater integrato (l'utente) |
 
-## Eccezioni (dettaglio in `REQUIREMENTS_MATRIX.md` §Eccezioni)
+## Eccezioni
 
-EX-01…EX-17 restano valide con le motivazioni già scritte (tastiera virtuale, Mappa del libro,
-dizionario, Cover Browser, caselle di «Cerca nel libro», icone PDF, selezione, Footnote/Sort,
-errori di rete e OTA non emulabili, azioni distruttive escluse dalla Libreria, storico non
-ricostruibile). **EX-18 (Cronologia nativa) è obsoleta** dalla 4.6.0.
+Lista unica, con motivazioni e condizioni per riaprirle: [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).

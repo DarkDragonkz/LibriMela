@@ -1,6 +1,6 @@
 # Prossimi task
 
-Aggiornato al 07/12/2026, dopo la 4.10.5. Stato di ogni requisito in
+Aggiornato al 07/12/2026, durante la missione di finalizzazione (dopo la 4.10.7). Stato di ogni requisito in
 [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md); versioni pubblicate in
 [`RELEASE_STATUS.md`](RELEASE_STATUS.md). Si lavora solo su `main` (vedi `CLAUDE.md`).
 
@@ -17,26 +17,16 @@ Aggiornato al 07/12/2026, dopo la 4.10.5. Stato di ogni requisito in
    - anello dell'obiettivo (LM-113).
 2. **Correzioni da quanto emerge sul Kindle**, con release intermedie come finora.
 3. **Lato Tascabile** (repository separato, non si modifica da qui):
-   - LM-055 / LM-014: serie scaricate fuori dalla libreria con `storage = "downloaded"`;
+   - le voci T-01…T-07 di `KNOWN_LIMITATIONS.md` §5;
    - LM-020: titoli troncati nel menu copertine;
-   - LM-032 e LM-038b: contratti pronti in LibriMela.
 
    Le proposte sono in `TASCABILE_INTEGRATION_HANDOFF.md`.
-4. **E-1, indice persistente su disco**: rinviato finché i tempi misurati sul Kindle non lo
-   chiedono (le misure su PC ed emulatore sono in `TEST_RESULTS.md` «4.9.0»).
-5. **C3, ritorno dai capitoli**: un capitolo letto da «Riprendi» (Home o Libreria) deve tornare,
-   alla chiusura, alla scheda della serie sopra la stessa schermata. Serve la rete vera: nell'emulatore
-   non è stato riprovato dalla 4.x.
+4. **E-1, indice persistente su disco**: non introdotto (decisione motivata in
+   `PERFORMANCE_REPORT.md`); si riapre se i tempi del Kindle, letti dal log, superano circa 1 s.
 
-## Eccezioni accettate (si rivalutano solo se l'utente lo chiede)
+## Eccezioni accettate e limiti noti
 
-- La tastiera virtuale resta di KOReader (solo la cornice è grigia).
-- Il contenuto grafico di «Mappa del libro» e «Navigatore di pagina», il testo del dizionario e la
-  vista a copertine delle raccolte restano di KOReader (titoli e cornici sono di LibriMela).
-- Le caselle di spunta di «Cerca nel libro» e le icone di zoom dei PDF restano di KOReader.
-- Le note a piè di pagina (`FootnoteWidget`) e l'ordinamento (`SortWidget`) non hanno una
-  cornice da ridisegnare.
-- Limiti dell'emulatore: LM-128 (errori di rete), LM-101 (nessun dizionario), OTA di KOReader.
+Lista unica in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 
 ## Chiusi di recente
 

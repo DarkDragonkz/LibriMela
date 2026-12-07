@@ -1,0 +1,55 @@
+name: Problema
+description: Qualcosa non funziona come dovrebbe
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Per i problemi di sicurezza non usare questo modulo: vedi SECURITY.md.
+        Non allegare foto di pagine di libri protetti né file con dati personali.
+  - type: input
+    id: versione
+    attributes:
+      label: Versione di LibriMela
+      description: LibriMela › Avanzate › Informazioni
+      placeholder: "4.10.7"
+    validations:
+      required: true
+  - type: input
+    id: koreader
+    attributes:
+      label: Versione di KOReader e dispositivo
+      placeholder: "v2026.07.2, Kindle Colorsoft"
+    validations:
+      required: true
+  - type: dropdown
+    id: modo
+    attributes:
+      label: Modo dell'interfaccia
+      options:
+        - Home LibriMela (autonoma)
+        - Home di SimpleUI con i moduli LibriMela
+        - Interfaccia nativa di KOReader
+    validations:
+      required: true
+  - type: textarea
+    id: passi
+    attributes:
+      label: Passi per riprodurre
+      placeholder: |
+        1. Apri la Libreria
+        2. Tocca …
+    validations:
+      required: true
+  - type: textarea
+    id: atteso
+    attributes:
+      label: Cosa ti aspettavi e cosa è successo
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Righe di crash.log
+      description: Solo le righe con «LibriMela», senza percorsi o nomi personali.
+      render: text
