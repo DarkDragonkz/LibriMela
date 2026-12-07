@@ -349,8 +349,10 @@ function LibriMela:applySimpleUIHome()
 end
 
 function LibriMela:restoreSimpleUIHome()
-    local ok, err = require("librimela/simpleui").restore()
-    notify(ok and "Home di prima ripristinata." or tostring(err))
+    local ok, res = require("librimela/simpleui").restore()
+    if not ok then return notify(tostring(res)) end
+    notify((tonumber(res) or 0) > 0 and "Home di prima ripristinata; le modifiche fatte dopo in SimpleUI restano."
+        or "Home di prima ripristinata.")
 end
 
 --------------------------------------------------------------------------

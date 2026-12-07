@@ -115,13 +115,57 @@ function M.migrate(new)
     return true
 end
 
-function M.get()
-    if not store then
-        store = LuaSettings:open(M.file)
-        if type(store.data) == "table" and next(store.data) == nil then
-            pcall(M.migrate, store)
+--- File checks used when the store opens (tests pass their own).
+M.fs = {
+    exists = function(path)
+        local ok, lfs = pcall(require, "libs/libkoreader-lfs")
+        return ok and lfs.attributes(path, "mode") == "file"
+    end,
+    -- the file is valid Lua returning a table (an empty one included)
+    readable = function(path)
+        local chunk = loadfile(path)
+        if not chunk then return false end
+        local ok, t = pcall(chunk)
+        return ok and type(t) == "table"
+    end,
+    -- a copy of an unreadable file, kept before it is written again
+    keepCorrupt = function(path)
+        local f = io.open(path, "rb")
+        if not f then return nil end
+        local data = f:read("*a")
+        f:close()
+        local dest = path .. ".corrupt-" .. os.date("%Y%m%d-%H%M%S")
+        local out = io.open(dest, "wb")
+        if not out then return nil end
+        out:write(data)
+        out:close()
+        return dest
+    end,
+}
+
+--- Open librimela.lua. 4.10.7 (S-12): the 2.x settings are imported only when the file
+--- does not exist yet. A file that exists but cannot be read (KOReader's LuaSettings
+--- then gives an empty store, its .old copy too) is copied to librimela.lua.corrupt-<date>
+--- before anything is written again: the snapshots of KOReader's original values it
+--- holds stay recoverable, and old 2.x values do not replace the user's.
+function M.openStore(path, fs)
+    fs = fs or M.fs
+    local existed = fs.exists(path)
+    local s = LuaSettings:open(path)
+    if type(s.data) == "table" and next(s.data) == nil then
+        if not existed then
+            pcall(M.migrate, s)
+        elseif not fs.readable(path) then
+            local ok, dest = pcall(fs.keepCorrupt, path)
+            local okL, logger = pcall(require, "logger")
+            if okL then logger.warn("LibriMela: settings file unreadable, copy kept in", ok and dest or "?") end
         end
     end
+    return s
+end
+
+function M.get()
+    if not store then store = M.openStore(M.file) end
     return store
 end
 

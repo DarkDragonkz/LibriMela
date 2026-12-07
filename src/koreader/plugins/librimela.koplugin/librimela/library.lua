@@ -88,8 +88,12 @@ function Library.applyCoverGrid(plugin)
         return
     end
     if not Settings.read("backup_coverbrowser") then
-        local snap = {}
-        for _, k in ipairs(CB_KEYS) do snap[k] = BIM:getSetting(k) or false end
+        -- 4.10.7 (S-14): a value set to false by the user stays false (not "absent")
+        local snap = { v = 2, values = {}, absent = {} }
+        for _, k in ipairs(CB_KEYS) do
+            local v = BIM:getSetting(k)
+            if v == nil then snap.absent[k] = true else snap.values[k] = v end
+        end
         Settings.save("backup_coverbrowser", snap)
         Settings.flush()
     end
@@ -121,8 +125,13 @@ function Library.restoreCoverGrid(plugin)
         return false
     end
     for _, k in ipairs(CB_KEYS) do
-        local v = snap[k]
-        BIM:saveSetting(k, v ~= false and v or nil)
+        local v
+        if snap.v == 2 then
+            if not (snap.absent and snap.absent[k]) and snap.values then v = snap.values[k] end
+        else
+            v = snap[k] ~= false and snap[k] or nil -- snapshot of an older version
+        end
+        BIM:saveSetting(k, v)
     end
     Settings.save("backup_coverbrowser", nil)
     Settings.flush()

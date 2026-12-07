@@ -60,10 +60,12 @@ end
 function SUI.registry() return req("modules/moduleregistry") end
 function SUI.store() return req("infra/sui_store") end
 
---- SimpleUI is installed and exposes what we need.
+--- SimpleUI is installed and exposes what we need (4.10.7: also the store's writes,
+--- so a SimpleUI that renamed them is reported instead of failing half-way).
 function SUI.available()
     local r, s = SUI.registry(), SUI.store()
     return r ~= nil and type(r.register) == "function" and s ~= nil and type(s.get) == "function"
+        and type(s.setNoFlush) == "function" and type(s.delNoFlush) == "function" and type(s.flush) == "function"
 end
 
 local function hex(c) return Blitbuffer.colorFromString(c) end
@@ -333,20 +335,14 @@ end
 --------------------------------------------------------------------------
 -- Apply / restore the LibriMela Home
 --------------------------------------------------------------------------
-local function snapshotKeys(store)
-    local snap = {}
-    if type(store.iterateKeys) == "function" then
-        for k, v in store:iterateKeys() do
-            if type(k) == "string" and (k:sub(1, #SUI.PFX) == SUI.PFX or k == "simpleui_layout" or k == "simpleui_bar_tabs") then
-                snap[k] = util.tableDeepCopy(v)
-            end
-        end
-    end
-    -- keys never set yet are remembered as absent
-    snap.simpleui_layout = snap.simpleui_layout or false
-    snap.simpleui_bar_tabs = snap.simpleui_bar_tabs or false
-    return snap
+local function same(a, b)
+    if type(a) ~= type(b) then return false end
+    if type(a) ~= "table" then return a == b end
+    for k, v in pairs(a) do if not same(v, b[k]) then return false end end
+    for k in pairs(b) do if a[k] == nil then return false end end
+    return true
 end
+SUI._same = same
 
 --- Bar tabs: Home · Libreria · (the user's own tabs, kept) · Cerca · ⏻, at most 6.
 function SUI.tabs(current)
@@ -369,62 +365,110 @@ function SUI.isApplied()
     return Settings.read("backup_simpleui") ~= nil
 end
 
+--- Keys apply() writes, in SimpleUI's store.
+local function touchedKeys(registry)
+    local keys = { "simpleui_layout", "simpleui_bar_tabs", SUI.PFX .. "module_order" }
+    for _, mod in ipairs(type(registry.list) == "function" and registry.list() or {}) do
+        if mod.enabled_key then keys[#keys + 1] = SUI.PFX .. mod.enabled_key end
+    end
+    return keys
+end
+
 --- Returns true, or nil, message.
+--- 4.10.7 (S-10): the snapshot holds only the keys LibriMela writes, each with its value
+--- before (or "absent") and the value LibriMela put; it is saved only once SimpleUI has
+--- stored the new Home, so a failure leaves no half-applied state behind.
 function SUI.apply()
     if not SUI.available() then return nil, "SimpleUI non è installato o non è aggiornato." end
     local store, registry = SUI.store(), SUI.registry()
-    SUI.register()
-    if not SUI.isApplied() then
-        Settings.save("backup_simpleui", snapshotKeys(store))
-        Settings.flush()
-    end
-    store:setNoFlush("simpleui_layout", util.tableDeepCopy(SUI.LAYOUT))
-    local active, order = {}, {}
-    for _, id in ipairs(SUI.LAYOUT.pages[1].modules) do active[id] = true; table.insert(order, id) end
-    if type(registry.invalidate) == "function" then registry.invalidate() end
-    for _, mod in ipairs(type(registry.list) == "function" and registry.list() or {}) do
-        if not active[mod.id] then table.insert(order, mod.id) end
-        local on = active[mod.id] == true
-        if type(mod.setEnabled) == "function" then
-            mod.setEnabled(SUI.PFX, on)
-        elseif mod.enabled_key then
-            store:setNoFlush(SUI.PFX .. mod.enabled_key, on)
+    local ok, err = pcall(function()
+        SUI.register()
+        if type(registry.invalidate) == "function" then registry.invalidate() end
+        local keys = touchedKeys(registry)
+        local prev = Settings.read("backup_simpleui")
+        local before = {}
+        for _, k in ipairs(keys) do
+            -- a second apply keeps the first "before": it is the user's own Home
+            if type(prev) == "table" and prev.v == 2 and prev.keys and prev.keys[k] then
+                before[k] = prev.keys[k]
+            else
+                local v = store:get(k)
+                before[k] = v == nil and { absent = true } or { value = util.tableDeepCopy(v) }
+            end
         end
+        store:setNoFlush("simpleui_layout", util.tableDeepCopy(SUI.LAYOUT))
+        local active, order = {}, {}
+        for _, id in ipairs(SUI.LAYOUT.pages[1].modules) do active[id] = true; table.insert(order, id) end
+        for _, mod in ipairs(type(registry.list) == "function" and registry.list() or {}) do
+            if not active[mod.id] then table.insert(order, mod.id) end
+            local on = active[mod.id] == true
+            if type(mod.setEnabled) == "function" then
+                mod.setEnabled(SUI.PFX, on)
+            elseif mod.enabled_key then
+                store:setNoFlush(SUI.PFX .. mod.enabled_key, on)
+            end
+        end
+        store:setNoFlush(SUI.PFX .. "module_order", order)
+        store:setNoFlush("simpleui_bar_tabs", SUI.tabs(store:get("simpleui_bar_tabs")))
+        store:flush()
+        local snap = { v = 2, keys = {} }
+        for _, k in ipairs(keys) do
+            local entry = util.tableDeepCopy(before[k])
+            entry.applied = util.tableDeepCopy(store:get(k))
+            snap.keys[k] = entry
+        end
+        Settings.save("backup_simpleui", snap)
+        Settings.flush()
+    end)
+    if not ok then
+        logger.warn("LibriMela: SimpleUI Home not applied:", err)
+        return nil, "SimpleUI ha rifiutato la modifica."
     end
-    store:setNoFlush(SUI.PFX .. "module_order", order)
-    store:setNoFlush("simpleui_bar_tabs", SUI.tabs(store:get("simpleui_bar_tabs")))
-    store:flush()
     SUI.refresh()
     return true
 end
 
---- Put back what apply() changed. Returns true, or nil, message.
+--- Put back what apply() changed. Returns true, kept (keys the user changed later and
+--- that stay as they are), or nil, message.
+--- 4.10.7 (S-10): a key goes back to its value before only if it still holds the value
+--- LibriMela put; nothing else in SimpleUI is touched. A snapshot of an older version
+--- (all SimpleUI keys) restores only the keys LibriMela writes, never deleting others.
 function SUI.restore()
     local snap = Settings.read("backup_simpleui")
     if type(snap) ~= "table" then return nil, "Nessuna Home precedente salvata." end
-    local store = SUI.store()
-    if not store then return nil, "SimpleUI non è disponibile." end
-    local current = {}
-    if type(store.iterateKeys) == "function" then
-        for k in store:iterateKeys() do current[#current + 1] = k end
-    end
-    for _, k in ipairs(current) do
-        if (k:sub(1, #SUI.PFX) == SUI.PFX) and snap[k] == nil then store:delNoFlush(k) end
-    end
-    for k, v in pairs(snap) do
-        if v == false and (k == "simpleui_layout" or k == "simpleui_bar_tabs") then
-            store:delNoFlush(k)
+    local store, registry = SUI.store(), SUI.registry()
+    if not store or not SUI.available() then return nil, "SimpleUI non è disponibile." end
+    local kept = 0
+    local ok, err = pcall(function()
+        if snap.v == 2 and type(snap.keys) == "table" then
+            for k, e in pairs(snap.keys) do
+                if same(store:get(k), e.applied) then
+                    if e.absent then store:delNoFlush(k) else store:setNoFlush(k, util.tableDeepCopy(e.value)) end
+                else
+                    kept = kept + 1
+                end
+            end
         else
-            store:setNoFlush(k, util.tableDeepCopy(v))
+            for _, k in ipairs(touchedKeys(registry)) do
+                local v = snap[k]
+                if v == nil or (v == false and (k == "simpleui_layout" or k == "simpleui_bar_tabs")) then
+                    store:delNoFlush(k)
+                else
+                    store:setNoFlush(k, util.tableDeepCopy(v))
+                end
+            end
         end
+        store:flush()
+    end)
+    if not ok then
+        logger.warn("LibriMela: SimpleUI Home not restored:", err)
+        return nil, "SimpleUI ha rifiutato il ripristino."
     end
-    store:flush()
-    local registry = SUI.registry()
-    if registry and type(registry.invalidate) == "function" then registry.invalidate() end
+    if type(registry.invalidate) == "function" then pcall(registry.invalidate) end
     Settings.save("backup_simpleui", nil)
     Settings.flush()
     SUI.refresh()
-    return true
+    return true, kept
 end
 
 -- The SimpleUI plugin instance: FileManager:registerModule stores every plugin

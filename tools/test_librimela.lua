@@ -1162,6 +1162,23 @@ d = Library.detect(fm)
 check("library: ProjectTitle impersonation detected", d.projecttitle and not d.coverbrowser)
 fm.bookshelf = {}
 check("library: conflict warning text", Library.describe(fm):find("non possono funzionare insieme", 1, true) ~= nil)
+do -- 4.10.7 (S-14): Cover Browser values set to false come back as false, absent ones as absent
+    local cbdata = { hide_file_info = false, nb_cols_portrait = 4 }
+    local BIM = { getSetting = function(_, k) return cbdata[k] end, saveSetting = function(_, k, v) cbdata[k] = v end }
+    package.loaded["bookinfomanager"] = BIM
+    Settings.save("backup_coverbrowser", nil)
+    local ui_cb = { coverbrowser = { path = "plugins/coverbrowser.koplugin" } }
+    Library.applyCoverGrid({ ui = ui_cb })
+    check("cover grid applied", cbdata.hide_file_info == true and cbdata.nb_cols_portrait == 3 and cbdata.unified_display_mode == true)
+    Library.restoreCoverGrid({ ui = ui_cb })
+    check("cover grid restored: false stays false, absent stays absent, numbers back",
+        cbdata.hide_file_info == false and cbdata.nb_cols_portrait == 4 and cbdata.unified_display_mode == nil
+        and Settings.read("backup_coverbrowser") == nil)
+    Settings.save("backup_coverbrowser", { hide_file_info = false, nb_cols_portrait = 5 }) -- older snapshot
+    Library.restoreCoverGrid({ ui = ui_cb })
+    check("cover grid: older snapshot still restored", cbdata.hide_file_info == nil and cbdata.nb_cols_portrait == 5)
+    package.loaded["bookinfomanager"] = nil
+end
 
 print("== Migration from Apple Books Experience 2.x")
 do
@@ -1172,6 +1189,30 @@ do
     check("settings copied once from applebooks_experience.lua", S.migrate(fresh) and fresh.data.day_theme == "quiet"
         and fresh.data.comic_footer == "show" and fresh.data.backup_footer.footer.a == 1 and fresh.data.migrated_from == "applebooks_experience")
     check("deep copy (old file untouched)", fresh.data.backup_footer ~= old.data.backup_footer)
+    do -- 4.10.7 (S-12): an existing but unreadable librimela.lua is kept aside, never replaced by the 2.x values
+        local kept = {}
+        local function fs(exists, readable)
+            return { exists = function() return exists end, readable = function() return readable end,
+                     keepCorrupt = function(p) kept[#kept + 1] = p; return p .. ".corrupt" end }
+        end
+        local s1 = S.openStore("./settings/corrupt-librimela.lua", fs(true, false))
+        check("unreadable settings: copy kept, 2.x values not imported", #kept == 1 and s1.data.day_theme == nil and s1.data.migrated_from == nil)
+        local s2 = S.openStore("./settings/empty-librimela.lua", fs(true, true))
+        check("valid but empty settings: nothing copied, nothing imported", #kept == 1 and s2.data.migrated_from == nil)
+        local s3 = S.openStore("./settings/new-librimela.lua", fs(false, false))
+        check("no settings file yet: 2.x values imported", #kept == 1 and s3.data.migrated_from == "applebooks_experience")
+        -- the real checks on real files
+        local tmp = os.tmpname()
+        local f = io.open(tmp, "w"); f:write("return {"); f:close()
+        local bad_readable = S.fs.readable(tmp)
+        local copy = S.fs.keepCorrupt(tmp)
+        local cf = copy and io.open(copy, "r")
+        local copied_text = cf and cf:read("*a"); if cf then cf:close() end
+        f = io.open(tmp, "w"); f:write("return {}"); f:close()
+        check("real files: broken Lua unreadable, copy kept byte for byte, empty table readable",
+            bad_readable == false and copied_text == "return {" and S.fs.readable(tmp) == true and S.fs.readable(tmp .. ".none") == false)
+        os.remove(tmp); if copy then os.remove(copy) end
+    end
     old.data = {}
     check("nothing to migrate: false", S.migrate(LuaSettings:open("./settings/empty.lua")) == false)
     local F = require("librimela/footer")
@@ -1688,6 +1729,38 @@ do
     check("restore: previous Home, modules and tabs back", ok4 and sui_data.simpleui_layout.pages[1].modules[1] == "currently"
         and sui_data.simpleui_hs_currently_enabled == true and sui_data.simpleui_hs_librimela_header_enabled == nil
         and sui_data.simpleui_bar_tabs[1] == "home" and #sui_data.simpleui_bar_tabs == 6 and not S.isApplied())
+    do -- 4.10.7 (S-10): what the user changes in SimpleUI after apply survives restore
+        sui_data.simpleui_daily_reading_goal_secs = 1800
+        check("apply again", S.apply())
+        local snap = Settings.read("backup_simpleui")
+        check("snapshot: only the keys LibriMela writes", snap.v == 2 and snap.keys.simpleui_layout
+            and snap.keys.simpleui_daily_reading_goal_secs == nil and snap.keys["simpleui_hs_librimela_header_enabled"].absent == true)
+        sui_data.simpleui_bar_tabs = { "home", "power" }          -- changed by the user later
+        sui_data.simpleui_hs_my_option = "mine"                     -- a SimpleUI option set later
+        sui_data.simpleui_daily_reading_goal_secs = 2400
+        local ok5, kept = S.restore()
+        check("restore keeps the user's later changes", ok5 and kept == 1 and table.concat(sui_data.simpleui_bar_tabs, ",") == "home,power"
+            and sui_data.simpleui_hs_my_option == "mine" and sui_data.simpleui_daily_reading_goal_secs == 2400
+            and sui_data.simpleui_layout.pages[1].modules[1] == "currently" and sui_data.simpleui_hs_librimela_header_enabled == nil)
+        -- snapshot of an older version: only LibriMela's keys come back, nothing else is deleted
+        Settings.save("backup_simpleui", { simpleui_layout = false, simpleui_bar_tabs = { "home" }, simpleui_hs_currently_enabled = true })
+        sui_data.simpleui_layout = { pages = { { id = 1, modules = { "librimela_header" } } } }
+        local ok6 = S.restore()
+        check("old snapshot: LibriMela's keys restored, other options kept", ok6 and sui_data.simpleui_layout == nil
+            and sui_data.simpleui_bar_tabs[1] == "home" and sui_data.simpleui_hs_my_option == "mine" and not S.isApplied())
+        -- a SimpleUI whose store fails: no error, no snapshot
+        local real_flush = store.flush
+        store.flush = function() error("disk full") end
+        local ok7, err7 = S.apply()
+        store.flush = real_flush
+        check("apply: a failing store gives a message and no snapshot", ok7 == nil and type(err7) == "string" and not S.isApplied())
+        local real_set = store.setNoFlush
+        store.setNoFlush = nil
+        local ok8 = S.apply()
+        store.setNoFlush = real_set
+        check("apply: a SimpleUI without setNoFlush is reported as not available", ok8 == nil and not S.isApplied())
+        check("same: deep comparison", S._same({ a = { 1, 2 } }, { a = { 1, 2 } }) and not S._same({ a = 1 }, { a = 1, b = 2 }))
+    end
     Settings.save("simpleui_home_offered", nil)
     local fmh = newPlugin({ menu = { registerToMainMenu = function() end } })
     shown = {}
