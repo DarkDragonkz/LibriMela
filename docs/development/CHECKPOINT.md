@@ -124,7 +124,8 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
   data) scritto alla chiusura di un libro terminato, unito ai libri «terminati» della
   cronologia; i libri finiti prima di D4.10 e poi tolti dalla cronologia non sono contati.
   Statistiche dei capitoli di Tascabile: alias md5 dal fornitore, provati solo nei test. Tempo di lettura dei sidecar con molti libri da misurare sul Kindle.
-- Nessuna prova su Kindle reale né in risoluzione Paperwhite.
+- Kindle Colorsoft: alpha.13 installata il 07/12/2026 via MTP (94 file identici al pacchetto), ma
+  nessuna prova d'uso sul Kindle reale ancora fatta; Paperwhite solo nell'emulatore.
 
 ## Test
 
