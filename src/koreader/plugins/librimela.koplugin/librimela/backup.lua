@@ -65,10 +65,11 @@ function Backup.fileBackup(force)
         DataStorage:getSettingsDir() .. "/gestures.lua",
         DataStorage:getSettingsDir() .. "/profiles.lua",
     }
-    local copied, failed = 0, {}
+    local copied, failed, written = 0, {}, {}
     for _, src in ipairs(sources) do
         if lfs.attributes(src, "mode") == "file" then
             local name = src:match("([^/]+)$")
+            written[#written + 1] = dest .. "/" .. name
             if Backup.copyChecked(src, dest .. "/" .. name) then
                 copied = copied + 1
             else
@@ -77,9 +78,12 @@ function Backup.fileBackup(force)
         end
     end
     if #failed > 0 then
-        -- not marked as done: the next start tries again
+        -- not marked as done: the next start tries again. 4.10.9: the incomplete folder is
+        -- removed (only the files written here), so failed attempts do not pile up
+        for _, p in ipairs(written) do os.remove(p) end
+        if type(lfs.rmdir) == "function" then pcall(lfs.rmdir, dest) end
         logger.warn("LibriMela: backup incomplete, not copied:", table.concat(failed, ", "))
-        return false, dest, failed
+        return false, nil, failed
     end
     Settings.save("file_backup_done", stamp)
     Settings.flush()

@@ -177,9 +177,12 @@ def main():
     # 2. style tweaks for native use = exact copy of the plugin CSS
     st = os.path.join(OUT, "koreader", "styletweaks", "AppleBooks")
     os.makedirs(st, exist_ok=True)
+    t = tracked()
     for f in sorted(os.listdir(os.path.join(PLUGIN, "css"))):
-        if f.endswith(".css"):
-            shutil.copy2(os.path.join(PLUGIN, "css", f), os.path.join(st, f))
+        src = os.path.join(PLUGIN, "css", f)
+        # 4.10.9: tracked files only, as copytree does
+        if f.endswith(".css") and (t is None or os.path.relpath(src, ROOT).replace(os.sep, "/") in t):
+            shutil.copy2(src, os.path.join(st, f))
     # 3. optional parts
     copytree(os.path.join(SRC, "opzionali"), os.path.join(OUT, "opzionali"))
     subprocess.check_call([sys.executable, "-I", os.path.join(ROOT, "tools", "make_calibration_epub.py"),

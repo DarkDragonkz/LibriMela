@@ -240,6 +240,36 @@ do
     check("scan: deeper folders said too", #shallow == 2 and infod.too_deep == true
         and Data.limitNotice(infod):find("oltre 0 livelli", 1, true) ~= nil)
     Data.SCAN_MAX_DEPTH = saved_d
+    do -- 4.10.9 (independent review): no notice for folders without books
+        local t2 = {
+            ["/c"] = { "a.epub", "b.epub", "Vuota", "Cache" },
+            ["/c/Vuota"] = {},
+            ["/c/Cache"] = { "x" }, ["/c/Cache/x"] = { "y" }, ["/c/Cache/x/y"] = { "data.bin" },
+        }
+        local env2 = {
+            dir = function(p) local list, i = t2[p] or {}, 0; return function() i = i + 1; return list[i] end end,
+            attr = function(p) if t2[p] then return { mode = "directory" } end; return { mode = "file", modification = 1 } end,
+            has_provider = function(p) return p:match("%.epub$") ~= nil end,
+        }
+        local saved_f = Data.SCAN_MAX_FILES
+        Data.SCAN_MAX_FILES = 2
+        local got, i2 = Data.scanBooks("/c", env2)
+        check("scan: at the limit, empty folders after the last book are not 'more'", #got == 2 and i2.truncated == false)
+        Data.SCAN_MAX_FILES = saved_f
+        Data.SCAN_MAX_DEPTH = 1
+        local _, i3 = Data.scanBooks("/c", env2)
+        check("scan: deep folders without books give no notice", i3.too_deep == false)
+        t2["/c/Cache/x/y"] = { "data.bin", "hidden.epub" }
+        local _, i4 = Data.scanBooks("/c", env2)
+        check("scan: a book deep below the limit is said", i4.too_deep == true)
+        local saved_b = Data.DEEP_BUDGET
+        Data.DEEP_BUDGET = 1
+        t2["/c/Cache/x/y"] = { "data.bin" }
+        local _, i5 = Data.scanBooks("/c", env2)
+        check("scan: past the look-ahead budget the notice errs on the side of saying", i5.too_deep == true)
+        Data.DEEP_BUDGET = saved_b
+        Data.SCAN_MAX_DEPTH = saved_d
+    end
     check("thousands", Data.thousands(10000) == "10 000" and Data.thousands(999) == "999" and Data.thousands(1234567) == "1 234 567")
     local ltr = function() return nil end
     local manga = Data.arrange(items, "manga", "title", nil, nil, ltr)

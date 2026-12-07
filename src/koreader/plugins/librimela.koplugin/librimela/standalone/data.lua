@@ -278,6 +278,8 @@ end
 -- 85 ms for the sort of 10000 books, see TEST_RESULTS «Fase E».
 Data.SCAN_MAX_FILES = 10000
 Data.SCAN_MAX_DEPTH = 8
+-- entries looked at, in all, to tell whether folders below SCAN_MAX_DEPTH hold books
+Data.DEEP_BUDGET = 2000
 
 --- Books under `root`: { { file, mtime }, ... } (no order), and what the limits left out:
 -- { truncated = more files than SCAN_MAX_FILES, too_deep = folders below SCAN_MAX_DEPTH }
@@ -295,9 +297,39 @@ function Data.scanBooks(root, env)
     end
     local out, info = {}, { truncated = false, too_deep = false }
     if not (dir and attr and type(root) == "string") then return out, info end
+    -- 4.10.9: is there a book in this folder or below? (stops at the first one; after
+    -- DEEP_BUDGET entries it answers yes, so a book is never left out without a word)
+    local budget = Data.DEEP_BUDGET
+    local function hasBook(path)
+        local ok, iter, state = pcall(dir, path)
+        if not ok or not iter then return false end
+        local subdirs = {}
+        for name in iter, state do
+            if name ~= "." and name ~= ".." and name:sub(1, 1) ~= "." then
+                budget = budget - 1
+                if budget < 0 then return true end
+                local full = path .. "/" .. name
+                local a = attr(full)
+                if a and a.mode == "directory" then
+                    if not name:match("%.sdr$") then subdirs[#subdirs + 1] = full end
+                elseif a and a.mode == "file" and has_provider(full) then
+                    return true
+                end
+            end
+        end
+        for _, sub in ipairs(subdirs) do
+            if hasBook(sub) then return true end
+        end
+        return false
+    end
     local function walk(path, depth)
-        if depth > Data.SCAN_MAX_DEPTH then info.too_deep = true; return end
-        if #out >= Data.SCAN_MAX_FILES then info.truncated = true; return end
+        if depth > Data.SCAN_MAX_DEPTH then
+            -- 4.10.9: said only when the folder left out holds books
+            if not info.too_deep and hasBook(path) then info.too_deep = true end
+            return
+        end
+        -- 4.10.9: at the limit the walk goes on until a further book is found (the check in
+        -- the loop): an empty folder after the last book is not "more files"
         local ok, iter, state = pcall(dir, path)
         if not ok or not iter then return end
         for name in iter, state do

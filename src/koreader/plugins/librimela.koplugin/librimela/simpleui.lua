@@ -374,6 +374,24 @@ local function touchedKeys(registry)
     return keys
 end
 
+--- 4.10.9: the Home keys as they are now (SimpleUI's "simpleui_hs_*", the layout and the
+--- bar), deep-copied. A module's setEnabled may write keys of its own (the clock module
+--- turns off clock, date and battery): comparing two of these tells which ones changed.
+local function homeKeys(store, registry)
+    local out = {}
+    if type(store.iterateKeys) == "function" then
+        for k, v in store:iterateKeys() do
+            if type(k) == "string" and (k:sub(1, #SUI.PFX) == SUI.PFX or k == "simpleui_layout" or k == "simpleui_bar_tabs") then
+                out[k] = util.tableDeepCopy(v)
+            end
+        end
+    end
+    for _, k in ipairs(touchedKeys(registry)) do
+        if out[k] == nil then out[k] = util.tableDeepCopy(store:get(k)) end
+    end
+    return out
+end
+
 --- Returns true, or nil, message.
 --- 4.10.7 (S-10): the snapshot holds only the keys LibriMela writes, each with its value
 --- before (or "absent") and the value LibriMela put; it is saved only once SimpleUI has
@@ -384,18 +402,8 @@ function SUI.apply()
     local ok, err = pcall(function()
         SUI.register()
         if type(registry.invalidate) == "function" then registry.invalidate() end
-        local keys = touchedKeys(registry)
         local prev = Settings.read("backup_simpleui")
-        local before = {}
-        for _, k in ipairs(keys) do
-            -- a second apply keeps the first "before": it is the user's own Home
-            if type(prev) == "table" and prev.v == 2 and prev.keys and prev.keys[k] then
-                before[k] = prev.keys[k]
-            else
-                local v = store:get(k)
-                before[k] = v == nil and { absent = true } or { value = util.tableDeepCopy(v) }
-            end
-        end
+        local was = homeKeys(store, registry)
         store:setNoFlush("simpleui_layout", util.tableDeepCopy(SUI.LAYOUT))
         local active, order = {}, {}
         for _, id in ipairs(SUI.LAYOUT.pages[1].modules) do active[id] = true; table.insert(order, id) end
@@ -411,9 +419,32 @@ function SUI.apply()
         store:setNoFlush(SUI.PFX .. "module_order", order)
         store:setNoFlush("simpleui_bar_tabs", SUI.tabs(store:get("simpleui_bar_tabs")))
         store:flush()
+        -- the snapshot: every key LibriMela writes itself, plus every other Home key that
+        -- changed (4.10.9: those a module's setEnabled writes)
+        local now = homeKeys(store, registry)
+        local list, listed = {}, {}
+        local function add(k) if not listed[k] then listed[k] = true; list[#list + 1] = k end end
+        for _, k in ipairs(touchedKeys(registry)) do add(k) end
+        for k, v in pairs(now) do if not same(was[k], v) then add(k) end end
+        for k in pairs(was) do if now[k] == nil then add(k) end end
+        -- a second apply keeps the first "before": it is the user's own Home
+        local v2 = type(prev) == "table" and prev.v == 2 and type(prev.keys) == "table"
+        local v1 = type(prev) == "table" and not v2 and prev.v == nil
+        if v2 then for k in pairs(prev.keys) do add(k) end end
+        if v1 then for k in pairs(prev) do if type(k) == "string" then add(k) end end end
         local snap = { v = 2, keys = {} }
-        for _, k in ipairs(keys) do
-            local entry = util.tableDeepCopy(before[k])
+        for _, k in ipairs(list) do
+            local entry
+            if v2 and prev.keys[k] then
+                entry = util.tableDeepCopy(prev.keys[k])
+            elseif v1 then
+                -- a Home applied by 4.10.6 or earlier: its snapshot holds every Home key
+                local old = prev[k]
+                local gone = old == nil or (old == false and (k == "simpleui_layout" or k == "simpleui_bar_tabs"))
+                entry = gone and { absent = true } or { value = util.tableDeepCopy(old) }
+            else
+                entry = was[k] == nil and { absent = true } or { value = util.tableDeepCopy(was[k]) }
+            end
             entry.applied = util.tableDeepCopy(store:get(k))
             snap.keys[k] = entry
         end
@@ -432,7 +463,7 @@ end
 --- that stay as they are), or nil, message.
 --- 4.10.7 (S-10): a key goes back to its value before only if it still holds the value
 --- LibriMela put; nothing else in SimpleUI is touched. A snapshot of an older version
---- (all SimpleUI keys) restores only the keys LibriMela writes, never deleting others.
+--- (all Home keys) puts all of them back, deleting only keys LibriMela writes.
 function SUI.restore()
     local snap = Settings.read("backup_simpleui")
     if type(snap) ~= "table" then return nil, "Nessuna Home precedente salvata." end
@@ -449,13 +480,20 @@ function SUI.restore()
                 end
             end
         else
-            for _, k in ipairs(touchedKeys(registry)) do
-                local v = snap[k]
-                if v == nil or (v == false and (k == "simpleui_layout" or k == "simpleui_bar_tabs")) then
-                    store:delNoFlush(k)
-                else
-                    store:setNoFlush(k, util.tableDeepCopy(v))
+            -- 4.10.9: a snapshot of 4.10.6 or earlier holds every Home key: all of them go
+            -- back (module flags such as the clock's included); a key LibriMela writes and
+            -- the snapshot lacks is removed; other keys are never deleted
+            for k, v in pairs(snap) do
+                if type(k) == "string" then
+                    if v == false and (k == "simpleui_layout" or k == "simpleui_bar_tabs") then
+                        store:delNoFlush(k)
+                    else
+                        store:setNoFlush(k, util.tableDeepCopy(v))
+                    end
                 end
+            end
+            for _, k in ipairs(touchedKeys(registry)) do
+                if snap[k] == nil then store:delNoFlush(k) end
             end
         end
         store:flush()
