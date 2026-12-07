@@ -996,4 +996,6 @@ Cartella Home del profilo puntata per la prova a una cartella con un collegament
 | 4.0 (`test_standalone.lua`) | 926/926 (nuovi: chiavi del titolo, ordine per titolo e per data invariato, scaffale della Home invariato, limite 10000, tempi senza orologio, elenco riusato al cambio pagina e alle copertine) |
 | sintassi | 47 file, 0 errori |
 
+Aggiornamento in-app 4.8.2 → 4.9.0 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.9.0 · Aggiornato» (`emu-D7-aggiorna-490-1`…`3`).
+
 Non provato: Kindle reale (i tempi si leggeranno dalle righe «LibriMela: Libreria» del `crash.log`), librerie oltre 10000 file, scheda SD o file system diversi da ext4 di WSL.
