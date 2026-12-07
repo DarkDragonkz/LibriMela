@@ -1288,6 +1288,13 @@ end
 print("== Top menu restyle (D4.7)")
 do
     local TMR = require("librimela/touch_menu")
+    local fm_ = { menu_frame = {} }
+    TMR.restyleFrame(fm_)
+    local c1 = fm_.menu_frame.color
+    fm_.menu_frame.color = "x"; TMR.restyleFrame(fm_)
+    check("menu frame (D5): grey border set once, also for the drawer tab", c1 ~= nil and fm_._lm_frame == true
+        and fm_.menu_frame.color == "x")
+    check("menu frame: no frame, no error", pcall(TMR.restyleFrame, {}) and pcall(TMR.restyleFrame, nil))
     local k = TMR.kind({ checked_func = function() end }, { enabled = true, checkable = true, checked = true })
     check("kind: on/off option -> switch on the right", k.right == "switch" and k.left == nil and k.checked)
     k = TMR.kind({ radio = true }, { checkable = true, checked = false })

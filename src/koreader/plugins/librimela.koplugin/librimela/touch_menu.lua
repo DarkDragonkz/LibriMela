@@ -317,7 +317,13 @@ function TMR.restyle(menu)
         -- Same heights, so the menu size it computed stays right.
         if type(group.resetLayout) == "function" then group:resetLayout() end
     end
-    if menu.menu_frame and not menu._lm_frame then
+    TMR.restyleFrame(menu)
+end
+
+--- The menu's outer border in LibriMela grey (KOReader: black). Shared with the
+-- drawer tab of reader_tab.lua, which kept the black frame (found in the D5 audit).
+function TMR.restyleFrame(menu)
+    if menu and menu.menu_frame and not menu._lm_frame then
         menu.menu_frame.color = hex(TMR.COLOR.group)
         menu._lm_frame = true
     end

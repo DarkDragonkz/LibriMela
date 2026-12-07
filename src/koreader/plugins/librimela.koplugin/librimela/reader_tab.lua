@@ -647,6 +647,7 @@ local function renderPanel(self, plugin)
     if okT and TMR.enabled() then
         local okB, errB = pcall(TMR.restyleBar, self)
         if not okB then logger.warn("LibriMela top menu: tab bar kept:", errB) end
+        pcall(TMR.restyleFrame, self)
     end
     self.page_info_left_chev:showHide(false)
     self.page_info_right_chev:showHide(false)
