@@ -3135,5 +3135,41 @@ do
     check("Menu.init hook: titles prepared only with the restyle on, errors contained",
         src:find("if TMR.enabled() then pcall(TMR.prepareTitle, self) end", 1, true) ~= nil)
 end
+print("== Librerie grandi (Fase E, 4.9)")
+do
+    local items, n = {}, 400
+    local seed = 7
+    local function rnd(m) seed = (seed * 1103515245 + 12345) % 2147483648; return seed % m end
+    for i = 1, n do
+        items[i] = { file = ("/b/%s/Libro %06d %s.epub"):format(rnd(2) == 0 and "A" or "b", i * 97 + rnd(90), string.char(65 + rnd(26))),
+            mtime = rnd(20) }
+    end
+    local tk = Data.titleKeys(items)
+    local ok_keys = true
+    for _, it in ipairs(items) do ok_keys = ok_keys and tk[it] == Data.fileTitle(it.file):lower() end
+    check("title keys: one lower-case title per item", ok_keys and Data.titleKeys(nil) ~= nil)
+    local function same(a, b)
+        if #a ~= #b then return false end
+        for k = 1, #a do if a[k] ~= b[k] then return false end end
+        return true
+    end
+    local function old(cmp) local c = {}; for k, it in ipairs(items) do c[k] = it end; table.sort(c, cmp); return c end
+    local function t(x) return Data.fileTitle(x.file):lower() end
+    local function byAdded(a, b) if a.mtime ~= b.mtime then return a.mtime > b.mtime end; return t(a) < t(b) end
+    check("title order unchanged (keys computed once)", same(Data.arrange(items, "all", "title"), old(function(a, b) return t(a) < t(b) end)))
+    check("added order unchanged (date, then title)", same(Data.arrange(items, "all", "added"), old(byAdded)))
+    local shelf = Data.shelf(items, { n = 400, status_of = function() return "new" end })
+    local exp_files = {}
+    for k, it in ipairs(old(byAdded)) do exp_files[k] = it.file end
+    check("Home shelf order unchanged", same(shelf, exp_files))
+    check("scan limit: 10000 files", Data.SCAN_MAX_FILES == 10000)
+    check("log times: no clock -> nil, no error", Data.sinceMs(nil) == nil and pcall(Data.now))
+    local f = io.open(PLUGIN_DIR .. "/librimela/standalone/library.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
+    check("Libreria: a page change keeps the sorted list, the rest sorts again",
+        src:find("st.page = p\n    self._same_list = true\n    self:refresh()", 1, true) ~= nil
+        and src:find("local keep = self._same_list and self.items\n    self._same_list = nil", 1, true) ~= nil)
+    check("Libreria: new covers keep the list, except the author order (new metadata)",
+        src:find('self._same_list = self:state().sort ~= "author"\n        self:refresh()', 1, true) ~= nil)
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
