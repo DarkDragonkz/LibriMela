@@ -805,4 +805,6 @@ Non provato: modalità in bianco e nero (colori spenti) dopo il cambiamento (il 
 
 Trovati e corretti durante la prova: il riempimento arancio del cursore restava nero perché il Tint misurava il contenitore vuoto 0 × 0, quindi ora ha una dimensione esplicita. Misurare il gruppo verticale a metà costruzione bloccava gli scostamenti e il disegno della tendina chiudeva KOReader: ora l'altezza si conta a mano e il disegno è protetto da `pcall`.
 
+Aggiornamento in-app 4.4.0 → 4.5.0 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.5.0 · Aggiornato», nessun errore nel log (`emu-D7-aggiorna-450-3`…`5`).
+
 Non provato: fumetti CBZ e capitoli di Tascabile (stesse tabelle `koptoptions` del PDF), bianco e nero, Kindle reale.
