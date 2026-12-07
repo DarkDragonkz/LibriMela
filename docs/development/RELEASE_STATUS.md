@@ -12,7 +12,7 @@ commit `ce761c0`, release normale, **Latest**.
 | `librimela-update-v4.1.2.zip` | 232 803 | `c0e09daee7d5edd8f8d8cb4595ae088d46375f74eb8ff405e1a18424cdb4ada8` |
 | `librimela-update-v4.1.2.zip.sha256` | 94 | — |
 
-Updater 4.1.1 → 4.1.2: non provato. `main` è alla 4.1.1 (PR #4); la 4.1.2 è solo sul ramo.
+Updater 4.1.1 → 4.1.2: non provato. `main` alla 4.1.2: PR #5 unita il 07/12/2026 (merge `07750ad`).
 
 ## Precedente: v4.1.1 (07/12/2026)
 
