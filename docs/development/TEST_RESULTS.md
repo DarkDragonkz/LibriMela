@@ -615,3 +615,33 @@ Avvisi (ConfirmBox, MultiConfirmBox, InfoMessage) come su iOS (`dialogs.lua`,
 immagine e testo a scorrimento lasciate a KOReader, spazio sopra e prima dei pulsanti).
 Emulatore: «Spegni» da Altro (A131, prima B131) e «Torna all'interfaccia nativa» con titolo in
 grassetto e messaggio centrato (A132). InfoMessage solo nei test automatici. Kindle: non provato.
+
+## 4.1.0 — UI Integration API 1.3 e finestre di KOReader (07/12/2026)
+
+### Automatici (Windows, lupa/LuaJIT 2.1)
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 288/288 (nuovi: «UI pieces for API 1.3»: contatore, barra, stati, indietro, sottotitolo costruiti con i widget) |
+| 4.0 (`test_standalone.lua`) | 690/690 (nuovi: 16 per la MINOR 3 con inoltri e fallback 1.2, 5 per il piè di pagina della tendina, 3 per l'elenco reti, 2 per la tastiera) |
+| sintassi | 39 file, 0 errori |
+
+### Emulatore (profilo isolato `lm-inst`, schermo :79, codice della 4.1.0)
+
+Finestre di KOReader aperte una per una (dizionario, menu dell'evidenziazione, nota,
+note ed evidenziazioni, mappa del libro, navigatore di pagina, cronologia, gestione
+estensioni, menu su più pagine, reti Wi-Fi, password con tastiera virtuale): foto
+A150–A169, prima B158, B160, B161; schede K01–K11 in `UI_AUDIT.md`. Trovati e corretti:
+ora sopra la freccia di pagina della tendina, cornice nera dell'elenco reti, cornice nera
+della tastiera. Tastiera provata: 4 caratteri scritti, maiuscole (la cornice resta grigia
+dopo il cambio di livello).
+
+Schermata ospite costruita solo con l'API 1.3 (plugin di prova `tools/audit/lmprobe.koplugin`,
+non incluso nel pacchetto): tutti i pezzi nuovi, `confirm`, `input`, `toast`, indietro che
+chiude l'ospite (A163, A165–A168).
+
+Regressioni: Home, Libreria, Cerca, Altro, tendina del lettore, foglio Spegni e avviso di
+spegnimento invariati.
+
+Non provato: reti Wi-Fi vere (l'emulatore non ha `wpa_supplicant`), un dizionario
+installato, Kindle reale.

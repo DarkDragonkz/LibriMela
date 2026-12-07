@@ -2,6 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.1.0 — 07/12/2026
+Finestre di KOReader più pulite e nuovi pezzi condivisi per Tascabile.
+- **Menu di KOReader su più pagine**: l'ora in basso a destra non copre più la freccia «pagina successiva»; se non c'è posto si accorcia (prima senza «Wi-Fi», poi solo l'ora).
+- **Elenco delle reti Wi-Fi** con angoli arrotondati e bordo grigio, come le altre finestre (prima: bordo nero spesso).
+- **Tastiera** con la cornice grigia invece che nera; tasti e funzioni restano quelli di KOReader.
+- Per Tascabile (UI Integration API 1.3): interruttori, barre di avanzamento, stati vuoti e di errore, righe con sottotitolo, pulsanti tondi con contatore, pulsante «indietro» e finestre di conferma, avviso e testo con l'aspetto di LibriMela. Chi usa la 1.2 non vede differenze.
+- Controllate una per una nell'emulatore: dizionario, note ed evidenziazioni, mappa del libro, navigatore di pagina, cronologia, gestione delle estensioni, reti Wi-Fi e tastiera.
+
 ## 4.0.1 — 07/12/2026
 Correzioni dalle prove sul Kindle.
 - **Sospendi, Riavvia KOReader, Esci e Spegni funzionano** dal pulsante Spegni dei Controlli, dalla libreria e dal menu ☰ del libro. Prima, con la Home o un'altra schermata di LibriMela aperta, non succedeva nulla.
