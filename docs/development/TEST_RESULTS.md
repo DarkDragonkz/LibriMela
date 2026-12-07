@@ -751,5 +751,10 @@ correzione (provato togliendo la modifica).
 | Avanzamento e stato del fornitore | barra 30% e 100%, «In cache» | `emu-D62-avanzamento-fornitore` |
 | Tascabile 0.13.0 (1.0) | ⋯ di One Piece con le sue tre righe, come prima | `emu-D62-tascabile-1.0-invariato` |
 
-Non provato: «Terminato» al singolare e il messaggio d'errore senza `file.lua:N:` nell'emulatore
-(dopo l'ultima modifica), un Tascabile che usa la 1.1 (non esiste ancora), Kindle reale.
+Dopo la pubblicazione, con la release v4.3.0 installata dall'updater integrato (4.2.0 → 4.3.0:
+offerta con le note, SHA-256 verificato, riavvio, «Installata 4.3.0 · Aggiornato»): riga
+«Terminato» al singolare, messaggio «Azione che fallisce non riuscita: errore di prova» senza
+`file.lua:N:` (il registro di KOReader conserva il dettaglio), 22 titoli e scelte della Libreria
+intatti. Foto `emu-D62-offerta-430`, `-aggiornato-430`, `-terminato`, `-errore-dopo`.
+
+Non provato: un Tascabile che usa la 1.1 (non esiste ancora), Kindle reale.
