@@ -1,6 +1,25 @@
 # Stato delle release
 
-## Corrente: v4.10.7 (07/12/2026)
+## Corrente: v4.10.8 (07/12/2026)
+
+limite della Libreria dichiarato, menu senza «alpha», font ricordati, documentazione della 4.x Workflow run `47919944519`: success.
+Tag `v4.10.8` sul commit `8a765a6` di `main`, release normale (non bozza, non prerelease), **Latest**.
+URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.10.8
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.10.8.zip` | 5 796 503 | `f8942286c386672e671284fab433383fd39b18f2e3b3226efb50d80ada76cfcd` |
+| `librimela-update-v4.10.8.zip` | 295 739 | `45c6230a27413022436ac48e5ef93d13b781c77c6728fbfb1b4d285e5d076a97` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.10.8.zip.sha256` | 95 | — |
+| `LibriMela-v4.10.8.zip.sha256` | 88 | — (uguale allo ZIP completo, scaricato e verificato) |
+
+Build riproducibile: i due ZIP costruiti in locale (Windows) dallo stesso commit hanno gli stessi SHA-256 di quelli della CI (Linux).
+
+Updater 4.10.7 → 4.10.8: **provato nell'emulatore** (profilo isolato): offerta con le note, SHA-256
+verificato, riavvio, «Installata 4.10.8 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-4108-1…3`).
+Kindle: non provato.
+
+## Precedente: v4.10.7 (07/12/2026)
 
 Interfaccia nativa senza hook, impostazioni e aggiornamenti più protetti. Release in due job (build senza permessi di scrittura, poi pubblicazione); anche lo ZIP completo ha il suo `.sha256`, verificato. Workflow run `47913885670`: success.
 Tag `v4.10.7` sul commit `2fe6a93` di `main`, release normale (non bozza, non prerelease), **Latest**.
@@ -17,7 +36,7 @@ Updater 4.10.6 → 4.10.7: **provato nell'emulatore** (profilo isolato): offerta
 verificato, riavvio, «Installata 4.10.7 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-4107-1…3`).
 Kindle: non provato.
 
-## Precedente: v4.10.6 (07/12/2026)
+## Prima: v4.10.6 (07/12/2026)
 
 Orizzontale, filtro «Scaricati», updater più sicuro. Workflow run `47908622988`: success.
 Tag `v4.10.6` sul commit `db630a3` di `main`, release normale (non bozza, non prerelease), **Latest**.

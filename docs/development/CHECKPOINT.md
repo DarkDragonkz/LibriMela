@@ -9,7 +9,7 @@ racconto dettagliato delle fasi D1–D7, E e delle release 4.0–4.10 è in `CHA
 | Voce | Valore |
 |---|---|
 | Branch | `main` (dal 07/12/2026 si lavora solo lì; `feature/librimela-4-standalone` unito e cancellato su richiesta dell'utente) |
-| `main` | **alla 4.10.7** (tag sul commit `2fe6a93`, sviluppo direttamente su `main`). Dopo il tag: luacheck in CI, G3 (limite della Libreria dichiarato), documentazione G5. |
+| `main` | **alla 4.10.8** (tag sul commit `8a765a6`, sviluppo direttamente su `main`). |
 | Release GitHub | ultima «Latest» in `RELEASE_STATUS.md` (asset, SHA-256 verificati, aggiornamento in-app provato nell'emulatore) |
 | Kindle Colorsoft | ultima installazione documentata sul dispositivo: 4.0.0-alpha.13 (07/12/2026, via MTP). Le versioni stabili si installano dall'updater integrato; nessuna è provata sul Kindle in questa missione |
 | Tascabile E-Ink | repository separato, non modificato da qui. Provato con 0.22.1 e 0.13.0 (`docs/08-matrice-compatibilita.md`) |

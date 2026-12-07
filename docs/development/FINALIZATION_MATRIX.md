@@ -89,7 +89,7 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | S-14 Cover Browser `false` | inv. sic. | P3 | **Chiuso** | `library.lua` | `false` confuso con assente | istantanea v2 con `values`/`absent`; istantanee vecchie ancora lette | T | TR 4.10.7 | `8f033ad` | 4.10.7 | — |
 | S-15 percorsi personali, build | inv. sic. | P2 | **Chiuso** | `CHECKPOINT.md`, `tools/test_standalone.lua`, `tools/build.py` | percorsi del PC nei file; la build copiava file non tracciati | percorsi tolti; build solo da `git ls-files` (avviso senza git) | build | TR 4.10.7 | `84d1dfd` | 4.10.7 | — |
 | Checksum ZIP completo e build riproducibile | spec §29, G5 | P3 | **Chiuso** | `tools/build.py`, `tools/make_calibration_epub.py`, `release.yml` | solo l'aggiornamento aveva il `.sha256`; ZIP con orari e UUID variabili | `.sha256` anche per lo ZIP completo; orario fisso (SOURCE_DATE_EPOCH o commit), UUID stabile dell'EPUB | build doppia | TR 4.10.7 | `84d1dfd` | 4.10.7 | — |
-| E-3 dati intatti | RM, CLAUDE.md | P1 | **Parziale** | — | «dati intatti» scritto solo fino alla 4.3.0 | prova esplicita: statistiche, note, segnalibri prima/dopo l'aggiornamento | — | — | — | — | — |
+| E-3 dati intatti | RM, CLAUDE.md | P1 | **Chiuso (E)** | — | «dati intatti» scritto solo fino alla 4.3.0 | impronte MD5 di 218 file (impostazioni, cronologia, sidecar `.sdr`) e contenuto di `statistics.sqlite3` prima e dopo l'aggiornamento in-app 4.10.7 → 4.10.8 | E | TR 4.10.8 | — | 4.10.8 | Kindle |
 
 ## G5 — documentazione e repository
 

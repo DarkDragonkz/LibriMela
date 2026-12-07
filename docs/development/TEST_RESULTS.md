@@ -1291,3 +1291,15 @@ Misure su PC (LuaJIT di KOReader, WSL): `PERFORMANCE_REPORT.md`. Emulatore, prof
 | X-18: ⋮ della regolazione fine | finestra «Dimensione Font» di KOReader con la cornice di LibriMela, «Chiudi» la chiude | `emu-G6-menu-inferiore-altre-opzioni` |
 
 Kindle: non provato.
+
+Aggiornamento in-app 4.10.7 → 4.10.8 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.8 · Aggiornato» (`emu-D7-aggiorna-4108-1`…`3`).
+
+Dati prima e dopo l'aggiornamento (E-3), profilo di prova, con la release 4.10.7 pubblicata installata
+nell'istanza e l'aggiornamento fatto dall'app:
+
+| Controllo | Prima | Dopo |
+|---|---|---|
+| MD5 di 218 file: `koreader/settings`, `history.lua`, `koreader/data`, sidecar `.sdr` dei libri | — | 217 identici; cambiato solo `librimela.lua` (chiavi `last_update_check`, `last_start`, `update_last`, attese) |
+| `statistics.sqlite3`: righe per tabella e somma delle durate | book 24, page_stat_data 391, numbers 1000, durata 16204 s | identico |
+| Plugin | 4.10.7 | 4.10.8, con la 4.10.7 in `librimela.koplugin.old` |
+| Pacchetti della CI | — | uguali byte per byte alla build locale |
