@@ -141,7 +141,8 @@ end
 
 local function safeRelative(path)
     if not (type(path) == "string" and path ~= "" and not path:find("..", 1, true)
-        and not path:match("^/") and not path:match("^%a:") and not path:find("\\", 1, true)) then return false end
+        and not path:match("^/") and not path:match("^%a:") and not path:find("\\", 1, true)
+        and not path:find("%c")) then return false end -- 4.10.9: no control characters
     -- 4.10.6: no empty or "." segment ("koreader/./settings", "a//b")
     for seg in (path .. "/"):gmatch("([^/]*)/") do
         if seg == "" or seg == "." then return false end
@@ -186,19 +187,74 @@ function Updater.checkEntries(entries)
             total = total + size
             if total > Updater.MAX_UNPACKED then return nil, "Archivio troppo grande una volta estratto." end
             files[#files + 1] = e.path
-        elseif e.mode ~= "directory" then
+        elseif e.mode == "directory" then
+            -- 4.10.9: folders are never created from the archive, but a bad name still
+            -- means a package we did not build ("koreader/" is the usual ZIP form)
+            local dir = type(e.path) == "string" and e.path:gsub("/$", "") or nil
+            if not safeRelative(dir) then return nil, "Percorso non valido nell'archivio." end
+        else
             return nil, "Elemento non consentito nell'archivio: " .. tostring(e.path)
         end
     end
     return files
 end
 
+--- 4.10.9 (SEC-001): writes one extracted file, `data` (nil = not read), to dest_dir/rel,
+--- creating its folders with `mkdirs`. Only the declared size is accepted.
+function Updater.writeExtracted(dest_dir, rel, data, size, mkdirs, open)
+    if type(data) ~= "string" or #data ~= size or not safeRelative(rel) then return false end
+    local dest = dest_dir .. "/" .. rel
+    local parent = dest:match("^(.*)/[^/]*$")
+    if parent and parent ~= dest_dir then mkdirs(parent) end
+    local f = (open or io.open)(dest, "wb")
+    if not f then return false end
+    local wok = f:write(data)
+    local cok = f:close()
+    return (wok and cok) and true or false
+end
+
 --------------------------------------------------------------------------
 -- I/O (real KOReader implementations; tests pass their own `env`)
 --------------------------------------------------------------------------
 
-local function hostOf(url)
-    return url:match("^https://([^/:]+)")
+--- 4.10.9 (SEC-002): may LibriMela connect to `url`? Only "https://<host>[:443]/..." with
+--- `host` in HOSTS: the part before the first "/" may hold nothing but the host name and
+--- the port, so no "user@" or other text that LuaSec's parser (socket.url) would read
+--- differently ("https://github.com:443@evil.example/" was accepted up to 4.10.8).
+--- `parse`, when given (socket.url.parse on the device), must find the same host and port.
+function Updater.allowedUrl(url, parse)
+    if type(url) ~= "string" or url:find("[%c%s\\]") then return false end
+    local host, port, rest = url:match("^https://([%w%.%-]+)(:?%d*)(.*)$")
+    if not host or (port ~= "" and port ~= ":443") then return false end
+    if rest ~= "" and rest:sub(1, 1) ~= "/" then return false end
+    host = host:lower()
+    if Updater.HOSTS[host] ~= true then return false end
+    if parse then
+        local ok, u = pcall(parse, url)
+        if not ok or type(u) ~= "table" or u.scheme ~= "https" or u.userinfo or u.user or u.password
+            or type(u.host) ~= "string" or u.host:lower() ~= host
+            or (u.port ~= nil and tostring(u.port) ~= "443") then
+            return false
+        end
+    end
+    return true
+end
+
+--- 4.10.9 (SEC-003): deletes `path` and, for a folder, all it holds, without ever following
+--- a symbolic link: a link is removed as a link, wherever it sits in the tree (ffi/util's
+--- purgeDir would empty a linked folder). `fs` = { symlinkattributes, dir, rmdir, remove }.
+function Updater.purgeTree(path, fs)
+    local mode = fs.symlinkattributes(path, "mode")
+    if not mode then return true end
+    if mode == "directory" then
+        local names = {}
+        for name in fs.dir(path) do
+            if name ~= "." and name ~= ".." then names[#names + 1] = name end
+        end
+        for _, name in ipairs(names) do Updater.purgeTree(path .. "/" .. name, fs) end
+        return fs.rmdir(path)
+    end
+    return fs.remove(path)
 end
 
 --- Certificates to check GitHub against (4.10.6). KOReader up to v2026.07 does not
@@ -238,10 +294,11 @@ function Updater.defaultEnv()
         local okssl, ssl = pcall(require, "ssl")
         local cafile = Updater.caFile(okssl and ssl or nil, env.exists)
         if not cafile then return nil, "Certificati di sistema non trovati: impossibile verificare GitHub." end
+        local okurl, socket_url = pcall(require, "socket.url")
+        local parse = okurl and type(socket_url) == "table" and socket_url.parse or nil
         local hops = 0
         while true do
-            local host = hostOf(url)
-            if not host or not Updater.HOSTS[host] then return nil, "Indirizzo non consentito: " .. tostring(url) end
+            if not Updater.allowedUrl(url, parse) then return nil, "Indirizzo non consentito: " .. tostring(url) end
             local chunks = {}
             -- 4.10.7: KOReader's table_sink enforces the total time, limitSink the size
             socketutil:set_timeout(Updater.BLOCK_TIMEOUT, Updater.TOTAL_TIMEOUT)
@@ -302,7 +359,6 @@ function Updater.defaultEnv()
         if f then f:close() end
         if not Updater.isZip(head) then return nil, "Il pacchetto non è un archivio ZIP." end
         local Archiver = require("ffi/archiver")
-        local lfs = require("libs/libkoreader-lfs")
         local arc = Archiver.Reader:new()
         if not arc:open(zip_path) then return nil, "Archivio non leggibile." end
         local entries, sizes = {}, {}
@@ -313,9 +369,20 @@ function Updater.defaultEnv()
         end
         local files, cerr = Updater.checkEntries(entries)
         if not files then arc:close(); return nil, cerr end
+        -- 4.10.9 (SEC-001): the content is read into memory and written by us, to a path we
+        -- build. libarchive never writes to disk: with extractToPath, an archive that only
+        -- looks like a ZIP (a tar starting with "PK\3\4") could carry a hard link to an
+        -- absolute path that libarchive would have followed.
         for _, p in ipairs(files) do
-            local dest = dest_dir .. "/" .. p
-            if not arc:extractToPath(p, dest) or lfs.attributes(dest, "size") ~= sizes[p] then
+            local data
+            if sizes[p] == 0 then
+                data = ""
+            else
+                local ok, got = pcall(arc.extractToMemory, arc, p)
+                data = ok and got or nil
+            end
+            local wok = Updater.writeExtracted(dest_dir, p, data, sizes[p], env.mkdirs)
+            if not wok then
                 arc:close()
                 return nil, "Estrazione non riuscita: " .. p
             end
@@ -336,9 +403,10 @@ function Updater.defaultEnv()
     function env.rename(a, b) return os.rename(a, b) end
     function env.purge(path)
         local lfs = require("libs/libkoreader-lfs")
-        -- 4.10.6: a symbolic link is removed as a link (purgeDir would empty its target)
-        if lfs.symlinkattributes(path, "mode") == "link" then os.remove(path); return end
-        if env.exists(path) then require("ffi/util").purgeDir(path) end
+        -- 4.10.6: a symbolic link is removed as a link; 4.10.9 (SEC-003): also inside the tree
+        Updater.purgeTree(path, {
+            symlinkattributes = lfs.symlinkattributes, dir = lfs.dir, rmdir = lfs.rmdir, remove = os.remove,
+        })
     end
     function env.mkdirs(path) require("util").makePath(path) end
     function env.copy(a, b)

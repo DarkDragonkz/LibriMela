@@ -1250,6 +1250,7 @@ check("unsafe archive paths refused", not U.safeRelative("../x") and not U.safeR
 -- 4.10.6
 check("'.' and empty segments refused", not U.safeRelative("koreader/./settings/x") and not U.safeRelative("a//b")
     and not U.safeRelative("./a") and not U.safeRelative("a/") and U.safeRelative("a/.hidden"))
+check("control characters refused (4.10.9)", not U.safeRelative("PK\3\4pad") and not U.safeRelative("a/b\n") and not U.safeRelative("a\0b"))
 
 do -- 4.10.7 (S-07, S-08): size limit while downloading, real ZIP only, archive entries checked
     local got = {}
@@ -1281,6 +1282,80 @@ do -- 4.10.7 (S-07, S-08): size limit while downloading, real ZIP only, archive 
     check("checkEntries: number of entries limited", e7 and e7:find("Troppi", 1, true))
     local _, e8 = U.checkEntries({ { path = "a", mode = "file", size = -1 } })
     check("checkEntries: negative size refused", e8 ~= nil)
+    -- 4.10.9 (SEC-001): folder names checked too, "x/" accepted
+    check("checkEntries: 'koreader/' folder accepted", U.checkEntries({ { path = "koreader/", mode = "directory", size = 0 } }) ~= nil)
+    local _, e9 = U.checkEntries({ { path = "/etc/", mode = "directory", size = 0 } })
+    local _, e10 = U.checkEntries({ { path = "../up", mode = "directory", size = 0 } })
+    check("checkEntries: unsafe folder names refused", e9 and e9:find("Percorso", 1, true) and e10 ~= nil)
+end
+
+do -- 4.10.9 (SEC-001): extracted files are written by LibriMela, at the declared size only
+    local written, made = {}, {}
+    local function open(path)
+        return { write = function(_, d) written[path] = d; return true end, close = function() return true end }
+    end
+    local function mkdirs(p) made[#made + 1] = p end
+    check("writeExtracted: file written under the folder, parents created",
+        U.writeExtracted("/tmp/st", "koreader/plugins/x.lua", "abc", 3, mkdirs, open)
+        and written["/tmp/st/koreader/plugins/x.lua"] == "abc" and made[1] == "/tmp/st/koreader/plugins")
+    check("writeExtracted: wrong size refused", not U.writeExtracted("/tmp/st", "a", "abcd", 3, mkdirs, open))
+    check("writeExtracted: content not read refused", not U.writeExtracted("/tmp/st", "a", nil, 3, mkdirs, open))
+    check("writeExtracted: unsafe path refused", not U.writeExtracted("/tmp/st", "../a", "x", 1, mkdirs, open))
+    check("writeExtracted: open failure reported", not U.writeExtracted("/tmp/st", "a", "x", 1, mkdirs, function() return nil end))
+    made = {}
+    check("writeExtracted: top-level file needs no new folder",
+        U.writeExtracted("/tmp/st", "a.txt", "", 0, mkdirs, open) and #made == 0)
+end
+
+do -- 4.10.9 (SEC-002): only https://<GitHub host>[:443]/..., the same host for socket.url
+    check("allowedUrl: GitHub hosts", U.allowedUrl(U.API) and U.allowedUrl("https://github.com/x/releases/download/v1/a.zip")
+        and U.allowedUrl("https://objects.githubusercontent.com/a?sig=x&b=c") and U.allowedUrl("https://api.github.com:443/x")
+        and U.allowedUrl("https://GitHub.com/x"))
+    check("allowedUrl: userinfo refused (the 4.10.8 bypass)", not U.allowedUrl("https://github.com:443@evil.example/x")
+        and not U.allowedUrl("https://github.com@evil.example/") and not U.allowedUrl("https://user:pw@github.com/"))
+    check("allowedUrl: http, other ports, other hosts refused", not U.allowedUrl("http://github.com/x")
+        and not U.allowedUrl("https://github.com:8443/x") and not U.allowedUrl("https://github.com.evil.example/x")
+        and not U.allowedUrl("https://evil.example/github.com") and not U.allowedUrl("https://github.com?@evil.example/")
+        and not U.allowedUrl("https://github.com#@evil.example/") and not U.allowedUrl("//github.com/x"))
+    check("allowedUrl: spaces, controls, backslashes and non-strings refused", not U.allowedUrl("https://github.com/a b")
+        and not U.allowedUrl("https://github.com\\@evil.example/") and not U.allowedUrl("https://github.com/\n")
+        and not U.allowedUrl(nil) and not U.allowedUrl(42))
+    local same = function() return { scheme = "https", host = "github.com" } end
+    local other = function() return { scheme = "https", host = "evil.example" } end
+    local withUser = function() return { scheme = "https", host = "github.com", userinfo = "a" } end
+    local badPort = function() return { scheme = "https", host = "github.com", port = "8443" } end
+    check("allowedUrl: socket.url must agree", U.allowedUrl("https://github.com/x", same)
+        and not U.allowedUrl("https://github.com/x", other) and not U.allowedUrl("https://github.com/x", withUser)
+        and not U.allowedUrl("https://github.com/x", badPort) and not U.allowedUrl("https://github.com/x", function() error("x") end))
+end
+
+do -- 4.10.9 (SEC-003): purge never follows a symbolic link, at any depth
+    local tree = {
+        ["/c"] = "directory", ["/c/a.txt"] = "file", ["/c/sub"] = "directory", ["/c/sub/b"] = "file",
+        ["/c/sub/ln"] = "link", ["/target"] = "directory", ["/target/precious"] = "file",
+    }
+    local removed, rmdirs = {}, {}
+    local fs = {
+        symlinkattributes = function(p) return tree[p] end,
+        dir = function(p)
+            local names = {}
+            for k in pairs(tree) do
+                local name = k:match("^" .. p:gsub("%p", "%%%0") .. "/([^/]+)$")
+                if name then names[#names + 1] = name end
+            end
+            table.insert(names, 1, "."); table.insert(names, 2, "..")
+            local i = 0
+            return function() i = i + 1; return names[i] end
+        end,
+        rmdir = function(p) rmdirs[#rmdirs + 1] = p; tree[p] = nil; return true end,
+        remove = function(p) removed[#removed + 1] = p; tree[p] = nil; return true end,
+    }
+    check("purgeTree: tree removed, link removed as a link", U.purgeTree("/c", fs) and tree["/c"] == nil
+        and tree["/c/sub/ln"] == nil and #rmdirs == 2 and rmdirs[2] == "/c")
+    check("purgeTree: the link's target untouched", tree["/target"] == "directory" and tree["/target/precious"] == "file")
+    tree["/top"] = "link"
+    check("purgeTree: a top-level link removed as a link", U.purgeTree("/top", fs) and tree["/top"] == nil and tree["/target/precious"])
+    check("purgeTree: missing path is fine", U.purgeTree("/nothing", fs) == true)
 end
 check("extra files: style tweaks only", U.isExtraFile("koreader/styletweaks/AppleBooks/AB-01.css")
     and not U.isExtraFile("koreader/styletweaks/") and not U.isExtraFile("koreader/patches/2-x.lua")
@@ -1750,6 +1825,40 @@ do
         local ok6 = S.restore()
         check("old snapshot: LibriMela's keys restored, other options kept", ok6 and sui_data.simpleui_layout == nil
             and sui_data.simpleui_bar_tabs[1] == "home" and sui_data.simpleui_hs_my_option == "mine" and not S.isApplied())
+        -- 4.10.9: keys a module's setEnabled writes come back too (SimpleUI's clock module
+        -- turns off clock, date and battery when it leaves the layout)
+        local base_list = registry.list
+        registry.list = function()
+            local l = base_list()
+            table.insert(l, { id = "clock", setEnabled = function(pfx, on)
+                store:setNoFlush(pfx .. "clock_enabled", on)
+                if not on then store:setNoFlush(pfx .. "clock_date", false); store:setNoFlush(pfx .. "clock_battery", false) end
+            end })
+            return l
+        end
+        sui_data.simpleui_hs_clock_enabled, sui_data.simpleui_hs_clock_date, sui_data.simpleui_hs_clock_battery = true, true, nil
+        check("apply with a clock module", S.apply())
+        check("clock flags off while the Home is applied", sui_data.simpleui_hs_clock_enabled == false
+            and sui_data.simpleui_hs_clock_date == false and sui_data.simpleui_hs_clock_battery == false)
+        local snapc = Settings.read("backup_simpleui")
+        check("snapshot holds the keys the clock module wrote", snapc.keys.simpleui_hs_clock_enabled and snapc.keys.simpleui_hs_clock_date
+            and snapc.keys.simpleui_hs_clock_battery and snapc.keys.simpleui_hs_clock_battery.absent == true
+            and snapc.keys.simpleui_hs_my_option == nil)
+        local okc = S.restore()
+        check("restore: the user's clock, date and battery choices back", okc and sui_data.simpleui_hs_clock_enabled == true
+            and sui_data.simpleui_hs_clock_date == true and sui_data.simpleui_hs_clock_battery == nil)
+        -- a snapshot of 4.10.6 or earlier holds module flags too: they come back
+        Settings.save("backup_simpleui", { simpleui_layout = false, simpleui_bar_tabs = { "home", "x" }, simpleui_hs_clock_date = true })
+        sui_data.simpleui_hs_clock_date = false
+        check("old snapshot: module flags restored", S.restore() and sui_data.simpleui_hs_clock_date == true)
+        -- a Home applied by 4.10.6, applied again by 4.10.9: the first Home is what comes back
+        Settings.save("backup_simpleui", { simpleui_layout = false, simpleui_bar_tabs = { "home", "x" }, simpleui_hs_clock_date = true })
+        sui_data.simpleui_hs_clock_date = false
+        check("apply over an old snapshot", S.apply())
+        local okv = S.restore()
+        check("…restore gives the Home from before the first apply", okv and sui_data.simpleui_layout == nil
+            and table.concat(sui_data.simpleui_bar_tabs, ",") == "home,x" and sui_data.simpleui_hs_clock_date == true)
+        registry.list = base_list
         -- a SimpleUI whose store fails: no error, no snapshot
         local real_flush = store.flush
         store.flush = function() error("disk full") end
@@ -1898,10 +2007,15 @@ do -- backup: a copy counts only if it really happened (S-11)
     local done_before = Settings.read("file_backup_done")
     Settings.save("file_backup_done", nil)
     B.copyChecked = function() return false end
-    local ok, _, failed_names = B.fileBackup()
+    local rmdirs = {}
+    lfs.rmdir = function(p) rmdirs[#rmdirs + 1] = p; return true end
+    local ok, gone_dest, failed_names = B.fileBackup()
+    lfs.rmdir = nil
     B.copyChecked = real
     check("backup: a failed copy is not marked as done", ok == false and Settings.read("file_backup_done") == nil
         and type(failed_names) == "table" and #failed_names >= 1, failed_names and #failed_names)
+    check("backup: the incomplete folder is removed (4.10.9)", gone_dest == nil and #rmdirs == 1
+        and rmdirs[1]:find("librimela_backup/", 1, true))
     local ok2 = B.fileBackup()
     check("backup: retried and marked when the copies succeed", ok2 == true and Settings.read("file_backup_done") ~= nil)
     if done_before then Settings.save("file_backup_done", done_before) end

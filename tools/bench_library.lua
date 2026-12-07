@@ -1,6 +1,7 @@
 -- G3: Libreria scan and sort with LibriMela's code, one library per process.
--- Run from the isolated KOReader folder: ./luajit bench2.lua N PLUGIN_DIR
-local N, PLUG = tonumber(arg[1]), arg[2]
+-- Run from the isolated KOReader folder: ./luajit bench_library.lua N PLUGIN_DIR LIB_PARENT
+-- (the test libraries are LIB_PARENT/lib<N>, made with fake EPUB files)
+local N, PLUG, LIBS = tonumber(arg[1]), arg[2], arg[3] or os.getenv("LM_BENCH_LIBS") or "."
 package.path = PLUG .. "/?.lua;frontend/?.lua;common/?.lua;" .. package.path
 package.cpath = "common/?.so;libs/?.so;" .. package.cpath
 package.loaded.logger = { warn = function() end, info = function() end, dbg = function() end, err = function() end }
@@ -11,7 +12,7 @@ local ts = ffi.new("lm_ts2")
 local function now() ffi.C.clock_gettime(1, ts); return tonumber(ts.tv_sec) * 1000 + tonumber(ts.tv_nsec) / 1e6 end
 local Data = require("librimela/standalone/data")
 local env = { has_provider = function(p) return p:match("%.epub$") ~= nil end }
-local root = "/home/kiro/koreader-dev/lm-bench/lib" .. N
+local root = LIBS .. "/lib" .. N
 local function median(t) table.sort(t); return t[math.ceil(#t / 2)] end
 local a = now()
 local items, info = Data.scanBooks(root, env)

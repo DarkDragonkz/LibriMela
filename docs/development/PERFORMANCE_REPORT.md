@@ -20,7 +20,7 @@ e questo rapporto non lo fa.
 |---|---|
 | Macchina | PC con AMD Ryzen 7 3800XT (16 thread), Windows 11, WSL Ubuntu 24.04, disco del file system di WSL |
 | Interprete | LuaJIT di KOReader 2026.07.2-363 (`./luajit` dell'istanza isolata `lm-inst`) |
-| Codice | `Data.scanBooks` e `Data.arrange` di LibriMela, caricati da `bench2.lua` con logger e impostazioni finti |
+| Codice | `Data.scanBooks` e `Data.arrange` di LibriMela, caricati da `tools/bench_library.lua` con logger e impostazioni finti |
 | Libreria finta | file `.epub` vuoti in cartelle Autore/Serie: `~/koreader-dev/lm-bench/lib100`, `lib1000`, `lib3000`, `lib10000`, `lib12000` |
 | Una libreria per processo | «prima» = prima scansione in un processo LuaJIT nuovo; «successive» = mediana di 5 scansioni dopo la prima |
 | Ordinamenti | mediana di 3 prove |

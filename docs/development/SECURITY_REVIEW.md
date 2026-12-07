@@ -28,10 +28,10 @@ ogni voce in `FINALIZATION_MATRIX.md` §G4.
 | ID | Rischio | Prima | Ora | Verifica |
 |---|---|---|---|---|
 | S-01 | TLS senza verifica del certificato | LuaSec con `verify="none"` | `verify="peer"`, CA di sistema o di KOReader; senza CA non si scarica | T; LuaJIT di KOReader: CA giusta → risposta, CA sbagliata → errore |
-| S-01b | Reindirizzamento verso un altro server | non controllato | `Updater.HOSTS`: solo GitHub e i suoi host dei file | T |
+| S-01b | Reindirizzamento verso un altro server | non controllato | `Updater.HOSTS`: solo GitHub e i suoi host dei file; dalla 4.10.9 `Updater.allowedUrl` (SEC-002, sotto) | T; LuaJIT di KOReader (`https://github.com:443@example.com/` rifiutato) |
 | S-02 | Pacchetto non firmato | SHA-256 dalla stessa release | **invariato** (limite accettato, vedi sotto) | — |
 | S-04 | File scritti fuori dal plugin | ogni `koreader/*` dello ZIP | solo `koreader/styletweaks/` oltre al plugin | T |
-| S-05 | Collegamenti simbolici seguiti durante la pulizia | `purgeDir` li seguiva | rimossi senza seguirli | T |
+| S-05 | Collegamenti simbolici seguiti durante la pulizia | `purgeDir` li seguiva | rimossi senza seguirli: in cima dalla 4.10.6, a ogni livello dalla 4.10.9 (SEC-003) | T; LuaJIT di KOReader (link annidato: albero rimosso, destinazione intatta) |
 | S-06 | Installazione interrotta, nessun ritorno indietro | nessuna copia | `.old` conservato, ripristino controllato, errori come messaggi | T; E (4.10.5 → 4.10.6, 4.10.6 → 4.10.7) |
 | S-07 | Download senza limiti | nessun limite | 25 MB durante il trasferimento, timeout 15 s per blocco e 120 s in tutto | T; LuaJIT di KOReader (limite abbassato: download interrotto) |
 | S-08 | Archivio malevolo (zip bomb, link, file speciali, `..`, duplicati) | libarchive apriva ogni formato | solo ZIP (`PK\3\4`), solo file e cartelle, percorsi controllati, 2000 voci, 64 MB estratti, dimensione ricontrollata dopo l'estrazione | T; LuaJIT di KOReader (ZIP con link e tar rifiutati) |
@@ -42,8 +42,21 @@ ogni voce in `FINALIZATION_MATRIX.md` §G4.
 | S-13 | Database delle statistiche lasciato aperto dopo un errore | possibile | chiusura in ogni caso | T |
 | S-14 | Opzioni spente di Cover Browser perse al ripristino | `false` confuso con assente | istantanea con valori e assenti separati | T |
 | S-15 | Percorsi personali nei file e file non tracciati nel pacchetto | presenti | rimossi; build solo da `git ls-files` | ricerca nel repository e negli ZIP (sotto) |
-| S-03 | Catena di build | action non fissate, token con scrittura | action fissate per commit, `persist-credentials: false`, build in sola lettura, pubblicazione in un job separato | CI |
+| S-03 | Catena di build | action non fissate, token con scrittura | action fissate per commit, `persist-credentials: false`, build in sola lettura, pubblicazione in un job separato | CI; i 4 SHA verificati il 07/12/2026 contro i tag upstream (checkout v4.4.0, setup-python v5.6.0, upload-artifact v4.6.2, download-artifact v4.3.0) |
 | — | Build non riproducibile | orari e UUID variabili | orari fissi, UUID stabile, `create_system` fisso | due build uguali byte per byte; locale = CI dalla 4.10.8 |
+
+## Revisione indipendente (G6, 07/12/2026)
+
+Un agente di revisione separato, con il solo compito di cercare percorsi di attacco reali, ha
+letto updater, build e CI della 4.10.8. Risultati e correzioni (4.10.9):
+
+| ID | Gravità | Scoperta | Correzione | Verifica |
+|---|---|---|---|---|
+| SEC-001 | Bassa | Un tar che inizia con `PK` supera `isZip`; libarchive sceglie il formato tar e `extractToPath` (`archive_write_disk`) potrebbe seguire un hard link con dati verso un percorso assoluto. Richiede comunque una release GitHub compromessa (lo SHA-256 viene dalla stessa release) | `extractToMemory` e scrittura propria (`Updater.writeExtracted`): libarchive non scrive mai su disco; percorsi con caratteri di controllo e cartelle con nomi non sicuri rifiutati | T (6 test); LuaJIT di KOReader: il tar poliglotta è rifiutato, il file bersaglio resta intatto. Nella stessa prova anche la 4.10.8 lasciava intatto il bersaglio (estrazione fallita): l'attacco non è stato riprodotto, la correzione chiude comunque la strada |
+| SEC-002 | Bassa | `hostOf` leggeva `https://github.com:443@evil.example/` come `github.com`, LuaSec come `evil.example` | `Updater.allowedUrl`: prima del primo `/` solo nome host e porta 443; con `socket.url.parse` deve risultare lo stesso host, senza userinfo | T (5 test); LuaJIT di KOReader (rifiutato) |
+| SEC-003 | Bassa | `purgeDir` segue i link simbolici annidati nella cartella temporanea | `Updater.purgeTree`: elimina senza mai seguire un link, a ogni livello | T (4 test); LuaJIT di KOReader |
+| SEC-004 | Informativa | Percorso personale in `tools/bench_library.lua` | percorso da argomento o `LM_BENCH_LIBS` | ricerca nel repository |
+| SEC-005 | Informativa | SHA delle action da verificare | verificati contro i tag upstream | `gh api` |
 
 ## Persistenza: come si scrive
 
