@@ -1,6 +1,27 @@
 # Stato delle release
 
-## Corrente: v4.1.0 (07/12/2026)
+## Corrente: v4.1.1 (07/12/2026)
+
+Correzioni dalle prove sul Kindle (Home salvata al riavvio, tendina dall'alto fuori dal
+libro, statistiche a colori, Altro › Aggiornamenti). Workflow `release.yml` run
+`47790498056`: success.
+
+| Voce | Valore |
+|---|---|
+| Tag | `v4.1.1`, annotato, sul commit `374a222` del ramo `feature/librimela-4-standalone` |
+| Tipo | release normale, **Latest** (`gh release list`: «Latest») |
+| URL | https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.1.1 |
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.1.1.zip` | 5 411 306 | `d05ee4f7ee2d43936cdfde045a8e72df95ade46b25cc0c948296d23f825cf154` |
+| `librimela-update-v4.1.1.zip` | 232 675 | `c82454227b6523a10f89267e783b3dc9825021d81234bc857f57304c3acece23` |
+| `librimela-update-v4.1.1.zip.sha256` | 94 | — |
+
+Prova dell'updater 4.1.0 → 4.1.1: **non eseguita** (né nell'emulatore né sul Kindle).
+`main` è ancora alla 4.0.0.
+
+## Precedente: v4.1.0 (07/12/2026)
 
 UI Integration API 1.3 (MINOR 3, solo aggiunte: `switch`, `progressBar`, `emptyState`,
 `errorState`, `backButton`, righe con `subtitle`/`switch`, `roundButton{ count }`, `confirm`,
