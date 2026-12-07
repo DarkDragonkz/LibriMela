@@ -940,3 +940,21 @@ Non provato: tasto Indietro, Tascabile con un capitolo uscito dalla cronologia d
 Aggiornamento in-app 4.8.0 → 4.8.1 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.8.1 · Aggiornato» (`emu-D7-aggiorna-481-1`…`3`).
 
 Non provato: tendina del libro col colore spento, Paperwhite (schermo in grigio, nessuna conversione attesa perché le copertine sono già in grigio), Kindle reale. Nell'emulatore il colore spento non sempre resta dopo un arresto forzato (impostazione non ancora salvata da KOReader).
+
+## 4.8.2 — LM-129 titoli lunghi su due righe (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 307/307 |
+| 4.0 (`test_standalone.lua`) | 918/918 (nuovi: `TMR.prepareTitle` con titolo lungo, scelta del chiamante, riduzione del carattere, barra propria, senza titolo, valore predefinito della classe; hook di `Menu.init` solo con il ridisegno acceso) |
+| sintassi | 47 file, 0 errori |
+
+### Emulatore (profilo isolato, :79)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Menu dall'alto › Home › Impostazioni › Impostazioni cartella Home › Imposta cartella home › Scegli cartella | titolo intero su due righe «Premi a lungo sul nome della cartella per sceglierlo»; chiuso con ✕ senza scegliere | `emu-D7-selettore-cartelle-titolo` |
+
+Non provato: altre liste di KOReader con titoli lunghi, Kindle reale.

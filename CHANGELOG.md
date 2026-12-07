@@ -2,6 +2,10 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.8.2 — 07/12/2026
+Titoli lunghi delle finestre di KOReader interi (LM-129).
+- **Titolo su due righe.** Nelle liste di KOReader con un titolo lungo, come il selettore delle cartelle («Premi a lungo sul nome della cartella per sceglierlo»), il titolo va a capo invece di essere tagliato con «…». I titoli corti restano su una riga. Vale con l'interruttore «Menu e finestre di KOReader ridisegnati» acceso.
+
 ## 4.8.1 — 07/12/2026
 Colore spento o riacceso: le schermate cambiano subito (LM-111).
 - **Ridisegno immediato.** Quando spegni o riaccendi «Resa dei colori» nel menu di KOReader (Impostazioni › Schermo), la schermata di LibriMela aperta si ridisegna subito con i nuovi colori: barre, anello dell'obiettivo, calendario e scheda attiva. Prima restava com'era fino al ridisegno successivo.
