@@ -111,28 +111,56 @@ Se resta, riduci «Refresh completo ogni N pagine» (Impostazioni &gt; Schermo).
     return ch
 
 
+def fixed_time():
+    """SOURCE_DATE_EPOCH, else the last commit's time, else 1980-01-01 (UTC)."""
+    import os
+    import subprocess
+    import time
+    epoch = os.environ.get("SOURCE_DATE_EPOCH")
+    if not epoch:
+        try:
+            here = os.path.dirname(os.path.abspath(__file__))
+            epoch = subprocess.check_output(["git", "-C", here, "log", "-1", "--format=%ct"],
+                                            stderr=subprocess.DEVNULL).decode().strip()
+        except (OSError, subprocess.CalledProcessError):
+            epoch = None
+    if not epoch:
+        return (1980, 1, 1, 0, 0, 0)
+    t = time.gmtime(int(epoch))
+    return (max(t.tm_year, 1980), t.tm_mon, t.tm_mday, t.tm_hour, t.tm_min, t.tm_sec - t.tm_sec % 2)
+
+
 def build(out):
-    book_id = f"urn:uuid:{uuid.uuid4()}"
-    now = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    # reproducible build (4.10.7): stable identifier (KOReader keeps the progress across
+    # versions) and the time of SOURCE_DATE_EPOCH / last commit, never the clock
+    book_id = f"urn:uuid:{uuid.uuid5(uuid.NAMESPACE_URL, 'https://github.com/DarkDragonkz/LibriMela/calibrazione')}"
+    stamp = fixed_time()
+    now = datetime(*stamp, tzinfo=timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def ws(z, name, data, compress_type=None):
+        info = zipfile.ZipInfo(name, stamp)
+        info.compress_type = z.compression if compress_type is None else compress_type
+        info.external_attr = 0o100644 << 16
+        z.writestr(info, data)
     chs = chapters()
     with zipfile.ZipFile(out, "w") as z:
         z.writestr(zipfile.ZipInfo("mimetype"), "application/epub+zip", compress_type=zipfile.ZIP_STORED)
-        z.writestr("META-INF/container.xml", """<?xml version="1.0" encoding="UTF-8"?>
+        ws(z, "META-INF/container.xml", """<?xml version="1.0" encoding="UTF-8"?>
 <container version="1.0" xmlns="urn:oasis:names:tc:opendocument:xmlns:container">
 <rootfiles><rootfile full-path="OEBPS/content.opf" media-type="application/oebps-package+xml"/></rootfiles>
 </container>""", compress_type=zipfile.ZIP_DEFLATED)
-        z.writestr("OEBPS/style.css", CSS, compress_type=zipfile.ZIP_DEFLATED)
+        ws(z, "OEBPS/style.css", CSS, compress_type=zipfile.ZIP_DEFLATED)
         manifest, spine, nav = [], [], []
         for i, (title, body) in enumerate(chs, 1):
             name = f"cap{i:02d}.xhtml"
-            z.writestr("OEBPS/" + name, xhtml(title, body), compress_type=zipfile.ZIP_DEFLATED)
+            ws(z, "OEBPS/" + name, xhtml(title, body), compress_type=zipfile.ZIP_DEFLATED)
             manifest.append(f'<item id="c{i}" href="{name}" media-type="application/xhtml+xml"/>')
             spine.append(f'<itemref idref="c{i}"/>')
             nav.append(f'<li><a href="{name}">{title}</a></li>')
-        z.writestr("OEBPS/nav.xhtml", xhtml("Indice", '<nav epub:type="toc" id="toc"><h1>Indice</h1><ol>'
+        ws(z, "OEBPS/nav.xhtml", xhtml("Indice", '<nav epub:type="toc" id="toc"><h1>Indice</h1><ol>'
                                             + "".join(nav) + "</ol></nav>", css=False),
                    compress_type=zipfile.ZIP_DEFLATED)
-        z.writestr("OEBPS/content.opf", f"""<?xml version="1.0" encoding="UTF-8"?>
+        ws(z, "OEBPS/content.opf", f"""<?xml version="1.0" encoding="UTF-8"?>
 <package xmlns="http://www.idpf.org/2007/opf" version="3.0" unique-identifier="bookid" xml:lang="it">
 <metadata xmlns:dc="http://purl.org/dc/elements/1.1/">
 <dc:identifier id="bookid">{book_id}</dc:identifier>

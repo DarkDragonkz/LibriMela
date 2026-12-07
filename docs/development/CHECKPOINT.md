@@ -18,7 +18,7 @@ Aggiornato: 07/12/2026. **4.10.6 — orizzontale, «Scaricati», updater** (miss
 | Tascabile | ramo `feature/librimela-content` in `../tasc`, **prerelease `v0.12.0-alpha.4`** (06/12/2026, coordinata con la alpha.12, autorizzata dall'utente): https://github.com/DarkDragonkz/Tascabile-E-Ink/releases/tag/v0.12.0-alpha.4, ZIP SHA-256 `f5d1fae9e26c13fa2890b1cfcac58b481b10580b474d990f1dcd23e1d917d2c1` uguale al `.sha256` — `source` e `new_count` nelle voci; poi resa release normale e «latest» su richiesta dell'utente (la 0.11.1 non la propone: accetta solo `vX.Y.Z`; le 0.12 alpha sì) |
 | Release GitHub | **`v4.3.0` «latest»** (07/12/2026, tag su `1794039`, SHA in `RELEASE_STATUS.md`); prima `v4.2.0` (tag su `b654cb4`), `v4.1.2`, `v4.1.1`, `v4.1.0` (07/12/2026, tag su `b686768`); prima `v4.0.1` (tag su `34c38f4`) e `v4.0.0` (tag su `46e7e94`). Release senza chiedere conferma: autorizzate dall'utente il 07/12/2026, dopo i test |
 | Push | automatico a fine sessione, solo dei due rami di lavoro (decisione dell'utente, 06/12/2026) |
-| Kindle Colorsoft | 07/12/2026: installata via MTP la **alpha.13** (94 file identici al pacchetto, sostituzione confermata dall'utente; backup della alpha.11 in `C:/Users/kirol/kindle-backup-2026-12-07`). La 4.0.0 ha lo stesso codice e arriva dall'updater integrato. Nessuna prova d'uso sul Kindle ancora fatta |
+| Kindle Colorsoft | 07/12/2026: installata via MTP la **alpha.13** (94 file identici al pacchetto, sostituzione confermata dall'utente; backup della alpha.11 in una cartella del PC dell'utente). La 4.0.0 ha lo stesso codice e arriva dall'updater integrato. Nessuna prova d'uso sul Kindle ancora fatta |
 
 `dist/` è ignorata da git: si rigenera con `python -I tools/build.py`.
 

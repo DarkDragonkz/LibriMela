@@ -3077,7 +3077,7 @@ end
 print("== Libreria vuota senza percorso grezzo (LM-026)")
 do
     check("folder name: last part, trailing slash ignored", Data.folderName("/mnt/us/documents/") == "documents"
-        and Data.folderName("/home/kiro/Books") == "Books" and Data.folderName("") == nil and Data.folderName(nil) == nil)
+        and Data.folderName("/home/utente/Books") == "Books" and Data.folderName("") == nil and Data.folderName(nil) == nil)
     local e = Data.emptyLibraryText(false, nil, "/mnt/us/documents")
     check("empty library: title and the folder's name, never the path", e.title == "La Libreria è vuota"
         and e.text:find("«documents»", 1, true) ~= nil and not e.text:find("/mnt", 1, true))
