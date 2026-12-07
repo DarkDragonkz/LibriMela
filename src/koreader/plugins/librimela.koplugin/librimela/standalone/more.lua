@@ -55,7 +55,7 @@ function More:build()
     pcall(function() KoVersion = require("version"):getCurrentRevision() end)
     local line = More.versionLine(self.plugin and self.plugin.version, KoVersion)
     local items = More.grouped(Nav.moreItems(self.plugin, self))
-    local function compose(gap, vgap)
+    local function compose(gap, vgap, row_h)
         local content = VerticalGroup:new{ align = "left" }
         table.insert(content, VerticalSpan:new{ width = W.px(6) })
         table.insert(content, W.screenStatusBar(w, self.plugin))
@@ -65,7 +65,7 @@ function More:build()
             table.insert(content, W.groupCaption(g.label, w))
             local rows = {}
             for i, it in ipairs(g.items) do
-                table.insert(rows, UI.row{ width = w, icon = it.icon, label = it.text, chevron = true,
+                table.insert(rows, UI.row{ width = w, height = row_h, icon = it.icon, label = it.text, chevron = true,
                     name = "more:" .. g.label .. ":" .. i,
                     -- the items close this screen themselves when they show another
                     -- LibriMela screen or the file list; the others open on top of it
@@ -82,15 +82,22 @@ function More:build()
     end
     -- 4.1.1: with «Aggiornamenti» the list is longer; the versions must stay above
     -- the tab bar: tighter gaps first, then (smaller screens) without the version line
+    -- 4.10.2: then shorter rows; and when nothing fits (small screen, landscape) the
+    -- tightest layout scrolls inside the space above the tab bar, never under it
     local avail = sh - W.px(W.NAV_H) - W.px(6)
     local content
     for _, try in ipairs(More.LAYOUTS) do
-        content = compose(try[1], try[2])
+        content = compose(try[1], try[2], try[3])
         if More.fits(content, avail) then break end
         content:free()
         content = nil
     end
-    content = content or compose(6, nil)
+    self.cropping_widget = nil
+    if not content then
+        local last = More.LAYOUTS[#More.LAYOUTS]
+        content = More.scrolling(compose(last[1], last[2], last[3]), w, avail, self)
+        self.cropping_widget = content
+    end
     local bottom = W.navBar(sw, Nav.tabs(), "more",
         function(id) Nav.go(self.plugin, id, self, "more") end)
     self[1] = FrameContainer:new{
@@ -104,8 +111,20 @@ function More:build()
     }
 end
 
---- { gap between groups, gap above the version line (nil = no line) }, roomiest first.
-More.LAYOUTS = { { 14, 18 }, { 8, 6 }, { 6, 4 }, { 6, nil } }
+--- { gap between groups, gap above the version line (nil = no line), row height
+-- (nil = UI.row's 52) }, roomiest first. The last one scrolls if it does not fit.
+More.LAYOUTS = { { 14, 18 }, { 8, 6 }, { 6, 4 }, { 6, nil }, { 6, nil, 48 }, { 4, nil, 44 } }
+
+--- The content in KOReader's ScrollableContainer, `avail` high: what is below
+-- scrolls instead of going under the tab bar. The screen keeps it as its
+-- `cropping_widget` (UIManager limits the rows' tap feedback to it).
+function More.scrolling(content, w, avail, parent)
+    local ok, SC = pcall(require, "ui/widget/container/scrollablecontainer")
+    if not ok or not SC then return content end
+    local okw, bar = pcall(function() return SC:getScrollbarWidth() end)
+    bar = okw and tonumber(bar) or 0
+    return SC:new{ dimen = Geom:new{ w = w + bar, h = avail }, show_parent = parent, content }
+end
 
 function More.fits(widget, avail)
     local ok, size = pcall(function() return widget:getSize() end)

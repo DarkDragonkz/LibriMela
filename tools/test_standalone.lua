@@ -3295,5 +3295,51 @@ do
         and svg:find('fill="none"', 1, true) and svg:find('stroke="#000000"', 1, true) and true or false)
 end
 
+print("== Altro non va sotto la barra (4.10.2)")
+do
+    local saved = package.loaded["librimela/standalone/more"]
+    package.loaded["librimela/standalone/more"] = nil
+    local stubbed = {}
+    local function stub(name, v)
+        if package.loaded[name] == nil and not pcall(require, name) then
+            package.loaded[name] = v; stubbed[#stubbed + 1] = name
+        end
+    end
+    stub("ffi/blitbuffer", { COLOR_WHITE = 0 })
+    stub("ui/geometry", { new = function(_, o) return o end })
+    stub("ui/widget/container/inputcontainer", { extend = function(_, o) return o end })
+    stub("ui/uimanager", {})
+    stub("librimela/standalone/widgets", {})
+    local okm, More = pcall(dofile, "src/koreader/plugins/librimela.koplugin/librimela/standalone/more.lua")
+    for _, name in ipairs(stubbed) do package.loaded[name] = nil end
+    check("more.lua loads", okm and type(More) == "table"); if not okm then print("   ", More) end
+    if okm and type(More) == "table" then
+        local L = More.LAYOUTS
+        check("layouts: roomiest first, then shorter rows, last without the version line",
+            L[1][3] == nil and L[#L][2] == nil and L[#L][3] and L[#L][3] < 52 and L[#L - 1][3] > L[#L][3])
+        check("fits: taller than the space does not fit",
+            More.fits({ getSize = function() return { h = 101 } end }, 100) == false
+            and More.fits({ getSize = function() return { h = 100 } end }, 100) == true)
+        local made
+        package.loaded["ui/widget/container/scrollablecontainer"] = {
+            getScrollbarWidth = function() return 18 end,
+            new = function(_, o) made = o; return o end,
+        }
+        local content, parent = { "content" }, { "screen" }
+        local sc = More.scrolling(content, 1000, 1400, parent)
+        check("fallback: content scrolls inside the space above the tab bar",
+            sc == made and sc[1] == content and sc.dimen.h == 1400 and sc.dimen.w == 1018 and sc.show_parent == parent)
+        package.loaded["ui/widget/container/scrollablecontainer"] = nil
+        local real_require = require
+        require = function(m) if m == "ui/widget/container/scrollablecontainer" then error("missing") end return real_require(m) end
+        check("fallback without ScrollableContainer: content as it is", More.scrolling(content, 1000, 1400, parent) == content)
+        require = real_require
+        local src = io.open("src/koreader/plugins/librimela.koplugin/librimela/standalone/more.lua"):read("*a")
+        check("build: no unmeasured fallback, the scrolling one is the screen's cropping_widget",
+            not src:find("content or compose(", 1, true) and src:find("self.cropping_widget = content", 1, true) ~= nil)
+    end
+    package.loaded["librimela/standalone/more"] = saved
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
