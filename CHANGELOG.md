@@ -2,6 +2,17 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.2.0 — 07/12/2026
+Correzioni dall'audit visivo (prima parte del lavoro D6).
+- **Tendina dall'alto anche dentro Tascabile.** Lo scorrimento verso il basso dal bordo superiore apre la tendina di LibriMela anche su Esplora, sulle fonti e sui cataloghi di Tascabile. Chiudendola con un tocco fuori si torna alla schermata di prima, e il tocco non apre più la riga sotto il dito.
+- **«Altro» è sempre la stessa schermata.** Dentro Tascabile, «Altro» nella barra in basso apriva un foglio sopra la barra: un tocco su «Home» poteva finire su «Torna all'interfaccia nativa». Ora apre la schermata Altro, come dalla Home.
+- **Nuova schermata Aggiornamenti** (Altro › Aggiornamenti): per LibriMela, Tascabile e KOReader mostra la versione installata, l'ultima trovata, lo stato, l'ora dell'ultimo controllo ed eventuali errori. Ogni componente si aggiorna con il proprio sistema e chiede sempre conferma. Con Tascabile 0.13.0 la riga lo dice e apre Tascabile; le versioni successive di Tascabile potranno controllare da qui.
+- **Cerca: la × svuota davvero il campo** (prima riapriva la tastiera con il testo vecchio). La ricerca resta anche passando ad altre schermate. «Cerca nelle fonti di Tascabile» con il campo vuoto chiede il testo e cerca in Tascabile, non più tra i libri del dispositivo.
+- **Chiudendo un libro si torna a LibriMela** anche quando il libro era stato aperto dalla libreria di KOReader (per esempio con la casa del menu in alto). Resta nella libreria di KOReader solo se l'avete scelta da Altro › File manager di KOReader.
+- **Altro › Impostazioni di KOReader apre la scheda delle impostazioni** (l'ingranaggio), non più l'ultima scheda usata.
+- **Foglio Spegni, riavvia, sospendi sopra la barra in basso**: non copre più le schede. Un tocco arrivato subito dopo l'apertura non avvia Riavvia o Esci.
+- Per gli altri plugin (UI Integration API 1.4): tendina globale per tutte le finestre ospiti (`enableTopDrawer`), scheda corrente (`currentTab`), stato degli aggiornamenti (`librimelaUpdateStatus`). Con la casa della libreria spenta e riaccesa, un altro plugin che l'aveva modificata non perde più la sua funzione.
+
 ## 4.1.2 — 07/12/2026
 - **Altro › Aggiornamenti mostra Tascabile.** KOReader fornisce i comandi dei plugin in una forma che la 4.1.1 non riconosceva, quindi la riga di Tascabile non compariva mai. Ora compare. Con Tascabile dal commit `c1c22d2` in poi controlla gli aggiornamenti anche a Tascabile chiuso; con le versioni precedenti apre Tascabile.
 
