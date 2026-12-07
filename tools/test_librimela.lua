@@ -1207,6 +1207,38 @@ check("unsafe archive paths refused", not U.safeRelative("../x") and not U.safeR
 -- 4.10.6
 check("'.' and empty segments refused", not U.safeRelative("koreader/./settings/x") and not U.safeRelative("a//b")
     and not U.safeRelative("./a") and not U.safeRelative("a/") and U.safeRelative("a/.hidden"))
+
+do -- 4.10.7 (S-07, S-08): size limit while downloading, real ZIP only, archive entries checked
+    local got = {}
+    local base = function(chunk) if chunk then got[#got + 1] = chunk end; return 1 end
+    local sink = U.limitSink(base, 10)
+    local r1 = sink("12345")
+    local r2, e2 = sink("678901")
+    check("limitSink: passes data up to the limit, stops past it", r1 == 1 and r2 == nil and e2 == U.TOO_BIG and #got == 1)
+    check("limitSink: end of data and errors reach the real sink", U.limitSink(function(c, e) return c == nil and e == "x" end, 5)(nil, "x"))
+    check("isZip: local file header only", U.isZip("PK\3\4") and not U.isZip("Rar!") and not U.isZip("\31\139\8\0") and not U.isZip(nil))
+    local files = U.checkEntries({
+        { path = "koreader", mode = "directory", size = 0 },
+        { path = "koreader/plugins/librimela.koplugin/main.lua", mode = "file", size = 10 },
+        { path = "koreader/styletweaks/AppleBooks/a.css", mode = "file", size = 5 },
+    })
+    check("checkEntries: files listed, folders skipped", files and #files == 2 and files[1]:find("main.lua", 1, true))
+    local _, e1 = U.checkEntries({ { path = "koreader/x", mode = "link", size = 0 } })
+    local _, e3 = U.checkEntries({ { path = "koreader/x", mode = "other", size = 0 } })
+    check("checkEntries: links and other types refused", e1 and e1:find("non consentito", 1, true) and e3 ~= nil)
+    local _, e4 = U.checkEntries({ { path = "a/b", mode = "file", size = 1 }, { path = "a/b", mode = "file", size = 1 } })
+    check("checkEntries: duplicate paths refused", e4 and e4:find("ripetuto", 1, true))
+    local _, e5 = U.checkEntries({ { path = "../b", mode = "file", size = 1 } })
+    check("checkEntries: unsafe path refused", e5 and e5:find("Percorso", 1, true))
+    local _, e6 = U.checkEntries({ { path = "a", mode = "file", size = U.MAX_UNPACKED }, { path = "b", mode = "file", size = 1 } })
+    check("checkEntries: unpacked size limited", e6 and e6:find("troppo grande", 1, true))
+    local many = {}
+    for i = 1, U.MAX_ENTRIES + 1 do many[i] = { path = "f" .. i, mode = "file", size = 0 } end
+    local _, e7 = U.checkEntries(many)
+    check("checkEntries: number of entries limited", e7 and e7:find("Troppi", 1, true))
+    local _, e8 = U.checkEntries({ { path = "a", mode = "file", size = -1 } })
+    check("checkEntries: negative size refused", e8 ~= nil)
+end
 check("extra files: style tweaks only", U.isExtraFile("koreader/styletweaks/AppleBooks/AB-01.css")
     and not U.isExtraFile("koreader/styletweaks/") and not U.isExtraFile("koreader/patches/2-x.lua")
     and not U.isExtraFile("koreader/settings.reader.lua") and not U.isExtraFile("koreader/./styletweaks/x.css")

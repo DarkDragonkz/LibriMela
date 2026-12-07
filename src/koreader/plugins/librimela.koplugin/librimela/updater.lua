@@ -35,6 +35,12 @@ Updater.HOSTS = {
     ["objects.githubusercontent.com"] = true, ["release-assets.githubusercontent.com"] = true,
 }
 Updater.MAX_ZIP = 25 * 1024 * 1024
+-- 4.10.7 (S-08): limits on what the package may unpack (today ~115 files, ~1 MB)
+Updater.MAX_ENTRIES = 2000
+Updater.MAX_UNPACKED = 64 * 1024 * 1024
+-- seconds: no data for BLOCK, or the whole transfer longer than TOTAL (S-07)
+Updater.BLOCK_TIMEOUT = 15
+Updater.TOTAL_TIMEOUT = 120
 Updater.CHECK_INTERVAL = 24 * 3600
 Updater.PLUGIN = "librimela.koplugin"
 Updater.REQUIRED = { "main.lua", "_meta.lua", "librimela/settings.lua", "librimela/updater.lua" }
@@ -144,6 +150,49 @@ local function safeRelative(path)
 end
 Updater.safeRelative = safeRelative
 
+--- 4.10.7 (S-07): an ltn12 sink that stops the transfer past `max` bytes. `sink` is the
+--- real one (KOReader's socketutil.table_sink, which also enforces the total timeout).
+Updater.TOO_BIG = "too big"
+function Updater.limitSink(sink, max)
+    local total = 0
+    return function(chunk, err)
+        if chunk then
+            total = total + #chunk
+            if total > max then return nil, Updater.TOO_BIG end
+        end
+        return sink(chunk, err)
+    end
+end
+
+--- 4.10.7 (S-08): only a real ZIP (local file header "PK\3\4") is opened: libarchive
+--- would read any of its formats.
+function Updater.isZip(head)
+    return type(head) == "string" and head:sub(1, 4) == "PK\3\4"
+end
+
+--- 4.10.7 (S-08): entries of the package ({ path, mode, size }) -> list of the files to
+--- extract, or nil, message. Only files and folders (no links, devices or other types),
+--- safe relative paths, no duplicates, limited count and unpacked size.
+function Updater.checkEntries(entries)
+    local files, seen, total = {}, {}, 0
+    if #entries > Updater.MAX_ENTRIES then return nil, "Troppi file nell'archivio." end
+    for _, e in ipairs(entries) do
+        if e.mode == "file" then
+            if not safeRelative(e.path) then return nil, "Percorso non valido nell'archivio." end
+            if seen[e.path] then return nil, "File ripetuto nell'archivio: " .. e.path end
+            seen[e.path] = true
+            local size = tonumber(e.size)
+            if not size or size < 0 then return nil, "Dimensione non valida nell'archivio." end
+            total = total + size
+            if total > Updater.MAX_UNPACKED then return nil, "Archivio troppo grande una volta estratto." end
+            files[#files + 1] = e.path
+        elseif e.mode ~= "directory" then
+            return nil, "Elemento non consentito nell'archivio: " .. tostring(e.path)
+        end
+    end
+    return files
+end
+
 --------------------------------------------------------------------------
 -- I/O (real KOReader implementations; tests pass their own `env`)
 --------------------------------------------------------------------------
@@ -194,16 +243,25 @@ function Updater.defaultEnv()
             local host = hostOf(url)
             if not host or not Updater.HOSTS[host] then return nil, "Indirizzo non consentito: " .. tostring(url) end
             local chunks = {}
-            socketutil:set_timeout(socketutil.FILE_BLOCK_TIMEOUT, socketutil.FILE_TOTAL_TIMEOUT)
+            -- 4.10.7: KOReader's table_sink enforces the total time, limitSink the size
+            socketutil:set_timeout(Updater.BLOCK_TIMEOUT, Updater.TOTAL_TIMEOUT)
+            local base = type(socketutil.table_sink) == "function" and socketutil.table_sink(chunks)
+                or ltn12.sink.table(chunks)
             local ok, res, code, headers = pcall(https.request, {
-                url = url, method = "GET", redirect = false, sink = ltn12.sink.table(chunks),
+                url = url, method = "GET", redirect = false, sink = Updater.limitSink(base, Updater.MAX_ZIP),
                 verify = "peer", cafile = cafile,
                 headers = { ["User-Agent"] = "LibriMela-KOReader", ["Accept"] = "application/vnd.github+json" },
             })
             socketutil:reset_timeout()
             if not ok then return nil, "Errore di rete." end
             -- a failed connection or certificate check: nil plus LuaSec's message
-            if res == nil then return nil, "Connessione non riuscita (" .. tostring(code) .. ")." end
+            if res == nil then
+                if code == Updater.TOO_BIG then return nil, "Risposta troppo grande." end
+                if code == (socketutil.SINK_TIMEOUT_CODE or "sink timeout") then
+                    return nil, "Trasferimento interrotto: più di " .. Updater.TOTAL_TIMEOUT .. " secondi."
+                end
+                return nil, "Connessione non riuscita (" .. tostring(code) .. ")."
+            end
             if (code == 301 or code == 302 or code == 303 or code == 307 or code == 308) and headers and headers.location then
                 hops = hops + 1
                 if hops > 5 then return nil, "Troppi reindirizzamenti." end
@@ -239,18 +297,25 @@ function Updater.defaultEnv()
         return require("ffi/sha2").sha256(content):lower()
     end
     function env.extract(zip_path, dest_dir)
+        local f = io.open(zip_path, "rb")
+        local head = f and f:read(4)
+        if f then f:close() end
+        if not Updater.isZip(head) then return nil, "Il pacchetto non è un archivio ZIP." end
         local Archiver = require("ffi/archiver")
+        local lfs = require("libs/libkoreader-lfs")
         local arc = Archiver.Reader:new()
         if not arc:open(zip_path) then return nil, "Archivio non leggibile." end
-        local files = {}
+        local entries, sizes = {}, {}
         for entry in arc:iterate() do
-            if entry.mode == "file" then
-                if not safeRelative(entry.path) then arc:close(); return nil, "Percorso non valido nell'archivio." end
-                table.insert(files, entry.path)
-            end
+            entries[#entries + 1] = { path = entry.path, mode = entry.mode, size = entry.size }
+            sizes[entry.path] = tonumber(entry.size)
+            if #entries > Updater.MAX_ENTRIES then break end
         end
+        local files, cerr = Updater.checkEntries(entries)
+        if not files then arc:close(); return nil, cerr end
         for _, p in ipairs(files) do
-            if not arc:extractToPath(p, dest_dir .. "/" .. p) then
+            local dest = dest_dir .. "/" .. p
+            if not arc:extractToPath(p, dest) or lfs.attributes(dest, "size") ~= sizes[p] then
                 arc:close()
                 return nil, "Estrazione non riuscita: " .. p
             end
