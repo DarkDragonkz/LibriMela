@@ -1614,6 +1614,23 @@ do
     check("restyleWindow: light lines", sep.background == "hex#D6D6D6" and title_line.background == "hex#D6D6D6")
     check("restyleWindow: no frame -> false", DL.restyleWindow({ movable = { {} } }) == false
         and DL.restyleWindow(nil) == false)
+    -- 4.1.0: Wi-Fi network list (square black frame in `popup`)
+    local popup = { bordersize = 3, padding = 0, paintTo = function() end }
+    local nwin = { popup = popup }
+    check("restyleNetworkList (4.1.0): rounded grey frame, inner margin for the corners",
+        DL.restyleNetworkList(nwin) == true and popup.radius == 44 and popup.color == "hex#BDBDBD"
+        and popup.padding == 22 and popup.bordersize == 3)
+    check("restyleNetworkList: once; no popup -> false", DL.restyleNetworkList(nwin) == false
+        and DL.restyleNetworkList({}) == false and DL.restyleNetworkList(nil) == false)
+    local has_net = false
+    for _, w in ipairs(DL.WINDOWS) do if w[1] == "ui/widget/networksetting" and w[3] == "network" then has_net = true end end
+    check("windows: the Wi-Fi list is hooked after init", has_net)
+    -- 4.1.0: virtual keyboard frame grey
+    local kframe = { bordersize = 2, paintTo = function() end }
+    check("restyleKeyboard (4.1.0): outer frame grey, border width kept",
+        DL.restyleKeyboard({ { kframe } }) == true and kframe.color == "hex#BDBDBD" and kframe.bordersize == 2)
+    check("restyleKeyboard: nothing built -> false", DL.restyleKeyboard({}) == false and DL.restyleKeyboard(nil) == false
+        and DL.restyleKeyboard({ { {} } }) == false)
 
     -- alerts (ConfirmBox / MultiConfirmBox / InfoMessage) as on iOS
     check("alertAlignment: short sentence centred", DL.alertAlignment("Sei sicuro di voler spegnere il dispositivo?") == "center")
@@ -1981,6 +1998,26 @@ do
     TMR.statusFooter(menu)
     check("footer: only the time when nothing else", got == "22:35", got)
     check("footer: no time_info -> untouched", TMR.statusFooter({}) == false)
+    -- 4.1.0: the text must fit the third of the footer KOReader gives it
+    W.statusText = function() return "22:35", "Wi-Fi  ·  80%" end
+    local narrow = { width = 600, padding = 0, page_num = 2, time_info = {
+        setText = function(self, t) got = t; self.w = #t * 10 end,
+        getSize = function(self) return { w = self.w } end } }
+    TMR.statusFooter(narrow)   -- slot 198 px: full text 240+, short 130+
+    check("footer (4.1.0): too wide -> without Wi-Fi", got == "22:35  ·  80%", got)
+    narrow.width = 300          -- slot 99 px
+    TMR.statusFooter(narrow)
+    check("footer (4.1.0): still too wide -> time alone", got == "22:35", got)
+    narrow.width = 1400
+    TMR.statusFooter(narrow)
+    check("footer (4.1.0): room enough -> full text", got == "22:35  ·  Wi-Fi  ·  80%", got)
+    narrow.width, narrow.page_num = 600, 1
+    TMR.statusFooter(narrow)    -- one page: the empty centre is free too (slot 396 px)
+    check("footer (4.1.0): one page -> full text in 600 px", got == "22:35  ·  Wi-Fi  ·  80%", got)
+    local sp = ((package.loaded["ui/size"] or {}).span or { horizontal_default = 0 }).horizontal_default
+    check("footerSlot: a third minus the span with pages, two thirds with one; nil without width",
+        TMR.footerSlot({ width = 1000, padding = 50, page_num = 3 }) == 297 - sp
+        and TMR.footerSlot({ width = 1000, padding = 50 }) == 594 - sp and TMR.footerSlot({}) == nil)
     W.statusText = real
 end
 

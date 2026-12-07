@@ -65,6 +65,7 @@ DL.WINDOWS = {
     { "ui/widget/datetimewidget", "createLayout" },
     { "ui/widget/frontlightwidget", "layout" },
     { "ui/widget/dictquicklookup", "init" },
+    { "ui/widget/networksetting", "init", "network" },   -- 4.1.0: Wi-Fi network list
 }
 
 DL.COLOR = { border = "#BDBDBD", line = "#D6D6D6", fill = "#EFEFEF", ink = "#000000", text2 = "#555555" }
@@ -296,6 +297,22 @@ function DL.restyleWindow(win)
     return true
 end
 
+--- Wi-Fi network list (NetworkSetting, 4.1.0). Its frame (`popup`) has a thick
+-- black border and square corners, so restyleWindow does not find it: rounded grey
+-- frame, with an inner margin that keeps the square rows (zebra stripes, page bar)
+-- inside the corners. Rows, signal icons, paging and callbacks stay KOReader's.
+function DL.restyleNetworkList(win)
+    local p = type(win) == "table" and win.popup or nil
+    if not (type(p) == "table" and type(p.paintTo) == "function") then return false end
+    if p._lm_network then return false end
+    p._lm_network = true
+    local r = px(DL.RADIUS)
+    p.radius = r
+    p.color = hex(DL.COLOR.border)
+    p.padding = math.floor(r / 2)
+    return true
+end
+
 --- ConfirmBox / MultiConfirmBox / InfoMessage as an iOS alert: no "?" / "i"
 -- icon, the text over the whole width (same window width, so the buttons do not
 -- move), centred when short, more room above it. Texts, buttons and callbacks
@@ -359,6 +376,19 @@ function DL.restyleField(it, focused)
     f.radius = px(DL.RADIUS_CONTROL)
     if focused == nil then focused = it.focused end
     if not focused then f.color = hex(DL.COLOR.border) end
+    return true
+end
+
+--- Virtual keyboard (4.1.0): the outer frame has no colour set, so KOReader draws
+-- it black; LibriMela's grey instead. Keys, layers, hold popups and the tap
+-- feedback stay KOReader's (the keyboard is rebuilt at every layer change: the
+-- hook runs after each addKeys).
+function DL.restyleKeyboard(kb)
+    local frame = type(kb) == "table" and type(kb[1]) == "table" and kb[1][1] or nil
+    if not (type(frame) == "table" and type(frame.bordersize) == "number" and type(frame.paintTo) == "function") then
+        return false
+    end
+    frame.color = hex(DL.COLOR.border)
     return true
 end
 
@@ -447,7 +477,8 @@ installAll = function(classes)
         for k, path in pairs({ IconWidget = "ui/widget/iconwidget", InputText = "ui/widget/inputtext",
                                Notification = "ui/widget/notification", TitleBar = "ui/widget/titlebar",
                                NumberPicker = "ui/widget/numberpickerwidget",
-                               KeyValuePage = "ui/widget/keyvaluepage", Button = "ui/widget/button" }) do
+                               KeyValuePage = "ui/widget/keyvaluepage", Button = "ui/widget/button",
+                               VirtualKeyboard = "ui/widget/virtualkeyboard" }) do
             local ok, C = pcall(require, path)
             if ok and type(C) == "table" then classes[k] = C end
         end
@@ -489,6 +520,7 @@ installAll = function(classes)
     after(classes.InputText, "initTextBox", function(self) DL.restyleField(self) end, "text field")
     after(classes.InputText, "unfocus", function(self) DL.restyleField(self, false) end, "text field")
     after(classes.Notification, "init", DL.restyleNotification, "notification")
+    after(classes.VirtualKeyboard, "addKeys", DL.restyleKeyboard, "keyboard")
     after(classes.KeyValuePage, "_populateItems", DL.restyleKeyValuePage, "book information")
     -- KOReader's tap feedback on a coloured button ends with square corners
     -- (radius = nil): our pills get their radius back and are repainted
@@ -509,6 +541,9 @@ installAll = function(classes)
                 if w[3] == "alert" then
                     local okA, errA = pcall(DL.restyleAlert, self)
                     if not okA then logger.warn("LibriMela alert: KOReader's layout kept:", errA) end
+                elseif w[3] == "network" then
+                    local okN, errN = pcall(DL.restyleNetworkList, self)
+                    if not okN then logger.warn("LibriMela Wi-Fi list: KOReader's look kept:", errN) end
                 end
                 local ok, err = pcall(DL.restyleWindow, self)
                 if not ok then logger.warn("LibriMela windows: KOReader's look kept:", err) end
