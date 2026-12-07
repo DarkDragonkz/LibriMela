@@ -317,8 +317,10 @@ end
 function UI.slider(o)
     local w = o.width
     local h = UI.px(44)
-    local side = UI.px(36)
-    local gap = UI.px(8)
+    -- the icons at the ends are − / + buttons: a wide target (36 was about 3 mm on
+    -- the Colorsoft, and a finger that missed it landed on the track and jumped there)
+    local side = UI.px(o.side or 60)
+    local gap = UI.px(4)
     local tw = w - 2 * (side + gap)
     local th = UI.px(8)
     local min, max, step = o.min or 0, o.max or 100, o.step or 1
@@ -383,7 +385,7 @@ function UI.slider(o)
                 if o.enabled == false then return end
                 if action then action() else set(v + delta) end
             end,
-            CenterContainer:new{ dimen = Geom:new{ w = side, h = h }, content } }
+            CenterContainer:new{ dimen = Geom:new{ w = side, h = UI.px(56) }, content } }
     end
     return HorizontalGroup:new{
         align = "center",

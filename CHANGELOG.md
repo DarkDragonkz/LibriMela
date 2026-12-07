@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.1 — 07/12/2026
+Correzioni dalle prove sul Kindle.
+- **Sospendi, Riavvia KOReader, Esci e Spegni funzionano** dal pulsante Spegni dei Controlli, dalla libreria e dal menu ☰ del libro. Prima, con la Home o un'altra schermata di LibriMela aperta, non succedeva nulla.
+- **Icone ai lati dei cursori di luce e calore**: l'icona a sinistra abbassa di un livello e quella a destra alza di un livello, con un'area da toccare molto più larga. Prima, mancando di poco l'icona, il valore saltava al punto toccato sulla barra.
+
 ## 4.0.0 — 07/12/2026
 LibriMela 4.0: una Home e una libreria come Apple Books, anche senza SimpleUI.
 - Dopo l'aggiornamento non cambia nulla finché non scegli l'aspetto in «LibriMela › Home e interfaccia»: Home LibriMela autonoma, Home di SimpleUI con i moduli LibriMela (come la 3.x) o interfaccia nativa di KOReader.

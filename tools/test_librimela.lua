@@ -124,6 +124,8 @@ function UIManager:nextTick(f) table.insert(ticks, f) end
 function UIManager:broadcastEvent(ev) rec("broadcast", ev.name, tostring(ev.args[1])) end
 function UIManager:sendEvent(ev) rec("sendEvent", ev.name) end
 function UIManager:askForRestart() rec("askForRestart") end
+function UIManager:askForPowerOff() rec("askForPowerOff") end
+function UIManager:suspend() rec("suspend") end
 function UIManager:setRefreshRate(d, n)
     rec("setRefreshRate", tostring(d), tostring(n))
     G_reader_settings:saveSetting("full_refresh_count", d)
@@ -1401,10 +1403,21 @@ do
     check("⏻ shows the power card", ctl.mode == "power" and find(ctl, "suspend") and find(ctl, "restart") and find(ctl, "exit") and find(ctl, "poweroff"))
     calls = {}
     find(ctl, "poweroff").callback()
-    check("Spegni -> RequestPowerOff (device event), card closed", called("sendEvent RequestPowerOff") and called("close"))
+    check("Spegni: card closed first, nothing sent to the window on top", called("close") and not called("sendEvent RequestPowerOff"))
+    runTicks()
+    check("Spegni -> UIManager:askForPowerOff (as KOReader's Exit menu)", called("askForPowerOff"))
     calls = {}
     find(ctl, "suspend").callback()
-    check("Sospendi -> RequestSuspend", called("sendEvent RequestSuspend"))
+    runTicks()
+    check("Sospendi -> UIManager:suspend", called("suspend") and not called("sendEvent RequestSuspend"))
+    calls = {}
+    find(ctl, "restart").callback()
+    runTicks()
+    check("Riavvia -> Restart broadcast to every window (DeviceListener of FM or reader)", called("broadcast Restart"))
+    calls = {}
+    find(ctl, "exit").callback()
+    runTicks()
+    check("Esci -> Exit broadcast", called("broadcast Exit"))
     ctl:setMode("chrome")
     calls = {}
     find(ctl, "close").callback()
@@ -1443,7 +1456,8 @@ do
     check("library: ⏻ opens the power sheet", sheet and find(sheet, "poweroff") and find(sheet, "cancel"))
     calls = {}
     find(sheet, "exit").callback()
-    check("library: Esci da KOReader -> Exit", called("sendEvent Exit"))
+    runTicks()
+    check("library: Esci da KOReader -> Exit broadcast", called("broadcast Exit"))
 end
 
 print("== Home LibriMela in SimpleUI (fake SimpleUI 3.1.1)")

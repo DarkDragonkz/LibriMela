@@ -599,3 +599,13 @@ evidenziazioni, Kindle reale (vedi `UI_AUDIT.md`, «Non verificato»).
 Offerta con le note, installazione con SHA-256 verificato, riavvio con la alpha.13, dati
 intatti (219 file su 220 identici, cambia solo la data dell'ultimo controllo), nessuna
 nuova offerta al controllo successivo. Dettagli e foto in `RELEASE_STATUS.md`.
+
+### 4.0.1 — azioni di spegnimento e icone dei cursori (07/12/2026)
+
+Test automatici: 3.x 285/285 (nuovi: Spegni → `askForPowerOff`, Sospendi → `suspend`,
+Riavvia ed Esci in broadcast, anche dalla libreria), 4.0 650/650, sintassi 0 errori.
+Emulatore (profilo separato, Home autonoma, Controlli): tocchi accanto alle icone, fuori
+dal disegno: luce 50 → 48 % (−3, +1), calore 50 → 45; «Spegni» chiede conferma
+(«Sei sicuro di voler spegnere il dispositivo?»); «Riavvia KOReader» fa ripartire il
+processo (nuovo `luajit reader.lua` alle 02:13:14); «Sospendi» manda `onSuspend` e
+mostra lo screensaver. Kindle reale: non ancora provato.
