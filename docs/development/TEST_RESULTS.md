@@ -833,5 +833,7 @@ Non provato: fumetti CBZ e capitoli di Tascabile (stesse tabelle `koptoptions` d
 
 Trovato e corretto durante la prova: lo stato della schermata stava in `Router.state.history`, che è già l'elenco delle schermate visitate, quindi nessun filtro risultava scelto. Ora sta in `Router.state.cronologia`, con un test che lo controlla.
 
+Aggiornamento in-app 4.5.0 → 4.6.0 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.6.0 · Aggiornato», nessun errore nel log (`emu-D7-aggiorna-460-1`…`3`).
+
 Non provato: «Togli dalla cronologia» e «Togli i libri che non ci sono più» eseguiti davvero (solo i menu), gruppi «Ieri» e giorni precedenti (solo test automatici: il profilo ha letture solo di oggi), bianco e nero, Kindle reale.
 
