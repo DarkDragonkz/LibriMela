@@ -240,24 +240,36 @@ function UI.round(o)
     }
     local label = UI.badgeText(o.badge)
     if label then
-        -- counter (API 1.3): black disc with the white number, on the top-right edge
-        local d = UI.px(20)
-        local bw = math.max(d, UI.px(10) + #label * UI.px(8))
+        -- counter (API 1.3): black disc with the white number, on the top-right edge;
+        -- badge_outside (API 1.5): smaller, on the corner outside the icon
+        local out = o.badge_outside == true
+        local d = UI.px(out and 18 or 20)
+        local bw = math.max(d, UI.px(out and 8 or 10) + #label * UI.px(out and 7 or 8))
         local badge = FrameContainer:new{
             width = bw, height = d, padding = 0, margin = 0, radius = math.floor(d / 2), bordersize = 0,
             background = hex(UI.COLOR.ink),
             CenterContainer:new{ dimen = Geom:new{ w = bw, h = d },
-                TextWidget:new{ text = label, face = UI.face(11), bold = true, fgcolor = hex("#FFFFFF"), padding = 0 } },
+                TextWidget:new{ text = label, face = UI.face(out and 10 or 11), bold = true, fgcolor = hex("#FFFFFF"), padding = 0 } },
         }
-        badge.overlap_offset = { w - bw, 0 }
-        frame = OverlapGroup:new{ dimen = Geom:new{ w = w, h = size }, frame, badge }
+        if out then
+            local ov = math.floor(d / 2)
+            frame.overlap_offset = { 0, ov }
+            badge.overlap_offset = { w + ov - bw, 0 }
+            frame = OverlapGroup:new{ dimen = Geom:new{ w = w + ov, h = size + ov }, frame, badge }
+        else
+            badge.overlap_offset = { w - bw, 0 }
+            frame = OverlapGroup:new{ dimen = Geom:new{ w = w, h = size }, frame, badge }
+        end
     end
     return Tap:new{ callback = o.callback, name = o.name, frame }
 end
 
 --- Text of a counter: nil for nothing / 0, "99+" above 99 (pure).
 function UI.badgeText(n)
-    if type(n) == "string" then return n ~= "" and n or nil end
+    if type(n) == "string" then
+        -- a count written as text ("294") is still a count (Tascabile request 11)
+        if n:match("^%d+$") then n = tonumber(n) else return n ~= "" and n or nil end
+    end
     if type(n) ~= "number" or n <= 0 then return nil end
     n = math.floor(n)
     return n > 99 and "99+" or tostring(n)

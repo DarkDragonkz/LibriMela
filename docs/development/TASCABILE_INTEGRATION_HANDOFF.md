@@ -1,4 +1,4 @@
-# Consegna a Tascabile: UI Integration API 1.4 e Content API 1.1
+# Consegna a Tascabile: UI Integration API 1.5 e Content API 1.1
 
 Per chi lavora su Tascabile E-Ink (ramo `feature/librimela-content`). LibriMela **non**
 modifica il repository di Tascabile: questo documento dice cosa offre LibriMela e cosa
@@ -6,7 +6,8 @@ conviene cambiare dall'altra parte. Riferimento completo: [`UI_API.md`](UI_API.m
 
 ## In breve
 
-- **Versione:** `API_VERSION = 1`, `MINOR = 4`. La MINOR 4 è disponibile da LibriMela
+- **Versione:** `API_VERSION = 1`, `MINOR = 5`. La MINOR 5 è disponibile da LibriMela
+  **4.10.0** (richieste 7–12, vedi «Risposta alle richieste 7–12»), la MINOR 4 da
   **4.2.0**, la MINOR 3 dalla **4.1.0**; la MINOR 2 dalla 4.0.0-alpha.13, la MINOR 1 (`on_refresh`) dalla 4.0.0-alpha.11.
 - **Novità MINOR 4:** tendina globale (`enableTopDrawer`, `openTopDrawer`,
   `isTopDrawerGesture`), scheda corrente (`currentTab`), «Altro» apre sempre la schermata
@@ -302,6 +303,23 @@ Richieste aggiunte nell'aggiornamento 1.2 di Tascabile: righe con sottotitolo, i
 
 D'accordo con la regola di Tascabile: oltre a `MINOR >= 2`, controllare che la funzione
 esista (`type(api.segmented) == "function"`) prima di chiamarla.
+
+## Risposta alle richieste 7–12 (LibriMela 4.10.0)
+
+Riferimento: `Tascabile-E-Ink/docs/development/LIBRIMELA_API_REQUESTS.md` (Tascabile 0.19.0),
+letto in sola lettura.
+
+| # | Richiesta | Stato in LibriMela 4.10.0 |
+|---|---|---|
+| 7 | Riga di Tascabile aggiornata dopo «Controlla» | **fatta**: la schermata Aggiornamenti rilegge `librimelaUpdateStatus()` ogni secondo per 2 minuti dopo il tocco e si ridisegna quando lo stato cambia; `onTascabileCheckUpdates` riceve anche una funzione `done` (facoltativa: chiamarla ridisegna subito) |
+| 8 | Voce «Tascabile E-Ink» in Altro | **fatta**: gruppo Lettura, apre `onTascabileOpenSettings()` se Tascabile lo offre (impostazioni dirette), altrimenti `onTascabileOpen()`; scheda accesa Esplora |
+| 9 | Spiegare i minuti di oggi | **fatta**: pressione lunga sui minuti della Home, testo con le soglie lette dalle impostazioni delle statistiche (`min_sec`, `max_sec`) |
+| 10 | Arancio nei token | **fatta**: `tokens().colors.highlight` e `tokens().highlight_on` (MINOR 5) |
+| 11 | Contatore fuori dall'icona e «99+» | **fatta**: i numeri erano già «99+»; ora anche `"294"` scritto come testo. Disco fuori dall'icona con `badge_outside = true` (il widget cresce di 9 px logici a destra e in alto): opzione, per non spostare chi usa la MINOR 3 |
+| 12 | Voce scelta nei fogli `menu` | **fatta**: `checked = true`, segno di LibriMela a sinistra come nei fogli di LibriMela |
+
+Per la 8, se Tascabile aggiunge `onTascabileOpenSettings()` (funzione semplice sull'istanza, come
+`onTascabileCheckUpdates`), la voce apre direttamente «Impostazioni Tascabile».
 
 ## Verifica
 

@@ -19,10 +19,12 @@ is protected: a failure returns nil/false and the guest keeps its own look.
 
 local API = {
     API_VERSION = 1,
-    MINOR = 4,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+    MINOR = 5,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
                       -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input;
                       -- 4: global top drawer (isTopDrawerGesture, openTopDrawer, enableTopDrawer, automatic in attach),
-                      --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette)
+                      --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette;
+                      -- 5: tokens colors.highlight + highlight_on, roundButton badge_outside,
+                      --    menu items `checked`, numeric strings as counts)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -63,6 +65,13 @@ API.FONT_SIZES = { title = 26, heading = 20, body = 17, caption = 13, tab = 12 }
 API.LENGTHS = { margin = 28, status_h = 36, nav_h = 74, radius_card = 22, radius_button = 28,
     radius_cover = 4, gap = 10, row_h = 52 }
 
+function API.highlightOn()
+    local UI = req("librimela/ui")
+    if not (UI and type(UI.colorOn) == "function") then return false end
+    local ok, on = pcall(UI.colorOn)
+    return ok and on == true
+end
+
 function API.tokens()
     local Screen = require("device").screen
     local lengths = {}
@@ -75,12 +84,17 @@ function API.tokens()
     end
     local colors, sizes = {}, {}
     for k, v in pairs(API.COLORS) do colors[k] = v end
+    local UIm = req("librimela/ui")
+    colors.highlight = UIm and type(UIm.ACCENT) == "string" and UIm.ACCENT or "#E8590C" 
     for k, v in pairs(API.FONT_SIZES) do sizes[k] = v end
     return {
         version = API.API_VERSION,
         -- night mode = KOReader's screen inversion (D36): draw with these colours
         night = Screen.night_mode and true or false,
         colors = colors,
+        -- MINOR 5: LibriMela's orange (colors.highlight) and whether LibriMela uses it
+        -- now (colours on: Colorsoft with «Resa dei colori»); off -> draw in black
+        highlight_on = API.highlightOn(),
         fonts = { ui = "cfont", serif = serif, serif_bold = serif_bold },
         font_sizes = sizes,
         lengths = lengths,
@@ -340,6 +354,8 @@ end
 --- LibriMela's context menu (action sheet).
 -- o = { title, items = { { text, callback, enabled, icon }, ... }, on_close }
 -- icon (MINOR 2): name of a LibriMela icon (lm-<name>.svg) drawn left of the text.
+-- checked (MINOR 5): the current choice, drawn with LibriMela's check on the left
+-- (as in its own «Ordina per»); an item with its own icon keeps it.
 function API.menu(o)
     if type(o) ~= "table" then return nil end
     local ok, sheet = pcall(function() return require("librimela/actions").show(o) end)
@@ -449,13 +465,17 @@ end
 -- o = { icon, on_tap, size, count } ; size in logical px, 46 by default.
 -- count (MINOR 3): number (>0, shown "99+" above 99) or short string, drawn as a
 -- black badge at the top right; nil, 0 or "" draws no badge.
+-- MINOR 5: a string of digits counts as a number ("294" -> "99+"); badge_outside = true
+-- puts a smaller disc on the corner, outside the icon: the widget is then larger by
+-- half the disc (9 logical px) to the right and on top.
 function API.roundButton(o)
     if type(o) ~= "table" or type(o.icon) ~= "string" or type(o.on_tap) ~= "function" then return nil end
     return build_piece("roundButton", function()
         local UI = require("librimela/ui")
         return UI.round{ icon = o.icon, size = positive(o.size) and o.size or 46,
             icon_size = 22, name = "guest:round:" .. o.icon, callback = o.on_tap,
-            badge = o.count ~= nil and UI.badgeText and UI.badgeText(o.count) or nil }
+            badge = o.count ~= nil and UI.badgeText and UI.badgeText(o.count) or nil,
+            badge_outside = o.badge_outside == true }
     end)
 end
 

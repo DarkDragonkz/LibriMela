@@ -211,6 +211,9 @@ function Home:header(w)
             UI.Tap:new{ name = "insights", callback = function()
                 require("librimela/standalone/nav").setParent("insights", "home")
                 require("librimela/standalone/glue").openScreen(self.plugin, "insights")
+            end, hold_callback = function()
+                -- how KOReader counts the minutes (Tascabile request 9)
+                UIManager:show(require("ui/widget/infomessage"):new{ text = Data.todayNote(Data.statsLimits()) })
             end, right } })
     end
     return group

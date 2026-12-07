@@ -776,6 +776,26 @@ function Data.paginate(heights, avail, gap_before, keep)
     return pages
 end
 
+--- KOReader's statistics limits (its settings "statistics", defaults 5 s and 120 s).
+function Data.statsLimits()
+    local s = rawget(_G, "G_reader_settings")
+    local t = s and s.readSetting and s:readSetting("statistics")
+    t = type(t) == "table" and t or {}
+    return tonumber(t.min_sec) or 5, tonumber(t.max_sec) or 120
+end
+
+--- How «min oggi» is counted (Tascabile request 9, LM-113): KOReader's own rules.
+function Data.todayNote(min_sec, max_sec)
+    min_sec, max_sec = tonumber(min_sec) or 5, tonumber(max_sec) or 120
+    local max_txt = max_sec % 60 == 0 and (max_sec / 60 == 1 and "1 minuto" or (max_sec / 60) .. " minuti")
+        or (max_sec .. " secondi")
+    return "I minuti di oggi vengono dalle statistiche di KOReader.\n\n"
+        .. "Il tempo di una pagina si conta quando la giri. Una pagina rimasta aperta meno di "
+        .. min_sec .. " secondi non conta; oltre " .. max_txt .. " conta " .. max_txt .. ".\n\n"
+        .. "KOReader salva il tempo quando chiudi il libro o il dispositivo va in sospensione. "
+        .. "Le soglie si cambiano nelle impostazioni delle statistiche di lettura di KOReader."
+end
+
 --- Milliseconds since `t0` (from Data.now()), for the log: big libraries are
 -- measured on the device from crash.log. nil without KOReader's clock (tests).
 function Data.now()

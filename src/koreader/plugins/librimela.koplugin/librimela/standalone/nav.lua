@@ -70,7 +70,7 @@ function Nav.parentTab(id, default) return Nav._parent[id] or default end
 function Nav.moreItems(plugin, current, leave)
     local f = Nav.fm()
     local function away(fn) return function() if leave then pcall(leave) end fn() end end
-    return {
+    local list = {
         { text = "Impostazioni di KOReader", icon = "gear", group = "koreader", callback = function()
             Nav.openKOReaderSettings(f) end },
         { text = "Statistiche di lettura", icon = "chart", group = "reading", callback = away(function()
@@ -87,6 +87,7 @@ function Nav.moreItems(plugin, current, leave)
         end) },
         { text = "Raccolte", icon = "collections", group = "reading", callback = function()
             Nav.showCollections(plugin, current, leave) end },
+        Nav.tascabileItem(f, away),
         { text = "File manager di KOReader", icon = "folder", group = "koreader", callback = away(function()
             -- an explicit choice: a book opened from the file list comes back to it (P-003)
             Router.state.native_fm = true
@@ -109,6 +110,25 @@ function Nav.moreItems(plugin, current, leave)
                 end))
         end },
     }
+    local out = {}
+    for _, it in ipairs(list) do if it then out[#out + 1] = it end end
+    return out
+end
+
+--- «Tascabile E-Ink» in Altro (Tascabile request 8): its own settings method if it
+-- offers one (`onTascabileOpenSettings`), else Tascabile itself (`onTascabileOpen`,
+-- settings behind its gear). false without Tascabile: Nav.moreItems leaves it out.
+function Nav.tascabileItem(f, away)
+    local tasc = type(f) == "table" and type(f.tascabile) == "table" and f.tascabile or nil
+    if not tasc then return false end
+    local method = Nav.callable(tasc.onTascabileOpenSettings) and "onTascabileOpenSettings"
+        or Nav.callable(tasc.onTascabileOpen) and "onTascabileOpen" or nil
+    if not method then return false end
+    away = away or function(fn) return fn end
+    return { text = "Tascabile E-Ink", icon = "explore", group = "reading", callback = away(function()
+        Router.go("explore")
+        tasc[method](tasc)
+    end) }
 end
 
 --- Position of KOReader's settings tab (the gear) among the tabs of its top menu;

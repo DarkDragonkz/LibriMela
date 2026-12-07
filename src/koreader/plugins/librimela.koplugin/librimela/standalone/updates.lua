@@ -64,6 +64,7 @@ function Updates:build()
             callback = action and function()
                 local ok, err = pcall(action, function() if self._shown then self:refresh() end end)
                 if not ok then logger.warn("LibriMela: update action", c.id, err) end
+                if c.watch then self:watchStatus() end
             end or nil }
     end
     table.insert(content, UI.group{ width = w, rows = rows })
@@ -84,6 +85,29 @@ function Updates:build()
     }
 end
 
+--- Re-reads the rows every second while a component checks on its own (Tascabile:
+-- the result comes when its message is closed) and redraws when something changed.
+Updates.WATCH_SECS = 120
+function Updates:watchStatus()
+    if self._watch then UIManager:unschedule(self._watch) end
+    local Nav = require("librimela/standalone/nav")
+    local function sig()
+        local ok, s = pcall(function() return UC.signature(Updates.components(self.plugin, Nav.fm(), Device)) end)
+        return ok and s or nil
+    end
+    local last, left = sig(), Updates.WATCH_SECS
+    local function tick()
+        self._watch = nil
+        if not self._shown then return end
+        left = left - 1
+        local now = sig()
+        if now and now ~= last then last = now; self:refresh() end
+        if left > 0 then self._watch = tick; UIManager:scheduleIn(1, tick) end
+    end
+    self._watch = tick
+    UIManager:scheduleIn(1, tick)
+end
+
 function Updates:refresh()
     self:free()
     self:build()
@@ -102,6 +126,7 @@ end
 
 function Updates:onCloseWidget()
     self._shown = false
+    if self._watch then UIManager:unschedule(self._watch); self._watch = nil end
     self:free()
 end
 

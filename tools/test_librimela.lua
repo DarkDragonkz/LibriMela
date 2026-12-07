@@ -1614,6 +1614,18 @@ do
     check("badgeText: numbers > 0, 99+, strings, nothing for 0/nil/''",
         UI.badgeText(3) == "3" and UI.badgeText(120) == "99+" and UI.badgeText("new") == "new"
         and UI.badgeText(0) == nil and UI.badgeText(nil) == nil and UI.badgeText("") == nil and UI.badgeText(-2) == nil)
+    -- UI API 1.5 (Tascabile requests 10, 11)
+    check("1.5: a count written as digits is a number (\"294\" -> 99+)", UI.badgeText("294") == "99+"
+        and UI.badgeText("7") == "7" and UI.badgeText("0") == nil and UI.badgeText("new") == "new")
+    check("1.5: orange of the tokens = UI.ACCENT", UI.ACCENT == "#E8590C")
+    local okb, errb = pcall(function()
+        local inside = UI.round{ icon = "search", size = 46, icon_size = 22, badge = 294, callback = function() end }
+        local outside = UI.round{ icon = "search", size = 46, icon_size = 22, badge = 294, badge_outside = true, callback = function() end }
+        assert(inside and outside)
+        local si, so = inside[1].dimen, outside[1].dimen
+        assert(si and so and so.w > si.w and so.h > si.h, "badge_outside: larger by half the disc")
+    end)
+    check("1.5: badge outside the icon builds and grows the widget", okb, errb)
     local ok, err = pcall(function()
         assert(UI.round{ icon = "search", size = 46, icon_size = 22, badge = "7", callback = function() end })
         assert(UI.round{ icon = "search", size = 46, icon_size = 22, callback = function() end })

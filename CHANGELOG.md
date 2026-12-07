@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.0 — 07/12/2026
+Integrazione con Tascabile: le sei richieste aperte (7–12) e UI Integration API 1.5.
+- **Altro › Tascabile E-Ink.** Nella schermata Altro, gruppo Lettura, c'è la voce che apre Tascabile (con la scheda Esplora accesa). Compare solo se Tascabile è installato.
+- **Aggiornamenti di Tascabile.** Dopo «Controlla» sulla riga di Tascabile, la riga si aggiorna da sola quando il controllo finisce. Prima restava «Mai controllato» fino alla riapertura della schermata.
+- **Come si contano i minuti di oggi.** Tieni premuti i minuti in alto nella Home: una finestra spiega le regole delle statistiche di KOReader (pagine sotto i 5 secondi escluse, tempo salvato alla chiusura del libro o in sospensione).
+- **Per i plugin che usano LibriMela (API 1.5).** Il colore arancio di LibriMela nei token (`colors.highlight`, e `highlight_on` per sapere se è in uso); contatori scritti come testo trattati come numeri («294» diventa «99+»); disco del contatore fuori dall'icona con `badge_outside`; voce scelta nei fogli con `checked`, disegnata con il segno di LibriMela.
+
 ## 4.9.2 — 07/12/2026
 Ordine per autore più rapido nelle librerie grandi.
 - **Autori ricordati.** Con la Libreria ordinata per autore, LibriMela legge gli autori dei libri una volta sola finché la Libreria resta aperta. Cambiare filtro o stato non li rilegge. Con 10000 libri, nell'emulatore, si passa da circa mezzo secondo a circa un decimo di secondo. La prima apertura richiede ancora una lettura per ogni libro.
