@@ -4,6 +4,7 @@ Indice delle revisioni visive di LibriMela 4.0, dalla più recente.
 
 | Revisione | Versione | Documento | Foto |
 |---|---|---|---|
+| D7 M-2 — Indice e annotazioni secondo il mockup | 4.7.0 | [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md), [`TEST_RESULTS.md`](TEST_RESULTS.md) | `ui-audit/d7` (`emu-D7-annotazioni-*`) |
 | D7 M-3 — Cronologia secondo il mockup | 4.6.0 | [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md), [`TEST_RESULTS.md`](TEST_RESULTS.md) | `ui-audit/d7` (`emu-D7-cronologia-*`) |
 | D7 M-4 — tendina inferiore secondo il mockup | 4.5.0 | [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md), [`TEST_RESULTS.md`](TEST_RESULTS.md) | `ui-audit/d7` (`emu-D7-tendina-*`) |
 | D7a — Libreria e accento secondo il mockup | 4.4.0 | [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md), [`TEST_RESULTS.md`](TEST_RESULTS.md) | `ui-audit/d7` |
