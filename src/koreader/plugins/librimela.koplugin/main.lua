@@ -157,6 +157,9 @@ function LibriMela:init()
     -- same switch (dialogs.enabled)
     local okDL, errDL = pcall(function() require("librimela/dialogs").install() end)
     if not okDL then logger.warn("LibriMela: windows restyle not installed:", errDL) end
+    -- LM-056-T2, LM-094, LM-106: Italian for KOReader strings left in English
+    local okL, errL = pcall(function() require("librimela/l10n").install() end)
+    if not okL then logger.warn("LibriMela: translations not added:", errL) end
 
     if self.ui.document then
         self:initReader()

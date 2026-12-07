@@ -3171,5 +3171,38 @@ do
     check("Libreria: new covers keep the list, except the author order (new metadata)",
         src:find('self._same_list = self:state().sort ~= "author"\n        self:refresh()', 1, true) ~= nil)
 end
+print("== Stringhe di KOReader senza traduzione italiana (LM-056-T2, LM-094, LM-106)")
+do
+    local L = require("librimela/l10n")
+    local G = { current_lang = "it_IT", translation = { ["Whole words"] = "Parole intere (KOReader)" } }
+    local n = L.install(G)
+    local count = 0
+    for _ in pairs(L.IT) do count = count + 1 end
+    check("Italian: gaps filled, KOReader's own translation kept",
+        n == count - 1 and G.translation["Ignore leading articles"] == "Ignora gli articoli iniziali"
+        and G.translation["Entries per page: %1"] == "Voci per pagina: %1"
+        and G.translation["Whole words"] == "Parole intere (KOReader)")
+    check("install twice on the same table: nothing more", L.install(G) == 0)
+    check("placeholders kept (%1)", (function()
+        for k, v in pairs(L.IT) do
+            if (k:find("%1", 1, true) ~= nil) ~= (v:find("%1", 1, true) ~= nil) then return false end
+        end
+        return true
+    end)())
+    G.translation["Entry font size"] = "cambiata da altri"
+    local back = L.uninstall()
+    check("uninstall: only our entries, still ours, taken back",
+        back == count - 2 and G.translation["Ignore leading articles"] == nil
+        and G.translation["Entry font size"] == "cambiata da altri"
+        and G.translation["Whole words"] == "Parole intere (KOReader)")
+    local E = { current_lang = "en", translation = {} }
+    check("other languages: nothing added", L.install(E) == 0 and next(E.translation) == nil)
+    check("no gettext / no table: no error", L.install({ current_lang = "it" }) == 0 and L.lang(nil) == nil
+        and L.lang({ current_lang = "it_IT.UTF-8" }) == "it")
+    L.uninstall()
+    local f = io.open(PLUGIN_DIR .. "/main.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
+    check("main.lua: added at start-up, errors contained",
+        src:find('pcall(function() require("librimela/l10n").install() end)', 1, true) ~= nil)
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
