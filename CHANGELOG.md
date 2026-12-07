@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.7.1 — 07/12/2026
+Correzioni dall'audit visivo.
+- **Personalizza tema.** I cursori di spaziatura dei caratteri, delle parole e dei margini hanno una tacca sullo zero e si riempiono dallo zero al valore: a 0 % non c'è riempimento. Prima il pallino a 0 % stava a un terzo della barra e sembrava un valore sbagliato.
+- **Libreria vuota.** Al posto del percorso della cartella («Nessun libro in /mnt/us/…») c'è un messaggio: «La Libreria è vuota», con il nome della cartella dove copiare i libri. Una ricerca senza risultati e i filtri senza libri hanno un messaggio loro.
+- **Primo avvio.** Il messaggio di benvenuto spiega dove accendere la Home di LibriMela, il menu in basso del libro e la tendina dall'alto. Prima descriveva i controlli della versione 3.
+
 ## 4.7.0 — 07/12/2026
 Nuova schermata «Indice e annotazioni» secondo il mockup (D7, M-2).
 - **Una schermata per indice e annotazioni.** Indice e Segnalibri del libro (dal menu in basso, dal menu in alto o con un gesto) aprono una schermata di LibriMela: in alto ‹ e il titolo del libro, poi le schede Indice · Segnalibri · Note · Evidenziazioni.
