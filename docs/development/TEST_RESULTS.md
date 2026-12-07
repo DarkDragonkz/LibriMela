@@ -885,5 +885,7 @@ Non provato: «Ordina ›» (serve più di un'annotazione: solo test automatici)
 | Spaziatura parole +20 %, Margini −20 % | tacca sullo zero, riempimento arancio dallo zero a destra e a sinistra; modifiche poi annullate con ✕ | `emu-D7-personalizza-origine` |
 | Libreria, ricerca «zzqx1» | icona, «Nessun risultato», «Nessun libro corrisponde a «zzqx1».» | `emu-D7-libreria-nessun-risultato` |
 
+Aggiornamento in-app 4.7.0 → 4.7.1 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.7.1 · Aggiornato» (`emu-D7-aggiorna-471-1`…`3`).
+
 Non provato: Libreria davvero vuota e primo avvio con un profilo nuovo (servirebbe il profilo vuoto dell'audit: solo test automatici), bianco e nero, Kindle reale.
 
