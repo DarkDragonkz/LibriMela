@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.9.1 — 07/12/2026
+Voci di KOReader rimaste in inglese ora in italiano (LM-056, LM-094, LM-106).
+- **Libreria di KOReader.** Nel menu dell'ordinamento dei file, «Ignore leading articles» ora si legge «Ignora gli articoli iniziali».
+- **Indice di KOReader.** Nel menu delle impostazioni dell'indice compaiono «Voci per pagina», «Dimensione carattere delle voci» e «Mostra i puntini guida».
+- **Cerca nel libro.** La casella «Whole words» ora si legge «Parole intere».
+- LibriMela completa solo le traduzioni che mancano a KOReader. Se una versione futura di KOReader le traduce, restano le sue.
+
 ## 4.9.0 — 07/12/2026
 Librerie grandi: fino a 10000 libri, elenco più veloce.
 - **Fino a 10000 libri.** La Libreria mostra fino a 10000 file della cartella dei libri; prima si fermava a 3000.
