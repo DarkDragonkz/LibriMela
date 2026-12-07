@@ -1088,3 +1088,5 @@ Kindle: non provato.
 Anteprima dell'icona disegnata a parte (PIL, stesse coordinate dell'SVG): freccia e vassoio
 proporzionati, distinta da `lm-update`. Non vista nell'emulatore dentro Tascabile: serve
 Tascabile 0.20.0 o successiva, che il mio profilo non ha.
+
+Aggiornamento in-app 4.10.0 → 4.10.1 dalla release pubblicata: «4.10.1 è disponibile (hai la 4.10.0)» con le note, SHA-256 verificato, riavvio, «Installata 4.10.1 · Aggiornato»; `lm-download.svg` presente nell'installazione (`emu-D7-aggiorna-4101-1`…`3`). Kindle: non provato.
