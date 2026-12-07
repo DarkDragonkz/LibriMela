@@ -1,6 +1,22 @@
 # Stato delle release
 
-## Corrente: v4.8.1 (07/12/2026)
+## Corrente: v4.8.2 (07/12/2026)
+
+LM-129: titoli lunghi delle liste di KOReader su due righe. Workflow run `47859805994`: success.
+Tag `v4.8.2` sul commit `ec70abd`, release normale (non bozza, non prerelease), **Latest**.
+URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.8.2
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.8.2.zip` | 5 456 035 | `4adc1ea0dc17b2ee3cd4c63f6eca46137e41eebae9e9a8ce5ef1635f9ba601de` |
+| `librimela-update-v4.8.2.zip` | 276 666 | `ee0ee7bd905a53f446320ff19299c1ffd4c97dbb213f3ffac8dda493d9725a36` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.8.2.zip.sha256` | 94 | — |
+
+Updater 4.8.1 → 4.8.2: **provato nell'emulatore** (profilo isolato): offerta con le note,
+SHA-256 verificato, riavvio, «Installata 4.8.2 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-482-1…3`).
+Kindle: non provato. `main` alla 4.8.2: PR #15 unita il 07/12/2026 (merge `1fc5ac3`).
+
+## Precedente: v4.8.1 (07/12/2026)
 
 LM-111: colore spento o riacceso, ridisegno immediato e copertine in grigio. Workflow run `47858500134`: success.
 Tag `v4.8.1` sul commit `b146084`, release normale (non bozza, non prerelease), **Latest**.
@@ -16,7 +32,7 @@ Updater 4.8.0 → 4.8.1: **provato nell'emulatore** (profilo isolato): offerta c
 SHA-256 verificato, riavvio, «Installata 4.8.1 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-481-1…3`).
 Kindle: non provato. `main` alla 4.8.1: PR #14 unita il 07/12/2026 (merge `e43fb73`).
 
-## Precedente: v4.8.0 (07/12/2026)
+## Prima: v4.8.0 (07/12/2026)
 
 Statistiche: schermate «Più letti» e «Finiti nel 2026» (LM-114/115), alias delle serie salvati (LM-116).
 Workflow run `47856366871`: success.

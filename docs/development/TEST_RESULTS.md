@@ -957,4 +957,6 @@ Non provato: tendina del libro col colore spento, Paperwhite (schermo in grigio,
 |---|---|---|
 | Menu dall'alto › Home › Impostazioni › Impostazioni cartella Home › Imposta cartella home › Scegli cartella | titolo intero su due righe «Premi a lungo sul nome della cartella per sceglierlo»; chiuso con ✕ senza scegliere | `emu-D7-selettore-cartelle-titolo` |
 
+Aggiornamento in-app 4.8.1 → 4.8.2 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.8.2 · Aggiornato» (`emu-D7-aggiorna-482-1`…`3`).
+
 Non provato: altre liste di KOReader con titoli lunghi, Kindle reale.
