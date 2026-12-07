@@ -17,7 +17,7 @@
 
 Installazione
 - ☐ Menu "Apple Books" presente nella scheda Tipografia (lettore) e Impostazioni (file browser)
-- ☐ Messaggio di benvenuto al primo avvio; cartella `settings/applebooks_backup/<data>/` creata con `settings.reader.lua`
+- ☐ Messaggio di benvenuto al primo avvio; cartella `settings/librimela_backup/<data>/` creata con `settings.reader.lua`
 - ☐ I 7 font compaiono in *Tipografia > Font*
 
 Temi (v2.0.0)

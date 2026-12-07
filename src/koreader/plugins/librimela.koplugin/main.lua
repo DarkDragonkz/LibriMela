@@ -777,7 +777,11 @@ function LibriMela:assignGestures(keys, confirmed)
         end
     end
     local function doAssign()
-        Backup.fileBackup(true) -- fresh copy of gestures.lua first
+        -- fresh copy of gestures.lua first; without it nothing is changed
+        if not Backup.fileBackup(true) then
+            UIManager:show(InfoMessage:new{ text = "Copia di sicurezza delle impostazioni non riuscita: gli angoli non sono stati assegnati." })
+            return
+        end
         local done = {}
         for _, p in ipairs(list) do
             g.data.gesture_reader[p.zone] = { [p.action] = true }

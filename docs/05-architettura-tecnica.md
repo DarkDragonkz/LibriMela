@@ -90,7 +90,7 @@ L'inversione è hardware sull'intero framebuffer. Per il tema Notte (#1C1C1E/#E5
 | Dove | Cosa | Quando |
 |---|---|---|
 | `settings/applebooks_experience.lua` | tutte le sue opzioni + snapshot | sempre |
-| `settings/applebooks_backup/<data>/` | copie di `settings.reader.lua`, `gestures.lua`, `profiles.lua` | primo avvio e a richiesta |
+| `settings/librimela_backup/<data>/` | copie di `settings.reader.lua`, `gestures.lua`, `profiles.lua` | primo avvio e a richiesta |
 | `settings.reader.lua` | `copt_*`, `cre_font`, `text_lang_fallback` | solo "profilo come predefinito" |
 | `settings.reader.lua` | `highlight_custom_colors`, `highlight_color` | solo palette |
 | `settings.reader.lua` | `footer`, `footer_presets` | solo preset barra |

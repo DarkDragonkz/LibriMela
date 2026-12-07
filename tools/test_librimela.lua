@@ -149,6 +149,7 @@ local util = {
 }
 
 local lfs = { attributes = function(p, what)
+    if what == "size" then return 10 end
     if what == "mode" then
         if p:find("librimela_backup") then return "directory" end
         if p:find("settings.reader.lua") or p:find("gestures.lua") then return "file" end
@@ -1774,6 +1775,29 @@ do
     check("card: authors via authorsText + fitWords; tile caption via fitParts",
         src:find("W.fitWords(authors, W.fitsLine(face, false, text_w))", 1, true)
         and src:find("W.fitParts(o.caption or", 1, true) and true or false)
+end
+
+do -- backup: a copy counts only if it really happened (S-11)
+    local B = require("librimela/backup")
+    local sizes = { ["/a"] = 5, ["/b"] = 5, ["/c"] = 3 }
+    local attr = function(p) return sizes[p] end
+    check("backup copy: same size counts", B.copyChecked("/a", "/b", function() return nil end, attr))
+    check("backup copy: an error from copyFile fails", not B.copyChecked("/a", "/b", function() return "no space" end, attr))
+    check("backup copy: a raising copy fails", not B.copyChecked("/a", "/b", function() error("boom") end, attr))
+    check("backup copy: a short copy fails", not B.copyChecked("/a", "/c", function() return nil end, attr))
+    check("backup copy: a missing destination fails", not B.copyChecked("/a", "/z", function() return nil end, attr))
+
+    local real = B.copyChecked
+    local done_before = Settings.read("file_backup_done")
+    Settings.save("file_backup_done", nil)
+    B.copyChecked = function() return false end
+    local ok, _, failed_names = B.fileBackup()
+    B.copyChecked = real
+    check("backup: a failed copy is not marked as done", ok == false and Settings.read("file_backup_done") == nil
+        and type(failed_names) == "table" and #failed_names >= 1, failed_names and #failed_names)
+    local ok2 = B.fileBackup()
+    check("backup: retried and marked when the copies succeed", ok2 == true and Settings.read("file_backup_done") ~= nil)
+    if done_before then Settings.save("file_backup_done", done_before) end
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))

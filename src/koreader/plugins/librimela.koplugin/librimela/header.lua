@@ -10,7 +10,6 @@ painted right after the page and the footer).
 Shown only in page mode, only for reflowable books, only if the top margin
 is tall enough, and never together with crengine's own top status bar.
 --]]
-local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Font = require("ui/font")
 local TextWidget = require("ui/widget/textwidget")

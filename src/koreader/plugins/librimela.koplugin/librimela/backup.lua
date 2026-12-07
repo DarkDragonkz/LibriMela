@@ -65,18 +65,40 @@ function Backup.fileBackup(force)
         DataStorage:getSettingsDir() .. "/gestures.lua",
         DataStorage:getSettingsDir() .. "/profiles.lua",
     }
-    local copied = 0
+    local copied, failed = 0, {}
     for _, src in ipairs(sources) do
         if lfs.attributes(src, "mode") == "file" then
             local name = src:match("([^/]+)$")
-            ffiutil.copyFile(src, dest .. "/" .. name)
-            copied = copied + 1
+            if Backup.copyChecked(src, dest .. "/" .. name) then
+                copied = copied + 1
+            else
+                failed[#failed + 1] = name
+            end
         end
+    end
+    if #failed > 0 then
+        -- not marked as done: the next start tries again
+        logger.warn("LibriMela: backup incomplete, not copied:", table.concat(failed, ", "))
+        return false, dest, failed
     end
     Settings.save("file_backup_done", stamp)
     Settings.flush()
     logger.info("LibriMela: backup of", copied, "files in", dest)
     return true, dest
+end
+
+--- Copy `src` to `dst` and confirm it: ffi/util.copyFile reports open errors but not write
+--- errors (full disk), so the copy counts only if it has the same size as the source.
+function Backup.copyChecked(src, dst, copy, attr)
+    copy = copy or ffiutil.copyFile
+    attr = attr or lfs.attributes
+    local ok, err = pcall(copy, src, dst)
+    if not ok or err then
+        logger.warn("LibriMela: copy failed", src, err)
+        return false
+    end
+    local a, b = attr(src, "size"), attr(dst, "size")
+    return a ~= nil and a == b
 end
 
 --- Store previous values of a group of keys (first time only, so the

@@ -11,7 +11,7 @@ Tempo: 10 minuti. Non serve toccare KUAL, il jailbreak o il firmware.
 1. Collega il Kindle al PC con il cavo USB. In KOReader, se compare la richiesta, scegli di attivare la memoria USB. (In alternativa esci da KOReader e collega il Kindle.)
 2. In Esplora file apri l'unità **Kindle** e copia la cartella **`koreader`** sul Desktop (contiene impostazioni, statistiche e plugin; i libri restano dove sono).
 
-Il plugin fa comunque una propria copia al primo avvio in `koreader/settings/applebooks_backup/`.
+Il plugin fa comunque una propria copia al primo avvio in `koreader/settings/librimela_backup/`.
 
 ## 2. Copia dei file
 1. Estrai `AppleBooks-KOReader-v2.2.0.zip` (tasto destro > *Estrai tutto*).
