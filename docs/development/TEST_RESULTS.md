@@ -1062,4 +1062,6 @@ Non provato: Kindle reale; autore cambiato dalle informazioni del libro con la L
 | Altro › Tascabile E-Ink | si apre Tascabile con la scheda Esplora accesa | `emu-D7-altro-tascabile-aperto` |
 | Home, pressione lunga sui minuti | finestra con le regole (5 secondi, 2 minuti, salvataggio alla chiusura o in sospensione) | `emu-D7-home-minuti-spiegazione` |
 
+Aggiornamento in-app 4.9.2 → 4.10.0 dalla release pubblicata: «4.10.0 è disponibile (hai la 4.9.2)» con le note (confronto di versione a due cifre corretto), SHA-256 verificato, riavvio, «Installata 4.10.0 · Aggiornato» (`emu-D7-aggiorna-4100-1`…`3`).
+
 Non provato nell'emulatore: richiesta 7 (Tascabile 0.13.0 del profilo non ha `onTascabileCheckUpdates`), `badge_outside`, `checked` e `highlight` disegnati da Tascabile (serve una sua versione che li usi); Kindle reale.
