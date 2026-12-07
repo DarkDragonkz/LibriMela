@@ -1375,6 +1375,59 @@ do
         and not src:find("Router.state.history =", 1, true) and src:find("Router.state.cronologia", 1, true) ~= nil)
 end
 
+print("== Indice e annotazioni (D7 M-2, mockup)")
+do
+    local AM = require("librimela/annotations_model")
+    local bm = { page = 10, datetime = "2026-12-01 10:00:00", chapter = "Uno" }
+    local hl = { page = 20, drawer = "lighten", text = "Il colore è equilibrio.", datetime = "2026-12-03 09:00:00", color = "yellow" }
+    local nt = { page = 30, drawer = "lighten", text = "Fotografa", note = "Nota di prova", datetime = "2026-12-02 09:00:00",
+        datetime_updated = "2026-12-05 08:00:00", pageno = 31, pageref = "xi" }
+    local anns = { bm, hl, nt }
+    check("kind: as KOReader (bookmark / highlight / note)", AM.kind(bm) == "bookmark" and AM.kind(hl) == "highlight" and AM.kind(nt) == "note")
+    local b, n, h = AM.filter(anns, "bookmarks"), AM.filter(anns, "notes"), AM.filter(anns, "highlights")
+    check("filter: bookmarks only page bookmarks", #b == 1 and b[1].item == bm and b[1].index == 1)
+    check("filter: notes only highlights with a note", #n == 1 and n[1].item == nt and n[1].index == 3)
+    check("filter: highlights include the ones with a note", #h == 2 and h[1].item == hl and h[2].item == nt)
+    check("filter: toc and bad input give nothing", #AM.filter(anns, "toc") == 0 and #AM.filter(nil, "notes") == 0
+        and #AM.filter({ "x", false }, "highlights") == 0)
+    local c = AM.counts(anns)
+    check("counts of the three tabs", c.bookmarks == 1 and c.notes == 1 and c.highlights == 2)
+    local byDate = AM.sort(h, "date")
+    check("sort: by page keeps the book's order", AM.sort(h, "page")[1].item == hl and #AM.sort(h, "page") == 2)
+    check("sort: by date, last edited first (datetime_updated)", byDate[1].item == nt and byDate[2].item == hl and h[1].item == hl)
+    check("count labels in Italian", AM.countLabel(2, "notes") == "2 note" and AM.countLabel(1, "notes") == "1 nota"
+        and AM.countLabel(1, "bookmarks") == "1 segnalibro" and AM.countLabel(3, "highlights") == "3 evidenziazioni"
+        and AM.countLabel(12, "toc") == "12 capitoli" and AM.countLabel(0, "notes") == "Nessuna nota"
+        and AM.countLabel(0, "bookmarks") == "Nessun segnalibro")
+    check("clip: whitespace collapsed and trimmed", AM.clip("  a \n\n b  ", 50) == "a b" and AM.clip("  ", 5) == nil and AM.clip(nil) == nil)
+    check("clip: at most max characters with …, UTF-8 safe", AM.clip("àèìòù àèìòù", 6) == "àèìòù…" and AM.clip("abc", 3) == "abc")
+    check("page label: page reference, number, PDF page", AM.pageLabel(nt) == "Pag. xi" and AM.pageLabel({ pageno = 7 }) == "Pag. 7"
+        and AM.pageLabel(bm) == "Pag. 10" and AM.pageLabel({ page = "/body/x" }) == nil)
+    local rows = AM.tocRows({ { title = " Uno ", page = 1, depth = 1 }, { title = "Due", page = 5, depth = 2, xpointer = "/x" }, "bad" }, 2)
+    check("toc rows: title, depth, current chapter", #rows == 2 and rows[1].title == "Uno" and rows[2].depth == 2
+        and rows[2].current and not rows[1].current and rows[2].xpointer == "/x")
+    check("toc rows: row of a chapter", AM.rowOf(rows, 2) == 2 and AM.rowOf(rows, 99) == 1)
+    local pages = AM.pages({ 100, 100, 100, 250, 30 }, 220, 10)
+    check("pages: as many as fit, gap counted", #pages == 4 and pages[1][1] == 1 and pages[1][2] == 2
+        and pages[2][1] == 3 and pages[2][2] == 3 and pages[3][1] == 4 and pages[4][1] == 5)
+    check("pages: small items share a page", #AM.pages({ 50, 50, 50 }, 170, 10) == 1)
+    check("pages: a too tall item still gets a page", #AM.pages({ 500 }, 100) == 1 and #AM.pages({}, 100) == 0)
+    check("page of an item", AM.pageOf(pages, 5) == 4 and AM.pageOf(pages, 1) == 1)
+    check("pale colour: mixed with white", AM.pale("#FF0000", 0.5) == "#FF8080" and AM.pale("#000000", 0) == "#FFFFFF" and AM.pale("x") == nil)
+    check("highlight colour: KOReader's palette, yellow fallback", AM.highlightHex("green", { green = "#00AA66" }) == "#00AA66"
+        and AM.highlightHex("gray", { yellow = "#FFE36E" }) == "#FFE36E" and AM.highlightHex(nil, nil) == AM.DEFAULT_HL
+        and AM.highlightHex("#123456") == "#123456")
+    check("tabs: valid ones only", AM.validTab("notes") == "notes" and AM.validTab("x") == nil)
+    -- the screen itself needs KOReader's widgets: its wiring is checked in the sources
+    local function read(p) local f = io.open(PLUGIN_DIR .. "/" .. p, "r"); local s = f and f:read("*a") or ""; if f then f:close() end; return s end
+    local main, an = read("main.lua"), read("librimela/annotations.lua")
+    local iT, iA = main:find("librimela/touch_menu\").install", 1, true), main:find("librimela/annotations\").install", 1, true)
+    check("annotations: installed at start, after touch_menu (native lists keep their look)", iT ~= nil and iA ~= nil and iA > iT)
+    check("annotations: hooks KOReader's two lists and falls back to them", an:find("\"onShowToc\", \"toc\"", 1, true) ~= nil
+        and an:find("\"onShowBookmark\", \"bookmarks\"", 1, true) ~= nil and an:find("return orig(self, ...)", 1, true) ~= nil)
+    check("annotations: switch on by default", Settings.DEFAULTS.annotations_screen == true)
+end
+
 print("== Action sheet and UI Integration API (D4.5)")
 do
     local Actions = require("librimela/actions")
