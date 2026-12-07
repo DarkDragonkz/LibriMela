@@ -1356,3 +1356,26 @@ con le note, SHA-256 verificato, riavvio, «Installata 4.10.9 · Aggiornato»
 | Plugin | 4.10.8 | 4.10.9, con la 4.10.8 in `librimela.koplugin.old` |
 | Pacchetti della CI | — | uguali byte per byte alla build locale |
 
+
+## 4.10.10 (07/12/2026, `main`)
+
+Riconciliazione finale con Tascabile-E-Ink 0.27.0. Correzioni nel solo repository di LibriMela.
+
+| Suite | Risultato |
+|---|---|
+| 3.x | 394/394 (aggiornato: Content API MINOR 2) |
+| 4.x | 1070/1070 (nuovi: `Library.gridFit` in orizzontale e in verticale, `Sheet.maxContentHeight` e scorrimento, ordinamento «Aggiornati» con `updated_time` e ripiego sulla data di aggiunta, una sola «Esplora» con Tascabile visto due volte, MINOR 2) |
+| sintassi e globali | 48 file, 0 errori |
+| luacheck 1.1.2 su `src` e `tools` | 0 avvisi |
+
+### Emulatore (profilo isolato, 1696×1272 orizzontale, 300 dpi; Tascabile 0.27.0 dalla release pubblicata)
+
+| Prova | Prima (4.10.9) | 4.10.10 | Foto |
+|---|---|---|---|
+| Segnalazione 14: Libreria, «Griglia 4» in orizzontale | riga di copertine più alta dello spazio, titoli sotto «Pagina 1 di N» | titoli sopra la paginazione | `emu-D7-land-griglia4` |
+| «Ordina e filtra» in orizzontale | scheda più alta dello schermo, titolo e «Fine» fuori | scheda scorrevole, titolo e «Fine» visibili, si arriva ad «Azzera i filtri» | `emu-D7-land-filtri-1`, `-2` |
+| Ordinamento «Aggiornati» | — | presente e selezionabile | `emu-D7-land-filtri-1` |
+| Esplora con Tascabile 0.27.0 | — | una sola scheda «Esplora», Novità, Libreria di Tascabile, Cronologia e fonti | — |
+| Errori Lua nel registro | — | nessuno | — |
+
+Kindle: non provato.

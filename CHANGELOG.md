@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.10 — 07/12/2026
+Libreria in orizzontale sistemata, nuovo ordinamento «Aggiornati».
+- **Libreria in orizzontale.** Con la griglia a 3, 4 o 5 colonne le copertine si rimpiccioliscono quanto serve: i titoli non finiscono più sotto «Pagina 1 di N».
+- **Ordina e filtra.** In orizzontale la scheda scorre: il titolo e «Fine» restano visibili e si raggiungono tutte le voci, fino ad «Azzera i filtri».
+- **Aggiornati.** Nuovo ordinamento della Libreria: prima le serie con contenuti nuovi, quando l'app che le fornisce (per esempio Tascabile) indica la data; le altre seguono per data di aggiunta.
+
 ## 4.10.9 — 07/12/2026
 Correzioni dopo la revisione indipendente: aggiornamenti più robusti, Home di SimpleUI ripristinata per intero.
 - **SimpleUI.** «Ripristina la Home di prima» rimette anche orologio, data e batteria e le altre scelte che i moduli di SimpleUI spengono quando escono dalla Home; vale anche per una Home applicata con la 4.10.6 o prima.
