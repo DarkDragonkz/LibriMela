@@ -23,6 +23,9 @@
 #                                  DIR/Books = libri con le cartelle .sdr
 #   KINDLE=1 emulatore.sh start    usa la copia del Kindle: stesse impostazioni, stessi font,
 #                                  stessi SimpleUI e Tascabile, stessi libri e posizioni
+#   SEP=1 emulatore.sh ...         istanza separata (schermo :79, installazione a specchio
+#                                  in $KODEV/lm-inst con plugin propri): non tocca e non
+#                                  chiude le altre istanze (es. Tascabile su :77)
 #
 # Profilo separato ($KO_HOME_LM): Apple Books Experience 2.x, TachiKindle e kindlemtp
 # disattivati; SimpleUI e Tascabile restano attivi per provare l'integrazione.
@@ -30,13 +33,29 @@
 set -u
 source "$HOME/koreader-dev/env.sh"
 REPO="$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)"
+# SEP=1: separate instance. A mirror of the emulator's KOReader install in $INST
+# with its own plugins folder (the shared links in koreader/plugins are not
+# touched), its own X display (:79), profile and output; `stop` closes only the
+# process started here (saved PID), never other KOReader instances (e.g. the
+# Tascabile emulator on :77).
+SEP="${SEP:-0}"
+if [ "$SEP" = 1 ]; then
+    INST="${INST:-$KODEV/lm-inst}"
+    OUT="${OUT:-$INST/out}"
+    KO_HOME_LM="${KO_HOME_LM:-$INST/ko_home}"
+    KINDLE_US="${KINDLE_US:-$INST/kindle_us}"
+    DISP="${DISP:-:79}"
+    PLUGDST="$INST/koreader/plugins"
+else
+    PLUGDST="$KOREADER/plugins"
+fi
 OUT="${OUT:-$KODEV/out/librimela}"
 SHOTS="${SHOTS:-}"
 # KOReader on the Colorsoft: "framebuffer resolution: { h = 1696, w = 1272 }" (crash.log)
 W=${W:-1272} H=${H:-1696} DPI=${DPI:-300}  # Paperwhite 5: W=1236 H=1648
 KO_HOME_LM="${KO_HOME_LM:-$KODEV/ko_home_librimela}"
 BOOKS="${BOOKS:-$KODEV/books_librimela}"
-DISP=:78
+DISP="${DISP:-:78}"
 # copy of the Kindle: /mnt/us becomes $KINDLE_US (koreader = data folder, Books)
 KINDLE_US="${KINDLE_US:-$KODEV/kindle_us}"
 if [ "${KINDLE:-0}" = 1 ]; then
@@ -45,9 +64,33 @@ if [ "${KINDLE:-0}" = 1 ]; then
 fi
 mkdir -p "$OUT"
 
+# SEP=1: mirror install (links to the emulator's files), plugins folder of its own
+inst_tree() {
+    local src dst="$INST/koreader" e n
+    src="$(ls -d "$KOREADER"/koreader-emulator-*/koreader 2>/dev/null | head -1)"
+    [ -d "$src" ] || { echo "manca l'emulatore compilato in $KOREADER"; exit 1; }
+    mkdir -p "$dst/plugins"
+    for e in "$src"/*; do
+        n="$(basename "$e")"
+        [ "$n" = plugins ] && continue
+        [ -e "$dst/$n" ] || [ -L "$dst/$n" ] || ln -s "$(readlink -f "$e")" "$dst/$n"
+    done
+    for e in "$KOREADER"/plugins/*.koplugin; do
+        n="$(basename "$e")"
+        case "$n" in librimela.koplugin|simpleui.koplugin|tascabile.koplugin) continue ;; esac
+        [ -e "$dst/plugins/$n" ] || ln -s "$(readlink -f "$e")" "$dst/plugins/$n"
+    done
+    for n in simpleui tascabile; do
+        [ -e "$dst/plugins/$n.koplugin" ] || [ ! -d "$PLUGINS_DIR/$n.koplugin" ] ||
+            ln -s "$PLUGINS_DIR/$n.koplugin" "$dst/plugins/$n.koplugin"
+    done
+}
+
 sync_plugin() {
-    mkdir -p "$PLUGINS_DIR/librimela.koplugin" "$KODEV/librimela_fonts" "$KO_HOME_LM/styletweaks"
-    rsync -a --delete "$REPO/src/koreader/plugins/librimela.koplugin/" "$PLUGINS_DIR/librimela.koplugin/"
+    local lm="$PLUGINS_DIR/librimela.koplugin"
+    if [ "$SEP" = 1 ]; then inst_tree; lm="$PLUGDST/librimela.koplugin"; fi
+    mkdir -p "$lm" "$KODEV/librimela_fonts" "$KO_HOME_LM/styletweaks"
+    rsync -a --delete "$REPO/src/koreader/plugins/librimela.koplugin/" "$lm/"
     rsync -a "$REPO/src/koreader/fonts/applebooks" "$KODEV/librimela_fonts/"
     [ -d "$REPO/src/koreader/styletweaks" ] && rsync -a "$REPO/src/koreader/styletweaks/" "$KO_HOME_LM/styletweaks/"
     # On the Kindle the data folder IS the koreader folder, so LibriMela looks
@@ -62,7 +105,7 @@ sync_plugin() {
         mkdir -p "$(dirname "$ex")"
         grep -qxF "/applebooks" "$ex" 2>/dev/null || echo "/applebooks" >> "$ex"
     fi
-    "$KODEV/link-plugins.sh" >/dev/null
+    [ "$SEP" = 1 ] || "$KODEV/link-plugins.sh" >/dev/null
 }
 
 profile() {
@@ -114,7 +157,7 @@ kindle_rev() {
 kindle_plugins() {
     local p
     for p in simpleui tascabile; do
-        [ -d "$KINDLE_US/koreader/plugins/$p.koplugin" ] && ln -sfn "$KINDLE_US/koreader/plugins/$p.koplugin" "$KOREADER/plugins/$p.koplugin"
+        [ -d "$KINDLE_US/koreader/plugins/$p.koplugin" ] && ln -sfn "$KINDLE_US/koreader/plugins/$p.koplugin" "$PLUGDST/$p.koplugin"
     done
 }
 
@@ -130,14 +173,27 @@ case "${1:-}" in
         else
             profile
         fi
-        pkill -f "Xvfb $DISP" 2>/dev/null; sleep 0.5
+        if [ "$SEP" = 1 ]; then
+            [ -e "$OUT/xvfb.pid" ] && kill "$(cat "$OUT/xvfb.pid")" 2>/dev/null
+        else
+            pkill -f "Xvfb $DISP" 2>/dev/null
+        fi
+        sleep 0.5
         Xvfb $DISP -screen 0 ${W}x${H}x24 -nolisten tcp >/dev/null 2>&1 &
         echo $! > "$OUT/xvfb.pid"
         sleep 1
-        cd "$KOREADER" || exit 1
         unset WAYLAND_DISPLAY
         export SDL_VIDEO_DRIVER=x11 DISPLAY=$DISP KO_HOME="$KO_HOME_LM"
         echo "emulatore avviato (log: $OUT/emulator.log)"
+        if [ "$SEP" = 1 ]; then
+            # same loop as `kodev run` (exit code 85 = restart), from the mirror install
+            cd "$INST/koreader" || exit 1
+            echo $$ > "$OUT/ko.pid"
+            export EMULATE_READER_W=$W EMULATE_READER_H=$H EMULATE_READER_DPI=$DPI
+            exec bash -c 'while true; do code=0; ./luajit reader.lua -d "$@" || code=$?; [ $code -eq 85 ] || exit $code; set --; done' \
+                _ "$(readlink -f "${2:-$BOOKS}")" > "$OUT/emulator.log" 2>&1 < /dev/null
+        fi
+        cd "$KOREADER" || exit 1
         exec ./kodev run -b -W $W -H $H -D $DPI "${2:-$BOOKS}" > "$OUT/emulator.log" 2>&1 < /dev/null
         ;;
     stop)
@@ -147,6 +203,20 @@ case "${1:-}" in
         # and keep a copy: if history.lua still ends up empty, the copy goes back
         H="$KO_HOME_LM/history.lua"
         [ -s "$H" ] && cp "$H" "$OUT/history.lua.before-stop"
+        if [ "$SEP" = 1 ]; then
+            p="$(cat "$OUT/ko.pid" 2>/dev/null)"
+            if [ -n "$p" ]; then
+                pkill -TERM -P "$p" 2>/dev/null
+                for _ in $(seq 1 30); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+                pkill -KILL -P "$p" 2>/dev/null; kill -KILL "$p" 2>/dev/null
+            fi
+            [ -e "$OUT/xvfb.pid" ] && kill "$(cat "$OUT/xvfb.pid")" 2>/dev/null
+            rm -f "$OUT/ko.pid"
+            if [ -e "$H" ] && [ ! -s "$H" ] && [ -s "$OUT/history.lua.before-stop" ]; then
+                cp "$OUT/history.lua.before-stop" "$H"; echo "history.lua vuoto: ripristinato dalla copia"
+            fi
+            exit 0
+        fi
         pkill -TERM -f "KO_HOME=$KO_HOME_LM" 2>/dev/null
         pkill -TERM -f "luajit.*reader" 2>/dev/null
         for _ in $(seq 1 30); do
@@ -175,5 +245,5 @@ case "${1:-}" in
         echo "$OUT/$2.png" ;;
     log) tail -n "${2:-40}" "$OUT/emulator.log" ;;
     errors) grep -nE 'ERROR|stack traceback|attempt to (index|call|compare|perform|concatenate)|\.lua:[0-9]+: ' "$OUT/emulator.log" || echo "(nessun errore)" ;;
-    *) sed -n '2,27p' "$0"; exit 64 ;;
+    *) sed -n '2,30p' "$0"; exit 64 ;;
 esac
