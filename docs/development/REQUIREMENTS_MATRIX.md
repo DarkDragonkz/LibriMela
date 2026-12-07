@@ -48,7 +48,7 @@ la versione dall'updater integrato.
 |---|---|---|
 | M-1 | Libreria: titolo serif, «N titoli», segmenti, pillole Recenti/Filtri/Raccolte, righe con fonte, stato, barra arancio e %, «Pagina X di Y», scheda attiva arancio | fatto (4.4.0); T, E (`emu-D7-libreria-prima` / `-dopo`) |
 | M-2 | Indice e annotazioni: segmenti Indice/Segnalibri/Note/Evidenziazioni, schede con capitolo, pagina ed evidenziazione, «Esporta», «Torna alla lettura» | da fare |
-| M-3 | Cronologia: gruppi Oggi/Ieri, ora, avanzamento, ⋯ | da fare |
+| M-3 | Cronologia: gruppi Oggi/Ieri, ora, avanzamento, ⋯ | fatto (4.6.0): schermata `standalone/history.lua` da Altro → Cronologia, modello puro `history_model.lua` (giorni, ore, pagine con l'intestazione ripetuta), filtri Tutti/Libri/Manga/Comics, menu ⋯ del titolo e della schermata, ritorno alla Cronologia dopo il libro; Cronologia nativa dal ⋯; T, E (`ui-audit/d7/emu-D7-cronologia-*`) |
 | M-4 | Tendina inferiore: «Impostazioni di lettura» con ✕, riga di icone, schede segmentate, etichetta sopra e valore a destra, cursore arancio con A−/A+ | fatto (4.5.0): EPUB e PDF, giorno e notte; le schede troppo alte per lo schermo (PDF, fino a 8 opzioni) passano al formato compatto con il nome a sinistra; T, E (`ui-audit/d7/emu-D7-tendina-*`) |
 | LM-073…077, LM-084d | Etichette del ConfigDialog non troncate | fatto (4.5.0): nome sopra il controllo a tutta larghezza, nomi italiani chiari (`CP.LABELS`); nel formato compatto dei PDF il nome può ancora accorciarsi; T, E |
 | LM-064b | Cursore di Personalizza tema al posto giusto | da fare |

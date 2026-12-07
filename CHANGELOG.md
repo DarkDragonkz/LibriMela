@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.6.0 — 07/12/2026
+Nuova schermata Cronologia secondo il mockup (D7, M-3).
+- **Cronologia di LibriMela.** Da Altro → Cronologia si apre una schermata come quelle della Libreria: titolo grande, numero di titoli e i filtri Tutti · Libri · Manga · Comics.
+- **Raggruppata per giorno.** I titoli sono divisi in Oggi, Ieri e poi per data, per esempio «Martedì 1 dicembre». Ogni riga mostra l'ora dell'ultima lettura, il tipo, lo stato e a destra la barra arancio con la percentuale.
+- **Menu ⋯.** Su ogni titolo: Apri, Informazioni sul libro, Togli dalla cronologia. In alto: la Cronologia di KOReader e «Togli i libri che non ci sono più».
+- **Si torna dove si era.** Chiudendo un libro aperto dalla Cronologia si torna alla Cronologia, alla stessa pagina; «‹ Altro» riporta ad Altro.
+
 ## 4.5.0 — 07/12/2026
 Tendina inferiore di lettura secondo il mockup (D7, M-4).
 - **«Impostazioni di lettura».** In alto il titolo e il pulsante ✕ per chiudere. Sotto ci sono la riga di icone (Indice, Segnalibri, Cerca, Vai a, Aa, Home) e le schede Schermo · Margini · Pagina · Testo · Contrasto · Altro, scritte per esteso.

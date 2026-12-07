@@ -808,3 +808,30 @@ Trovati e corretti durante la prova: il riempimento arancio del cursore restava 
 Aggiornamento in-app 4.4.0 → 4.5.0 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.5.0 · Aggiornato», nessun errore nel log (`emu-D7-aggiorna-450-3`…`5`).
 
 Non provato: fumetti CBZ e capitoli di Tascabile (stesse tabelle `koptoptions` del PDF), bianco e nero, Kindle reale.
+
+## 4.6.0 — D7 M-3 Cronologia (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 300/300 |
+| 4.0 (`test_standalone.lua`) | 843/843 (nuovi: `history_model.lua` — giorni Oggi/Ieri/data, ore, voci filtrate, blocchi, pagine con l'intestazione ripetuta; schermata registrata in `Glue.SCREENS`; stato in `Router.state.cronologia`) |
+| sintassi | 43 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, colori attivi)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Altro → Cronologia | titolo, «7 titoli», Tutti selezionato, gruppo «Oggi», righe con ora · tipo · stato, barra arancio, ⋯, «Pagina 1 di 2» | `emu-D7-cronologia-tutti` |
+| Filtro Manga | 1 titolo | `emu-D7-cronologia-manga` |
+| Pagina 2 | l'intestazione «Oggi» si ripete | `emu-D7-cronologia-pagina2` |
+| ⋯ in alto | Cronologia di KOReader, Togli i libri che non ci sono più | `emu-D7-cronologia-menu` |
+| ⋯ del titolo | Apri, Informazioni sul libro, Togli dalla cronologia | `emu-D7-cronologia-libro` |
+| Apri un libro e chiudilo (icona Casa della tendina) | si torna alla Cronologia, stessa pagina | `emu-D7-cronologia-ritorno` |
+| ‹ Altro | torna ad Altro | `emu-D7-cronologia-altro` |
+
+Trovato e corretto durante la prova: lo stato della schermata stava in `Router.state.history`, che è già l'elenco delle schermate visitate, quindi nessun filtro risultava scelto. Ora sta in `Router.state.cronologia`, con un test che lo controlla.
+
+Non provato: «Togli dalla cronologia» e «Togli i libri che non ci sono più» eseguiti davvero (solo i menu), gruppi «Ieri» e giorni precedenti (solo test automatici: il profilo ha letture solo di oggi), bianco e nero, Kindle reale.
+
