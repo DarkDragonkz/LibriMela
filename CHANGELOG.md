@@ -5,6 +5,7 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 ## 4.0.1 — 07/12/2026
 Correzioni dalle prove sul Kindle.
 - **Sospendi, Riavvia KOReader, Esci e Spegni funzionano** dal pulsante Spegni dei Controlli, dalla libreria e dal menu ☰ del libro. Prima, con la Home o un'altra schermata di LibriMela aperta, non succedeva nulla.
+- **Avvisi e conferme come su iPhone** (per esempio «Sei sicuro di voler spegnere il dispositivo?»): senza l'icona «?» o «i», testo centrato con margini, titolo in grassetto sopra la spiegazione; i testi lunghi e gli elenchi (come le novità di un aggiornamento) restano allineati a sinistra.
 - **Icone ai lati dei cursori di luce e calore**: l'icona a sinistra abbassa di un livello e quella a destra alza di un livello, con un'area da toccare molto più larga. Prima, mancando di poco l'icona, il valore saltava al punto toccato sulla barra.
 
 ## 4.0.0 — 07/12/2026

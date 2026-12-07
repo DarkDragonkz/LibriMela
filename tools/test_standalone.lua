@@ -1540,6 +1540,73 @@ do
     check("restyleWindow: no frame -> false", DL.restyleWindow({ movable = { {} } }) == false
         and DL.restyleWindow(nil) == false)
 
+    -- alerts (ConfirmBox / MultiConfirmBox / InfoMessage) as on iOS
+    check("alertAlignment: short sentence centred", DL.alertAlignment("Sei sicuro di voler spegnere il dispositivo?") == "center")
+    check("alertAlignment: lists and long texts left", DL.alertAlignment("Novità:\n- uno") == "left"
+        and DL.alertAlignment(string.rep("a", 161)) == "left" and DL.alertAlignment(nil) == nil)
+    local stub_paths = { "ui/widget/textboxwidget", "ui/widget/container/centercontainer", "ui/geometry",
+        "ui/widget/verticalgroup", "ui/widget/verticalspan" }
+    local saved_stubs = {}
+    for _, k in ipairs(stub_paths) do saved_stubs[k] = package.loaded[k] end
+    local function stubClass(kind)
+        return { new = function(_, o) o.built = kind; o.getSize = function() return { w = o.width or 0, h = 30 } end; return o end }
+    end
+    package.loaded["ui/widget/textboxwidget"] = stubClass("text")
+    package.loaded["ui/widget/container/centercontainer"] = stubClass("center")
+    package.loaded["ui/geometry"] = { new = function(_, o) return o end }
+    package.loaded["ui/widget/verticalgroup"] = stubClass("vgroup")
+    package.loaded["ui/widget/verticalspan"] = stubClass("vspan")
+    local function sized(t, w) t.getSize = function() return { w = w, h = 40 } end; t.resetLayout = function(s) s.reset = true end; return t end
+    local face = { size = 20 }
+    local freed = false
+    local function confirmWin(text)
+        local tw = { text = text, face = face, width = 400, free = function() freed = true end }
+        local group = sized({ align = "left", tw }, 400)
+        local row = sized({ { icon = "notice-question" }, { width = 10 }, group }, 470)
+        local buttons = { { text = "Annulla" }, { text = "Spegni" } }
+        local f = { radius = 8, bordersize = 2, paintTo = paint, padding = 5, padding_bottom = 0,
+            { row, { width = 10 }, buttons } }
+        return { movable = { f } }, f, row, group
+    end
+    local cw, cf, crow, cgroup = confirmWin("Sei sicuro di voler spegnere il dispositivo?")
+    check("findAlertRow: ConfirmBox row, its text and group", select(3, DL.findAlertRow(cf[1])) == cgroup)
+    check("restyleAlert: ConfirmBox restyled", DL.restyleAlert(cw) == true)
+    local ctext = cgroup[1][1]
+    check("restyleAlert: no icon, the text group alone, centred in the whole width with side margins",
+        crow[1] == cgroup and crow[2] == nil and crow[3] == nil and crow.reset
+        and cgroup[1].built == "center" and cgroup[1].dimen.w == 470 and ctext.built == "text"
+        and ctext.width == 430 and ctext.alignment == "center" and cgroup.align == "center")
+    check("restyleAlert: old text freed, same text and face", freed and ctext.text == "Sei sicuro di voler spegnere il dispositivo?"
+        and ctext.face == face)
+    check("restyleAlert: more room above, none added under the buttons", cf.padding_top == 28 and cf.padding_bottom == 0)
+    check("restyleAlert: as much room between text and buttons", cf[1][2].width == 28)
+    local iw2 = { text = "Novità:\n- uno\n- due", face = face, width = 400 }
+    local irow = sized({ {}, { width = 0 }, iw2 }, 400)
+    local iframe = { radius = 8, bordersize = 2, paintTo = paint, padding = 5, irow }
+    local info = { movable = { iframe } }
+    check("restyleAlert: InfoMessage (text directly in the row), a list stays left-aligned", DL.restyleAlert(info) == true
+        and irow[1].built == "center" and irow[1][1].alignment == "left" and irow[2] == nil and iframe.padding_bottom == 28)
+    check("alertParts: question + explanation", select(2, DL.alertParts("Tornare?\n\nLa Home si spegne.")) == "La Home si spegne.")
+    check("alertParts: lists, long or single texts -> nil", DL.alertParts("Novità\n\n- uno\n- due") == nil
+        and DL.alertParts("Solo una riga") == nil and DL.alertParts("T\n\n" .. string.rep("a", 321)) == nil)
+    local tw3, tw3g
+    do
+        local t = { text = "Tornare all'interfaccia nativa?\n\nLa Home si spegne.", face = face, width = 400 }
+        tw3g = sized({ align = "left", t }, 400)
+        local r3 = sized({ { icon = "q" }, { width = 10 }, tw3g }, 470)
+        tw3 = { movable = { { radius = 8, bordersize = 2, paintTo = paint, padding = 5, padding_bottom = 0, { r3, { width = 10 }, {} } } } }
+    end
+    DL.restyleAlert(tw3)
+    local vg = tw3g[1][1]
+    check("restyleAlert: title bold and message, both centred", vg.built == "vgroup" and vg[1].text == "Tornare all'interfaccia nativa?"
+        and vg[1].bold == true and vg[1].alignment == "center" and vg[3].text == "La Home si spegne." and vg[3].alignment == "center")
+    check("restyleAlert: a window with a picture is left alone", DL.restyleAlert({ image = {}, movable = { iframe } }) == false)
+    local scroll = { text = "x", face = face, dialog = {} }
+    local srow = sized({ {}, { width = 0 }, scroll }, 400)
+    check("restyleAlert: scrolling text (ScrollTextWidget) left alone",
+        DL.restyleAlert({ movable = { { radius = 8, bordersize = 2, paintTo = paint, srow } } }) == false and srow[3] == scroll)
+    for _, k in ipairs(stub_paths) do package.loaded[k] = saved_stubs[k] end
+
     -- hooks (fake classes)
     local IconWidget = { init = function(self) self.resolved = self.file or ("ko:" .. tostring(self.icon)) end }
     local inits = 0

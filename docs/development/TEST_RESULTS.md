@@ -609,3 +609,9 @@ dal disegno: luce 50 → 48 % (−3, +1), calore 50 → 45; «Spegni» chiede co
 («Sei sicuro di voler spegnere il dispositivo?»); «Riavvia KOReader» fa ripartire il
 processo (nuovo `luajit reader.lua` alle 02:13:14); «Sospendi» manda `onSuspend` e
 mostra lo screensaver. Kindle reale: non ancora provato.
+
+Avvisi (ConfirmBox, MultiConfirmBox, InfoMessage) come su iOS (`dialogs.lua`,
+`DL.restyleAlert`): test 4.0 664/664 (nuovi: allineamento, titolo + messaggio, finestre con
+immagine e testo a scorrimento lasciate a KOReader, spazio sopra e prima dei pulsanti).
+Emulatore: «Spegni» da Altro (A131, prima B131) e «Torna all'interfaccia nativa» con titolo in
+grassetto e messaggio centrato (A132). InfoMessage solo nei test automatici. Kindle: non provato.

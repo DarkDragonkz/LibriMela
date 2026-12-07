@@ -52,11 +52,12 @@ DL.ICONS = {
 }
 
 -- KOReader windows and the method after which their frame exists
+-- ("alert": confirmations and messages drawn as an iOS alert, see DL.restyleAlert)
 DL.WINDOWS = {
     { "ui/widget/buttondialog", "init" },
-    { "ui/widget/confirmbox", "init" },
-    { "ui/widget/multiconfirmbox", "init" },
-    { "ui/widget/infomessage", "init" },
+    { "ui/widget/confirmbox", "init", "alert" },
+    { "ui/widget/multiconfirmbox", "init", "alert" },
+    { "ui/widget/infomessage", "init", "alert" },
     { "ui/widget/inputdialog", "init" },
     { "ui/widget/spinwidget", "update" },
     { "ui/widget/doublespinwidget", "update" },
@@ -188,6 +189,49 @@ function DL.wantsPill(b)
         and not rawget(b, "_lm_pill")
 end
 
+--- Alignment of an alert's text: centred as on iOS when it is a short
+-- sentence, KOReader's left alignment for long texts and lists (release notes).
+DL.ALERT_CENTER_MAX = 160
+function DL.alertAlignment(text)
+    if type(text) ~= "string" then return nil end
+    if #text > DL.ALERT_CENTER_MAX or text:find("\n", 1, true) then return "left" end
+    return "center"
+end
+
+--- "Question?\n\nExplanation" -> title, message (iOS alert: bold title, centred
+-- message), when both are short and the message is not a list; else nil.
+DL.ALERT_MESSAGE_MAX = 320
+function DL.alertParts(text)
+    if type(text) ~= "string" then return nil end
+    local title, msg = text:match("^([^\n]+)\n\n(.+)$")
+    if not title or #title > DL.ALERT_CENTER_MAX or #msg > DL.ALERT_MESSAGE_MAX then return nil end
+    if msg:find("\n%s*[-•*]") or msg:match("^%s*[-•*]") then return nil end
+    return title, msg
+end
+
+local function isTextBox(w)
+    return type(w) == "table" and type(w.text) == "string" and type(w.face) == "table"
+        and type(w.dialog) == "nil" -- ScrollTextWidget (scrolling InfoMessage) keeps its layout
+end
+
+--- The row KOReader puts at the top of ConfirmBox / MultiConfirmBox / InfoMessage:
+-- { icon (or an empty widget), span, text (TextBoxWidget, or ConfirmBox's group
+-- with the text first) }. Returns row, text widget, group (or nil), else nil.
+function DL.findAlertRow(root, depth)
+    depth = depth or 6
+    if type(root) ~= "table" or depth < 0 then return nil end
+    if #root == 3 and type(root[2]) == "table" and type(root[2].width) == "number" and root[2][1] == nil then
+        local third = root[3]
+        if isTextBox(third) then return root, third, nil end
+        if type(third) == "table" and isTextBox(third[1]) then return root, third[1], third end
+    end
+    for _, c in ipairs(root) do
+        local r, t, g = DL.findAlertRow(c, depth - 1)
+        if r then return r, t, g end
+    end
+    return nil
+end
+
 --------------------------------------------------------------------------
 -- Restyle (KOReader widgets, required when drawing)
 --------------------------------------------------------------------------
@@ -249,6 +293,62 @@ function DL.restyleWindow(win)
     DL.restyleControls(frame)
     DL.recolorLines(frame, { Blitbuffer.COLOR_GRAY, Blitbuffer.COLOR_BLACK },
         hex(DL.COLOR.line), px(4))
+    return true
+end
+
+--- ConfirmBox / MultiConfirmBox / InfoMessage as an iOS alert: no "?" / "i"
+-- icon, the text over the whole width (same window width, so the buttons do not
+-- move), centred when short, more room above it. Texts, buttons and callbacks
+-- stay KOReader's. Windows with a picture (InfoMessage image) are left alone.
+function DL.restyleAlert(win)
+    if type(win) ~= "table" or win.image then return false end
+    local frame = DL.findFrame(win.movable or win, 5)
+    if not frame then return false end
+    local row, tw, group = DL.findAlertRow(frame[1] or frame)
+    if not row then return false end
+    local w = row:getSize().w
+    local inner = w - 2 * px(10) -- side margins inside the same window width
+    local TextBoxWidget = req("ui/widget/textboxwidget")
+    local function box(text, alignment, bold)
+        return TextBoxWidget:new{
+            text = text, face = tw.face, width = inner, alignment = alignment, bold = bold,
+            lang = tw.lang, para_direction_rtl = tw.para_direction_rtl, auto_para_direction = tw.auto_para_direction,
+        }
+    end
+    local new
+    local title, msg = DL.alertParts(tw.text)
+    if title then
+        local VerticalGroup = req("ui/widget/verticalgroup")
+        local VerticalSpan = req("ui/widget/verticalspan")
+        new = VerticalGroup:new{ align = "center", box(title, "center", true),
+            VerticalSpan:new{ width = px(8) }, box(msg, "center") }
+        new.alignment = "center"
+    else
+        new = box(tw.text, DL.alertAlignment(tw.text) or tw.alignment)
+    end
+    local CenterContainer = req("ui/widget/container/centercontainer")
+    new = CenterContainer:new{ dimen = req("ui/geometry"):new{ w = w, h = new:getSize().h },
+        new, alignment = new.alignment }
+    if type(tw.free) == "function" then pcall(tw.free, tw) end
+    if group then
+        group[1] = new
+        if new.alignment == "center" then group.align = "center" end
+        if type(group.resetLayout) == "function" then group:resetLayout() end
+        row[1], row[2], row[3] = group, nil, nil
+    else
+        row[1], row[2], row[3] = new, nil, nil
+    end
+    if type(row.resetLayout) == "function" then row:resetLayout() end
+    local pad = px(14)
+    -- ConfirmBox: { row, span, buttons }: the span between text and buttons as tall as the top
+    local body = frame[1]
+    if type(body) == "table" and body ~= row and type(body[2]) == "table" and type(body[2].width) == "number"
+            and body[2][1] == nil and body[2].width < pad then
+        body[2].width = pad
+        if type(body.resetLayout) == "function" then body:resetLayout() end
+    end
+    if (frame.padding_top or frame.padding or 0) < pad then frame.padding_top = pad end
+    if frame.padding_bottom == nil and (frame.padding or 0) < pad then frame.padding_bottom = pad end
     return true
 end
 
@@ -353,7 +453,7 @@ installAll = function(classes)
         end
         for _, w in ipairs(DL.WINDOWS) do
             local okW, C = pcall(require, w[1])
-            if okW and type(C) == "table" then table.insert(classes.windows, { C, w[2] }) end
+            if okW and type(C) == "table" then table.insert(classes.windows, { C, w[2], w[3] }) end
         end
     end
     hook(classes.IconWidget, "init", function(orig) return function(self, ...)
@@ -406,6 +506,10 @@ installAll = function(classes)
         hook(w[1], w[2], function(orig) return function(self, ...)
             local r = orig(self, ...)
             if DL.enabled() then
+                if w[3] == "alert" then
+                    local okA, errA = pcall(DL.restyleAlert, self)
+                    if not okA then logger.warn("LibriMela alert: KOReader's layout kept:", errA) end
+                end
                 local ok, err = pcall(DL.restyleWindow, self)
                 if not ok then logger.warn("LibriMela windows: KOReader's look kept:", err) end
             end
