@@ -1043,3 +1043,23 @@ Non provato: «Mostra l'indice completo» (compare solo dopo una ricerca nell'in
 Aggiornamento in-app 4.9.1 → 4.9.2 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.9.2 · Aggiornato» (`emu-D7-aggiorna-492-1`…`3`).
 
 Non provato: Kindle reale; autore cambiato dalle informazioni del libro con la Libreria aperta (si aggiorna alla riapertura).
+
+## 4.10.0 — richieste 7–12 di Tascabile, UI API 1.5 (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 310/310 (nuovi: cifre in stringa come numero, arancio dei token, `badge_outside` costruito e più grande) |
+| 4.0 (`test_standalone.lua`) | 948/948 (nuovi: MINOR 5, `done` passato e riga da osservare, firma che cambia con lo stato, osservazione fermata alla chiusura, voce Tascabile assente/presente/impostazioni dirette, testo dei minuti con le soglie, `checked` nei fogli, token e `badge_outside` nel sorgente) |
+| sintassi | 48 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, Tascabile 0.13.0 del profilo)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Altro | «Tascabile E-Ink» nel gruppo Lettura, la schermata entra ancora senza scorrere | `emu-D7-altro-tascabile` |
+| Altro › Tascabile E-Ink | si apre Tascabile con la scheda Esplora accesa | `emu-D7-altro-tascabile-aperto` |
+| Home, pressione lunga sui minuti | finestra con le regole (5 secondi, 2 minuti, salvataggio alla chiusura o in sospensione) | `emu-D7-home-minuti-spiegazione` |
+
+Non provato nell'emulatore: richiesta 7 (Tascabile 0.13.0 del profilo non ha `onTascabileCheckUpdates`), `badge_outside`, `checked` e `highlight` disegnati da Tascabile (serve una sua versione che li usi); Kindle reale.

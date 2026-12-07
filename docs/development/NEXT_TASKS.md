@@ -11,7 +11,8 @@ Stato per requisito in [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md).
 3. **D7 — restyle secondo il mockup** (D7a fatto in 4.4.0: Libreria M-1, accento, notte LM-008/027/118; M-4 tendina inferiore fatta in 4.5.0; M-3 Cronologia fatta in 4.6.0; M-2 Indice e annotazioni fatta in 4.7.0; LM-064b in 4.7.1; statistiche LM-114/115/116 in 4.8.0; LM-111 in 4.8.1; LM-129 in 4.8.2; LM-020 è di Tascabile): Libreria (M-1), Indice e annotazioni (M-2), Cronologia (M-3), tendina inferiore con etichette intere e cursore arancio (M-4, LM-073…077, LM-064b), notte con l'arancio (LM-008/027/118), statistiche (LM-114/115/116/113).
 4. ~~E — misure e librerie grandi~~ fatto in parte (4.9.0): misure su PC ed emulatore, ordinamento senza ricalcoli, limite a 10000 file. Indice persistente rinviato (D73): decidere coi tempi del Kindle (`crash.log`, righe «LibriMela: Libreria»). Ordine per autore: autori ricordati finché la Libreria resta aperta (4.9.2; 10000 libri nell'emulatore: 569 ms il primo ordinamento, 114 ms i successivi).
 5. ~~LM-056-T2, LM-094, LM-106 stringhe inglesi~~ fatto (4.9.1).
-6. **Prova sul Kindle** dall'updater integrato (utente): tendina su Tascabile, Altro › Aggiornamenti, ritorno dopo un libro aperto dal file manager.
+6. ~~Richieste 7–12 di Tascabile~~ fatte (4.10.0, UI API 1.5).
+7. **Prova sul Kindle** dall'updater integrato (utente): tendina su Tascabile, Altro › Aggiornamenti, ritorno dopo un libro aperto dal file manager.
 
 ## Storico
 
