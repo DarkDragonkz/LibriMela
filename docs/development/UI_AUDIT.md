@@ -134,6 +134,15 @@ indietro chiude l'ospite e torna ad Altro.
 | A167 | `input{ title, text, hint }` con la tastiera virtuale |
 | A168 | `toast` |
 
+### Correzioni 4.1.1 (segnalazioni dal Kindle)
+
+| ID | Schermata | Problema segnalato | Intervento | Foto | Stato |
+|---|---|---|---|---|---|
+| U01 | Avvio | chiudendo e riaprendo KOReader tornava la libreria nativa | aprire la Home salva la modalità; guardia d'avvio a 2 avvii di fila; «Ultimo avvio» nella diagnostica | A185 | Corretto (emulatore; causa sul Kindle non confermata) |
+| U02 | Schermate di LibriMela | fuori dal libro la tendina dall'alto non c'era | menu in alto di KOReader con la tendina come prima scheda e le schede delle impostazioni accanto | A180, A181 | Ridisegnato |
+| U03 | Statistiche | grigie anche in modalità a colori | scala arancione con `paintRectRGB32` quando `Screen:isColorEnabled()` | A182 | Ridisegnato |
+| U04 | Altro | mancava il controllo degli aggiornamenti | voce «Aggiornamenti»: LibriMela, KOReader (OTA), Tascabile | A183, A184 | Ridisegnato |
+
 ### Non verificato in questo audit
 
 Elenco onesto di quello che non è stato aperto, con la ragione:

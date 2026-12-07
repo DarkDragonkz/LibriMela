@@ -2,6 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.1.1 — 07/12/2026
+Correzioni dalle prove sul Kindle.
+- **La Home resta la scelta anche dopo il riavvio.** Aprire la Home di LibriMela (gesto, menu «LibriMela: Home» o la scheda Home della tendina) la salva come interfaccia: alla prossima apertura KOReader parte di nuovo nella Home. Un solo avvio interrotto (KOReader chiuso mentre la Home si disegnava) non riporta più alla libreria nativa: serve che succeda due volte di fila. In LibriMela › Informazioni si legge com'è andato l'ultimo avvio e perché.
+- **Tendina dall'alto anche fuori dal libro.** Scorrendo verso il basso dal bordo superiore della Home, della Libreria, di Cerca, di Altro e delle Statistiche (e dal menu in alto della libreria di KOReader) si apre il menu di KOReader con la tendina di LibriMela come prima scheda: Wi-Fi, notte, aggiorna schermo, spegni, luce e calore; accanto ci sono tutte le schede delle impostazioni di KOReader.
+- **Statistiche a colori** quando KOReader è in modalità a colori: barre dei 7 giorni, calendario, legenda e anello dell'obiettivo in arancione (oggi più intenso). In bianco e nero restano i grigi.
+- **Altro › Aggiornamenti**: controlla gli aggiornamenti di LibriMela, di KOReader (sui dispositivi che lo prevedono, come il Kindle) e porta a quelli di Tascabile. KOReader non ha un sistema di aggiornamento comune a tutte le estensioni: ognuna ha il suo.
+- In Altro, con una voce in più, la riga delle versioni non finisce più sopra la barra in basso.
+
 ## 4.1.0 — 07/12/2026
 Finestre di KOReader più pulite e nuovi pezzi condivisi per Tascabile.
 - **Menu di KOReader su più pagine**: l'ora in basso a destra non copre più la freccia «pagina successiva»; se non c'è posto si accorcia (prima senza «Wi-Fi», poi solo l'ora).

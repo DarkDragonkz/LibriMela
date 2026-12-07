@@ -50,6 +50,12 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
 
 ## Hook
 
+- Tendina della libreria (4.1.1, `reader_tab.installFM`, da `LibriMela:initFileManager`):
+  hook **di classe** su `FileManagerMenu` (`setUpdateItemTable`, `onShowMenu`,
+  `_getTabIndexFromLocation`, `onCloseFileManagerMenu`); la stessa tendina del lettore
+  senza la parte del libro, prima scheda del menu in alto; `filemanagermenu_tab_index`
+  resta nella numerazione di KOReader. Lo scorrimento dall'alto delle schermate di
+  LibriMela (`Glue.addTopDrawer`, sull'istanza della schermata) apre questo menu.
 - `fm.onHome` **sull'istanza** del FileManager (icona casa → Home LibriMela).
   Originale in `fm._lm_orig_onHome`; rimosso da `Glue.unhookHomeIcon` (cambio modalità);
   sparisce comunque con l'istanza. Mai installato con SimpleUI caricato o fuori da

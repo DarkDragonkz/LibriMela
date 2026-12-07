@@ -616,6 +616,29 @@ immagine e testo a scorrimento lasciate a KOReader, spazio sopra e prima dei pul
 Emulatore: «Spegni» da Altro (A131, prima B131) e «Torna all'interfaccia nativa» con titolo in
 grassetto e messaggio centrato (A132). InfoMessage solo nei test automatici. Kindle: non provato.
 
+## 4.1.1 — correzioni dalle prove sul Kindle (07/12/2026)
+
+### Automatici (Windows, lupa/LuaJIT 2.1)
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 288/288 |
+| 4.0 (`test_standalone.lua`) | 729/729 (nuovi: modalità salvata aprendo la Home e riavvio, guardia d'avvio a 2 avvii e flag vecchio, testo dell'ultimo avvio, gesto dall'alto, tendina nel menu della libreria — inserimento, apertura, terzi del bordo, indice salvato nella numerazione di KOReader, ricostruzione, modalità nativa, disinstallazione —, colori dei grafici e `W.fill`, Altro › Aggiornamenti) |
+| sintassi | 39 file, 0 errori |
+
+### Emulatore (profilo isolato `lm-inst`, schermo :79, codice della 4.1.1)
+
+- Tre avvii di fila in modalità standalone: sempre la Home (A185).
+- Scorrimento dall'alto sulla Home: menu di KOReader con la tendina come prima scheda (A180) e la scheda impostazioni accanto (A181). Chiusura con Esc.
+- Statistiche con `color_rendering` acceso: barre, calendario e legenda arancioni (A182). Prima della correzione con `paintRectRGB32` i colori uscivano grigi.
+- Altro con la voce Aggiornamenti e la riga delle versioni sopra la barra (A183); foglio Aggiornamenti (A184): nell'emulatore solo LibriMela, perché Tascabile non è nel profilo e l'emulatore non ha aggiornamenti di KOReader (`hasOTAUpdates` = no).
+
+### Non verificato
+
+- Sul Kindle: nessuna prova (il Kindle non era collegato). In particolare la causa esatta del ritorno alla libreria nativa sul dispositivo non è confermata: corretta la strada del gesto/menu «Home» in modalità nativa e resa più tollerante la guardia d'avvio; la riga «Ultimo avvio» della diagnostica dirà il motivo.
+- Righe Tascabile e KOReader del foglio Aggiornamenti: solo test automatici.
+- Gesto «LibriMela: Home» in modalità nativa nell'emulatore: solo test automatici.
+
 ## 4.1.0 — UI Integration API 1.3 e finestre di KOReader (07/12/2026)
 
 ### Automatici (Windows, lupa/LuaJIT 2.1)
