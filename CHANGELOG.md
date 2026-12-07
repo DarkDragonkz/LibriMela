@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.8 — 07/12/2026
+Libreria più chiara con molti libri, documentazione della 4.x.
+- **Librerie molto grandi.** Se la cartella dei libri ha più di 10 000 file, o cartelle più profonde di 8 livelli, la Libreria lo dice in una riga sotto il conteggio («Mostrati i primi 10 000 file: la cartella dei libri ne contiene di più.»). Prima i libri in più non comparivano, senza avviso.
+- **Menu.** In «Home e interfaccia» la voce si chiama «Home LibriMela (autonoma)», senza più «alpha».
+- **Più rapido.** La Home e la Libreria cercano il carattere dei titoli una volta sola invece che a ogni titolo.
+- **Documentazione.** Nuovo README con le schermate, guide di installazione, disinstallazione e compatibilità aggiornate alla 4.x; i documenti della 3.x sono nell'archivio del repository e non entrano più nel pacchetto.
+
 ## 4.10.7 — 07/12/2026
 Interfaccia nativa più leggera, dati e aggiornamenti più protetti.
 - **Interfaccia nativa.** Con «Interfaccia nativa di KOReader» LibriMela non modifica più menu, finestre ed elenchi di KOReader: restano solo le funzioni di lettura (temi, intestazione, piè di pagina, segnalibro) e le traduzioni. Scegliendo la Home di LibriMela, menu e tendina ridisegnati tornano subito, senza riavviare.

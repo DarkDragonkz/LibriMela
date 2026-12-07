@@ -40,7 +40,7 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | LM-026 / LM-007a | RM | P3 | **Chiuso (T)** | `standalone/library.lua`, `home.lua` | — | — | T | TR 4.7.1 | — | 4.7.1 | profilo nuovo non provato in E |
 | X-15 Home dopo riavvio | UI_AUDIT U01 | P1 | **Kindle** | `standalone/home_boot` | causa sul Kindle non confermata | corretto nell'emulatore | T + E | A185 | — | 4.1.x | **Kindle** |
 | X-17 Wi-Fi, luce, calore | CHECKPOINT | P1 | **Kindle** | `reader_tab.lua`, `controls.lua` | hardware non emulabile | — | T | — | — | — | **Kindle** |
-| X-18 Menu inferiore ⋮, −/+ | CHECKPOINT D4.4 | P3 | **Aperto** | `config_panel.lua` | mai provati a mano | da provare in E | — | — | — | — | — |
+| X-18 Menu inferiore ⋮, −/+ | CHECKPOINT D4.4 | P3 | **Chiuso (E)** | `config_panel.lua` | mai provati a mano | provati in E: «Aumenta», «Diminuisci», ⋮ | E | `ui-audit/g6/emu-G6-menu-inferiore-*` | — | 4.10.8 | Kindle |
 | X-06 tendina in altre finestre ospiti | spec §7 | P3 | **Parziale** | `reader_tab.lua` | foto solo per Esplora, Download, Serie | — | E | `d61/` | — | — | — |
 | X-07 Aggiornamenti in errore/offline | spec §11 | P2 | **Parziale** | `update_center.lua`, `updater.lua` | offline non riproducibile in E | errori ora come messaggi (4.10.6) | T | TR 4.10.6 | `a997c98` | 4.10.6 | offline: **Kindle** |
 | Voci storiche D6.1–D7, R-1…R-8 | RM | — | **Chiuso** | vedi RM | — | — | T + E | RM, TR | — | 4.2.0–4.10.5 | come in RM |

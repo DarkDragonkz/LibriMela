@@ -1271,3 +1271,23 @@ Aggiornamento in-app 4.10.6 → 4.10.7 dalla release pubblicata: offerta con le 
 Misure su PC (LuaJIT di KOReader, WSL): `PERFORMANCE_REPORT.md`. Emulatore, profilo isolato
 `lm-audit`: Libreria con 12 000 file collegati per la prova, riga «Mostrati i primi 10 000 file…»
 (`ui-audit/g3/emu-G3-libreria-12000.png`); collegamento tolto dopo la prova. Kindle: non misurato.
+
+## 4.10.8 (07/12/2026, `main`)
+
+| Suite | Risultato |
+|---|---|
+| 3.x | 368/368 (nuovi: ricerca dei font ricordata, nuova ricerca quando KOReader cambia l'elenco) |
+| 4.x | 1051/1051 (nuovi: `Settings.standaloneSwitch` con i tre hook in tutti i modi, interruttore spento, plugin spento) |
+| sintassi e globali | 49 file, 0 errori |
+| luacheck 1.1.2 su `src` e `tools` | 0 avvisi |
+
+### Emulatore (profilo isolato `lm-audit`, :79, codice di sviluppo)
+
+| Prova | Esito | Foto (`ui-audit/g6/`) |
+|---|---|---|
+| Home dopo il memo dei font | titoli nel carattere serif, nessun errore nel log | — |
+| X-18: menu inferiore › Testo › «Aumenta» | dimensione 22 → 22,5, pagina ridisegnata | `emu-G6-menu-inferiore-testo`, `-aumenta` |
+| X-18: «Diminuisci» | 22,5 → 22 | `emu-G6-menu-inferiore-diminuisci` |
+| X-18: ⋮ della regolazione fine | finestra «Dimensione Font» di KOReader con la cornice di LibriMela, «Chiudi» la chiude | `emu-G6-menu-inferiore-altre-opzioni` |
+
+Kindle: non provato.
