@@ -181,10 +181,13 @@ function Search:build()
         end
     else
         local recent = Search.recent()
-        if #recent > 0 then
+        -- 4.10.6: only the recent searches that fit above "Altri posti dove cercare"
+        local fit = Nav.fitRows(#recent, avail - used - tail_h - W.px(18 + 26), W.px(52) + 1)
+        if fit > 0 then
             section("Ricerche recenti")
             local rows = {}
-            for i, q in ipairs(recent) do
+            for i = 1, fit do
+                local q = recent[i]
                 table.insert(rows, UI.row{ width = w, icon = "clock", label = q, chevron = true, name = "search:recent:" .. i,
                     callback = function() self:setQuery(q) end })
             end

@@ -419,4 +419,13 @@ function Nav.searchSummary(n, q)
     return head .. " per «" .. tostring(q) .. "»"
 end
 
+--- How many of `n` rows of height `row_h` fit in `room` pixels (never negative).
+--- 4.10.6: Cerca uses it for the recent searches, which in landscape pushed the
+--- "Altri posti dove cercare" group under the tab bar (and stole its taps).
+function Nav.fitRows(n, room, row_h)
+    n, room, row_h = tonumber(n) or 0, tonumber(room) or 0, tonumber(row_h) or 0
+    if row_h <= 0 then return 0 end
+    return math.max(0, math.min(n, math.floor(room / row_h)))
+end
+
 return Nav

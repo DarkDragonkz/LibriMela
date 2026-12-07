@@ -1499,6 +1499,11 @@ do
     check("recent searches: empty query changes nothing", #Nav.pushRecent({ "a" }, "  ") == 1)
     check("search summary", Nav.searchSummary(0, "x") == "Nessun risultato per «x»"
         and Nav.searchSummary(1, "x") == "1 risultato per «x»" and Nav.searchSummary(3, "x") == "3 risultati per «x»")
+    -- 4.10.6: Cerca in landscape, recent searches limited to the room left
+    check("fitRows: all fit", Nav.fitRows(4, 1000, 105) == 4)
+    check("fitRows: landscape keeps two of four", Nav.fitRows(4, 250, 105) == 2)
+    check("fitRows: no room, no rows", Nav.fitRows(4, -30, 105) == 0 and Nav.fitRows(4, 100, 0) == 0)
+    check("fitRows: bad input", Nav.fitRows(nil, nil, nil) == 0)
     local left = 0
     local over = Nav.moreItems(p0, nil, function() left = left + 1 end)
     over[6].callback() -- File manager di KOReader
