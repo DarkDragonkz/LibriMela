@@ -1073,3 +1073,18 @@ Prove della sessione di Tascabile (non mie), con Tascabile 0.20.0 da `main` (com
 - richiesta 11: `count` e `badge_outside` usati sulle icone di LibriMela; il pulsante Download resta di Tascabile perché LibriMela non ha un'icona download;
 - richiesta 12: nel foglio «Mostra» la spunta è quella di LibriMela.
 Kindle: non provato.
+
+## 4.10.1 — icona download (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 310/310 |
+| 4.0 (`test_standalone.lua`) | 964/964 (nuovi: ogni icona delle azioni standard esiste come file, `download`/`offline` usano `lm-download`, l'SVG ha lo stile delle altre icone) |
+| sintassi | 48 file, 0 errori |
+| build | `lm-download.svg` nello zip completo e in quello di aggiornamento |
+
+Anteprima dell'icona disegnata a parte (PIL, stesse coordinate dell'SVG): freccia e vassoio
+proporzionati, distinta da `lm-update`. Non vista nell'emulatore dentro Tascabile: serve
+Tascabile 0.20.0 o successiva, che il mio profilo non ha.

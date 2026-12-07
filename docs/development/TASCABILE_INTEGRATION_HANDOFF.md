@@ -321,6 +321,13 @@ letto in sola lettura.
 Per la 8, se Tascabile aggiunge `onTascabileOpenSettings()` (funzione semplice sull'istanza, come
 `onTascabileCheckUpdates`), la voce apre direttamente «Impostazioni Tascabile».
 
+### Icona download (LibriMela 4.10.1)
+
+Tascabile (0.20.0, prova nell'emulatore) ha lasciato il suo pulsante Download perché LibriMela non
+aveva un'icona adatta. Dalla 4.10.1 c'è `download` (`lm-download.svg`). Uso consigliato:
+`local f = api.iconFile and api.iconFile("download")`, e se `f` è `nil` resta l'icona di Tascabile.
+Le azioni standard `download` e `offline` della Content API la usano già.
+
 ## Verifica
 
 - Test automatici di LibriMela: `tools/test_standalone.lua`, sezione «Action sheet and

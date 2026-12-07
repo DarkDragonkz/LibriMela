@@ -220,8 +220,8 @@ R.ACTION_INFO = {
     collections    = { text = "Raccolte…",               icon = "collections" },
     library_add    = { text = "Aggiungi alla libreria",  icon = "library" },
     library_remove = { text = "Togli dalla libreria",    icon = "library", destructive = true },
-    download       = { text = "Scarica…",                icon = "update" },
-    offline        = { text = "Rendi disponibile offline", icon = "update" },
+    download       = { text = "Scarica…",                icon = "download" },
+    offline        = { text = "Rendi disponibile offline", icon = "download" },
     metadata       = { text = "Modifica i dati…",        icon = "text" },
     info           = { text = "Informazioni",            icon = "more" },
 }

@@ -2,6 +2,10 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.1 — 07/12/2026
+Nuova icona per i download.
+- **Icona «Scarica».** LibriMela ha ora un'icona per i download: una freccia che scende in un vassoio, distinta da quella degli aggiornamenti (freccia nel cerchio). La usano le azioni «Scarica…» e «Rendi disponibile offline» dei contenuti dei plugin, e Tascabile può usarla per il suo pulsante Download.
+
 ## 4.10.0 — 07/12/2026
 Integrazione con Tascabile: le sei richieste aperte (7–12) e UI Integration API 1.5.
 - **Altro › Tascabile E-Ink.** Nella schermata Altro, gruppo Lettura, c'è la voce che apre Tascabile (con la scheda Esplora accesa). Compare solo se Tascabile è installato.

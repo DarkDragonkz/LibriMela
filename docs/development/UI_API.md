@@ -228,6 +228,10 @@ Richieste 10–12 di Tascabile (`LIBRIMELA_API_REQUESTS.md` del suo repository).
 | `roundButton{ badge_outside = true }` | disco più piccolo (18 px logici, testo 10 pt) sull'angolo in alto a destra, fuori dall'icona; il widget diventa più grande di metà disco (9 px logici) a destra e in alto. Senza: come la MINOR 3 |
 | `menu{ items }` | `checked = true` su una voce: segno di spunta di LibriMela a sinistra, come nei fogli di LibriMela («Ordina per»); una voce con un'`icon` propria la tiene |
 
+Dalla 4.10.1 c'è anche l'icona `download` (`lm-download.svg`: freccia in giù su un vassoio), chiesta
+da Tascabile per il pulsante Download. Non cambia la MINOR: l'ospite la cerca con
+`iconFile("download")`, che con LibriMela più vecchia risponde `nil`.
+
 ## Tascabile
 
 Ramo `main` di Tascabile, `tascabile/ui/librimela.lua`. Senza

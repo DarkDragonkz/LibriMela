@@ -3276,5 +3276,24 @@ do
         usrc:find("colors.highlight = ", 1, true) ~= nil and usrc:find("highlight_on = API.highlightOn()", 1, true) ~= nil
         and usrc:find("badge_outside = o.badge_outside == true", 1, true) ~= nil)
 end
+print("== Icona download per Tascabile (4.10.1)")
+do
+    local R = require("librimela/content/registry")
+    local function exists(name)
+        local f = io.open("src/koreader/plugins/librimela.koplugin/icons/lm-" .. name .. ".svg", "r")
+        if not f then return nil end
+        local t = f:read("*a"); f:close(); return t
+    end
+    for id, a in pairs(R.ACTION_INFO) do
+        check("action icon file exists: " .. id .. " -> lm-" .. tostring(a.icon), a.icon and exists(a.icon) ~= nil)
+    end
+    check("download and offline use the download icon",
+        R.ACTION_INFO.download.icon == "download" and R.ACTION_INFO.offline.icon == "download")
+    local svg = exists("download") or ""
+    check("lm-download.svg: 24x24, stroke 2, no fill, like the other icons",
+        svg:find('viewBox="0 0 24 24"', 1, true) and svg:find('stroke-width="2"', 1, true)
+        and svg:find('fill="none"', 1, true) and svg:find('stroke="#000000"', 1, true) and true or false)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
