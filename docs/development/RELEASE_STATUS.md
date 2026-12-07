@@ -19,7 +19,7 @@ libro, statistiche a colori, Altro › Aggiornamenti). Workflow `release.yml` ru
 | `librimela-update-v4.1.1.zip.sha256` | 94 | — |
 
 Prova dell'updater 4.1.0 → 4.1.1: **non eseguita** (né nell'emulatore né sul Kindle).
-`main` è ancora alla 4.0.0.
+`main` alla 4.1.1: PR #4 unita il 07/12/2026 (merge `7ac358d`).
 
 ## Precedente: v4.1.0 (07/12/2026)
 
