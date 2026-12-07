@@ -3439,5 +3439,47 @@ do
         src:find('text = "Stato…"', 1, true) and src:find("checked = info and info.status == s", 1, true) and true or false)
 end
 
+print("== Terminati dopo rinomina o spostamento (4.10.4)")
+do
+    local D = require("librimela/standalone/data")
+    local log = {}
+    check("noteStatus: md5 stored with the entry",
+        D.noteStatus(log, "/b/dune.epub", { status = "complete", modified = "2026-11-02" }, "Dune", "2026-12-07", "m1")
+        and log["/b/dune.epub"].md5 == "m1")
+    check("noteStatus: renamed (same md5) -> entry moves, date kept, not doubled",
+        D.noteStatus(log, "/b/Dune - Herbert.epub", { status = "complete", modified = "2026-12-07" }, "Dune", "2026-12-07", "m1")
+        and log["/b/dune.epub"] == nil and log["/b/Dune - Herbert.epub"].date == "2026-11-02")
+    check("noteStatus: moved again and read again -> out of the log",
+        D.noteStatus(log, "/libri/Dune.epub", { status = "reading" }, "Dune", "2026-12-07", "m1") and next(log) == nil)
+    local old = { ["/b/a.epub"] = { date = "2026-11-30", title = "A" } }
+    check("noteStatus: old entry without md5 gets it", D.noteStatus(old, "/b/a.epub", { status = "complete" }, "A", "x", "ma")
+        and old["/b/a.epub"].md5 == "ma")
+    check("finishedKey: by path, by md5, else nil", D.finishedKey(old, "/b/a.epub") == "/b/a.epub"
+        and D.finishedKey(old, "/other.epub", "ma") == "/b/a.epub" and D.finishedKey(old, "/other.epub", "zz") == nil
+        and D.finishedKey(old, "/other.epub", nil) == nil)
+    -- merge: the history has the book under its new path
+    local exists = function(f) return f ~= "/gone/old.epub" end
+    local m1 = D.mergeFinished({ ["/b/dune.epub"] = { date = "2026-11-02", title = "Dune", md5 = "m1" } },
+        { { file = "/libri/Dune.epub", status = "complete", modified = "2026-11-02", title = "Dune", md5 = "m1" } }, exists)
+    check("mergeFinished: same md5 at a new path -> once", #m1 == 1)
+    local m2 = D.mergeFinished({ ["/gone/old.epub"] = { date = "2026-10-10", title = "Emma" } },
+        { { file = "/libri/Emma.epub", status = "complete", modified = "2026-10-10", title = "Emma" } }, exists)
+    check("mergeFinished: pre-4.10.4 entry, file gone, same title and day -> once", #m2 == 1)
+    local m3 = D.mergeFinished({ ["/b/emma.epub"] = { date = "2026-10-10", title = "Emma" } },
+        { { file = "/libri/Emma (2).epub", status = "complete", modified = "2026-10-10", title = "Emma" } }, exists)
+    check("mergeFinished: logged file still there -> a second copy counts", #m3 == 2)
+    local m4 = D.mergeFinished({ ["/gone/old.epub"] = { date = "2026-10-10", title = "Emma" } },
+        { { file = "/libri/Emma.epub", status = "complete", modified = "2026-10-11", title = "Emma" } }, exists)
+    check("mergeFinished: different day -> not the same book", #m4 == 2)
+    check("mergeFinished: without exists() nothing is matched by title", #D.mergeFinished(
+        { ["/gone/old.epub"] = { date = "2026-10-10", title = "Emma" } },
+        { { file = "/libri/Emma.epub", status = "complete", modified = "2026-10-10", title = "Emma" } }) == 2)
+    local function read(f) local h = io.open(PLUGIN_DIR .. "/" .. f, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
+    check("reader passes the md5; history reads it; merge gets exists()",
+        read("main.lua"):find('ds:readSetting("partial_md5_checksum"))', 1, true)
+        and read("librimela/standalone/data.lua"):find("Data.mergeFinished(log, Data.historyStatuses(), Data._fileExists)", 1, true)
+        and true or false)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

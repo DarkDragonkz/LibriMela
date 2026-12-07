@@ -1457,8 +1457,9 @@ function Data.historyStatuses()
             if type(summary) == "table" and summary.status == "complete" then
                 local props = ds:readSetting("doc_props")
                 local title = type(props) == "table" and props.title ~= "" and props.title or nil
+                local md5 = ds:readSetting("partial_md5_checksum")
                 table.insert(out, { file = fp, status = summary.status, modified = summary.modified,
-                    title = title or Data.fileTitle(fp) })
+                    title = title or Data.fileTitle(fp), md5 = type(md5) == "string" and md5 ~= "" and md5 or nil })
             end
         end
     end
@@ -1474,17 +1475,38 @@ end
 -- they are in the history (nothing is reconstructed).
 Data.FINISHED_FILE = "librimela_finished.lua"
 
+--- 4.10.4: a book keeps its identity when it is renamed or moved: KOReader's
+-- partial MD5 (`partial_md5_checksum` in the sidecar, the same value the
+-- statistics use) is stored with the entry. Pure: the key of `log` for this
+-- book, by path first, then by md5 (the book renamed or moved since).
+function Data.finishedKey(log, fp, md5)
+    if log[fp] then return fp end
+    if type(md5) ~= "string" or md5 == "" then return nil end
+    for k, e in pairs(log) do
+        if type(e) == "table" and e.md5 == md5 then return k end
+    end
+    return nil
+end
+
 --- Pure: update `log` for a book closed with `summary`. Returns true if changed.
-function Data.noteStatus(log, fp, summary, title, today)
+-- A book found under its old path (same md5) moves to the new one, date kept.
+function Data.noteStatus(log, fp, summary, title, today, md5)
     if type(log) ~= "table" or type(fp) ~= "string" then return false end
+    if type(md5) ~= "string" or md5 == "" then md5 = nil end
     local st = type(summary) == "table" and summary.status or nil
+    local key = Data.finishedKey(log, fp, md5)
     if st == "complete" then
-        if log[fp] then return false end
+        if key then
+            local e, changed = log[key], false
+            if key ~= fp then log[key], log[fp], changed = nil, e, true end
+            if md5 and e.md5 ~= md5 then e.md5, changed = md5, true end
+            return changed
+        end
         local d = type(summary.modified) == "string" and summary.modified:match("^%d%d%d%d%-%d%d%-%d%d") or today
-        log[fp] = { date = d, title = title }
+        log[fp] = { date = d, title = title, md5 = md5 }
         return true
-    elseif log[fp] then
-        log[fp] = nil
+    elseif key then
+        log[key] = nil
         return true
     end
     return false
@@ -1497,14 +1519,15 @@ local function finishedStore()
 end
 
 --- Reader closing a book (main.lua onCloseDocument): note its status.
-function Data.recordClosedBook(fp, summary, title)
+-- `md5` = the book's partial_md5_checksum (identity across renames and moves).
+function Data.recordClosedBook(fp, summary, title, md5)
     if type(fp) ~= "string" or Data.isExt(fp) then return false end
     local okR, R = pcall(registry)
     if okR and R and R.owns and R.owns(fp) then return false end -- chapters of a provider are not books
     local store = finishedStore()
     if not store then return false end
     local log = store:readSetting("books") or {}
-    if Data.noteStatus(log, fp, summary, title, os.date("%Y-%m-%d")) then
+    if Data.noteStatus(log, fp, summary, title, os.date("%Y-%m-%d"), md5) then
         store:saveSetting("books", log)
         store:flush()
         return true
@@ -1513,16 +1536,27 @@ function Data.recordClosedBook(fp, summary, title)
 end
 
 --- Pure: finished entries from the log, then the history ones not in the log.
-function Data.mergeFinished(log, history)
-    local out, seen = {}, {}
+-- 4.10.4: a history book is the same as a log entry by path, by md5, or (log
+-- entries written before 4.10.4, without md5) when the logged file is gone and
+-- title and finishing day are the same: a book renamed or moved counts once.
+-- `exists(file)` (optional) says whether a logged file is still there.
+function Data.mergeFinished(log, history, exists)
+    local out, seen, seen_md5, gone = {}, {}, {}, {}
     for fp, e in pairs(log or {}) do
         if type(e) == "table" then
-            table.insert(out, { file = fp, status = "complete", modified = e.date, title = e.title })
+            table.insert(out, { file = fp, status = "complete", modified = e.date, title = e.title, md5 = e.md5 })
             seen[fp] = true
+            if e.md5 then seen_md5[e.md5] = true
+            elseif exists and not exists(fp) and e.title and e.date then
+                gone[e.title .. "\n" .. e.date] = true
+            end
         end
     end
     for _, e in ipairs(history or {}) do
-        if not (e.file and seen[e.file]) then table.insert(out, e) end
+        local day = type(e.modified) == "string" and e.modified:match("^%d%d%d%d%-%d%d%-%d%d") or nil
+        local same = (e.file and seen[e.file]) or (e.md5 and seen_md5[e.md5])
+            or (e.title and day and gone[e.title .. "\n" .. day])
+        if not same then table.insert(out, e) end
     end
     return out
 end
@@ -1531,7 +1565,7 @@ end
 function Data.finishedEntries()
     local store = finishedStore()
     local log = store and store:readSetting("books") or {}
-    return Data.mergeFinished(log, Data.historyStatuses())
+    return Data.mergeFinished(log, Data.historyStatuses(), Data._fileExists)
 end
 
 --- Statuses kept out of "Continua a leggere": finished and set aside (KOReader's

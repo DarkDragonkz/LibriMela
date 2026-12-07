@@ -487,7 +487,8 @@ function LibriMela:onCloseDocument()
     local ok, err = pcall(function()
         local props = ds:readSetting("doc_props")
         local title = type(props) == "table" and props.title ~= "" and props.title or nil
-        require("librimela/standalone/data").recordClosedBook(fp, ds:readSetting("summary"), title)
+        require("librimela/standalone/data").recordClosedBook(fp, ds:readSetting("summary"), title,
+            ds:readSetting("partial_md5_checksum"))
     end)
     if not ok then logger.warn("LibriMela: finished log not updated:", err) end
 end
