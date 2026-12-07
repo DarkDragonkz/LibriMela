@@ -1142,7 +1142,11 @@ end
 local function aliasStore()
     local DataStorage, LuaSettings = req("datastorage"), req("luasettings")
     if not (DataStorage and LuaSettings) then return nil end
-    return LuaSettings:open(DataStorage:getSettingsDir() .. "/" .. Data.ALIASES_FILE)
+    local path = DataStorage:getSettingsDir() .. "/" .. Data.ALIASES_FILE
+    -- 4.10.7 (S-12): an unreadable file is copied aside before it is written again
+    local S = req("librimela/settings")
+    if S and type(S.openSafe) == "function" then return (S.openSafe(path)) end
+    return LuaSettings:open(path)
 end
 
 --- Aliases of the history plus the stored ones (saved when new ones appear);
@@ -1521,7 +1525,11 @@ end
 local function finishedStore()
     local DataStorage, LuaSettings = req("datastorage"), req("luasettings")
     if not (DataStorage and LuaSettings) then return nil end
-    return LuaSettings:open(DataStorage:getSettingsDir() .. "/" .. Data.FINISHED_FILE)
+    local path = DataStorage:getSettingsDir() .. "/" .. Data.FINISHED_FILE
+    -- 4.10.7 (S-12): an unreadable file is copied aside before it is written again
+    local S = req("librimela/settings")
+    if S and type(S.openSafe) == "function" then return (S.openSafe(path)) end
+    return LuaSettings:open(path)
 end
 
 --- Reader closing a book (main.lua onCloseDocument): note its status.

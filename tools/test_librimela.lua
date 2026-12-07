@@ -1195,8 +1195,10 @@ do
             return { exists = function() return exists end, readable = function() return readable end,
                      keepCorrupt = function(p) kept[#kept + 1] = p; return p .. ".corrupt" end }
         end
+        S._kept = {}
         local s1 = S.openStore("./settings/corrupt-librimela.lua", fs(true, false))
-        check("unreadable settings: copy kept, 2.x values not imported", #kept == 1 and s1.data.day_theme == nil and s1.data.migrated_from == nil)
+        S.openSafe("./settings/corrupt-librimela.lua", fs(true, false))
+        check("unreadable settings: copy kept once, 2.x values not imported", #kept == 1 and s1.data.day_theme == nil and s1.data.migrated_from == nil)
         local s2 = S.openStore("./settings/empty-librimela.lua", fs(true, true))
         check("valid but empty settings: nothing copied, nothing imported", #kept == 1 and s2.data.migrated_from == nil)
         local s3 = S.openStore("./settings/new-librimela.lua", fs(false, false))

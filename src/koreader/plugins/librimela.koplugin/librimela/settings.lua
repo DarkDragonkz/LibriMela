@@ -148,19 +148,29 @@ M.fs = {
 --- then gives an empty store, its .old copy too) is copied to librimela.lua.corrupt-<date>
 --- before anything is written again: the snapshots of KOReader's original values it
 --- holds stay recoverable, and old 2.x values do not replace the user's.
-function M.openStore(path, fs)
+M._kept = {}
+
+--- LuaSettings:open(path), keeping a copy of the file first when it exists but cannot be
+--- read (once per session). Also used for librimela_finished.lua and the aliases file
+--- (standalone/data.lua), which cannot be rebuilt. Returns the store and whether the
+--- file existed.
+function M.openSafe(path, fs)
     fs = fs or M.fs
     local existed = fs.exists(path)
     local s = LuaSettings:open(path)
-    if type(s.data) == "table" and next(s.data) == nil then
-        if not existed then
-            pcall(M.migrate, s)
-        elseif not fs.readable(path) then
-            local ok, dest = pcall(fs.keepCorrupt, path)
-            local okL, logger = pcall(require, "logger")
-            if okL then logger.warn("LibriMela: settings file unreadable, copy kept in", ok and dest or "?") end
-        end
+    if existed and type(s.data) == "table" and next(s.data) == nil and not M._kept[path]
+        and not fs.readable(path) then
+        M._kept[path] = true
+        local ok, dest = pcall(fs.keepCorrupt, path)
+        local okL, logger = pcall(require, "logger")
+        if okL then logger.warn("LibriMela: file unreadable, copy kept in", ok and dest or "?") end
     end
+    return s, existed
+end
+
+function M.openStore(path, fs)
+    local s, existed = M.openSafe(path, fs)
+    if not existed and type(s.data) == "table" and next(s.data) == nil then pcall(M.migrate, s) end
     return s
 end
 
