@@ -593,3 +593,9 @@ state fermate né modificate. Foto in `docs/development/ui-audit/`.
 
 Lettore di Tascabile in rete, interfaccia in inglese, tastiera, dizionario,
 evidenziazioni, Kindle reale (vedi `UI_AUDIT.md`, «Non verificato»).
+
+### Aggiornamento in-app alpha.12 → alpha.13 (emulatore, profilo separato)
+
+Offerta con le note, installazione con SHA-256 verificato, riavvio con la alpha.13, dati
+intatti (219 file su 220 identici, cambia solo la data dell'ultimo controllo), nessuna
+nuova offerta al controllo successivo. Dettagli e foto in `RELEASE_STATUS.md`.
