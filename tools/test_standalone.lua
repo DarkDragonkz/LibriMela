@@ -1337,6 +1337,81 @@ do
         API.roundButton{ icon = "search", on_tap = tap } == "ROUND" and got.round.size == 46
         and got.round.callback == tap and API.roundButton{ icon = "search" } == nil)
 
+    -- MINOR 3 (API 1.3)
+    check("UI API: MINOR 3 (1.3)", API.MINOR >= 3 and type(API.switch) == "function" and type(API.progressBar) == "function"
+        and type(API.emptyState) == "function" and type(API.errorState) == "function" and type(API.backButton) == "function"
+        and type(API.confirm) == "function" and type(API.alert) == "function" and type(API.toast) == "function"
+        and type(API.input) == "function")
+    local U = package.loaded["librimela/ui"]
+    U.badgeText = function(n) return n and tostring(n) or nil end
+    U.progress = function(o) got.progress = o return "PROGRESS" end
+    U.emptyState = function(o) got.empty = o return "EMPTY" end
+    U.backButton = function(o) got.back = o return "BACK" end
+    U.switch = function(on) return { switch = on } end
+    U.Tap = { new = function(_, o) got.tap = o return "TAP" end }
+    check("roundButton: count -> badge (MINOR 3)", API.roundButton{ icon = "bell", on_tap = tap, count = 3 } == "ROUND"
+        and got.round.badge == "3")
+    API.roundButton{ icon = "bell", on_tap = tap }
+    check("roundButton: no count -> no badge (1.2 behaviour)", got.round.badge == nil)
+    got.rows = nil
+    local toggled
+    API.group{ width = 600, rows = {
+        { label = "Sincronizza", subtitle = "Ogni ora", switch = true, on_toggle = function(v) toggled = v end },
+        { label = "Fonte", subtitle = "", value = "MangaDex", callback = tap } } }
+    check("group: subtitle and switch rows (MINOR 3)", got.rows[1].subtitle == "Ogni ora" and got.rows[1].switch == true
+        and got.rows[1].chevron == false and got.rows[1].value == nil and got.rows[2].subtitle == nil
+        and got.rows[2].switch == nil and got.rows[2].value == "MangaDex")
+    got.rows[1].callback()
+    check("group: tapping a switch row -> on_toggle(new state)", toggled == false)
+    local changed
+    check("switch: tappable, on_change(not on)", API.switch{ on = false, on_change = function(v) changed = v end } == "TAP"
+        and got.tap[1].switch == false and (got.tap.callback() or changed == true) and got.tap.name == "guest:switch"
+        and API.switch{ on = true } == nil)
+    check("progressBar: forwarded, needs width and value", API.progressBar{ width = 400, value = 0.42, show_percent = true } == "PROGRESS"
+        and got.progress.value == 0.42 and got.progress.show_percent == true and got.progress.height == 6
+        and API.progressBar{ width = 400 } == nil and API.progressBar{ value = 1 } == nil)
+    check("emptyState: no default icon/title; action only with on_action",
+        API.emptyState{ width = 600, title = "Nessun manga", text = "Aggiungi una fonte" } == "EMPTY"
+        and got.empty.icon == nil and got.empty.title == "Nessun manga" and got.empty.on_action == nil
+        and got.empty.action_label == nil and API.emptyState{} == nil)
+    check("errorState: warning icon, default title and Riprova",
+        API.errorState{ width = 600, text = "Rete assente", on_action = tap } == "EMPTY"
+        and got.empty.icon == "warning" and got.empty.title == "Si è verificato un errore"
+        and got.empty.action_label == "Riprova" and got.empty.on_action == tap and got.empty.name == "guest:error:action")
+    check("backButton: chevron with optional label", API.backButton{ on_tap = tap, label = "Libreria" } == "BACK"
+        and got.back.callback == tap and got.back.label == "Libreria" and API.backButton{} == nil
+        and (API.backButton{ on_tap = tap, label = "" } and got.back.label == nil))
+    local savedCB, savedID = package.loaded["ui/widget/confirmbox"], package.loaded["ui/widget/inputdialog"]
+    package.loaded["ui/widget/confirmbox"] = { new = function(_, o) o.kind = "confirm" return o end }
+    package.loaded["ui/widget/inputdialog"] = { new = function(_, o)
+        o.kind = "input"; o.getInputText = function() return "nuovo" end
+        o.onShowKeyboard = function(self) self.keyboard = true end
+        return o end }
+    shown = {}
+    local okd
+    local box = API.confirm{ title = "Eliminare la fonte?", text = "I capitoli scaricati restano.", ok_label = "Elimina",
+        on_ok = function() okd = true end }
+    check("confirm: ConfirmBox with title\\n\\ntext (LibriMela alert look), labels",
+        box and box.kind == "confirm" and box.text == "Eliminare la fonte?\n\nI capitoli scaricati restano."
+        and box.ok_text == "Elimina" and box.cancel_text == "Annulla" and shown[1] == box
+        and (box.ok_callback() or okd) and type(box.cancel_callback) == "function")
+    check("confirm: text only; nothing -> nil", API.confirm{ text = "Sicuro?" }.text == "Sicuro?" and API.confirm{} == nil)
+    local a = API.alert("Fatto")
+    local t = API.toast{ text = "Salvato" }
+    check("alert / toast: InfoMessage, toast closes after 2 s", a.kind == "info" and a.text == "Fatto" and a.timeout == nil
+        and t.timeout == 2 and API.alert{} == nil and API.toast(nil) == nil)
+    local done_text
+    shown, closed = {}, {}
+    local dlg = API.input{ title = "Rinomina", text = "Vecchio", hint = "Nome", on_done = function(s) done_text = s end }
+    check("input: InputDialog with keyboard, Annulla / OK", dlg.kind == "input" and dlg.keyboard and dlg.title == "Rinomina"
+        and dlg.input == "Vecchio" and dlg.input_hint == "Nome" and dlg.buttons[1][1].text == "Annulla"
+        and dlg.buttons[1][2].text == "OK" and dlg.buttons[1][2].is_enter_default)
+    dlg.buttons[1][2].callback()
+    check("input: OK closes and passes the text", done_text == "nuovo" and closed[1] == dlg and API.input{ title = "x" } == nil)
+    package.loaded["ui/widget/confirmbox"] = { new = function() error("boom") end }
+    check("confirm: an error is contained", API.confirm{ text = "x" } == nil)
+    package.loaded["ui/widget/confirmbox"], package.loaded["ui/widget/inputdialog"] = savedCB, savedID
+
     package.loaded["librimela/standalone/widgets"] = { largeTitle = function() error("boom") end }
     check("building blocks: an error is contained", API.largeTitle("x", 10) == nil)
     package.loaded["librimela/standalone/widgets"], package.loaded["librimela/ui"] = savedW, savedUI

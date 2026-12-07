@@ -61,7 +61,12 @@ Negli altri casi l'ospite resta com'è.
 | `searchField{ … }` | (MINOR 2) campo di ricerca a capsula grigia con la lente |
 | `group{ width, rows }` | (MINOR 2) righe in una scheda arrotondata, con icona e chevron |
 | `segmented{ … }` | (MINOR 2) capsula a segmenti, come Tutti · Libri · Manga · Comics |
-| `roundButton{ icon, on_tap }` | (MINOR 2) pulsante tondo con icona, come la lente della Libreria |
+| `roundButton{ icon, on_tap }` | (MINOR 2) pulsante tondo con icona, come la lente della Libreria; `count` (MINOR 3) |
+| `switch{ on, on_change }` | (MINOR 3) interruttore iOS |
+| `progressBar{ width, value }` | (MINOR 3) barra di avanzamento di Libreria e Home |
+| `emptyState{ … }`, `errorState{ … }` | (MINOR 3) stato vuoto / di errore centrato |
+| `backButton{ on_tap, label }` | (MINOR 3) chevron «indietro» |
+| `confirm{ … }`, `alert{ … }`, `toast(text)`, `input{ … }` | (MINOR 3) conferma, avviso, messaggio breve, campo di testo con l'aspetto di LibriMela |
 
 ### `attach(window, o)`
 
@@ -145,6 +150,32 @@ Prima di usarli: `(api.MINOR or 0) >= 2`.
 
 I tocchi interni hanno nomi `guest:…` (`guest:search`, `guest:search:clear`,
 `guest:row:<n>`): non si confondono con quelli di LibriMela.
+
+## Aggiunte della MINOR 3 (LibriMela 4.1.0)
+
+Solo aggiunte: le firme della MINOR 2 non cambiano e un ospite scritto per la 1.2
+funziona uguale. Prima di usarle: `(api.MINOR or 0) >= 3` **e** `type(api.<funzione>) == "function"`.
+
+| Funzione | Argomenti | Risultato |
+|---|---|---|
+| `group(o)`, righe | in più `subtitle` (seconda riga grigia, 14 pt; riga 66 px logici) e `switch = true/false` con `on_toggle(nuovo)` | con `switch` la riga mostra l'interruttore al posto di valore e chevron; il tocco su tutta la riga chiama `on_toggle(not switch)` |
+| `roundButton(o)` | in più `count`: numero > 0 («99+» oltre 99) o stringa breve | disco nero con testo bianco in alto a destra; `nil`, `0`, `""` nessun contatore |
+| `switch(o)` | `on_change(nuovo)` (obbligatorio); `on`, `name` (`guest:switch`) | interruttore 50×30 px logici; il tocco chiama `on_change(not on)`, l'ospite ridisegna |
+| `progressBar(o)` | `width`, `value` 0..1 (obbligatori); `show_percent`, `height` (6) | barra nera su `#D2D2D2` con estremi tondi; con `show_percent` «42%» a destra (48 px) |
+| `emptyState(o)` | `width` (obbligatorio); `height`, `icon`, `title`, `text`, `action_label` («OK»), `on_action` | icona 48 px, titolo 20 pt grassetto, testo 15 pt grigio, pulsante a capsula solo con `on_action`; tutto centrato |
+| `errorState(o)` | come `emptyState` | predefiniti: icona `warning`, «Si è verificato un errore», pulsante «Riprova» |
+| `backButton(o)` | `on_tap` (obbligatorio); `label` | icona `chevron-left` 26 px ed etichetta 17 pt; bersaglio alto almeno 48 px (`guest:back`) |
+| `confirm(o)` | `title` e/o `text`; `ok_label` («OK»), `cancel_label` («Annulla»), `on_ok`, `on_cancel` | `ConfirmBox` mostrato e restituito; con titolo e testo compone «titolo
+
+testo», mostrato come avviso iOS (titolo in grassetto, messaggio centrato) |
+| `alert(o)` | `text` o una stringa; `timeout` (secondi, assente = fino al tocco) | `InfoMessage` mostrato e restituito |
+| `toast(o)` | `text` o una stringa; `timeout` (2) | come `alert`, si chiude da solo |
+| `input(o)` | `on_done(testo)` (obbligatorio); `title`, `text`, `hint`, `ok_label`, `cancel_label`, `input_type`, `on_cancel` | `InputDialog` con tastiera aperta; OK chiude e chiama `on_done` con il testo |
+
+I wrapper usano i widget di KOReader: senza LibriMela attivo (o con la 1.2) l'ospite può
+chiamare direttamente `ConfirmBox`, `InfoMessage` e `InputDialog`, che con LibriMela attivo
+sono comunque ridisegnati da `dialogs.lua`. Il visore di testo (`TextViewer`) resta nativo:
+vedi [`TASCABILE_INTEGRATION_HANDOFF.md`](TASCABILE_INTEGRATION_HANDOFF.md).
 
 ## Tascabile
 

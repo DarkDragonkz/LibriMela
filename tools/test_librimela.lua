@@ -1587,5 +1587,29 @@ do
     check("without SimpleUI: unavailable, nothing applied", not S.available() and S.apply() == nil)
 end
 
+print("== UI pieces for API 1.3")
+do
+    local UI = require("librimela/ui")
+    check("badgeText: numbers > 0, 99+, strings, nothing for 0/nil/''",
+        UI.badgeText(3) == "3" and UI.badgeText(120) == "99+" and UI.badgeText("new") == "new"
+        and UI.badgeText(0) == nil and UI.badgeText(nil) == nil and UI.badgeText("") == nil and UI.badgeText(-2) == nil)
+    local ok, err = pcall(function()
+        assert(UI.round{ icon = "search", size = 46, icon_size = 22, badge = "7", callback = function() end })
+        assert(UI.round{ icon = "search", size = 46, icon_size = 22, callback = function() end })
+        assert(UI.progress{ width = 400, value = 0.5 })
+        assert(UI.progress{ width = 400, value = 2, show_percent = true })
+        assert(UI.progress{ width = 400, value = 0 })
+        assert(UI.emptyState{ width = 600, icon = "warning", title = "Errore", text = "Riprova più tardi",
+            action_label = "Riprova", on_action = function() end })
+        assert(UI.emptyState{ width = 600, height = 400, title = "Vuoto" })
+        assert(UI.backButton{ callback = function() end, label = "Indietro" })
+        assert(UI.backButton{ callback = function() end })
+        assert(UI.row{ width = 600, label = "Fonte", subtitle = "MangaDex", switch = true })
+    end)
+    check("round badge, progress, empty/error state, back button, row subtitle build", ok, err)
+    local r = UI.row{ width = 600, label = "Fonte", subtitle = "x" }
+    check("row with subtitle is taller (66 px)", r.dimen and r.dimen.h == UI.px(66))
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
