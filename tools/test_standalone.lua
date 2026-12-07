@@ -2983,5 +2983,92 @@ do
     check("search and filters: their own words", Data.emptyLibraryText(true, "dune", "/x").text:find("«dune»", 1, true) ~= nil
         and Data.emptyLibraryText(true, nil, "/x").title == "Nessun libro con questi filtri")
 end
+print("== Più letti e Finiti (LM-114/115/116)")
+do
+    local BM = require("librimela/standalone/booklist_model")
+    local now = os.time{ year = 2026, month = 12, day = 7, hour = 15, min = 30 }
+    local wk = os.date("*t", BM.periodStart("week", now))
+    check("period week: 7 days with today, from midnight", wk.day == 1 and wk.month == 12 and wk.hour == 0 and wk.min == 0)
+    local mo = os.date("*t", BM.periodStart("month", now))
+    check("period month: the 1st of this month (as the Lettura total)", mo.day == 1 and mo.month == 12 and mo.hour == 0)
+    local yr = os.date("*t", BM.periodStart("year", now))
+    check("period year: 1 January", yr.year == 2026 and yr.month == 1 and yr.day == 1 and yr.hour == 0)
+    check("period all: 0", BM.periodStart("all", now) == 0)
+    check("valid mode / period: unknown -> defaults", BM.validMode("x") == "top" and BM.validMode("finished") == "finished"
+        and BM.validPeriod("x") == "month" and BM.validPeriod("week") == "week")
+    local fmt = function(s) return math.floor(s / 60) .. " min" end
+    check("top line: time and pages", BM.topLine({ secs = 600, pages = 12 }, fmt) == "10 min · 12 pagine"
+        and BM.topLine({ secs = 60, pages = 1 }, fmt) == "1 min · 1 pagina" and BM.topLine({ secs = 0 }, fmt) == "0 min"
+        and BM.topLine({ secs = 12, pages = 2 }, fmt) == "meno di 1 min · 2 pagine")
+    check("finished label: day and month", BM.finishedLabel("2026-12-05") == "Finito il 5 dicembre"
+        and BM.finishedLabel("2026-01-31T10:00") == "Finito il 31 gennaio" and BM.finishedLabel("ieri") == nil
+        and BM.finishedLabel(nil) == nil and BM.finishedLabel("2026-13-01") == nil)
+    local entries = {
+        { file = "/b/a.epub", status = "complete", modified = "2026-03-02", title = "A" },
+        { file = "/b/b.epub", status = "complete", modified = "2026-11-30", title = "B" },
+        { file = "/b/c.epub", status = "complete", modified = "2025-06-01", title = "C" },
+        { file = "/b/d.epub", status = "reading", modified = "2026-12-01", title = "D" },
+        { file = "/b/e.epub", status = "complete", modified = "2026-11-30", title = "Alfa" },
+        { file = "/b/f.epub", status = "complete", modified = "2022-01-01", title = "F" },
+        { file = "/b/g.epub", status = "complete", title = "G" },
+    }
+    local l = BM.finishedList(entries, 2026)
+    check("finished list: only that year and complete, the last finished first, same day by title",
+        #l == 3 and l[1].title == "Alfa" and l[2].title == "B" and l[3].title == "A")
+    check("finished list: other year", #BM.finishedList(entries, 2025) == 1 and #BM.finishedList(nil, 2026) == 0)
+    local ys = BM.finishedYears(entries, 2026, 4)
+    check("finished years: newest first, with the current one", #ys == 3 and ys[1] == 2026 and ys[2] == 2025 and ys[3] == 2022)
+    check("finished years: current year even without books", BM.finishedYears({}, 2027)[1] == 2027)
+    check("finished years: at most max", #BM.finishedYears(entries, 2027, 2) == 2)
+    check("pages: per page and count", BM.perPage(700, 70) == 10 and BM.perPage(50, 70) == 1 and BM.perPage(100, 0) == 1
+        and BM.pageCount(0, 10) == 1 and BM.pageCount(10, 10) == 1 and BM.pageCount(11, 10) == 2)
+    local list = {}
+    for i = 1, 23 do list[i] = { n = i } end
+    local s3 = BM.slice(list, 10, 3)
+    check("slice: last page with the ranks", #s3 == 3 and s3[1].rank == 21 and s3[1].item.n == 21 and s3[3].rank == 23)
+    check("titles and counts", BM.title("top") == "Più letti" and BM.title("finished", 2026) == "Finiti nel 2026"
+        and BM.countLabel(0) == "Nessun libro" and BM.countLabel(1) == "1 libro" and BM.countLabel(4) == "4 libri")
+    -- the file of a statistics entry (LM-114: tap opens the book)
+    local merged = Data.mergeBooks({
+        { id = 1, md5 = "c1", title = "x1", secs = 100 }, { id = 2, md5 = "c2", title = "x2", secs = 50 },
+        { id = 3, md5 = "dd", title = "Dune", secs = 10 } }, {
+        c1 = { key = "t\nBerserk\nM", title = "Berserk", source = "M" },
+        c2 = { key = "t\nBerserk\nM", title = "Berserk", source = "M" } })
+    check("mergeBooks: md5 of every merged row", #merged == 2 and #merged[1].md5s == 2 and merged[2].md5s[1] == "dd")
+    local files = { c1 = { file = "/t/c1.cbz", rank = 5 }, c2 = { file = "/t/c2.cbz", rank = 2 }, dd = { file = "/b/dune.epub", rank = 9 } }
+    check("entry file: a series opens its most recent chapter", Data.entryFile(merged[1], files) == "/t/c2.cbz")
+    check("entry file: a book its file; unknown -> nil", Data.entryFile(merged[2], files) == "/b/dune.epub"
+        and Data.entryFile(merged[2], {}) == nil and Data.entryFile(nil, files) == nil)
+    -- LM-116: aliases kept after the chapters leave the history
+    local stored = { old = { key = "t\nBerserk\nM", title = "Berserk", source = "M" } }
+    local m1, ch1 = Data.mergeAliases(stored, {})
+    check("aliases: stored ones stay, nothing new -> unchanged", m1.old ~= nil and ch1 == false)
+    local m2, ch2 = Data.mergeAliases(stored, { new = { key = "t\nOne Piece\nM", title = "One Piece", source = "M" } })
+    check("aliases: a new chapter is added", ch2 == true and m2.old ~= nil and m2.new.title == "One Piece")
+    local _, ch3 = Data.mergeAliases(m2, { new = { key = "t\nOne Piece\nM", title = "One Piece", source = "M" } })
+    check("aliases: the same again -> unchanged (no write)", ch3 == false)
+    local m4 = Data.mergeAliases({ bad = "x", ok = { key = "k", title = "T" } }, nil)
+    check("aliases: malformed stored entries dropped", m4.bad == nil and m4.ok ~= nil)
+    -- sources: Lettura opens the lists, the screen is routed and comes back after a book
+    local function read(p) local f = io.open(PLUGIN_DIR .. "/" .. p, "r"); local s = f and f:read("*a") or ""; if f then f:close() end; return s end
+    local ins = read("librimela/standalone/insights.lua")
+    check("Lettura: month, year, finished and the 7-day list open the lists",
+        ins:find('openList("top", "month")', 1, true) and ins:find('openList("top", "year")', 1, true)
+        and ins:find('openList("finished")', 1, true) and ins:find('openList("top", "week")', 1, true))
+    check("glue: booklist is a screen", read("librimela/standalone/glue.lua"):find('booklist = "librimela/standalone/booklist"', 1, true) ~= nil)
+    local bl = read("librimela/standalone/booklist.lua")
+    check("booklist: back to it after a book, back key to Lettura",
+        bl:find('Router.markReturn("booklist")', 1, true) and bl:find('openBook(fp, self, "booklist")', 1, true)
+        and bl:find('openScreen(self.plugin, "insights")', 1, true))
+    -- found in the emulator: a method BookList:open(fp) was overwritten by the screen's
+    -- BookList.open(plugin), so a tap on a row opened the list again instead of the book
+    for _, scr in ipairs({ "booklist", "history", "insights", "library", "home" }) do
+        local src = read("librimela/standalone/" .. scr .. ".lua")
+        check(scr .. ": no method named open next to the screen's open()",
+            not src:find("\nfunction %a+:open%(") or not src:find("\nfunction %a+%.open%("))
+    end
+    check("statistics stay read only (no write to statistics.sqlite3)",
+        not read("librimela/standalone/data.lua"):find("INSERT", 1, true) and not read("librimela/standalone/data.lua"):find("UPDATE ", 1, true))
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

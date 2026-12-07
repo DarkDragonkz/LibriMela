@@ -919,30 +919,92 @@ end
 -- same value in the file's sidecar (partial_md5_checksum). From the history:
 -- { [md5] = { key = provider id/series/source, title = series, source } }.
 -- Only files the provider owns and describes; nothing is computed or guessed.
-function Data.statsAliases()
-    local out = {}
+-- With want_files, also { [md5] = { file, rank } } of every book of the history
+-- (rank 1 = most recent), so a book of the statistics can be opened again.
+function Data.scanHistory(want_files)
+    local aliases, files = {}, {}
     local RH, DS = req("readhistory"), req("docsettings")
+    if not (RH and type(RH.hist) == "table" and DS) then return aliases, files end
     local okR, R = pcall(registry)
-    if not (RH and type(RH.hist) == "table" and DS and okR and R and R.hasProviders and R.hasProviders()) then
-        return out
-    end
+    local prov = okR and R and R.hasProviders and R.hasProviders() and R or nil
     for i, item in ipairs(RH.hist) do
         if i > Data.FINISHED_MAX then break end
         local fp = type(item) == "table" and item.file
         if type(fp) == "string" and not Data.isExt(fp) then
-            local p = R.owner(fp)
-            local d = p and R.describe(fp)
-            if d and d.series and DS:hasSidecarFile(fp) then
+            local p = prov and prov.owner(fp)
+            local d = p and prov.describe(fp)
+            local series = d and d.series
+            if (series or want_files) and DS:hasSidecarFile(fp) then
                 local ok, ds = pcall(DS.open, DS, fp)
                 local md5 = ok and ds and ds:readSetting("partial_md5_checksum")
                 if type(md5) == "string" and md5 ~= "" then
-                    out[md5] = { key = tostring(p.id) .. "\n" .. d.series .. "\n" .. (d.source or ""),
-                        title = d.series, source = d.source }
+                    if series then
+                        aliases[md5] = { key = tostring(p.id) .. "\n" .. series .. "\n" .. (d.source or ""),
+                            title = series, source = d.source }
+                    end
+                    if want_files and not files[md5] then files[md5] = { file = fp, rank = i } end
                 end
             end
         end
     end
-    return out
+    return aliases, files
+end
+
+--- LM-116 (4.8): aliases found in the history are kept in
+-- settings/librimela_stats_aliases.lua, so the chapters of a series stay under
+-- their series after they leave the history. statistics.sqlite3 is not touched.
+Data.ALIASES_FILE = "librimela_stats_aliases.lua"
+
+--- Pure: stored aliases plus the ones found now (a found one wins). Returns the
+-- merged table and whether it differs from `stored`.
+function Data.mergeAliases(stored, found)
+    local out, changed = {}, false
+    for md5, a in pairs(stored or {}) do
+        if type(a) == "table" and type(a.key) == "string" then out[md5] = a end
+    end
+    for md5, a in pairs(found or {}) do
+        local s = out[md5]
+        if not s or s.key ~= a.key or s.title ~= a.title or s.source ~= a.source then
+            out[md5] = { key = a.key, title = a.title, source = a.source }
+            changed = true
+        end
+    end
+    return out, changed
+end
+
+local function aliasStore()
+    local DataStorage, LuaSettings = req("datastorage"), req("luasettings")
+    if not (DataStorage and LuaSettings) then return nil end
+    return LuaSettings:open(DataStorage:getSettingsDir() .. "/" .. Data.ALIASES_FILE)
+end
+
+--- Aliases of the history plus the stored ones (saved when new ones appear);
+-- second result: the files of the history by md5 (with want_files).
+function Data.statsAliases(want_files)
+    local found, files = Data.scanHistory(want_files)
+    local ok, err = pcall(function()
+        local store = aliasStore()
+        if not store then return end
+        local merged, changed = Data.mergeAliases(store:readSetting("aliases"), found)
+        if changed then
+            store:saveSetting("aliases", merged)
+            store:flush()
+        end
+        found = merged
+    end)
+    if not ok then logger.warn("LibriMela: stats aliases not saved", err) end
+    return found, files
+end
+
+--- Pure: the file of a merged statistics entry (its most recently read file in
+-- the history: for a series, the last chapter read), or nil.
+function Data.entryFile(e, files)
+    local best
+    for _, md5 in ipairs(type(e) == "table" and e.md5s or {}) do
+        local f = files and files[md5]
+        if f and (not best or (f.rank or math.huge) < (best.rank or math.huge)) then best = f end
+    end
+    return best and best.file or nil
 end
 
 --- Books of the statistics merged by who they are: rows = { { id, md5, title,
@@ -968,10 +1030,11 @@ function Data.mergeBooks(rows, aliases)
             local title = a and a.title or r.title
             if not a and Data.isCodeTitle(title) then title = "" end -- «Senza titolo» on screen
             e = { key = key, title = title, authors = a and a.source or r.authors,
-                  secs = 0, pages = 0, series = a ~= nil }
+                  secs = 0, pages = 0, series = a ~= nil, md5s = {} }
             by[key] = e
             table.insert(list, e)
         end
+        if r.md5 then table.insert(e.md5s, r.md5) end
         e.secs = e.secs + (tonumber(r.secs) or 0)
         e.pages = e.pages + (tonumber(r.pages) or 0)
     end
@@ -1125,6 +1188,42 @@ function Data.readingInsights()
             books_month = count(month_start), books_year = count(year_start), top = top }
         conn:close()
         return out
+    end)
+    if not ok then
+        logger.warn("LibriMela: statistics not readable", res)
+        return nil
+    end
+    return res
+end
+
+--- LM-114 (4.8): every book read since `since` (unix time; 0 = always), merged
+-- as in Data.mergeBooks, most read first, each with the file to open it again
+-- when the history still knows it (e.file, else nil). nil without the database.
+function Data.topBooks(since)
+    local DataStorage = req("datastorage")
+    if not DataStorage then return nil end
+    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+    if not fileExists(db) then return nil end
+    local SQ3 = req("lua-ljsqlite3/init")
+    if not SQ3 then return nil end
+    local ok, res = pcall(function()
+        local conn = SQ3.open(db)
+        local r = conn:exec(string.format([[
+            SELECT p.id_book, b.md5, b.title, b.authors, sum(p.duration), count(DISTINCT p.page) FROM page_stat_data p
+            JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d GROUP BY p.id_book;]], tonumber(since) or 0))
+        conn:close()
+        local rows = {}
+        if r and r[1] then
+            for i = 1, #r[1] do
+                table.insert(rows, { id = r[1][i], md5 = r[2][i] and tostring(r[2][i]) or nil,
+                    title = tostring(r[3][i] or ""), authors = r[4][i] and tostring(r[4][i]) or nil,
+                    secs = tonumber(r[5][i]) or 0, pages = tonumber(r[6][i]) or 0 })
+            end
+        end
+        local aliases, files = Data.statsAliases(true)
+        local list = Data.mergeBooks(rows, aliases)
+        for _, e in ipairs(list) do e.file = Data.entryFile(e, files) end
+        return list
     end)
     if not ok then
         logger.warn("LibriMela: statistics not readable", res)
