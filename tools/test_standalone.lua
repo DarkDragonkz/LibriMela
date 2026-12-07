@@ -1456,8 +1456,8 @@ do
     -- the screen itself needs KOReader's widgets: its wiring is checked in the sources
     local function read(p) local f = io.open(PLUGIN_DIR .. "/" .. p, "r"); local s = f and f:read("*a") or ""; if f then f:close() end; return s end
     local main, an = read("main.lua"), read("librimela/annotations.lua")
-    local iT, iA = main:find("librimela/touch_menu\").install", 1, true), main:find("librimela/annotations\").install", 1, true)
-    check("annotations: installed at start, after touch_menu (native lists keep their look)", iT ~= nil and iA ~= nil and iA > iT)
+    check("annotations: installed at start, after touch_menu (native lists keep their look)",
+        main:find('{ "touch_menu", "annotations", "dialogs" }', 1, true) ~= nil)
     check("annotations: hooks KOReader's two lists and falls back to them", an:find("\"onShowToc\", \"toc\"", 1, true) ~= nil
         and an:find("\"onShowBookmark\", \"bookmarks\"", 1, true) ~= nil and an:find("return orig(self, ...)", 1, true) ~= nil)
     check("annotations: switch on by default", Settings.DEFAULTS.annotations_screen == true)
@@ -3629,6 +3629,16 @@ do
     check("setBookStatus: empty title passed as nil", calls[#calls].title == nil)
     Data.recordClosedBook = real
     for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+end
+
+do -- 4.10.7: Glue.installHooks calls the plugin's installer, errors contained
+    local G = require("librimela/standalone/glue")
+    local n = 0
+    G.installHooks({ installStandaloneHooks = function() n = n + 1 end })
+    G.installHooks({ installStandaloneHooks = function() error("boom") end })
+    G.installHooks({})
+    G.installHooks(nil)
+    check("glue: installHooks calls the plugin, contains errors, tolerates old plugins", n == 1)
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

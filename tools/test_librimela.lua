@@ -1800,5 +1800,19 @@ do -- backup: a copy counts only if it really happened (S-11)
     if done_before then Settings.save("file_backup_done", done_before) end
 end
 
+do -- 4.10.7: in the native interface no class hook of the standalone one is installed
+    local Router = require("librimela/standalone/router")
+    local before = Settings.read("ui_mode")
+    Settings.save("ui_mode", "native")
+    local TMR = package.loaded["librimela/touch_menu"]
+    local hooks_before = TMR and TMR._hooks
+    check("native: standaloneOn false, class hooks and drawer skipped",
+        Router.isStandalone() == false and plugin.standaloneOn() == false
+        and plugin:installClassHooks() == false and plugin:installDrawer() == false
+        and plugin:installStandaloneHooks() == false
+        and (package.loaded["librimela/touch_menu"] == nil or package.loaded["librimela/touch_menu"]._hooks == hooks_before))
+    Settings.save("ui_mode", before)
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

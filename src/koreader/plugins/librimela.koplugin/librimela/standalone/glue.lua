@@ -220,6 +220,7 @@ function Glue.homeAction(plugin)
         Router.setMode("standalone")
         Settings.save("standalone_sui_warned", nil)
         Settings.flush()
+        Glue.installHooks(plugin)
         if not (plugin.ui and plugin.ui.document) then Glue.hookHomeIcon(plugin) end
     end
     if plugin.ui and plugin.ui.document then
@@ -233,11 +234,21 @@ function Glue.homeAction(plugin)
     return true
 end
 
+--- 4.10.7: the standalone interface's hooks are not installed in the native one; choosing
+--- it installs them now (menus, windows, drawer), without a restart.
+function Glue.installHooks(plugin)
+    if plugin and type(plugin.installStandaloneHooks) == "function" then
+        local ok, err = pcall(plugin.installStandaloneHooks, plugin)
+        if not ok then require("logger").warn("LibriMela: hooks not installed:", err) end
+    end
+end
+
 function Glue.setMode(plugin, mode)
     Router.setMode(mode)
     if mode == "standalone" then
         Settings.save("standalone_sui_warned", nil)
         Settings.flush()
+        Glue.installHooks(plugin)
         if not (plugin.ui and plugin.ui.document) then
             if Glue.simpleUIActive(plugin.ui) then
                 notify("Disattiva SimpleUI in Gestione plugin e riavvia per usare la Home di LibriMela.")

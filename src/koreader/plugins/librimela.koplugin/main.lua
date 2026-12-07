@@ -133,6 +133,45 @@ function LibriMela:resumeLegacyNight()
     self._abx_switching = nil
 end
 
+--- Hooks that only draw in the standalone interface. Every one of them is switched off at
+--- run time outside it (touch_menu/dialogs/annotations/reader_tab/config_panel .enabled),
+--- so in the native interface they are not installed at all (4.10.7, ARCHITECTURE
+--- «Modalità esclusive»): KOReader's classes stay untouched. Choosing the standalone
+--- interface installs them at once (Glue.setMode / homeAction); every install is
+--- idempotent. Leaving it does not remove them: they go quiet until the next restart.
+function LibriMela.standaloneOn()
+    local ok, Router = pcall(require, "librimela/standalone/router")
+    return ok and Router.isStandalone() or false
+end
+
+function LibriMela:installClassHooks()
+    if not LibriMela.standaloneOn() then return false end
+    -- D4.7 top menu rows; D7 M-2 «Indice e annotazioni» (after touch_menu: its list look
+    -- stays for the native lists behind it); D4.8 KOReader's windows and generic icons
+    for _, m in ipairs({ "touch_menu", "annotations", "dialogs" }) do
+        local ok, err = pcall(function() require("librimela/" .. m).install() end)
+        if not ok then logger.warn("LibriMela: " .. m .. " not installed:", err) end
+    end
+    return true
+end
+
+--- Drawer of the reader or of the library (first tab of the top menu), after the class
+--- hooks above (it wraps TouchMenu.updateItems on top of touch_menu's wrapper).
+function LibriMela:installDrawer()
+    if not LibriMela.standaloneOn() then return false end
+    local RT = require("librimela/reader_tab")
+    local ok, err = pcall(function()
+        if self.ui and self.ui.document then RT.install(self) else RT.installFM(self) end
+    end)
+    if not ok then logger.warn("LibriMela: drawer not installed:", err) end
+    return ok
+end
+
+function LibriMela:installStandaloneHooks()
+    if not self:installClassHooks() then return false end
+    return self:installDrawer()
+end
+
 function LibriMela:init()
     placeInMenuOrder()
     self:onDispatcherRegisterActions()
@@ -166,18 +205,9 @@ function LibriMela:init()
         Settings.flush()
     end
 
-    -- D4.7: top menu rows (reader and library); class hook, once, drawn only in the
-    -- standalone interface with the switch on (touch_menu.enabled)
-    local okTM, errTM = pcall(function() require("librimela/touch_menu").install() end)
-    if not okTM then logger.warn("LibriMela: top menu restyle not installed:", errTM) end
-    -- D7 M-2: «Indice e annotazioni» in place of KOReader's contents and bookmark lists
-    -- (after touch_menu: its list look stays for the native lists behind it)
-    local okAN, errAN = pcall(function() require("librimela/annotations").install() end)
-    if not okAN then logger.warn("LibriMela: Indice e annotazioni not installed:", errAN) end
-    -- D4.8: KOReader's windows (dialogs, confirms, messages, numbers) and generic icons,
-    -- same switch (dialogs.enabled)
-    local okDL, errDL = pcall(function() require("librimela/dialogs").install() end)
-    if not okDL then logger.warn("LibriMela: windows restyle not installed:", errDL) end
+    -- class hooks of the standalone interface (menus, Indice e annotazioni, windows);
+    -- 4.10.7: none in the native interface, see installStandaloneHooks
+    self:installClassHooks()
     -- LM-056-T2, LM-094, LM-106: Italian for KOReader strings left in English
     local okL, errL = pcall(function() require("librimela/l10n").install() end)
     if not okL then logger.warn("LibriMela: translations not added:", errL) end
@@ -206,8 +236,7 @@ function LibriMela:initReader()
     if Settings.feature("ribbon") then Ribbon.install(self) end
     -- reader drawer (first tab of the top menu); hooks at class level, idempotent,
     -- the tab itself only appears in the standalone interface (reader_tab.enabled)
-    local okRT, errRT = pcall(function() require("librimela/reader_tab").install(self) end)
-    if not okRT then logger.warn("LibriMela: reader tab not installed:", errRT) end
+    self:installDrawer()
     self:registerCenterTap()
 end
 
@@ -275,8 +304,7 @@ function LibriMela:initFileManager()
     -- UI Integration API: the FileManager instance (tabs, quick panel, screens)
     pcall(function() require("librimela/integration/ui")._setPlugin(self) end)
     -- 4.1.1: the drawer also first in the library's top menu (standalone only, see reader_tab)
-    local okFM, errFM = pcall(function() require("librimela/reader_tab").installFM(self) end)
-    if not okFM then logger.warn("LibriMela: library drawer not installed:", errFM) end
+    self:installDrawer()
     -- Home LibriMela modules inside SimpleUI (registry kept in memory: every start)
     pcall(function() require("librimela/simpleui").register() end)
     UIManager:nextTick(function()

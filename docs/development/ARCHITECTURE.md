@@ -98,7 +98,13 @@ Nessuna modifica ai file di KOReader.
 
 ## Modalità esclusive
 
-- `native`: nessuna Home, nessun hook.
+- `native`: nessuna Home. Dalla 4.10.7 non si installano gli hook di classe dell'interfaccia
+  autonoma (menu in alto, finestre e icone, Indice e annotazioni, tendina, menu inferiore):
+  le classi di KOReader restano intatte. Restano attive le funzioni di lettura (temi e CSS,
+  intestazione, piè di pagina, segnalibro, immagini calme) e le traduzioni di `l10n.lua`.
+  Scegliendo l'interfaccia autonoma (`Glue.setMode`, `Glue.homeAction`) gli hook si
+  installano subito, senza riavvio (`LibriMela:installStandaloneHooks`, idempotente);
+  tornando alla nativa restano installati ma spenti fino al riavvio.
 - `standalone`: Home LibriMela; l'offerta della Home SimpleUI 3.x è soppressa.
 - `simpleui`: moduli LibriMela dentro SimpleUI (3.x, `librimela/simpleui.lua`).
 
