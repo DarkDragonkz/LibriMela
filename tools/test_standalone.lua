@@ -51,6 +51,15 @@ local ins_opens = 0
 package.loaded["librimela/standalone/insights"] = {
     open = function() ins_opens = ins_opens + 1; return { _shown = true } end,
 }
+local search_opens, more_opens = 0, 0
+package.loaded["librimela/standalone/search"] = {
+    open = function() search_opens = search_opens + 1
+        return { _shown = true, ask = function(self) self.asked = (self.asked or 0) + 1 end }
+    end,
+}
+package.loaded["librimela/standalone/more"] = {
+    open = function() more_opens = more_opens + 1; return { _shown = true } end,
+}
 local last_dialog
 package.loaded["ui/widget/buttondialog"] = { new = function(_, o) last_dialog = o; return o end }
 
@@ -288,14 +297,24 @@ Glue._current = nil
 print("== Nav: Cerca tab")
 local Nav = require("librimela/standalone/nav")
 Glue._current = nil
-home_opens, lib_opens = 0, 0
+home_opens, lib_opens, search_opens = 0, 0, 0
 local hs = Glue.openScreen(p0, "home")
 Nav.go(p0, "search", hs, "home")
-local ls = Glue.current()
-check("Cerca from the Home: Libreria opened with the search dialog",
-    lib_opens == 1 and ls and ls._lm_screen == "library" and ls.searched == 1)
+local ss = Glue.current()
+check("Cerca from the Home: the Cerca screen (D5), Home closed",
+    search_opens == 1 and ss and ss._lm_screen == "search" and closed[#closed] == hs and Router.state.tab == "search")
+Nav.go(p0, "search", ss, "search")
+check("Cerca on Cerca: same screen, keyboard again", search_opens == 1 and ss.asked == 1)
+local ls = Glue.openScreen(p0, "library")
 Nav.go(p0, "search", ls, "library")
-check("Cerca inside the Libreria: same screen, dialog again", lib_opens == 1 and ls.searched == 2)
+check("Cerca from the Libreria: the Cerca screen, not the Libreria's dialog",
+    search_opens == 2 and ls.searched == nil and Glue.current()._lm_screen == "search")
+more_opens = 0
+local cur = Glue.current()
+Nav.go(p0, "more", cur, "search")
+check("Altro tab: a screen of its own (D5), the previous one closed",
+    more_opens == 1 and Glue.current()._lm_screen == "more" and closed[#closed] == cur)
+Glue._current = nil
 Router._reset()
 check("library state: no status filter and no query after reset",
     Router.state.library.status == "any" and Router.state.library.query == nil)
@@ -1000,6 +1019,12 @@ check("3.4.3 not newer than 4.0.0-alpha.1", not U.newer("3.4.3", "4.0.0-alpha.1"
 check("alpha.2 newer than alpha.1", U.newer("4.0.0-alpha.2", "4.0.0-alpha.1"))
 check("4.0.0-alpha.1 not newer than 4.0.0", not U.newer("4.0.0-alpha.1", "4.0.0"))
 check("plain versions unchanged", U.newer("3.4.2", "3.4.1") and not U.newer("3.4.1", "3.4.2"))
+check("prerelease numbers compared as numbers: alpha.12 after alpha.9, alpha.13 after alpha.12",
+    U.newer("4.0.0-alpha.12", "4.0.0-alpha.9") and not U.newer("4.0.0-alpha.9", "4.0.0-alpha.12")
+    and U.newer("4.0.0-alpha.13", "4.0.0-alpha.12") and not U.newer("4.0.0-alpha.12", "4.0.0-alpha.12"))
+check("prerelease order: beta after alpha, rc after beta, more parts after fewer, number before word",
+    U.newer("4.0.0-beta.1", "4.0.0-alpha.13") and U.newer("4.0.0-rc.1", "4.0.0-beta.2")
+    and U.newer("4.0.0-alpha.1.1", "4.0.0-alpha.1") and U.newer("4.0.0-alpha.x", "4.0.0-alpha.2"))
 check("meta version with suffix", U.metaVersion('version = "4.0.0-alpha.1",') == "4.0.0-alpha.1")
 
 print("== Library (D4.3): saved preferences and summary")
@@ -1118,6 +1143,49 @@ do
     for _, it in ipairs(more) do table.insert(texts, it.text) end
     check("Altro: eight actions, KOReader settings first, native interface last", #more == 8
         and texts[1] == "Impostazioni di KOReader" and texts[8] == "Torna all'interfaccia nativa")
+    local all_icons, groups_ok = true, true
+    for _, it in ipairs(more) do
+        if type(it.icon) ~= "string" then all_icons = false end
+        if it.group ~= "reading" and it.group ~= "device" and it.group ~= "koreader" then groups_ok = false end
+    end
+    check("Altro (D5): every item has an icon and a group", all_icons and groups_ok)
+    local g = Nav.moreGroups(more)
+    check("Altro (D5): three groups, Lettura first with Statistiche, Cronologia, Raccolte",
+        #g == 3 and g[1].label == "Lettura" and #g[1].items == 3 and g[1].items[1].text == "Statistiche di lettura"
+        and g[2].label == "Dispositivo" and g[3].label == "KOReader" and #g[3].items == 3)
+    local g2 = Nav.moreGroups({ { text = "x" }, { text = "y", group = "reading" } })
+    check("Altro groups: unknown group goes last, empty groups dropped",
+        #g2 == 2 and g2[1].label == "Lettura" and g2[2].label == "KOReader" and g2[2].items[1].text == "x")
+    check("version line: both, only LibriMela, none",
+        Nav.versionLine("4.0.0", "v2026.07.2-359-gb32d91a_2026-11-26") == "LibriMela 4.0.0 · KOReader v2026.07.2"
+        and Nav.versionLine("4.0.0", nil) == "LibriMela 4.0.0" and Nav.versionLine(nil, nil) == "")
+    -- Statistiche keeps the tab it came from highlighted
+    Nav._parent = {}
+    local p0 = Nav.parentTab("insights", "home")
+    Nav.setParent("insights", "more")
+    local p1 = Nav.parentTab("insights", "home")
+    Nav.setParent("insights", "home")
+    check("Statistiche: bar shows the tab it was opened from", p0 == "home" and p1 == "more"
+        and Nav.parentTab("insights", "x") == "home")
+    -- «Torna all'interfaccia nativa» asks first (one tap changed the whole interface)
+    local asked, mode_before = nil, Router.mode()
+    Nav.confirm_hook = function(text, ok_text) asked = { text = text, ok = ok_text } end
+    more[8].callback()
+    check("native interface: confirmation first, mode unchanged until OK",
+        asked and asked.ok == "Interfaccia nativa" and Router.mode() == mode_before)
+    Nav.confirm_hook = nil
+    -- action sheet rows keep an optional icon
+    local ar = Actions.rows({ { text = "A", icon = "gear" }, { text = "B", icon = "" }, { text = "C" } })
+    check("actions: icon kept, empty icon dropped", ar[1].icon == "gear" and ar[2].icon == nil and ar[3].icon == nil)
+    -- Cerca (D5): recent searches and summary
+    local r = Nav.pushRecent({ "Dune", "one piece", "Berserk" }, "  One Piece ")
+    check("recent searches: newest first, trimmed, no case duplicates",
+        #r == 3 and r[1] == "One Piece" and r[2] == "Dune" and r[3] == "Berserk")
+    local long = Nav.pushRecent({ "a", "b", "c", "d", "e", "f", "g" }, "h")
+    check("recent searches: at most six", #long == 6 and long[1] == "h" and long[6] == "e")
+    check("recent searches: empty query changes nothing", #Nav.pushRecent({ "a" }, "  ") == 1)
+    check("search summary", Nav.searchSummary(0, "x") == "Nessun risultato per «x»"
+        and Nav.searchSummary(1, "x") == "1 risultato per «x»" and Nav.searchSummary(3, "x") == "3 risultati per «x»")
     local left = 0
     local over = Nav.moreItems(p0, nil, function() left = left + 1 end)
     over[6].callback() -- File manager di KOReader
@@ -1224,6 +1292,54 @@ do
     check("on_refresh: an error is contained", API._hostChanged() == false)
     g2:onCloseWidget()
     check("on_refresh: nothing when no guest is open", API._hostChanged() == false and refreshed == 1)
+    -- MINOR 2: building blocks of LibriMela's screens for the guest
+    check("UI API: MINOR 2 (building blocks)", API.MINOR >= 2 and type(API.largeTitle) == "function"
+        and type(API.groupCaption) == "function" and type(API.searchField) == "function" and type(API.group) == "function")
+    local savedW, savedUI = package.loaded["librimela/standalone/widgets"], package.loaded["librimela/ui"]
+    local got = {}
+    package.loaded["librimela/standalone/widgets"] = {
+        largeTitle = function(t, w) got.title = { t, w } return "TITLE" end,
+        groupCaption = function(t, w) got.caption = { t, w } return "CAPTION" end,
+        searchField = function(o) got.field = o return "FIELD" end,
+    }
+    package.loaded["librimela/ui"] = {
+        row = function(o) got.rows = got.rows or {}; table.insert(got.rows, o) return o end,
+        group = function(o) got.group = o return "GROUP" end,
+    }
+    local tap = function() end
+    check("largeTitle / groupCaption: forwarded; bad arguments give nil",
+        API.largeTitle("Esplora", 600) == "TITLE" and got.title[1] == "Esplora" and got.title[2] == 600
+        and API.groupCaption("Fonti", 600) == "CAPTION"
+        and API.largeTitle(nil, 600) == nil and API.largeTitle("x", 0) == nil and API.groupCaption("x") == nil)
+    check("searchField: needs width and on_tap; guest names for the taps",
+        API.searchField{ width = 600, text = "one", on_tap = tap, on_clear = tap } == "FIELD"
+        and got.field.name == "guest:search" and got.field.on_clear == tap and got.field.text == "one"
+        and API.searchField{ width = 600 } == nil and API.searchField("x") == nil)
+    check("group: rows without a label skipped, chevron only with a callback and no value",
+        API.group{ width = 600, rows = { { label = "Fonti", icon = "explore", callback = tap }, { icon = "x" },
+            { label = "Lingua", value = "Italiano", callback = tap }, { label = "Info" } } } == "GROUP"
+        and #got.rows == 3 and got.rows[1].chevron == true and got.rows[1].icon == "explore"
+        and got.rows[2].chevron == false and got.rows[2].value == "Italiano" and got.rows[3].chevron == false)
+    got.rows = nil
+    check("group: nothing to show -> nil", API.group{ width = 600, rows = { { icon = "x" } } } == nil and got.rows == nil
+        and API.group{ width = 600 } == nil)
+    package.loaded["librimela/ui"].segmented = function(o) got.seg = o return "SEG" end
+    package.loaded["librimela/ui"].round = function(o) got.round = o return "ROUND" end
+    local picked
+    check("segmented: items with id and label, selected marked, tap -> on_select(id)",
+        API.segmented{ width = 600, selected = "news", on_select = function(id) picked = id end,
+            items = { { id = "library", label = "Libreria" }, { id = "news", label = "Novità" }, { label = "x" } } } == "SEG"
+        and #got.seg.items == 2 and got.seg.items[2].selected == true and got.seg.items[1].selected == false
+        and (got.seg.items[1].callback() or picked == "library"))
+    check("segmented: needs on_select and items", API.segmented{ width = 600, items = {} } == nil
+        and API.segmented{ width = 600, items = {}, on_select = tap } == nil)
+    check("roundButton: icon and on_tap; 46 px by default",
+        API.roundButton{ icon = "search", on_tap = tap } == "ROUND" and got.round.size == 46
+        and got.round.callback == tap and API.roundButton{ icon = "search" } == nil)
+
+    package.loaded["librimela/standalone/widgets"] = { largeTitle = function() error("boom") end }
+    check("building blocks: an error is contained", API.largeTitle("x", 10) == nil)
+    package.loaded["librimela/standalone/widgets"], package.loaded["librimela/ui"] = savedW, savedUI
     UIM.getTopmostVisibleWidget = nil
     Glue._current = nil
     Router._reset()
@@ -1234,6 +1350,13 @@ end
 print("== Top menu restyle (D4.7)")
 do
     local TMR = require("librimela/touch_menu")
+    local fm_ = { menu_frame = {} }
+    TMR.restyleFrame(fm_)
+    local c1 = fm_.menu_frame.color
+    fm_.menu_frame.color = "x"; TMR.restyleFrame(fm_)
+    check("menu frame (D5): grey border set once, also for the drawer tab", c1 ~= nil and fm_._lm_frame == true
+        and fm_.menu_frame.color == "x")
+    check("menu frame: no frame, no error", pcall(TMR.restyleFrame, {}) and pcall(TMR.restyleFrame, nil))
     local k = TMR.kind({ checked_func = function() end }, { enabled = true, checkable = true, checked = true })
     check("kind: on/off option -> switch on the right", k.right == "switch" and k.left == nil and k.checked)
     k = TMR.kind({ radio = true }, { checkable = true, checked = false })
@@ -1663,6 +1786,15 @@ do
     check("mergeBooks: books are never merged by title (two editions of Dune)",
         merged[1].title == "Dune" and merged[1].secs == 9000 and merged[4].title == "Dune")
     check("mergeBooks: no aliases -> one entry per book", #D.mergeBooks(rows) == 5)
+    -- D5 audit: a chapter without alias showed its file code as title in «Più letti»
+    local plain = D.mergeBooks(rows)
+    local codes = 0
+    for _, e in ipairs(plain) do if e.title == "0beee4e85d5bb78e" or e.title == "4a6ca67210e48e24" then codes = codes + 1 end end
+    check("mergeBooks: file codes are not shown as titles (empty = «Senza titolo»)", codes == 0)
+    check("isCodeTitle: hex codes yes, real titles no",
+        D.isCodeTitle("4a6ca67210e48e24") and D.isCodeTitle("0beee4e85d5bb78e.cbz")
+        and not D.isCodeTitle("Dune") and not D.isCodeTitle("9f00aa") and not D.isCodeTitle("deadbeefcafe")
+        and not D.isCodeTitle(nil))
     -- finished log
     local log = {}
     check("noteStatus: complete -> logged with KOReader's date",

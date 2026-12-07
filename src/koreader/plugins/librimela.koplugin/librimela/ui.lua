@@ -470,16 +470,23 @@ function UI.row(o)
     local w, h = o.width, UI.px(o.height or 52)
     local pad = UI.px(16)
     local left = HorizontalGroup:new{ align = "center" }
-    if o.glyph then
+    if o.icon then
+        -- LibriMela svg icon in a fixed column, so labels of a group line up (D5)
+        table.insert(left, CenterContainer:new{ dimen = Geom:new{ w = UI.px(30), h = h }, UI.icon(o.icon, 24) })
+        table.insert(left, HorizontalSpan:new{ width = UI.px(14) })
+    elseif o.glyph then
         table.insert(left, CenterContainer:new{ dimen = Geom:new{ w = UI.px(30), h = h }, UI.text(o.glyph, 18, { bold = true }) })
         table.insert(left, HorizontalSpan:new{ width = UI.px(10) })
     end
-    table.insert(left, UI.text(o.label, 17, { color = o.color, max_width = math.floor(w * 0.6) }))
+    table.insert(left, UI.text(o.label, 17, { color = o.color, bold = o.bold,
+        max_width = math.floor(w * (o.value and 0.6 or 0.8)) }))
     local right
     if o.switch ~= nil then
         right = UI.switch(o.switch)
     elseif o.value then
         right = UI.text(o.value .. (o.chevron and "  ›" or ""), 17, { color = UI.COLOR.text2, max_width = math.floor(w * 0.45) })
+    elseif o.chevron then
+        right = UI.icon("chevron-right", 18)
     end
     local row = OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h },

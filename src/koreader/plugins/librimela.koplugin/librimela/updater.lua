@@ -58,8 +58,29 @@ function Updater.newer(a, b)
     for i = 1, 3 do
         if va[i] ~= vb[i] then return va[i] > vb[i] end
     end
-    if va.pre and vb.pre then return va.pre > vb.pre end
+    if va.pre and vb.pre then return Updater.preNewer(va.pre, vb.pre) end
     return vb.pre ~= nil and va.pre == nil
+end
+
+--- Semver order of two prerelease tags: dot-separated parts, numbers compared as
+-- numbers (alpha.12 after alpha.9), a number before a word, more parts after fewer.
+function Updater.preNewer(a, b)
+    local pa, pb = {}, {}
+    for p in a:gmatch("[^%.]+") do pa[#pa + 1] = p end
+    for p in b:gmatch("[^%.]+") do pb[#pb + 1] = p end
+    for i = 1, math.max(#pa, #pb) do
+        local x, y = pa[i], pb[i]
+        if x == nil then return false end
+        if y == nil then return true end
+        if x ~= y then
+            local nx, ny = tonumber(x), tonumber(y)
+            if nx and ny then return nx > ny end
+            if nx then return false end
+            if ny then return true end
+            return x > y
+        end
+    end
+    return false
 end
 
 --- Useful fields of a `releases/latest` answer, or nil, message.

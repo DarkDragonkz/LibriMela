@@ -6,8 +6,11 @@ menus of plugins that use the UI Integration API (librimela/integration/ui)
 are the same sheet: a white card rising from the bottom (librimela/sheet) with
 one row per action, long texts wrapped, disabled actions in grey.
 
-    Actions.show{ title = "Dune", items = { { text, callback, enabled }, ... },
+    Actions.show{ title = "Dune", items = { { text, callback, enabled, icon }, ... },
                   on_close = fn }
+
+`icon` (optional, D5): name of a LibriMela svg (icons/lm-<name>.svg), drawn on
+the left like the rows of «Spegni, riavvia» and of the «Altro» screen.
 ]]
 
 local Actions = {}
@@ -24,6 +27,7 @@ function Actions.rows(items)
                 text = it.text,
                 enabled = it.enabled ~= false and (it.callback == nil or type(it.callback) == "function"),
                 callback = type(it.callback) == "function" and it.callback or nil,
+                icon = type(it.icon) == "string" and it.icon ~= "" and it.icon or nil,
             })
         end
     end
@@ -75,14 +79,27 @@ function Actions.show(o)
             end
             local list = {}
             local row_h = Actions.rowHeight(#rows, require("device").screen:getHeight(), UI.px)
+            local any_icon = false
+            for _, r in ipairs(rows) do if r.icon then any_icon = true end end
+            local icon_w = any_icon and UI.px(44) or 0
             for i, r in ipairs(rows) do
                 local label = TextBoxWidget:new{
-                    text = r.text, face = UI.face(17), width = w - 2 * pad,
+                    text = r.text, face = UI.face(17), width = w - 2 * pad - icon_w,
                     fgcolor = not r.enabled and Blitbuffer.colorFromString("#9A9A9A") or nil,
                 }
                 local h = math.max(row_h, label:getSize().h + UI.px(8))
+                local content = label
+                if any_icon then
+                    local CenterContainer = require("ui/widget/container/centercontainer")
+                    local HorizontalGroup = require("ui/widget/horizontalgroup")
+                    content = HorizontalGroup:new{ align = "center",
+                        CenterContainer:new{ dimen = Geom:new{ w = icon_w - UI.px(14), h = h },
+                            r.icon and UI.icon(r.icon, 24) or require("ui/widget/verticalspan"):new{ width = 0 } },
+                        require("ui/widget/horizontalspan"):new{ width = UI.px(14) },
+                        label }
+                end
                 local cell = FrameContainer:new{ padding = 0, padding_left = pad, padding_right = pad, margin = 0, bordersize = 0,
-                    LeftContainer:new{ dimen = Geom:new{ w = w - 2 * pad, h = h }, label } }
+                    LeftContainer:new{ dimen = Geom:new{ w = w - 2 * pad, h = h }, content } }
                 if r.enabled then
                     cell = UI.Tap:new{ name = "action:" .. i, callback = function()
                         UIManager:close(s)

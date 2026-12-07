@@ -1,6 +1,6 @@
 # Prossimi task (in ordine)
 
-1. **Prova sul Kindle** delle prerelease LibriMela v4.0.0-alpha.11 + Tascabile v0.12.0-alpha.3 (utente), in particolare la tendina in alto e il menu inferiore, con il Tascabile del ramo: criteri 1–10, con `crash.log` se
+1. **Prova sul Kindle** della release LibriMela v4.0.0-alpha.13 (aggiornamento in-app dalla alpha.12) + Tascabile v0.12.0-alpha.4 (utente), in particolare la tendina in alto e il menu inferiore, con il Tascabile del ramo: criteri 1–10, con `crash.log` se
    qualcosa non va.
 2. ~~B1 — Libreria LibriMela~~ fatto (alpha.2).
 3. ~~B2 — Filtri per stato e ricerca locale~~ fatto (alpha.3); ~~B2-bis — elenco e
@@ -62,7 +62,17 @@
       numeri, pressione lunga, trascinamento reale degli slider, conferme e annulla,
       persistenza, aperture ripetute). Dopo D4.11 niente altre milestone D4 salvo regressioni
       bloccanti.
-13. **E — Stabilizzazione** (prossima, approvata il 06/12/2026 senza ampliare lo scope):
+13. ~~D5 — Audit UI/UX e ridisegno~~ fatto (alpha.13, 07/12/2026): `UI_AUDIT.md`
+    (28 schermate), Cerca e Altro come schermate, icone nei fogli, tendina, menu ☰,
+    statistiche, UI API MINOR 2, consegna a Tascabile. Restano, in ordine:
+    - **Tascabile, Esplora con i mattoni MINOR 2** (lavoro dell'altra chat, nel suo
+      repository): titolo grande, segmenti, campo a capsula, fonti in gruppo
+      (`TASCABILE_INTEGRATION_HANDOFF.md`).
+    - Non verificato nell'audit: lettore di Tascabile in rete, interfaccia in inglese,
+      tastiera, dizionario, evidenziazioni, mappa del libro, gestione plugin, Kindle reale.
+    - Eccezioni da rivalutare solo se l'utente lo chiede: Cronologia nativa, caselle di
+      spunta di «Cerca nel libro», icone di zoom dei PDF.
+14. **E — Stabilizzazione** (prossima, approvata il 06/12/2026 senza ampliare lo scope):
     prove dell'utente sul Kindle Colorsoft con la alpha.12 e correzione di quanto emerge,
     prestazioni con librerie grandi sul dispositivo, Paperwhite reale, migrazione
     facoltativa da SimpleUI con backup.

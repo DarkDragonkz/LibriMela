@@ -143,7 +143,7 @@ function Controls:init()
     local gap = UI.px(UI.SIZE.gap)
     local stack = VerticalGroup:new{ align = "right" }
     if self.mode ~= "chrome" then
-        local w = math.floor(sw * 0.78)
+        local w = Controls.menuWidth(sw, sh)
         if self.mode == "menu" then
             for _, p in ipairs(self:menuPills(w, info)) do
                 table.insert(stack, p)
@@ -180,20 +180,31 @@ function Controls:init()
     end
 end
 
+--- Width of the reading menu: 78% of the short side, so in landscape it keeps the
+-- portrait width instead of stretching across the page.
+function Controls.menuWidth(sw, sh)
+    return math.floor(math.min(sw, sh) * 0.78)
+end
+
 function Controls:menuPills(w, info)
     local ui = self.plugin.ui
     local count = Controls.annotationCount(ui)
-    return {
+    local okC, Comics = pcall(require, "librimela/comics")
+    local pictures = okC and Comics.isComicFile(ui) -- CBZ, images: no text to search
+    local pills = {
         UI.pill{ width = w, name = "toc", label = "Indice · " .. info.percent .. "%", icon = "toc",
                  progress = info.percent / 100, callback = function() self:run("ShowToc") end },
         UI.pill{ width = w, name = "bookmarks", label = "Segnalibri ed evidenziazioni",
                  right = count and tostring(count) or nil, icon = (not count) and "bookmark" or nil,
                  callback = function() self:run("ShowBookmark") end },
-        UI.pill{ width = w, name = "search", label = "Cerca nel libro", icon = "search",
-                 callback = function() self:run("ShowFulltextSearchInput") end },
+        not pictures and UI.pill{ width = w, name = "search", label = "Cerca nel libro", icon = "search",
+                 callback = function() self:run("ShowFulltextSearchInput") end } or false,
         UI.pill{ width = w, name = "themes", label = "Temi e impostazioni", icon = "themes",
                  callback = function() self:close(); self.plugin:onABXShowPanel() end },
     }
+    local out = {}
+    for _, p in ipairs(pills) do if p then out[#out + 1] = p end end
+    return out
 end
 
 function Controls:buttonRow(w)

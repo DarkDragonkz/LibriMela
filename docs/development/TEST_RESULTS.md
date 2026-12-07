@@ -558,3 +558,44 @@ scrive `history.lua` (solo `ReadHistory:_flush` di KOReader, che tronca e poi ri
 
 Non provati: Kindle reale (prove dell'utente con la alpha.12), Paperwhite in bianco e nero
 reale, rete vera (ricerca e download di Tascabile), tempi su dispositivo.
+
+## D5 — Audit UI/UX (4.0.0-alpha.13, 07/12/2026)
+
+### Automatici (Windows, lupa/LuaJIT 2.1)
+
+| Suite | Risultato |
+|---|---|
+| `python -I tools/run_tests.py <lupa> src/koreader/plugins/librimela.koplugin` | 282/282 (+3: fumetti senza «Cerca nel libro», ritorno della ricerca, larghezza del menu) |
+| `… test_standalone.lua` | 650/650 (da 622 della alpha.12: schermate Cerca e Altro, gruppi e icone, versioni, conferma dell'interfaccia nativa, ricerche recenti, titoli-codice, cornice della tendina, scheda di provenienza, UI API MINOR 2, ordine semver delle pre-release) |
+| `python -I tools/luacheck_syntax.py <lupa> src` | 40 file, 0 errori |
+
+### Emulatore (WSL, KOReader v2026.07.2, istanza separata `SEP=1`, schermo :79)
+
+Profilo Kindle 1272×1696 (`KINDLE=1`), profilo di prova `~/koreader-dev/lm-inst/kindle_us`
+copiato da `kindle_us_lm4a`; le altre istanze (Tascabile su :77, altre sessioni) non sono
+state fermate né modificate. Foto in `docs/development/ui-audit/`.
+
+| Prova | Esito |
+|---|---|
+| Home, Libreria (Libri, Comics), Cerca (vuota e con risultati), Altro | ok (A001, A002, A080, A004, A004b, A005) |
+| Statistiche da Home e da Altro: scheda accesa giusta | ok dopo la correzione (A051b) |
+| Raccolte, Spegni, Controlli dal nuovo Altro | ok (A053, A054, A090) |
+| ⋯ di un libro con icone | ok (A060) |
+| Tendina del lettore: cornice grigia (pixel in alto 187 invece di 0) | ok (A020) |
+| PDF: pagina, barre, menu inferiore, pillole, tendina | ok; icone di zoom native annotate (A070–A074) |
+| CBZ: pagina, barre, pillole senza «Cerca nel libro» | ok dopo la correzione (A081–A083) |
+| Notte: Controlli, Home, Libreria | ok, copertine non invertite (A090–A092) |
+| Orizzontale: pagina, barre, pillole larghe come in verticale; ritorno in verticale | ok dopo la correzione (A093–A095) |
+| Paperwhite 1236×1648: Altro, Cerca | ok (A100, A101) |
+| Registro degli errori dell'emulatore dopo ogni sequenza | nessun errore |
+
+### Non eseguito
+
+Lettore di Tascabile in rete, interfaccia in inglese, tastiera, dizionario,
+evidenziazioni, Kindle reale (vedi `UI_AUDIT.md`, «Non verificato»).
+
+### Aggiornamento in-app alpha.12 → alpha.13 (emulatore, profilo separato)
+
+Offerta con le note, installazione con SHA-256 verificato, riavvio con la alpha.13, dati
+intatti (219 file su 220 identici, cambia solo la data dell'ultimo controllo), nessuna
+nuova offerta al controllo successivo. Dettagli e foto in `RELEASE_STATUS.md`.

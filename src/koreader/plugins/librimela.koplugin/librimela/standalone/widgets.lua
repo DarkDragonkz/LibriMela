@@ -465,4 +465,48 @@ function W.heatLegend(c)
     return row
 end
 
+--------------------------------------------------------------------------
+-- Pieces shared by the screens with a large title (Altro, Cerca) and offered to
+-- other plugins through the UI Integration API (MINOR 2).
+--------------------------------------------------------------------------
+
+W.LARGE_TITLE_H = 72
+W.SEARCH_FIELD_H = 52
+
+--- Large serif title, left aligned (iOS «large title»): 40 pt bold, 72 px row.
+function W.largeTitle(text, w)
+    return LeftContainer:new{ dimen = Geom:new{ w = w, h = px(W.LARGE_TITLE_H) },
+        W.text(text or "", nil, { face = W.serifFace(40, true), bold = true, max_width = w }) }
+end
+
+--- Grey caption above a group of rows («Lettura», «Dispositivo»…).
+function W.groupCaption(label, w)
+    return FrameContainer:new{ padding = 0, padding_left = px(16), padding_bottom = px(6),
+        margin = 0, bordersize = 0, W.text(label or "", 14, { color = W.C.text2, max_width = w - px(16) }) }
+end
+
+--- Search field: grey capsule with the magnifier. o = { width, text, placeholder,
+-- on_tap, on_clear, name }. With text and on_clear, a ✕ on the right clears it.
+function W.searchField(o)
+    local w, fh = o.width, px(W.SEARCH_FIELD_H)
+    local has = type(o.text) == "string" and o.text ~= ""
+    local field = FrameContainer:new{
+        width = w, height = fh, padding = 0, margin = 0, bordersize = 0,
+        radius = math.floor(fh / 2), background = hex(UI.COLOR.fill),
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = fh },
+            HorizontalGroup:new{ align = "center",
+                HorizontalSpan:new{ width = px(16) }, UI.icon("search", 22), HorizontalSpan:new{ width = px(12) },
+                W.text(has and o.text or (o.placeholder or "Cerca"), 17,
+                    { color = has and W.C.ink or W.C.text2, max_width = w - px(120) }) } },
+    }
+    local row = OverlapGroup:new{ dimen = Geom:new{ w = w, h = fh },
+        UI.Tap:new{ name = o.name or "search:field", callback = o.on_tap, field } }
+    if has and o.on_clear then
+        table.insert(row, RightContainer:new{ dimen = Geom:new{ w = w - px(8), h = fh },
+            UI.Tap:new{ name = o.clear_name or "search:clear", callback = o.on_clear,
+                CenterContainer:new{ dimen = Geom:new{ w = px(44), h = fh }, UI.icon("close", 18) } } })
+    end
+    return row
+end
+
 return W

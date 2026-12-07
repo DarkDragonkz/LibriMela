@@ -1,6 +1,6 @@
 --[[
 LibriMela 4 - bottom bar navigation shared by the standalone screens
-(Home, Libreria): which tabs exist, what a tap does, the "Altro" sheet.
+(Home, Libreria, Cerca, Altro): which tabs exist, what a tap does, the items of «Altro».
 Screens are windows above the native FileManager; switching tab closes the
 current screen and shows the other one (only one LibriMela screen at a time).
 --]]
@@ -35,8 +35,10 @@ end
 --- Tap on a tab. `current` = the screen widget showing the bar, `here` = its tab id.
 function Nav.go(plugin, id, current, here)
     local Glue = require("librimela/standalone/glue")
-    if id == here and id ~= "search" then
-        if current and current.refresh then current:refresh() end
+    if id == here then
+        -- Cerca again on Cerca: the keyboard for a new search
+        if id == "search" and current and current.ask then current:ask()
+        elseif current and current.refresh then current:refresh() end
         return
     end
     if id == "home" or id == "library" then
@@ -46,48 +48,63 @@ function Nav.go(plugin, id, current, here)
     elseif id == "explore" then
         local f = Nav.fm()
         if f then f:handleEvent(Event:new("TascabileOpen")) end
-    elseif id == "search" then
-        -- local search in the Libreria (KOReader's file search is one button away)
-        local lib = current
-        if here ~= "library" then
-            if current then UIManager:close(current) end
-            lib = Glue.openScreen(plugin, "library")
-        end
-        if lib and lib.showSearch then lib:showSearch() end
-    elseif id == "more" then
-        Nav.showMore(plugin, current)
+    elseif id == "search" or id == "more" then
+        -- screens of their own since D5 (were: the Libreria's search dialog, a sheet)
+        Router.go(id)
+        if current then UIManager:close(current) end
+        Glue.openScreen(plugin, id)
     end
 end
 
---- Items of the «Altro» sheet (pure order, tested). `leave` (optional): closes a
--- plugin window shown over LibriMela (UI Integration API) before an item that
--- shows a LibriMela screen or the file browser, which would stay hidden under it.
+--- Items of «Altro» (pure order, tested): the screen groups them by `group`
+-- (standalone/more.lua), plugin windows get them as a sheet. `leave` (optional):
+-- closes a plugin window shown over LibriMela (UI Integration API) before an item
+-- that shows a LibriMela screen or the file browser, which would stay hidden under it.
+--- Which bottom tab a secondary screen (Statistiche) belongs to: the tab it was opened
+-- from, so the bar does not jump to «Home» when the user came from «Altro».
+Nav._parent = {}
+function Nav.setParent(id, tab) Nav._parent[id] = tab end
+function Nav.parentTab(id, default) return Nav._parent[id] or default end
+
 function Nav.moreItems(plugin, current, leave)
     local f = Nav.fm()
     local function away(fn) return function() if leave then pcall(leave) end fn() end end
     return {
-        { text = "Impostazioni di KOReader", callback = function()
+        { text = "Impostazioni di KOReader", icon = "gear", group = "koreader", callback = function()
             if f and f.menu then f.menu:onShowMenu() end end },
-        { text = "Statistiche di lettura", callback = away(function()
+        { text = "Statistiche di lettura", icon = "chart", group = "reading", callback = away(function()
+            Nav.setParent("insights", "more")
             require("librimela/standalone/glue").openScreen(plugin, "insights") end) },
-        { text = "Luce, Wi-Fi, notte", callback = function()
+        { text = "Luce, Wi-Fi, notte", icon = "sun", group = "device", callback = function()
             require("librimela/standalone/quick").show(plugin) end },
-        { text = "Cronologia", callback = function()
+        { text = "Cronologia", icon = "clock", group = "reading", callback = function()
             if f and f.history then f.history:onShowHist() end end },
-        { text = "Raccolte", callback = function() Nav.showCollections(plugin, current, leave) end },
-        { text = "File manager di KOReader", callback = away(function()
+        { text = "Raccolte", icon = "collections", group = "reading", callback = function()
+            Nav.showCollections(plugin, current, leave) end },
+        { text = "File manager di KOReader", icon = "folder", group = "koreader", callback = away(function()
             if current then UIManager:close(current) end end) },
-        { text = "Spegni, riavvia, sospendi (⏻)", callback = function()
+        { text = "Spegni, riavvia, sospendi", icon = "power", group = "device", callback = function()
             local UI = require("librimela/ui")
             if plugin and plugin.path then UI.path = plugin.path end
             UIManager:show(require("librimela/controls").PowerSheet:new{})
         end },
-        { text = "Torna all'interfaccia nativa", callback = away(function()
-            require("librimela/standalone/glue").setMode(plugin, "native")
-            local Notification = require("ui/widget/notification")
-            UIManager:show(Notification:new{ text = "Interfaccia nativa di KOReader. Per tornare: LibriMela > Home e interfaccia." })
-        end) },
+        { text = "Torna all'interfaccia nativa", icon = "native", group = "koreader", callback = function()
+            -- one tap changed the whole interface (found in the D5 audit): ask first
+            Nav.confirm("Tornare all'interfaccia nativa di KOReader?\n\nLa Home e la Libreria di LibriMela si "
+                .. "spengono; i libri e l'avanzamento restano. Per riaccenderle: LibriMela › Home e interfaccia.",
+                "Interfaccia nativa", away(function()
+                    require("librimela/standalone/glue").setMode(plugin, "native")
+                end))
+        end },
     }
+end
+
+--- KOReader's ConfirmBox (drawn with LibriMela's frame by dialogs.lua).
+-- Nav.confirm_hook (tests) answers in place of the user.
+function Nav.confirm(text, ok_text, on_ok)
+    if Nav.confirm_hook then return Nav.confirm_hook(text, ok_text, on_ok) end
+    local ConfirmBox = require("ui/widget/confirmbox")
+    UIManager:show(ConfirmBox:new{ text = text, ok_text = ok_text, cancel_text = "Annulla", ok_callback = on_ok })
 end
 
 --- KOReader's native collections screen (create, rename, sort the collections).
@@ -104,12 +121,12 @@ function Nav.collectionItems(plugin, current, leave)
     local Data = require("librimela/standalone/data")
     local items = {}
     for _, c in ipairs(Data.collections()) do
-        items[#items + 1] = { text = c.label, callback = function()
+        items[#items + 1] = { text = c.label, icon = c.id == "favorites" and "bookmark-on" or "collections", callback = function()
             if leave then pcall(leave) end
             Nav.openCollection(plugin, current, c.id)
         end }
     end
-    items[#items + 1] = { text = "Gestisci le raccolte (KOReader)", callback = Nav.nativeCollections }
+    items[#items + 1] = { text = "Gestisci le raccolte (KOReader)", icon = "gear", callback = Nav.nativeCollections }
     return items
 end
 
@@ -130,6 +147,7 @@ function Nav.showCollections(plugin, current, leave)
     return require("librimela/actions").show{ title = "Raccolte", items = items }
 end
 
+--- «Altro» as a sheet: what plugin windows (UI Integration API) show for their tab.
 function Nav.showMore(plugin, current, leave)
     return require("librimela/actions").show{ title = "Altro", items = Nav.moreItems(plugin, current, leave) }
 end
@@ -192,6 +210,63 @@ function Nav.showInFolder(fp, current, screen)
     if f and f.file_chooser then
         f.file_chooser:changeToPath(fp:match("(.*)/") or "/", fp)
     end
+end
+
+--------------------------------------------------------------------------
+-- Pure helpers of the «Altro» and «Cerca» screens (D5), tested
+--------------------------------------------------------------------------
+Nav.MORE_GROUPS = {
+    { id = "reading", label = "Lettura" },
+    { id = "device", label = "Dispositivo" },
+    { id = "koreader", label = "KOReader" },
+}
+
+--- Items of Nav.moreItems in groups, in the order of MORE_GROUPS; items without
+-- a known group go in the last one; empty groups are dropped.
+function Nav.moreGroups(items)
+    local by, known = {}, {}
+    for _, g in ipairs(Nav.MORE_GROUPS) do by[g.id] = {}; known[g.id] = true end
+    local last = Nav.MORE_GROUPS[#Nav.MORE_GROUPS].id
+    for _, it in ipairs(items or {}) do
+        table.insert(by[known[it.group] and it.group or last], it)
+    end
+    local out = {}
+    for _, g in ipairs(Nav.MORE_GROUPS) do
+        if #by[g.id] > 0 then table.insert(out, { label = g.label, items = by[g.id] }) end
+    end
+    return out
+end
+
+--- "LibriMela 4.0.0 · KOReader v2026.07" (only the versions that are known).
+function Nav.versionLine(lm, ko)
+    local parts = {}
+    if type(lm) == "string" and lm ~= "" then table.insert(parts, "LibriMela " .. lm) end
+    if type(ko) == "string" and ko ~= "" then
+        table.insert(parts, "KOReader " .. (ko:match("^(v?[%d%.]+)") or ko))
+    end
+    return table.concat(parts, " · ")
+end
+
+Nav.RECENT_MAX = 6
+
+local function lower(s) return (s:lower()) end
+
+--- Recent searches with `q` first: trimmed, no duplicates (ignoring case), at most RECENT_MAX.
+function Nav.pushRecent(list, q)
+    q = type(q) == "string" and q:gsub("^%s+", ""):gsub("%s+$", "") or ""
+    local out = {}
+    if q ~= "" then table.insert(out, q) end
+    for _, v in ipairs(type(list) == "table" and list or {}) do
+        if #out >= Nav.RECENT_MAX then break end
+        if type(v) == "string" and v ~= "" and lower(v) ~= lower(q) then table.insert(out, v) end
+    end
+    return out
+end
+
+--- "3 risultati per «dune»".
+function Nav.searchSummary(n, q)
+    local head = n == 0 and "Nessun risultato" or (n == 1 and "1 risultato" or (n .. " risultati"))
+    return head .. " per «" .. tostring(q) .. "»"
 end
 
 return Nav

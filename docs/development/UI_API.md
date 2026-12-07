@@ -56,6 +56,12 @@ Negli altri casi l'ospite resta com'è.
 | `quickPanel()` | apre il pannello rapido (luce, calore, Wi-Fi, notte, aggiorna, spegni) |
 | `iconFile(name)` | percorso di un'icona di LibriMela (`lm-<name>.svg`), `nil` se non esiste |
 | `tabAction(o, id, handled)` | uso interno e test: cosa fa un tocco su una scheda |
+| `largeTitle(text, width)` | (MINOR 2) titolo grande serif, come «Altro» e «Cerca» |
+| `groupCaption(label, width)` | (MINOR 2) didascalia grigia sopra un gruppo di righe |
+| `searchField{ … }` | (MINOR 2) campo di ricerca a capsula grigia con la lente |
+| `group{ width, rows }` | (MINOR 2) righe in una scheda arrotondata, con icona e chevron |
+| `segmented{ … }` | (MINOR 2) capsula a segmenti, come Tutti · Libri · Manga · Comics |
+| `roundButton{ icon, on_tap }` | (MINOR 2) pulsante tondo con icona, come la lente della Libreria |
 
 ### `attach(window, o)`
 
@@ -106,7 +112,8 @@ schermo (decisione D36). L'ospite disegna con i colori chiari, come LibriMela.
 ### `menu{ … }`: foglio d'azioni
 
 Le voci hanno la stessa forma di `ButtonDialog`: `items = { { text, callback, enabled }, … }`,
-una riga per voce.
+una riga per voce. Dalla MINOR 2 una voce può avere `icon`: il nome di un'icona di
+LibriMela (`lm-<icon>.svg`, vedi `iconFile`), disegnata a sinistra del testo.
 
 - Le voci senza testo vengono scartate.
 - Con `enabled = false`, o con un `callback` che non è una funzione, la voce è grigia.
@@ -118,6 +125,26 @@ Lo stesso foglio sostituisce, in LibriMela:
 - il ⋯ della Libreria;
 - le azioni di una voce di Tascabile;
 - «Altro».
+
+## Mattoni delle schermate (MINOR 2)
+
+Sono i pezzi con cui LibriMela costruisce «Altro» e «Cerca». Un ospite li mette nel suo
+`root` per avere lo stesso impaginato nell'area tra le barre. Restituiscono widget di
+KOReader già pronti; l'ospite li mette in un `VerticalGroup` con i suoi margini
+(`tokens().lengths.margin`). Con argomenti sbagliati o un errore restituiscono `nil`.
+Prima di usarli: `(api.MINOR or 0) >= 2`.
+
+| Funzione | Argomenti | Risultato |
+|---|---|---|
+| `largeTitle(text, width)` | testo, larghezza in px | riga alta 72 px logici, serif 40 pt grassetto, a sinistra |
+| `groupCaption(label, width)` | testo, larghezza | didascalia grigia (14 pt, `text2`), rientro 16 px |
+| `searchField(o)` | `width`, `on_tap` (obbligatori); `text`, `placeholder`, `on_clear` | capsula grigia alta 52 px logici; il tocco chiama `on_tap` (l'ospite apre la sua tastiera); con `text` e `on_clear` compare ✕ |
+| `group(o)` | `width`, `rows = { { label, icon, value, chevron, callback } }` | scheda arrotondata con le righe; righe senza `label` scartate; lo chevron compare se c'è un `callback` e nessun `value` (`chevron = false` lo toglie); `nil` se non resta nessuna riga |
+| `segmented(o)` | `width`, `items = { { id, label } }`, `on_select(id)` (obbligatori); `selected` | capsula grigia alta 46 px logici; il segmento `selected` è bianco; voci senza `id` o `label` scartate; `nil` se non ne resta nessuna |
+| `roundButton(o)` | `icon`, `on_tap` (obbligatori); `size` (46) | cerchio con bordo sottile e icona di LibriMela al centro |
+
+I tocchi interni hanno nomi `guest:…` (`guest:search`, `guest:search:clear`,
+`guest:row:<n>`): non si confondono con quelli di LibriMela.
 
 ## Tascabile
 

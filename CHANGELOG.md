@@ -2,6 +2,28 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0 — 07/12/2026
+LibriMela 4.0: una Home e una libreria come Apple Books, anche senza SimpleUI.
+- Dopo l'aggiornamento non cambia nulla finché non scegli l'aspetto in «LibriMela › Home e interfaccia»: Home LibriMela autonoma, Home di SimpleUI con i moduli LibriMela (come la 3.x) o interfaccia nativa di KOReader.
+- Home, Libreria, Cerca e Altro con la barra in basso; Lettura con obiettivi, giorni di fila e statistiche; raccolte e scaffali.
+- Nel libro: tendina in alto con luce, calore e avanzamento; menu ☰ e pannello delle impostazioni ridisegnati.
+- Menu, Indice, Segnalibri e finestre di KOReader con l'aspetto di LibriMela (si può tornare a quello di KOReader).
+- Con Tascabile: capitoli, fonti e serie nella Libreria e nelle statistiche; Esplora nella barra in basso.
+- Aggiornamenti dalla release di GitHub, con controllo SHA-256 e ripristino della versione precedente se qualcosa va storto.
+- Libri, avanzamento, note, segnalibri e statistiche restano dove sono.
+Le novità versione per versione sono nel CHANGELOG del repository (sezioni 4.0.0-alpha).
+
+## 4.0.0-alpha.13 — 07/12/2026 (prova, non stabile)
+Cerca e Altro diventano schermate vere, come in Apple Books.
+- Cerca: titolo grande, campo di ricerca a capsula, ricerche recenti, risultati con copertina e avanzamento, «Mostra tutti nella Libreria» e gli altri posti dove cercare (file del dispositivo, fonti di Tascabile).
+- Altro: voci raggruppate in Lettura, Dispositivo e KOReader, con icone e frecce, e in fondo le versioni di LibriMela e KOReader.
+- «Torna all'interfaccia nativa» chiede conferma prima di cambiare tutta l'interfaccia.
+- Icone anche nel menu ⋯ dei libri e nel foglio delle Raccolte.
+- Statistiche: da Altro resta accesa la scheda Altro; i capitoli senza titolo non mostrano più un codice al posto del nome.
+- Nel libro: la tendina in alto ha il bordo grigio come le altre schede; il menu ☰ non propone «Cerca nel libro» nei fumetti e in orizzontale ha la stessa larghezza del verticale.
+- Aggiornamenti: le versioni di prova si confrontano nel modo giusto anche oltre la 9 (alpha.12 dopo alpha.9).
+- Per Tascabile: nuovi elementi condivisi (titolo grande, campo a capsula, gruppi di righe, segmenti, pulsante tondo) per avere Esplora con lo stesso aspetto.
+
 ## 4.0.0-alpha.12 — 06/12/2026 (prova, non stabile)
 I menu di KOReader con l'aspetto di LibriMela.
 - Il menu in alto (nel libro e nella libreria, comprese le impostazioni di KOReader) ha interruttori, frecce › e le icone di LibriMela.

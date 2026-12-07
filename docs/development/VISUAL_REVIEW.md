@@ -1,0 +1,24 @@
+# Revisione visiva
+
+Indice delle revisioni visive di LibriMela 4.0, dalla più recente.
+
+| Revisione | Versione | Documento | Foto |
+|---|---|---|---|
+| D5 — audit UI/UX completo | 4.0.0-alpha.13 | [`UI_AUDIT.md`](UI_AUDIT.md) | `ui-audit/before`, `ui-audit/after`, `ui-audit/comparisons` |
+| D4.6–D4.11 — revisione del Full UI Overhaul | 4.0.0-alpha.11 / alpha.12 | [`VISUAL_REVIEW_D4.md`](VISUAL_REVIEW_D4.md) | screenshot 160–257 (fuori dal repository) |
+
+## Confronti prima/dopo della D5
+
+Ogni immagine affianca la foto dell'emulatore prima (alpha.12) e dopo (alpha.13).
+
+| Confronto | Cosa cambia |
+|---|---|
+| [`C004-cerca`](ui-audit/comparisons/C004-cerca.png) | da finestra di KOReader sopra la Libreria a schermata «Cerca» con capsula e risultati |
+| [`C005-altro`](ui-audit/comparisons/C005-altro.png) | da foglio a schermata con gruppi, icone e versioni |
+| [`C051-statistiche`](ui-audit/comparisons/C051-statistiche.png) | scheda Altro accesa; «Senza titolo» al posto del codice |
+| [`C020-tendina`](ui-audit/comparisons/C020-tendina.png) | cornice grigia come le altre schede |
+| [`C060-libreria-azioni`](ui-audit/comparisons/C060-libreria-azioni.png) | icone nel ⋯ dei libri |
+| [`C053-raccolte`](ui-audit/comparisons/C053-raccolte.png) | icone nel foglio delle Raccolte |
+
+Regole seguite: grigi neutri, nessuna sfocatura né animazione, nessuna risorsa di Apple
+(le icone sono di LibriMela, tratto 2 px), foto solo dall'emulatore e mai mockup HTML.

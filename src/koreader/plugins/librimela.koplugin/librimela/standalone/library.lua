@@ -443,22 +443,22 @@ function Library:showBookActions(fp, info)
     end
     -- LibriMela's action sheet (D4.5), the same menu other plugins get from the UI API
     local items = {
-        { text = "Apri", callback = function() Nav.openBook(fp, self, "library") end },
+        { text = "Apri", icon = "page", callback = function() Nav.openBook(fp, self, "library") end },
     }
     local fm = Nav.fm()
     if fm and fm.bookinfo and type(fm.bookinfo.show) == "function" then
-        table.insert(items, { text = "Informazioni sul libro", callback = function() fm.bookinfo:show(fp) end })
+        table.insert(items, { text = "Informazioni sul libro", icon = "text", callback = function() fm.bookinfo:show(fp) end })
     end
     local fav = Data.inCollection(fp, "favorites")
-    table.insert(items, { text = fav and "Togli dai Preferiti" or "Aggiungi ai Preferiti", callback = function()
+    table.insert(items, { text = fav and "Togli dai Preferiti" or "Aggiungi ai Preferiti", icon = fav and "bookmark-on" or "bookmark", callback = function()
         Data.toggleFavorite(fp)
         if self:state().collection then self:refresh() end
     end })
     if #Data.collections() > 0 then
-        table.insert(items, { text = "Raccolte…", callback = function() self:showBookCollections(fp, info) end })
+        table.insert(items, { text = "Raccolte…", icon = "collections", callback = function() self:showBookCollections(fp, info) end })
     end
-    table.insert(items, { text = "Categoria…", callback = function() self:showCategory(fp, info) end })
-    table.insert(items, { text = "Mostra nella cartella", callback = function() Nav.showInFolder(fp, self, "library") end })
+    table.insert(items, { text = "Categoria…", icon = "filter", callback = function() self:showCategory(fp, info) end })
+    table.insert(items, { text = "Mostra nella cartella", icon = "folder", callback = function() Nav.showInFolder(fp, self, "library") end })
     require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
 end
 
