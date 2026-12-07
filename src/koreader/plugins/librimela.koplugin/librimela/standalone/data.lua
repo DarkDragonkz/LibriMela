@@ -1342,4 +1342,30 @@ function Data.dayDetail(day)
     return res
 end
 
+
+--- Name of a folder for people: its last part ("/mnt/us/documents" -> "documents"). Pure.
+function Data.folderName(path)
+    if type(path) ~= "string" or path == "" then return nil end
+    local name = path:gsub("/+$", ""):match("([^/]+)$")
+    return name
+end
+
+--- LM-026: texts of the empty Libreria (pure). filtered = there are books, but
+-- not with these filters / this search.
+function Data.emptyLibraryText(filtered, query, root)
+    if filtered then
+        if query then
+            return { icon = "search", title = "Nessun risultato", text = "Nessun libro corrisponde a «" .. query .. "»." }
+        end
+        return { icon = "filter", title = "Nessun libro con questi filtri", text = "Cambia o togli i filtri per vedere gli altri libri." }
+    end
+    local name = Data.folderName(root)
+    if not name then
+        return { icon = "folder", title = "Cartella dei libri non impostata",
+            text = "Sceglila nel menu di KOReader, alla voce della cartella home." }
+    end
+    return { icon = "library", title = "La Libreria è vuota",
+        text = "Copia i libri nella cartella «" .. name .. "» del lettore: compariranno qui." }
+end
+
 return Data

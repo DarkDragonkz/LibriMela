@@ -863,5 +863,27 @@ Non provato: «Togli dalla cronologia» e «Togli i libri che non ci sono più»
 
 Trovati e corretti durante la prova: il riquadro di testo di KOReader dipingeva il proprio fondo bianco sopra il colore dell'evidenziazione (ora il testo si disegna come maschera); i gestori del plugin di esportazione sono tabelle richiamabili, non funzioni (ora `Nav.callable`).
 
+Aggiornamento in-app 4.6.0 → 4.7.0 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.7.0 · Aggiornato», nessun errore nel log (`emu-D7-aggiorna-470-1`…`3`).
+
 Non provato: «Ordina ›» (serve più di un'annotazione: solo test automatici), «Elimina», esportazione con un formato scelto, PDF e fumetti, bianco e nero, Kindle reale. Il segnalibro e la nota di prova non sono rimasti dopo l'arresto forzato dell'emulatore (KOReader non aveva salvato).
+
+## 4.7.1 — correzioni dell'audit LM-064b, LM-026, LM-007a (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 307/307 (nuovi: origine dei cursori di Personalizza tema, `UI.sliderOriginX`, `UI.sliderFill` con valori positivi, negativi e a zero; testo di benvenuto della 4.x) |
+| 4.0 (`test_standalone.lua`) | 871/871 (nuovi: `Data.folderName`, `Data.emptyLibraryText`) |
+| sintassi | 45 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, colori attivi)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Personalizza tema › Personalizza, valori a 0 % | nessun riempimento, pallino sullo zero | `emu-D7-personalizza-zero` |
+| Spaziatura parole +20 %, Margini −20 % | tacca sullo zero, riempimento arancio dallo zero a destra e a sinistra; modifiche poi annullate con ✕ | `emu-D7-personalizza-origine` |
+| Libreria, ricerca «zzqx1» | icona, «Nessun risultato», «Nessun libro corrisponde a «zzqx1».» | `emu-D7-libreria-nessun-risultato` |
+
+Non provato: Libreria davvero vuota e primo avvio con un profilo nuovo (servirebbe il profilo vuoto dell'audit: solo test automatici), bianco e nero, Kindle reale.
 

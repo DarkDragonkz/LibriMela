@@ -46,9 +46,9 @@ local Personalize = InputContainer:extend{
 Personalize.SLIDERS = {
     { key = "line", label = "Spaziatura righe", min = 100, max = 200, step = 5,
       fmt = function(v) return (string.format("%.2f", v / 100):gsub("%.", ",")) end },
-    { key = "chars", label = "Spaziatura caratteri", min = -5, max = 20, step = 5, fmt = function(v) return v .. "%" end },
-    { key = "words", label = "Spaziatura parole", min = -50, max = 100, step = 10, fmt = function(v) return v .. "%" end },
-    { key = "margins", label = "Margini", min = -50, max = 100, step = 10, fmt = function(v) return v .. "%" end },
+    { key = "chars", label = "Spaziatura caratteri", min = -5, max = 20, step = 5, origin = 0, fmt = function(v) return v .. "%" end },
+    { key = "words", label = "Spaziatura parole", min = -50, max = 100, step = 10, origin = 0, fmt = function(v) return v .. "%" end },
+    { key = "margins", label = "Margini", min = -50, max = 100, step = 10, origin = 0, fmt = function(v) return v .. "%" end },
 }
 Personalize.SAMPLE = "«Che fai?» mia moglie mi domandò, vedendomi insolitamente indugiare davanti allo specchio. «Niente,» le risposi, «mi guardo qua, dentro il naso, in questa narice.»"
 
@@ -177,6 +177,7 @@ function Personalize:init()
                         UI.text(d.label, 13, { color = UI.COLOR.text2 }),
                         UI.text(d.fmt(v), 17, { bold = true }) } },
                 UI.slider{ width = w - label_w - UI.px(28), min = d.min, max = d.max, step = d.step, value = v,
+                    origin = d.origin,
                     name = "slider_" .. d.key,
                     on_change = function(nv) self.s[d.key] = nv; self:rebuild() end },
             })

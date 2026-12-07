@@ -51,14 +51,14 @@ la versione dall'updater integrato.
 | M-3 | Cronologia: gruppi Oggi/Ieri, ora, avanzamento, ⋯ | fatto (4.6.0): schermata `standalone/history.lua` da Altro → Cronologia, modello puro `history_model.lua` (giorni, ore, pagine con l'intestazione ripetuta), filtri Tutti/Libri/Manga/Comics, menu ⋯ del titolo e della schermata, ritorno alla Cronologia dopo il libro; Cronologia nativa dal ⋯; T, E (`ui-audit/d7/emu-D7-cronologia-*`) |
 | M-4 | Tendina inferiore: «Impostazioni di lettura» con ✕, riga di icone, schede segmentate, etichetta sopra e valore a destra, cursore arancio con A−/A+ | fatto (4.5.0): EPUB e PDF, giorno e notte; le schede troppo alte per lo schermo (PDF, fino a 8 opzioni) passano al formato compatto con il nome a sinistra; T, E (`ui-audit/d7/emu-D7-tendina-*`) |
 | LM-073…077, LM-084d | Etichette del ConfigDialog non troncate | fatto (4.5.0): nome sopra il controllo a tutta larghezza, nomi italiani chiari (`CP.LABELS`); nel formato compatto dei PDF il nome può ancora accorciarsi; T, E |
-| LM-064b | Cursore di Personalizza tema al posto giusto | da fare |
+| LM-064b | Cursore di Personalizza tema al posto giusto | fatto (4.7.1): il valore era giusto (0 sta a un terzo di una scala −50…100), ma sembrava sbagliato; i cursori di spaziatura e margini hanno ora un'origine a 0 (`UI.slider{ origin }`, `UI.sliderFill`): tacca sullo zero e riempimento dallo zero al valore, nessun riempimento a 0 %; T, E (`ui-audit/d7/emu-D7-personalizza-*`) |
 | LM-008 / 027 / 118 | Notte: l'arancio resta arancio | fatto (4.4.0): `UI.paintHex`, colori cromatici pre-invertiti di notte; T, E (Home, Libreria, Lettura: `emu-D7-*-notte`) |
 | LM-111 | Colore spento: ridisegno immediato delle copertine | da fare |
 | LM-114 / 115 | Schermate «Più letti» e «Finiti quest'anno», scorrevoli e toccabili | da fare |
 | LM-116 / 110 | Capitoli di Tascabile associati alla serie nelle statistiche (senza modificare `statistics.sqlite3`) | da fare (alias md5 esistono dalla D4.10: da estendere) |
-| LM-113 | Anello dell'obiettivo aggiornato | da fare |
-| LM-026 | Libreria vuota senza percorso grezzo | da fare |
-| LM-007a | Primo avvio: testo che cita la Home | da fare |
+| LM-113 | Anello dell'obiettivo aggiornato | analizzato (4.7.1): Home e Statistiche rileggono `statistics.sqlite3` a ogni apertura, senza cache; KOReader vi scrive il tempo di lettura alla chiusura del libro e in sospensione, con i suoi limiti per pagina. Nessun difetto riproducibile: da riprovare sul Kindle |
+| LM-026 | Libreria vuota senza percorso grezzo | fatto (4.7.1): stato vuoto con icona, titolo e testo (`Data.emptyLibraryText`): «La Libreria è vuota» con il solo nome della cartella, ricerca e filtri con parole loro; T, E per la ricerca senza risultati (`emu-D7-libreria-nessun-risultato`); Libreria davvero vuota: solo test automatici |
+| LM-007a | Primo avvio: testo che cita la Home | fatto (4.7.1): benvenuto riscritto per la 4.x (`LibriMela.welcomeText`): dove accendere la Home di LibriMela, menu in basso e tendina, configurazione consigliata; T; primo avvio con un profilo nuovo non provato nell'emulatore |
 | LM-020, LM-129 | Titoli troncati (menu copertine di Tascabile: lato Tascabile; selettore cartelle) | da fare |
 | LM-056-T2, LM-094, LM-106 | Stringhe inglesi di KOReader | eccezione probabile: stringhe del core senza traduzione; valutare un override solo dove LibriMela ridisegna |
 

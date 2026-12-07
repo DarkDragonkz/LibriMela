@@ -446,6 +446,29 @@ end
 -- Options: on_change(v); on_less / on_more replace the − / + steps (fine tune);
 -- hold_callback(v) = long press on the track (the value under the finger),
 -- hold_less / hold_more = long press on − / +; enabled = false greys it out.
+--- x of the origin on a track `tw` wide, or nil (no origin, or at an end). Pure.
+function UI.sliderOriginX(tw, min, max, origin)
+    if type(origin) ~= "number" or not (max > min) or origin <= min or origin >= max then return nil end
+    return math.floor(tw * (origin - min) / (max - min) + 0.5)
+end
+
+--- Filled part of a slider track: x offset and width (at least `th`, the
+-- height, so the capsule stays round). From the start, or from the origin. Pure.
+function UI.sliderFill(tw, min, max, v, origin, th)
+    th = th or 0
+    local frac = (max > min) and (v - min) / (max - min) or 0
+    local ox = UI.sliderOriginX(tw, min, max, origin)
+    if not ox then return 0, math.max(th, math.floor(tw * frac)) end
+    local vx = math.floor(tw * frac + 0.5)
+    local x0, x1 = math.min(ox, vx), math.max(ox, vx)
+    local w = x1 - x0
+    if w < th then
+        x0 = math.max(0, math.min(tw - th, math.floor((x0 + x1 - th) / 2)))
+        w = th
+    end
+    return x0, w
+end
+
 function UI.slider(o)
     local w = o.width
     local h = UI.px(44)
@@ -458,7 +481,9 @@ function UI.slider(o)
     local min, max, step = o.min or 0, o.max or 100, o.step or 1
     local v = math.max(min, math.min(max, o.value or min))
     local frac = (max > min) and (v - min) / (max - min) or 0
-    local fill_w = math.max(th, math.floor(tw * frac))
+    -- LM-064b: with `origin` (e.g. 0 on a −50…100 scale) the fill goes from the
+    -- origin to the value and a tick marks the origin: 0 % reads as "unchanged"
+    local fill_x, fill_w = UI.sliderFill(tw, min, max, v, o.origin, th)
     local knob_w, knob_h = UI.px(34), UI.px(26)
     local fill = capsule(fill_w, th, o.enabled == false and "#9C9C9C" or (o.fill or UI.COLOR.ink), nil, VerticalSpan:new{ width = 0 })
     -- D7 (mockup): the filled part in the accent (orange with colours on, black otherwise)
@@ -471,8 +496,16 @@ function UI.slider(o)
     }
     -- vertical centring and knob position
     track[1].overlap_offset = { 0, math.floor((h - th) / 2) }
-    track[2].overlap_offset = { 0, math.floor((h - th) / 2) }
-    track[3].overlap_offset = { math.max(0, math.min(tw - knob_w, math.floor(tw * frac - knob_w / 2))), math.floor((h - knob_h) / 2) }
+    track[2].overlap_offset = { fill_x, math.floor((h - th) / 2) }
+    local tick_x = UI.sliderOriginX(tw, min, max, o.origin)
+    if tick_x then
+        local LineWidget = require("ui/widget/linewidget")
+        local tick_w, tick_h = UI.px(2), th + UI.px(10)
+        local tick = LineWidget:new{ background = hex("#6B6B6B"), dimen = Geom:new{ w = tick_w, h = tick_h } }
+        tick.overlap_offset = { math.max(0, math.min(tw - tick_w, tick_x - math.floor(tick_w / 2))), math.floor((h - tick_h) / 2) }
+        table.insert(track, 3, tick)
+    end
+    track[#track].overlap_offset = { math.max(0, math.min(tw - knob_w, math.floor(tw * frac - knob_w / 2))), math.floor((h - knob_h) / 2) }
     local track_tap
     local function set(nv)
         nv = math.floor((nv - min) / step + 0.5) * step + min

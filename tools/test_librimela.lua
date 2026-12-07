@@ -364,7 +364,7 @@ print("== Lazy loading (library start)")
 do
     local fm0 = { menu = { registerToMainMenu = function() end } }
     require("librimela/settings").save("migrated_v3", true) -- v2.x migration has its own test
-    newPlugin(fm0)
+    local p0 = newPlugin(fm0)
     local loaded = {}
     for _, m in ipairs({ "panel", "comics", "library", "typography", "footer", "header", "ribbon", "highlights", "sleepscreen", "extras", "updater" }) do
         if package.loaded["librimela/" .. m] then table.insert(loaded, m) end
@@ -372,6 +372,11 @@ do
     check("library start loads only settings, themes and backup", #loaded == 0, table.concat(loaded, ","))
     check("abx_open is a general action (library and reader)", dispatcher_actions.abx_open and dispatcher_actions.abx_open.general == true)
     ticks = {} -- welcome / SimpleUI icon: tested later
+    -- LM-007a: the first-start text speaks of the 4.x Home, not of the 3.x controls
+    local wt = p0.welcomeText("9.9.9")
+    check("LM-007a: welcome names the version and where to turn the Home on", wt:find("LibriMela 9.9.9 installato", 1, true) == 1
+        and wt:find("Home e interfaccia", 1, true) and wt:find("Home LibriMela", 1, true)
+        and wt:find("librimela_backup", 1, true) and not wt:find("come su iPhone", 1, true))
 end
 
 print("== Settings")
@@ -725,6 +730,20 @@ do
     findTap(pz, "custom").callback()
     pz = pz -- rebuilt in place
     check("'Personalizza' on: four sliders", findTap(pz, "slider_line_more") and findTap(pz, "slider_chars_more") and findTap(pz, "slider_words_more") and findTap(pz, "slider_margins_more"))
+    -- LM-064b: 0 % is the origin of the spacing and margin sliders (fill from 0, tick at 0)
+    local UIx = require("librimela/ui")
+    check("LM-064b: chars, words, margins have their origin at 0", P.SLIDERS[2].origin == 0 and P.SLIDERS[3].origin == 0
+        and P.SLIDERS[4].origin == 0 and P.SLIDERS[1].origin == nil)
+    check("LM-064b: origin x on the track, none at the ends", UIx.sliderOriginX(300, -50, 100, 0) == 100
+        and UIx.sliderOriginX(300, 0, 100, 0) == nil and UIx.sliderOriginX(300, 0, 100, nil) == nil)
+    local fx, fw = UIx.sliderFill(300, -50, 100, 0, 0, 8)
+    check("LM-064b: value at the origin = a stub centred on the tick", fw == 8 and fx == 96)
+    fx, fw = UIx.sliderFill(300, -50, 100, 50, 0, 8)
+    check("LM-064b: positive value fills from the origin to the right", fx == 100 and fw == 100)
+    fx, fw = UIx.sliderFill(300, -50, 100, -50, 0, 8)
+    check("LM-064b: negative value fills from the value to the origin", fx == 0 and fw == 100)
+    fx, fw = UIx.sliderFill(300, 0, 100, 50, nil, 8)
+    check("slider without origin fills from the start", fx == 0 and fw == 150)
     findTap(pz, "slider_line_more").callback()
     findTap(pz, "slider_chars_more").callback()
     findTap(pz, "slider_words_more").callback()
