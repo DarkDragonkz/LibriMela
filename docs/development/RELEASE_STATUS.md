@@ -1,6 +1,46 @@
 # Stato delle release
 
-## Corrente: v4.0.0-alpha.13 (07/12/2026)
+## Corrente: v4.0.0 (07/12/2026)
+
+Prima versione stabile della 4.0, chiesta dall'utente («Voglio che diventi la release v.4.0.0»).
+Stesso codice della alpha.13: cambiano solo il numero di versione e la sezione `## 4.0.0` del
+`CHANGELOG.md`, scritta per chi arriva dalla 3.4.2.
+
+| Voce | Valore |
+|---|---|
+| Tag | `v4.0.0`, annotato, sul commit `46e7e94` del ramo `feature/librimela-4-standalone` |
+| Tipo | release normale creata dal workflow (tag senza «-»): `draft = false`, `prerelease = false`, **Latest** (`releases/latest` risponde `v4.0.0`) |
+| CI prima del tag | run `47726066081` (ci, `46e7e94`): success. In locale: test 3.x 282/282, 4.0 650/650, sintassi 0 errori |
+| Workflow di release | run `47726069964`: success |
+| URL | https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.0.0 |
+
+### Asset (scaricati dalla release e verificati)
+
+| File | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.0.0.zip` | 5 400 811 | `618e47af88a4b43a7497a6bb906f83f36745af911083d465fdd499492d8d6a7b` |
+| `librimela-update-v4.0.0.zip` | 222 331 | `1cea0ff27c0957a6bf5065979021604dbb9c4bf4e717d50a80da66e8f82dc789` (uguale al `.sha256`) |
+| `librimela-update-v4.0.0.zip.sha256` | 94 | — |
+
+### Prova dell'aggiornamento dalla 3.4.2 (emulatore, profilo separato)
+
+L'updater della 3.4.2 accetta solo tag `vX.Y.Z`: la 4.0.0 è la prima 4.x che gli utenti della
+3.4.2 ricevono.
+
+| Passo | Esito | Foto |
+|---|---|---|
+| 1. Installata la 3.4.2 dalla sua release, istantanea di 220 file di dati, `last_update_check = 0` | — | — |
+| 2. Avvio | offerta «LibriMela 4.0.0 è disponibile (hai la 3.4.2)» con le note della 4.0.0 | `ui-audit/after/emu-A120-updater-342-offerta-400.png` |
+| 3. «Aggiorna» | «aggiornato alla versione 4.0.0 (SHA-256 verificato)» | `ui-audit/after/emu-A121-updater-342-installata-400.png` |
+| 4. «Riavvia» | KOReader riparte con la 4.0.0 (`_meta.lua`), nessuna cartella `.old` rimasta; Home con minuti di oggi, giorni di fila, avanzamento e raccolte di prima; nessuna nuova offerta | `ui-audit/after/emu-A122-updater-400-dopo-riavvio.png` |
+| 5. Dati | 218 file su 220 identici; cambiati solo `bookinfo_cache.sqlite3` (copertine) e `librimela.lua` (data del controllo) | — |
+
+Il profilo di prova aveva già `ui_mode = "standalone"` (da prove precedenti): un utente vero della
+3.4.2 resta sull'interfaccia di prima finché non sceglie in «Home e interfaccia».
+Kindle reale: la alpha.13 è installata via MTP (stesso codice); la 4.0.0 non è ancora stata
+installata né provata sul Kindle.
+
+## Precedente: v4.0.0-alpha.13 (07/12/2026)
 
 https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.0.0-alpha.13
 
