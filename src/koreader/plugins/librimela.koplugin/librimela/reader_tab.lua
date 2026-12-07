@@ -730,7 +730,7 @@ function RT.install(plugin, RM, TM, CD)
     return false
 end
 
-installAll = function(plugin, RM, TM, CD)
+installAll = function(_plugin, RM, TM, CD)
     if not RM then -- real classes (tests pass their own, and a ConfigDialog only if they want it)
         RM = require("apps/reader/modules/readermenu")
         TM = require("ui/widget/touchmenu")

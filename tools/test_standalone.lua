@@ -184,6 +184,16 @@ do -- 4.10.6: the statistics connection is closed even when a query fails
     check("top books, query fails: closed too", Data.topBooks(0) == nil and closes == 2)
     local v = Data._withStats(function() return 42 end)
     check("withStats: result returned, connection closed", v == 42 and closes == 3)
+    -- 4.10.7: a working database gives real numbers (an error inside withStats would be
+    -- swallowed by its pcall and leave the Home without statistics)
+    local today = os.date("%Y-%m-%d")
+    package.loaded["lua-ljsqlite3/init"] = { open = function()
+        return { close = function() closes = closes + 1 end,
+                 rowexec = function() return 1500 end, exec = function() return { { today } } end }
+    end }
+    local rs = Data.readingStats()
+    check("readingStats with a database: today's seconds and streak", rs and rs.today_secs == 1500 and rs.streak == 1 and closes == 4,
+        rs and (rs.today_secs .. "/" .. rs.streak))
     package.loaded["datastorage"], package.loaded["libs/libkoreader-lfs"], package.loaded["lua-ljsqlite3/init"] = saved.ds, saved.lfs, saved.sq
 end
 
@@ -326,7 +336,7 @@ print("== Glue: one screen at a time")
 Glue._current = nil
 home_opens, lib_opens = 0, 0
 closed = {}
-local p0 = { ui = setmetatable({}, FMClass or {}), path = "." }
+local p0 = { ui = setmetatable({}, {}), path = "." }
 local h = Glue.openScreen(p0, "home")
 Glue.openScreen(p0, "home")
 check("same screen not opened twice", home_opens == 1)

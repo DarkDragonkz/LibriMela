@@ -156,7 +156,7 @@ end
 -- «…» («Gabriel García…», never «Gabriel García Már…»). At least two words
 -- stay: with one only («William…») nil, and TextWidget cuts the text as before
 -- («William Shakesp…» says more).
-function W.fitWords(text, fits)
+function W.fitWords(text, fits) -- luacheck: ignore 431 (the parameter is the text)
     if type(text) ~= "string" or fits(text) then return text end
     local words = {}
     for w in text:gmatch("%S+") do words[#words + 1] = w end
@@ -169,7 +169,7 @@ end
 
 --- Pure: a «a · b · c» line without the last parts that do not fit (whole
 -- parts, no «…»: «1 nuovo · Cap. 180»). The first part always stays.
-function W.fitParts(text, fits, sep)
+function W.fitParts(text, fits, sep) -- luacheck: ignore 431
     sep = sep or " · "
     if type(text) ~= "string" or fits(text) then return text end
     local parts, i = {}, 1
@@ -581,7 +581,7 @@ W.LARGE_TITLE_H = 72
 W.SEARCH_FIELD_H = 52
 
 --- Large serif title, left aligned (iOS «large title»): 40 pt bold, 72 px row.
-function W.largeTitle(text, w)
+function W.largeTitle(text, w) -- luacheck: ignore 431
     return LeftContainer:new{ dimen = Geom:new{ w = w, h = px(W.LARGE_TITLE_H) },
         W.text(text or "", nil, { face = W.serifFace(40, true), bold = true, max_width = w }) }
 end

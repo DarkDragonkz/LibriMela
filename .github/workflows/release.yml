@@ -31,6 +31,10 @@ jobs:
           python-version: "3.12"
       - name: Install lupa (LuaJIT 2.1 for Python)
         run: python -m pip install --target "$RUNNER_TEMP/lupa" "lupa==2.8"
+      - name: Install luacheck
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lua-check
+      - name: luacheck (.luacheckrc)
+        run: luacheck src tools
       - name: Lua syntax and globals (LuaJIT 2.1)
         run: python -I tools/luacheck_syntax.py "$RUNNER_TEMP/lupa" src
       - name: Integration tests

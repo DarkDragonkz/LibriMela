@@ -183,11 +183,11 @@ function Insights:build()
 
         -- month / year / books finished this year (tap: yearly goal)
         local third = math.floor(w / 3)
-        local function total(label, value, cw)
-            return LeftContainer:new{ dimen = Geom:new{ w = cw, h = W.px(56) },
+        local function total(label, value, col_w)
+            return LeftContainer:new{ dimen = Geom:new{ w = col_w, h = W.px(56) },
                 VerticalGroup:new{ align = "left",
-                    W.text(label, 13, { color = W.C.text2, max_width = cw - W.px(10) }),
-                    W.text(value, 18, { bold = true, max_width = cw - W.px(10) }) } }
+                    W.text(label, 13, { color = W.C.text2, max_width = col_w - W.px(10) }),
+                    W.text(value, 18, { bold = true, max_width = col_w - W.px(10) }) } }
         end
         local goal_books = tonumber(Settings.read("home_yearly_goal_books")) or 0
         local fin = self.finished

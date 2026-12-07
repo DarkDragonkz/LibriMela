@@ -465,7 +465,7 @@ check("header not painted in scroll mode", not painted)
 
 print("== Footer colours")
 Settings.save("day_theme", "quiet")
-Footer = require("librimela/footer"); Footer.applyColors(ui)
+local Footer = require("librimela/footer"); Footer.applyColors(ui)
 check("footer strip takes the page colour (no white band)", ui.view.footer.footer_content.background == "rgb#EBEBEB", ui.view.footer.footer_content.background)
 ui.view.footer:updateFooterContainer()
 check("footer strip recoloured after KOReader rebuilds it", ui.view.footer.footer_content.background == "rgb#EBEBEB")

@@ -278,7 +278,6 @@ end
 --- Round icon button with a small grey label below (reader drawer, bottom menu,
 -- quick panel). `selected` = a toggle that is on: black with a white icon.
 function UI.labelledButton(o)
-    local VerticalSpan = require("ui/widget/verticalspan")
     local btn = UI.round{ icon = o.icon, size = o.size or 52, active = o.selected, name = o.name,
         callback = o.callback }
     return VerticalGroup:new{ align = "center", btn, VerticalSpan:new{ width = UI.px(3) },
@@ -316,7 +315,7 @@ function UI.pill(o)
         HorizontalSpan:new{ width = math.max(0, inner - label:getSize().w - right_w) },
         right,
     }
-    local content = row
+    local content
     if o.progress then
         -- a real progress bar inside the pill: grey track + black part, off the border
         -- (the old 4 px line sat on the bottom border and read as a stray underline)
@@ -360,7 +359,6 @@ function UI.band(o)
     local edge = o.edge and UI.px(UI.SIZE.edge) or 0
     local w, h = o.width, UI.px(o.height or UI.SIZE.band_h) - edge
     local pad = UI.px(UI.SIZE.pad)
-    local OverlapGroup = require("ui/widget/overlapgroup")
     local group = OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h },
         CenterContainer:new{
@@ -460,7 +458,7 @@ end
 -- hold_less / hold_more = long press on − / +; enabled = false greys it out.
 --- x of the origin on a track `tw` wide, or nil (no origin, or at an end). Pure.
 function UI.sliderOriginX(tw, min, max, origin)
-    if type(origin) ~= "number" or not (max > min) or origin <= min or origin >= max then return nil end
+    if type(origin) ~= "number" or not (max > min) or origin <= min or origin >= max then return nil end -- luacheck: ignore 581 (also false for NaN)
     return math.floor(tw * (origin - min) / (max - min) + 0.5)
 end
 
@@ -511,7 +509,6 @@ function UI.slider(o)
     track[2].overlap_offset = { fill_x, math.floor((h - th) / 2) }
     local tick_x = UI.sliderOriginX(tw, min, max, o.origin)
     if tick_x then
-        local LineWidget = require("ui/widget/linewidget")
         local tick_w, tick_h = UI.px(2), th + UI.px(10)
         local tick = LineWidget:new{ background = hex("#6B6B6B"), dimen = Geom:new{ w = tick_w, h = tick_h } }
         tick.overlap_offset = { math.max(0, math.min(tw - tick_w, tick_x - math.floor(tick_w / 2))), math.floor((h - tick_h) / 2) }

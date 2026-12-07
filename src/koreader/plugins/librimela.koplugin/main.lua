@@ -1315,7 +1315,6 @@ end
 --- What the device really does with refresh and colours (to read photos and
 -- device reports correctly).
 function LibriMela:showDiagnostics()
-    local Device = require("device")
     local Screen = Device.screen
     local doc = self.ui.document
     local t = Themes.current()

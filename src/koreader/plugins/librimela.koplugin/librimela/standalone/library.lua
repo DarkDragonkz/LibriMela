@@ -262,7 +262,6 @@ function Library:build()
         if fit_w >= math.floor(tw * 0.8) then
             tw = fit_w
             tile_h = W.tileHeight(tw)
-            rows = 2
             col_gap = math.floor((w - cols * tw) / (cols - 1))
         end
     end

@@ -378,7 +378,7 @@ function Themes.disableNow(ui)
 end
 
 --- Rilassante: warmth level of the warm light (page colour never changes).
-function Themes.setSepiaLevel(plugin, lvl)
+function Themes.setSepiaLevel(_plugin, lvl)
     Settings.save("sepia_level", math.max(1, math.min(5, lvl)))
     Settings.save("warm_value", nil) -- a level chosen from the menu wins over the slider
     Settings.flush()

@@ -117,7 +117,7 @@ function Library.applyCoverGrid(plugin)
     })
 end
 
-function Library.restoreCoverGrid(plugin)
+function Library.restoreCoverGrid(_plugin)
     local snap = Settings.read("backup_coverbrowser")
     local BIM = getBIM()
     if not (snap and BIM) then

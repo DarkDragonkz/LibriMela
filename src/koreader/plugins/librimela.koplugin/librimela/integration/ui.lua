@@ -85,7 +85,7 @@ function API.tokens()
     local colors, sizes = {}, {}
     for k, v in pairs(API.COLORS) do colors[k] = v end
     local UIm = req("librimela/ui")
-    colors.highlight = UIm and type(UIm.ACCENT) == "string" and UIm.ACCENT or "#E8590C" 
+    colors.highlight = UIm and type(UIm.ACCENT) == "string" and UIm.ACCENT or "#E8590C"
     for k, v in pairs(API.FONT_SIZES) do sizes[k] = v end
     return {
         version = API.API_VERSION,

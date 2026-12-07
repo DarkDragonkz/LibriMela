@@ -141,27 +141,27 @@ function Controls:init()
 
     local pad = UI.px(UI.SIZE.pad)
     local gap = UI.px(UI.SIZE.gap)
-    local stack = VerticalGroup:new{ align = "right" }
+    local column = VerticalGroup:new{ align = "right" }
     if self.mode ~= "chrome" then
         local w = Controls.menuWidth(sw, sh)
         if self.mode == "menu" then
             for _, p in ipairs(self:menuPills(w, info)) do
-                table.insert(stack, p)
-                table.insert(stack, VerticalSpan:new{ width = gap })
+                table.insert(column, p)
+                table.insert(column, VerticalSpan:new{ width = gap })
             end
         else
-            table.insert(stack, UI.actionCard{ width = w, actions = Controls.powerActions(function() self:close() end) })
-            table.insert(stack, VerticalSpan:new{ width = gap })
+            table.insert(column, UI.actionCard{ width = w, actions = Controls.powerActions(function() self:close() end) })
+            table.insert(column, VerticalSpan:new{ width = gap })
         end
-        table.insert(stack, self:buttonRow(w))
+        table.insert(column, self:buttonRow(w))
     end
-    self.menu = stack
+    self.menu = column
 
     local bottom_part = VerticalGroup:new{
         align = "right",
         RightContainer:new{
-            dimen = Geom:new{ w = sw, h = stack:getSize().h },
-            HorizontalGroup:new{ stack, HorizontalSpan:new{ width = pad } },
+            dimen = Geom:new{ w = sw, h = column:getSize().h },
+            HorizontalGroup:new{ column, HorizontalSpan:new{ width = pad } },
         },
         VerticalSpan:new{ width = self.mode == "chrome" and 0 or gap },
         self.bottom,

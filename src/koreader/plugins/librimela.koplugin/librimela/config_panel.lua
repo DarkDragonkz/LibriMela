@@ -661,9 +661,9 @@ function CP.restyle(dialog, plugin, action_row)
     local room = Screen:getHeight() - UI.px(110) - used - UI.px(16)
     if total > room then rows = optionRows(true) end
     local shown = #rows
-    for _, r in ipairs(rows) do
-        add(r.row, r.gap)
-        if #r.taps > 0 then table.insert(layout, r.taps) end
+    for _, it in ipairs(rows) do
+        add(it.row, it.gap)
+        if #it.taps > 0 then table.insert(layout, it.taps) end
     end
     if shown == 0 then
         add(CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(44) },
