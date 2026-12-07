@@ -143,7 +143,7 @@ function Controls:init()
     local gap = UI.px(UI.SIZE.gap)
     local stack = VerticalGroup:new{ align = "right" }
     if self.mode ~= "chrome" then
-        local w = math.floor(sw * 0.78)
+        local w = Controls.menuWidth(sw, sh)
         if self.mode == "menu" then
             for _, p in ipairs(self:menuPills(w, info)) do
                 table.insert(stack, p)
@@ -178,6 +178,12 @@ function Controls:init()
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
     end
+end
+
+--- Width of the reading menu: 78% of the short side, so in landscape it keeps the
+-- portrait width instead of stretching across the page.
+function Controls.menuWidth(sw, sh)
+    return math.floor(math.min(sw, sh) * 0.78)
 end
 
 function Controls:menuPills(w, info)

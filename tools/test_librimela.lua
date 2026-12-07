@@ -1381,6 +1381,8 @@ do
     rui.document.file = file0
     ctl:rebuild()
     check("book again: «Cerca nel libro» back", find(ctl, "search") ~= nil)
+    check("menu width: same in portrait and landscape (78% of the short side)",
+        C.menuWidth(1264, 1680) == 985 and C.menuWidth(1680, 1264) == 985)
     calls = {}
     find(ctl, "goto").callback()
     check("Vai a pagina -> go-to dialog", called("event ShowGotoDialog"))
