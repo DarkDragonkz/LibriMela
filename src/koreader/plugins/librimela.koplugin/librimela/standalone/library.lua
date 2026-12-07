@@ -156,7 +156,7 @@ function Library:build()
     add(W.screenStatusBar(w, self.plugin), W.px(30))
 
     -- title + count
-    local th = W.px(72)
+    local th = W.px(66)
     local count
     if st.query then
         count = (#self.items == 1 and "1 risultato" or (#self.items .. " risultati"))
@@ -172,26 +172,36 @@ function Library:build()
         RightContainer:new{ dimen = Geom:new{ w = w, h = th }, W.text(count, 14, { color = W.C.text2, max_width = math.floor(w * 0.6) }) },
     }, th)
 
-    -- main filters (segmented, as Apple Books) + search + "Ordina e filtra"
+    -- D7 (mockup «Libreria unificata»): main filters as a full-width segmented
+    -- control, then the capsules Recenti (order) · Filtri · Raccolte and the search
     local bsz = 46
     local bw = W.px(bsz)
-    local seg_w = w - 3 * (bw + W.px(10))
     local seg = {}
     for _, f in ipairs(Data.FILTERS) do
         table.insert(seg, { text = Data.FILTER_LABELS[f], size = 15, selected = st.filter == f,
             name = "filter:" .. f, callback = function() self:setFilter(f) end })
     end
+    add(UI.segmented{ width = w, height = bsz, items = seg }, bw)
+    add(VerticalSpan:new{ width = W.px(12) }, W.px(12))
+    local cgap = W.px(10)
+    local cw = w - bw - 2 * cgap - W.px(24)
+    local w_sort, w_filt = math.floor(cw * 0.36), math.floor(cw * 0.28)
+    local w_coll = cw - w_sort - w_filt
+    local filt_text = n_sec > 0 and ("Filtri · " .. n_sec) or "Filtri"
     add(HorizontalGroup:new{ align = "center",
-        UI.segmented{ width = seg_w, height = bsz, items = seg },
-        HorizontalSpan:new{ width = W.px(10) },
-        UI.round{ icon = "search", size = bsz, icon_size = 22, name = "search", callback = function() self:showSearch() end },
-        HorizontalSpan:new{ width = W.px(10) },
+        UI.capsuleButton{ text = Data.SORT_LABELS[st.sort] or "Recenti", width = w_sort, height = bsz,
+            name = "sort", callback = function() self:showSort() end },
+        HorizontalSpan:new{ width = cgap },
+        UI.capsuleButton{ text = filt_text, width = w_filt, height = bsz, active = n_sec > 0,
+            name = "filters", callback = function() self:showFilters() end },
+        HorizontalSpan:new{ width = cgap },
         -- KOReader's collections, one tap away (D4.10)
-        UI.round{ icon = "collections", size = bsz, icon_size = 22, name = "collections", callback = function()
+        UI.capsuleButton{ text = "Raccolte", width = w_coll, height = bsz, name = "collections", callback = function()
             require("librimela/standalone/nav").showCollections(self.plugin, self)
         end },
-        HorizontalSpan:new{ width = W.px(10) },
-        UI.round{ icon = "filter", size = bsz, icon_size = 22, name = "filters", callback = function() self:showFilters() end },
+        HorizontalSpan:new{ width = W.px(24) },
+        UI.round{ icon = "search", size = bsz, icon_size = 22, name = "search", selected = st.query ~= nil,
+            callback = function() self:showSearch() end },
     }, bw)
 
     -- active secondary filters and search: one line, with "Azzera"
@@ -216,7 +226,7 @@ function Library:build()
     local gap = W.px(cols >= 5 and 14 or 18)
     local tw = math.floor((w - (cols - 1) * gap) / cols)
     local tile_h = W.tileHeight(tw)
-    local pager_h = W.px(50)
+    local pager_h = W.px(54)
     local avail = sh - nav_h - pager_h - used
     local rows = math.max(1, math.floor((avail + gap) / (tile_h + gap)))
     -- One full row would waste half the page: shrink the covers a little
@@ -292,19 +302,24 @@ function Library:build()
         end
     end
 
-    -- pager (only with more than one page)
+    -- pager (only with more than one page), D7: round arrows at the edges
     local bottom = VerticalGroup:new{ align = "center" }
     if self.pages > 1 then
-        local arrow = function(label, enabled, cb, name)
-            return UI.Tap:new{ name = name, callback = function() if enabled then cb() end end,
-                CenterContainer:new{ dimen = Geom:new{ w = W.px(90), h = pager_h },
-                    W.text(label, 26, { bold = true, color = enabled and W.C.ink or W.C.rule }) } }
+        local LineWidget = require("ui/widget/linewidget")
+        local ab = 40
+        local arrow = function(icon, enabled, cb, name)
+            local cell = CenterContainer:new{ dimen = Geom:new{ w = W.px(ab + 16), h = pager_h },
+                enabled and UI.round{ icon = icon, size = ab, icon_size = 20, name = name, callback = cb }
+                    or HorizontalSpan:new{ width = W.px(ab) } }
+            return cell
         end
+        table.insert(bottom, LineWidget:new{ background = Blitbuffer.colorFromString(W.C.rule),
+            dimen = Geom:new{ w = w, h = W.px(1) } })
         table.insert(bottom, HorizontalGroup:new{ align = "center",
-            arrow("‹", st.page > 1, function() self:goPage(st.page - 1) end, "prev"),
-            CenterContainer:new{ dimen = Geom:new{ w = W.px(240), h = pager_h },
-                W.text("Pagina " .. st.page .. " di " .. self.pages, 14, { color = W.C.text2 }) },
-            arrow("›", st.page < self.pages, function() self:goPage(st.page + 1) end, "next"),
+            arrow("chevron-left", st.page > 1, function() self:goPage(st.page - 1) end, "prev"),
+            CenterContainer:new{ dimen = Geom:new{ w = w - 2 * W.px(ab + 16), h = pager_h },
+                W.text("Pagina " .. st.page .. " di " .. self.pages, 15, { color = W.C.text2 }) },
+            arrow("chevron-right", st.page < self.pages, function() self:goPage(st.page + 1) end, "next"),
         })
     end
     table.insert(bottom, W.navBar(sw, require("librimela/standalone/nav").tabs(), "library",
@@ -509,6 +524,17 @@ end
 
 --- "Ordina e filtra" sheet: order, view, reading status, format, collection, offline.
 -- Every choice applies at once (the Libreria below is redrawn) and is saved.
+--- «Recenti» capsule (D7): the order, as a sheet with the current one ticked.
+function Library:showSort()
+    local st = self:state()
+    local items = {}
+    for _, k in ipairs(Data.SORTS) do
+        table.insert(items, { text = Data.SORT_LABELS[k], icon = st.sort == k and "check" or nil,
+            callback = function() self:setSort(k) end })
+    end
+    require("librimela/actions").show{ title = "Ordina per", items = items }
+end
+
 function Library:showFilters()
     local Sheet = require("librimela/sheet")
     local VerticalGroup = require("ui/widget/verticalgroup")
