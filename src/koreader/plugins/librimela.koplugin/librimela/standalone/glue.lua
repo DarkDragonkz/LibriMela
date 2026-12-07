@@ -334,6 +334,9 @@ function Glue.menu(plugin)
         Glue.toggle("Menu e finestre di KOReader ridisegnati", "menu_restyle",
             "Le schede del menu in alto (lettore e libreria, comprese le impostazioni di KOReader) con righe, interruttori e icone di LibriMela; Indice e Segnalibri con titolo, linee e icone di LibriMela; finestre di KOReader (scelte, conferme, messaggi, numeri) con angoli, bordi e linee di LibriMela e frecce di LibriMela. Le voci e le azioni restano quelle di KOReader. Spento: l'aspetto nativo.",
             true),
+        -- D7 M-2: «Indice e annotazioni» in place of KOReader's lists
+        Glue.toggle("Indice e annotazioni di LibriMela", "annotations_screen",
+            "Indice, Segnalibri, Note ed Evidenziazioni del libro in una schermata di LibriMela, con le schede in alto, le evidenziazioni nel loro colore e «Esporta annotazioni». Funziona con «Menu e finestre di KOReader ridisegnati» acceso. Spento: gli elenchi di KOReader."),
         { text = "Raccolte nella Home", enabled_func = function() return Router.isStandalone() end,
           help_text = "Le raccolte di KOReader da mostrare in fondo alla Home (solo quelle con almeno un libro). Si creano in «Gestisci le raccolte».",
           sub_item_table_func = function() return Glue.homeCollectionItems() end },

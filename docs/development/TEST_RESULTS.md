@@ -833,5 +833,35 @@ Non provato: fumetti CBZ e capitoli di Tascabile (stesse tabelle `koptoptions` d
 
 Trovato e corretto durante la prova: lo stato della schermata stava in `Router.state.history`, che è già l'elenco delle schermate visitate, quindi nessun filtro risultava scelto. Ora sta in `Router.state.cronologia`, con un test che lo controlla.
 
+Aggiornamento in-app 4.5.0 → 4.6.0 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.6.0 · Aggiornato», nessun errore nel log (`emu-D7-aggiorna-460-1`…`3`).
+
 Non provato: «Togli dalla cronologia» e «Togli i libri che non ci sono più» eseguiti davvero (solo i menu), gruppi «Ieri» e giorni precedenti (solo test automatici: il profilo ha letture solo di oggi), bianco e nero, Kindle reale.
+
+## 4.7.0 — D7 M-2 Indice e annotazioni (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 300/300 |
+| 4.0 (`test_standalone.lua`) | 867/867 (nuovi: `annotations_model.lua` — tipi come KOReader, filtri delle schede, conteggi, ordine per pagina e per data, etichette italiane, testo accorciato UTF-8, «Pag.», righe dell'indice, pagine di schede, colore chiaro dell'evidenziazione; installazione dopo `touch_menu`, ripiego sugli elenchi di KOReader, interruttore acceso) |
+| sintassi | 45 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, colori attivi, EPUB «Dune»)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Menu inferiore › Indice | schermata con ‹ Dune, schede, «310 capitoli», si apre sulla pagina del capitolo attuale (Capitolo 6 in grassetto), «Pagina 10 di 45» | `emu-D7-annotazioni-indice` |
+| Schede vuote | messaggio con icona | `emu-D7-annotazioni-vuoto` |
+| Segnalibro aggiunto nel libro, poi Segnalibri | scheda con capitolo e pagina | `emu-D7-annotazioni-segnalibri` |
+| Evidenziazioni | testo su giallo chiaro (colore dell'evidenziazione) | `emu-D7-annotazioni-evidenziazioni` |
+| ⋯ della scheda › Aggiungi una nota | finestra di KOReader, nota salvata, la scheda mostra la nota; compare in Note | `emu-D7-annotazioni-menu-voce`, `-nota-scrivi`, `-note` |
+| ⋯ in alto | Indice di KOReader e Segnalibri di KOReader; l'Indice nativo si apre | `emu-D7-annotazioni-menu`, `-indice-nativo` |
+| Tocco su Capitolo 5 | il libro va al Capitolo 5; riaperto, l'indice mostra Capitolo 5 in grassetto | `emu-D7-annotazioni-salto-capitolo`, `-capitolo-attuale` |
+| Esporta annotazioni senza formati scelti | messaggio che chiede di scegliere un formato | `emu-D7-annotazioni-esporta` (testo poi accorciato) |
+| Notte | fondo nero, evidenziazione grigia con testo chiaro, leggibile; notte poi spenta | `emu-D7-annotazioni-notte`, `-notte-indice` |
+
+Trovati e corretti durante la prova: il riquadro di testo di KOReader dipingeva il proprio fondo bianco sopra il colore dell'evidenziazione (ora il testo si disegna come maschera); i gestori del plugin di esportazione sono tabelle richiamabili, non funzioni (ora `Nav.callable`).
+
+Non provato: «Ordina ›» (serve più di un'annotazione: solo test automatici), «Elimina», esportazione con un formato scelto, PDF e fumetti, bianco e nero, Kindle reale. Il segnalibro e la nota di prova non sono rimasti dopo l'arresto forzato dell'emulatore (KOReader non aveva salvato).
 

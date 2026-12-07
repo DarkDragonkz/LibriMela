@@ -61,7 +61,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.6.0"
+local VERSION = "4.7.0"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
@@ -149,6 +149,10 @@ function LibriMela:init()
     -- standalone interface with the switch on (touch_menu.enabled)
     local okTM, errTM = pcall(function() require("librimela/touch_menu").install() end)
     if not okTM then logger.warn("LibriMela: top menu restyle not installed:", errTM) end
+    -- D7 M-2: «Indice e annotazioni» in place of KOReader's contents and bookmark lists
+    -- (after touch_menu: its list look stays for the native lists behind it)
+    local okAN, errAN = pcall(function() require("librimela/annotations").install() end)
+    if not okAN then logger.warn("LibriMela: Indice e annotazioni not installed:", errAN) end
     -- D4.8: KOReader's windows (dialogs, confirms, messages, numbers) and generic icons,
     -- same switch (dialogs.enabled)
     local okDL, errDL = pcall(function() require("librimela/dialogs").install() end)

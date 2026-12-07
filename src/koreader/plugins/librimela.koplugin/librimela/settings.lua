@@ -82,6 +82,7 @@ M.DEFAULTS = {
     reader_tab_separate_menus = true, -- top gesture = top menu only (KOReader opens both)
     config_restyle = true,            -- D4.4: bottom menu (ConfigDialog) drawn by LibriMela, native panel as fallback
     menu_restyle = true,              -- D4.7: top menu (TouchMenu) rows/tab bar redrawn, KOReader's rows as fallback
+    annotations_screen = true,        -- D7 M-2: «Indice e annotazioni» screen instead of KOReader's lists (lists as fallback)
     reader_tab_actions = nil,       -- nil = reader_tab.DEFAULT_ACTIONS
 }
 

@@ -2,6 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.7.0 — 07/12/2026
+Nuova schermata «Indice e annotazioni» secondo il mockup (D7, M-2).
+- **Una schermata per indice e annotazioni.** Indice e Segnalibri del libro (dal menu in basso, dal menu in alto o con un gesto) aprono una schermata di LibriMela: in alto ‹ e il titolo del libro, poi le schede Indice · Segnalibri · Note · Evidenziazioni.
+- **Indice.** I capitoli con la pagina; il capitolo che stai leggendo è in grassetto e la schermata si apre sulla sua pagina. «Capitolo attuale ›» ci torna. Tocca un capitolo per andarci.
+- **Note ed evidenziazioni come schede.** Ogni scheda ha il capitolo, la pagina, il testo evidenziato nel suo colore (grigio in bianco e nero e di notte) e la nota. Con ⋯: Vai al punto del libro, Aggiungi o Modifica la nota, Elimina (con conferma). «Ordina ›» sceglie fra l'ordine del libro e le più recenti.
+- **Esporta annotazioni** usa l'esportazione di KOReader con i formati che hai scelto; «Torna alla lettura» chiude la schermata.
+- Dal ⋯ in alto si aprono l'Indice e i Segnalibri di KOReader. L'interruttore «Indice e annotazioni di LibriMela» nelle impostazioni di LibriMela riporta gli elenchi di KOReader.
+
 ## 4.6.0 — 07/12/2026
 Nuova schermata Cronologia secondo il mockup (D7, M-3).
 - **Cronologia di LibriMela.** Da Altro → Cronologia si apre una schermata come quelle della Libreria: titolo grande, numero di titoli e i filtri Tutti · Libri · Manga · Comics.
