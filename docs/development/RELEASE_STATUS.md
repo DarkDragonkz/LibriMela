@@ -1,6 +1,22 @@
 # Stato delle release
 
-## Corrente: v4.9.1 (07/12/2026)
+## Corrente: v4.9.2 (07/12/2026)
+
+Fase E: autori ricordati per l'ordine per autore della Libreria. Workflow run `47866507600`: success.
+Tag `v4.9.2` sul commit `255012c`, release normale (non bozza, non prerelease), **Latest**.
+URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.9.2
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.9.2.zip` | 5 458 508 | `69ca6286c60e2be23a7ef9d442c1892f35ad44a03ed0f10fd3db293d9d3da955` |
+| `librimela-update-v4.9.2.zip` | 279 067 | `51bbdb6f03977422431eabe0ac7eb24467f96683ec078c2b68aab230a779fdc4` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.9.2.zip.sha256` | 94 | — |
+
+Updater 4.9.1 → 4.9.2: **provato nell'emulatore** (profilo isolato): offerta con le note,
+SHA-256 verificato, riavvio, «Installata 4.9.2 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-492-1…3`).
+Kindle: non provato. `main` alla 4.9.2: PR #18 unita il 07/12/2026 (merge `e03a709`).
+
+## Precedente: v4.9.1 (07/12/2026)
 
 LM-056-T2, LM-094, LM-106: voci di KOReader senza traduzione italiana completate. Workflow run `47865349782`: success.
 Tag `v4.9.1` sul commit `d612571`, release normale (non bozza, non prerelease), **Latest**.
@@ -16,7 +32,7 @@ Updater 4.9.0 → 4.9.1: **provato nell'emulatore** (profilo isolato): offerta c
 SHA-256 verificato, riavvio, «Installata 4.9.1 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-491-1…3`).
 Kindle: non provato. `main` alla 4.9.1: PR #17 unita il 07/12/2026 (merge `ea60c82`).
 
-## Precedente: v4.9.0 (07/12/2026)
+## Prima: v4.9.0 (07/12/2026)
 
 Fase E: librerie fino a 10000 libri, ordinamento senza ricalcoli, tempi nel log. Workflow run `47863232578`: success.
 Tag `v4.9.0` sul commit `740ad74`, release normale (non bozza, non prerelease), **Latest**.

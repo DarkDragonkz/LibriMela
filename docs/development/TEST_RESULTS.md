@@ -1040,4 +1040,6 @@ Non provato: «Mostra l'indice completo» (compare solo dopo una ricerca nell'in
 | Ordina per › Autore | 569 ms (prima lettura degli autori) |
 | Filtro «Libri» con l'ordine per autore | 114 ms (autori dalla memoria; prima della 4.9.2: 493-581 ms) |
 
+Aggiornamento in-app 4.9.1 → 4.9.2 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.9.2 · Aggiornato» (`emu-D7-aggiorna-492-1`…`3`).
+
 Non provato: Kindle reale; autore cambiato dalle informazioni del libro con la Libreria aperta (si aggiorna alla riapertura).
