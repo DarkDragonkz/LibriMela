@@ -1153,6 +1153,14 @@ do
     check("version line: both, only LibriMela, none",
         Nav.versionLine("4.0.0", "v2026.07.2-359-gb32d91a_2026-11-26") == "LibriMela 4.0.0 · KOReader v2026.07.2"
         and Nav.versionLine("4.0.0", nil) == "LibriMela 4.0.0" and Nav.versionLine(nil, nil) == "")
+    -- Statistiche keeps the tab it came from highlighted
+    Nav._parent = {}
+    local p0 = Nav.parentTab("insights", "home")
+    Nav.setParent("insights", "more")
+    local p1 = Nav.parentTab("insights", "home")
+    Nav.setParent("insights", "home")
+    check("Statistiche: bar shows the tab it was opened from", p0 == "home" and p1 == "more"
+        and Nav.parentTab("insights", "x") == "home")
     -- «Torna all'interfaccia nativa» asks first (one tap changed the whole interface)
     local asked, mode_before = nil, Router.mode()
     Nav.confirm_hook = function(text, ok_text) asked = { text = text, ok = ok_text } end

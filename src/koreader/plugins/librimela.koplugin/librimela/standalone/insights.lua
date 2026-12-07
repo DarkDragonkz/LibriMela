@@ -198,7 +198,7 @@ function Insights:build()
         }, W.px(56))
     end
 
-    local bottom = W.navBar(sw, Nav.tabs(), "home",
+    local bottom = W.navBar(sw, Nav.tabs(), Nav.parentTab("insights", "home"),
         function(id) Nav.go(self.plugin, id, self, "insights") end)
 
     self[1] = FrameContainer:new{

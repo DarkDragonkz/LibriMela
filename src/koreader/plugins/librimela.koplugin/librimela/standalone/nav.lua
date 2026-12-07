@@ -60,6 +60,12 @@ end
 -- (standalone/more.lua), plugin windows get them as a sheet. `leave` (optional):
 -- closes a plugin window shown over LibriMela (UI Integration API) before an item
 -- that shows a LibriMela screen or the file browser, which would stay hidden under it.
+--- Which bottom tab a secondary screen (Statistiche) belongs to: the tab it was opened
+-- from, so the bar does not jump to «Home» when the user came from «Altro».
+Nav._parent = {}
+function Nav.setParent(id, tab) Nav._parent[id] = tab end
+function Nav.parentTab(id, default) return Nav._parent[id] or default end
+
 function Nav.moreItems(plugin, current, leave)
     local f = Nav.fm()
     local function away(fn) return function() if leave then pcall(leave) end fn() end end
@@ -67,6 +73,7 @@ function Nav.moreItems(plugin, current, leave)
         { text = "Impostazioni di KOReader", icon = "gear", group = "koreader", callback = function()
             if f and f.menu then f.menu:onShowMenu() end end },
         { text = "Statistiche di lettura", icon = "chart", group = "reading", callback = away(function()
+            Nav.setParent("insights", "more")
             require("librimela/standalone/glue").openScreen(plugin, "insights") end) },
         { text = "Luce, Wi-Fi, notte", icon = "sun", group = "device", callback = function()
             require("librimela/standalone/quick").show(plugin) end },

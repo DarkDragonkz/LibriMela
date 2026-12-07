@@ -209,6 +209,7 @@ function Home:header(w)
         -- tap on minutes / streak: the "Lettura" statistics screen
         table.insert(group, RightContainer:new{ dimen = Geom:new{ w = w, h = h },
             UI.Tap:new{ name = "insights", callback = function()
+                require("librimela/standalone/nav").setParent("insights", "home")
                 require("librimela/standalone/glue").openScreen(self.plugin, "insights")
             end, right } })
     end
