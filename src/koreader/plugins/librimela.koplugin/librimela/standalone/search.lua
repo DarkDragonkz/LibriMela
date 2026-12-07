@@ -44,6 +44,8 @@ function Search:init()
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
     end
+    -- D6.1: the query survives a trip to another tab, a book, a provider's results
+    self.query = self.query or require("librimela/standalone/router").state.search_query
     self:build()
 end
 
@@ -60,6 +62,7 @@ end
 function Search:setQuery(q)
     q = type(q) == "string" and q:gsub("^%s+", ""):gsub("%s+$", "") or ""
     self.query = q ~= "" and q or nil
+    require("librimela/standalone/router").state.search_query = self.query
     if self.query then
         Settings.save(Search.RECENT_KEY, Search.pushRecent(Search.recent(), self.query))
         Settings.flush()
@@ -68,7 +71,7 @@ function Search:setQuery(q)
 end
 
 --- KOReader's input dialog (LibriMela frame) and keyboard.
-function Search:ask()
+function Search:ask(then_search)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
@@ -81,6 +84,9 @@ function Search:ask()
                 local q = dialog:getInputText()
                 UIManager:close(dialog)
                 self:setQuery(q)
+                -- asked for a provider's search with an empty field (audit LM-032a/b):
+                -- the text goes to that search, not only to the local one
+                if then_search and self.query then then_search(self.query) end
             end },
         } },
     }
@@ -105,7 +111,8 @@ function Search:elsewhere()
         for i, o in ipairs(R.onlineSearches(nil)) do
             table.insert(rows, { icon = "explore", label = o.label, name = "search:online:" .. i,
                 callback = function()
-                    if q then pcall(o.provider.search_online, q) else self:ask() end
+                    local function go(text) pcall(o.provider.search_online, text) end
+                    if q then go(q) else self:ask(go) end
                 end })
         end
     end

@@ -29,6 +29,7 @@ Router.state = {
     library = { page = 1, filter = "all", sort = "recent", status = "any", query = nil, view = "grid" }, -- Library screen position
     home_shelf = "recent", -- Home shelf: "recent" | "unread" | "added"
     pending_screen = nil,  -- screen to show when a plugin window on top closes (integration/ui, D4.6)
+    native_fm = false,     -- the user chose KOReader's file manager (Altro): books come back to it (D6.1)
 }
 
 local HISTORY_MAX = 10
@@ -81,8 +82,21 @@ function Router.decideOnFileManager(simpleui_active)
             return false, "guard"
         end
         if Settings.isOn("home_at_start") then return true, "start", "home" end
+        return false, "none"
     end
+    -- D6.1 (audit P-003): a new FileManager later in the session (a book closed from
+    -- its top menu's house, a book opened while no LibriMela screen was up) comes back
+    -- to LibriMela, unless the user chose KOReader's file manager from «Altro».
+    if not Router.state.native_fm then return true, "resume", Router.resumeScreen() end
     return false, "none"
+end
+
+--- Screen to show when coming back without a return mark: the last LibriMela tab that
+-- is a screen of its own («Esplora» belongs to a plugin), else the Home.
+Router.RESUMABLE = { home = true, library = true, search = true, more = true }
+function Router.resumeScreen()
+    local t = Router.state.tab
+    return Router.RESUMABLE[t] and t or "home"
 end
 
 Router.GUARD_LIMIT = 2
@@ -113,6 +127,7 @@ Router.START_REASONS = {
     start = "Home di LibriMela", mode = "interfaccia nativa scelta nel menu",
     simpleui = "SimpleUI attivo", guard = "la Home non si era aperta due volte di fila",
     none = "«Avvia KOReader nella Home» spento",
+    resume = "ritorno da un libro o dal file manager",
 }
 function Router.startText(t)
     if type(t) ~= "table" then return "nessun dato" end
@@ -141,7 +156,7 @@ end
 function Router._reset()
     Router.state = { started = false, return_to = nil, tab = "home", history = {},
                      library = { page = 1, filter = "all", sort = "recent", status = "any", query = nil, view = "grid" },
-                     home_shelf = "recent" }
+                     home_shelf = "recent", native_fm = false }
 end
 
 return Router
