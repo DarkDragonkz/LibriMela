@@ -1314,3 +1314,31 @@ nell'istanza e l'aggiornamento fatto dall'app:
 
 Le foto della Libreria e della Cronologia di Tascabile non sono nel repository perché mostrano
 copertine di fumetti protetti. Prima erano già provate Esplora, Download e scheda della serie (`d61/`).
+
+## 4.10.9 (07/12/2026, `main`)
+
+Correzioni della revisione indipendente (G6): due agenti distinti, sicurezza e correttezza, sul
+diff 4.10.5..4.10.8. Dettagli in `SECURITY_REVIEW.md` e `FINAL_AUDIT.md`.
+
+| Suite | Risultato |
+|---|---|
+| 3.x | 394/394 (nuovi: estrazione con scrittura propria, `allowedUrl`, `purgeTree`, caratteri di controllo, cartelle nell'archivio, chiavi dei moduli SimpleUI, istantanee 4.10.6, copia incompleta rimossa) |
+| 4.x | 1055/1055 (nuovi: limite di 10 000 file con cartelle vuote, cartelle profonde senza libri, budget di ricerca) |
+| sintassi e globali | 49 file, 0 errori |
+| luacheck 1.1.2 su `src` e `tools` | 0 avvisi |
+
+### LuaJIT e librerie vere di KOReader 2026.07.2 (`upd_real2.sh`, istanza isolata)
+
+| Prova | 4.10.8 | 4.10.9 |
+|---|---|---|
+| Pacchetto di aggiornamento 4.10.8 | 113 file | 113 file, contenuto identico a `unzip` |
+| ZIP con link simbolico | rifiutato | rifiutato |
+| tar rinominato `.zip` | rifiutato | rifiutato |
+| tar «poliglotta» (inizia con `PK`, hard link con dati verso un file fuori) | estrazione fallita, file bersaglio intatto | rifiutato (nome con caratteri di controllo), file bersaglio intatto |
+| `https://github.com:443@example.com/` | — | «Indirizzo non consentito» |
+| API di GitHub con TLS verificato | — | risposta, release letta |
+| Limite di dimensione durante il download | — | «Risposta troppo grande» |
+| Pulizia di una cartella con un link annidato | — | albero rimosso, destinazione del link intatta |
+
+Kindle: non provato.
+

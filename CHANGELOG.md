@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.9 — 07/12/2026
+Correzioni dopo la revisione indipendente: aggiornamenti più robusti, Home di SimpleUI ripristinata per intero.
+- **SimpleUI.** «Ripristina la Home di prima» rimette anche orologio, data e batteria e le altre scelte che i moduli di SimpleUI spengono quando escono dalla Home; vale anche per una Home applicata con la 4.10.6 o prima.
+- **Aggiornamenti.** Il pacchetto viene estratto da LibriMela stessa, file per file, senza lasciare scrivere su disco la libreria degli archivi; gli indirizzi di download sono controllati in modo più rigoroso; la pulizia della cartella temporanea non segue mai i collegamenti.
+- **Libreria.** L'avviso «più di 10 000 file» non compare più per cartelle vuote dopo l'ultimo libro, e quello sulle cartelle oltre 8 livelli solo se lì ci sono davvero libri.
+- **Copia di sicurezza.** Se la copia delle impostazioni non riesce, la cartella incompleta viene tolta invece di accumularsi a ogni avvio.
+
 ## 4.10.8 — 07/12/2026
 Libreria più chiara con molti libri, documentazione della 4.x.
 - **Librerie molto grandi.** Se la cartella dei libri ha più di 10 000 file, o cartelle più profonde di 8 livelli, la Libreria lo dice in una riga sotto il conteggio («Mostrati i primi 10 000 file: la cartella dei libri ne contiene di più.»). Prima i libri in più non comparivano, senza avviso.

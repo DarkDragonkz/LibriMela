@@ -110,7 +110,7 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | X-27 test sul testo del sorgente | inv. req. §2.3 | P2 | **Eccezione (motivata)** | 41 controlli di `test_standalone.lua` cercano righe nel sorgente dove il comportamento richiede KOReader vero; restano come guardia; i comportamenti nuovi della missione hanno test veri (`KNOWN_LIMITATIONS.md` X-27) |
 | X-04 matrice di compatibilità 4.x | ROADMAP E | P3 | **Chiuso** | `docs/08-matrice-compatibilita.md` riscritta: KOReader, dispositivi, plugin, lingue, formati, con T/E/K per riga |
 | X-12 collaudo completo | spec §28 | P1 | **Kindle** | inglese, Paperwhite, sospensione, offline, B/N non provati |
-| Revisione indipendente | spec G6 | P1 | **Aperto** | a fine missione, agente distinto |
+| Revisione indipendente | spec G6 | P1 | **Chiuso** | due agenti distinti (sicurezza, correttezza) sul diff 4.10.5..4.10.8; 5 + 5 scoperte, tutte corrette nella 4.10.9 con test (`SECURITY_REVIEW.md`, `FINAL_AUDIT.md`) |
 | NT-1 / NT-2 prova sul Kindle | NT | P1 | **Kindle** | installazione dall'updater integrato (l'utente) |
 
 ## Eccezioni
