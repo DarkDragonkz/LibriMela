@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.3 — 07/12/2026
+Ricerca in Indice e annotazioni, stato del libro dalla Libreria.
+- **Cerca in Indice e annotazioni.** Accanto al ⋯ c'è la lente: cerca nei titoli dell'indice, oppure nel testo, nelle note e nei capitoli di segnalibri, note ed evidenziazioni. Maiuscole e accenti non contano. «Mostra tutto ›» torna all'elenco completo; «Nel libro» (o «Cerca nel libro» se non trova nulla) apre la ricerca nel testo di KOReader con le stesse parole.
+- **Stato del libro dalla Libreria.** Nel menu ⋯ di un libro, «Stato…» lo segna In lettura, In pausa o Terminato, come il file manager di KOReader. Cambia solo lo stato: note, valutazione e avanzamento restano.
+
 ## 4.10.2 — 07/12/2026
 Altro sempre sopra la barra, capitoli con il loro nome nella Cronologia, titoli più leggibili nella Home.
 - **Altro.** Con molte voci l'ultima scheda finiva sotto la barra in basso. Ora le righe si fanno un po' più basse quando serve e, se lo spazio non basta comunque (schermi piccoli, orizzontale), la lista scorre sopra la barra.

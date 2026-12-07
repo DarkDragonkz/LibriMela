@@ -1116,3 +1116,27 @@ Non provato nell'emulatore: la vista scorrevole di Altro (lo schermo 1272×1696 
 Kindle: non provato.
 
 Aggiornamento in-app 4.10.1 → 4.10.2 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.2 · Aggiornato» (`emu-D7-aggiorna-4102-1`…`3`).
+
+## 4.10.3 — ricerca in Indice e annotazioni, stato del libro (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 322/322 |
+| 4.0 (`test_standalone.lua`) | 996/996 (nuovi: `fold` con accenti e maiuscole, `matches` su più campi con buchi, `searchToc`, `searchItems`, `resultsLabel`, lente e «Nel libro» nella schermata; `setBookStatus` che tiene nota e valutazione, rifiuta «new» e le voci dei provider) |
+| sintassi | 48 file, 0 errori |
+
+### Emulatore (profilo isolato, :79)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Indice e annotazioni | lente accanto al ⋯ | `emu-D7-annotazioni-lente` |
+| Lente → «seppia» → Cerca | «1 risultato per «seppia»», solo «Seppia 4», «Mostra tutto ›» | `emu-D7-annotazioni-cerca-1`, `-2` |
+| Scheda Note con la stessa ricerca | «Nessun risultato», pulsante «Cerca nel libro» | `emu-D7-annotazioni-cerca-3` |
+| «Cerca nel libro» | ricerca di KOReader con «seppia» già scritto | `emu-D7-annotazioni-cerca-4` |
+| Libreria › ⋯ di Dune › Stato… | spunta su «In lettura»; «In pausa» → riga «Libro · In pausa», avanzamento 25% invariato; rimesso «In lettura» | `emu-D7-libreria-stato-1…4` |
+| Parità della Libreria | tabella in `LIBRARY_PARITY.md` | `emu-D7-libreria-parita`, `-manga`, `-serie-azioni` |
+
+Il tasto Invio della tastiera fisica dell'emulatore scrive «1» invece di confermare: si è usato il pulsante «Cerca» della finestra.
+Kindle: non provato.
