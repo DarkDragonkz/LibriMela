@@ -3481,5 +3481,41 @@ do
         and true or false)
 end
 
+
+print("== Stato dalla Libreria e registro dei terminati (4.10.5)")
+do
+    local Data = require("librimela/standalone/data")
+    local names = { "docsettings", "apps/filemanager/filemanagerutil", "ui/widget/booklist" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+    local store = { summary = { status = "reading" }, doc_props = { title = "Dune" }, partial_md5_checksum = "m9" }
+    package.loaded["docsettings"] = { open = function(_, fp)
+        return { file = fp, readSetting = function(_, k) return store[k] end,
+            saveSetting = function(_, k, v) store[k] = v end, flush = function() end }
+    end }
+    package.loaded["apps/filemanager/filemanagerutil"] = { saveSummary = function(ds, summary)
+        ds:saveSetting("summary", summary); ds:flush(); return ds end }
+    package.loaded["ui/widget/booklist"] = {}
+    local real, calls = Data.recordClosedBook, {}
+    Data.recordClosedBook = function(fp, summary, title, md5)
+        calls[#calls + 1] = { fp = fp, status = summary and summary.status, title = title, md5 = md5 }
+        return true
+    end
+    check("setBookStatus complete -> finished log updated with title and md5",
+        Data.setBookStatus("/b/dune.epub", "complete") == true and #calls == 1 and calls[1].fp == "/b/dune.epub"
+        and calls[1].status == "complete" and calls[1].title == "Dune" and calls[1].md5 == "m9")
+    check("setBookStatus reading -> log told too (the entry goes)",
+        Data.setBookStatus("/b/dune.epub", "reading") == true and #calls == 2 and calls[2].status == "reading")
+    Data.recordClosedBook = function() error("log non scrivibile") end
+    check("setBookStatus: a failing log does not undo the status",
+        Data.setBookStatus("/b/dune.epub", "complete") == true and store.summary.status == "complete")
+    store.doc_props = { title = "" }
+    Data.recordClosedBook = function(_, _, title) calls[#calls + 1] = { title = title } end
+    Data.setBookStatus("/b/dune.epub", "complete")
+    check("setBookStatus: empty title passed as nil", calls[#calls].title == nil)
+    Data.recordClosedBook = real
+    for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

@@ -490,17 +490,24 @@ function Data.setBookStatus(fp, status)
     if not ok_status or type(fp) ~= "string" or Data.isExt(fp) then return false end
     local DS, FMU = req("docsettings"), req("apps/filemanager/filemanagerutil")
     if not (DS and FMU and type(FMU.saveSummary) == "function") then return false end
+    local rec
     local ok, err = pcall(function()
         local ds = DS:open(fp)
         local summary = ds:readSetting("summary")
         if type(summary) ~= "table" then summary = {} end
         summary.status = status
         FMU.saveSummary(ds, summary)
+        local props = ds:readSetting("doc_props")
+        rec = { summary = summary, md5 = ds:readSetting("partial_md5_checksum"),
+                title = type(props) == "table" and props.title ~= "" and props.title or nil }
     end)
     if not ok then
         logger.warn("LibriMela: book status not saved", err)
         return false
     end
+    -- 4.10.5: the finished log follows at once (as when the book is closed),
+    -- not only at the next opening.
+    if rec then pcall(Data.recordClosedBook, fp, rec.summary, rec.title, rec.md5) end
     local BL = req("ui/widget/booklist")
     if BL and type(BL.setBookInfoCacheProperty) == "function" then
         pcall(BL.setBookInfoCacheProperty, fp, "status", status)
