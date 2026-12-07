@@ -194,6 +194,16 @@ function M.isOn(key)
     return M.read(key) == true
 end
 
+--- A redesign switch of the standalone interface (A-06): plugin enabled, `key` not turned
+-- off by the user, standalone mode active. Shared by the class hooks of reader_tab,
+-- touch_menu and config_panel, so the three agree on when they act.
+function M.standaloneSwitch(key)
+    if not M.read("enabled") then return false end
+    if M.read(key) == false then return false end
+    local ok, Router = pcall(require, "librimela/standalone/router")
+    return ok and Router.isStandalone() or false
+end
+
 function M.save(key, value)
     M.get():saveSetting(key, value)
     M.dirty = true

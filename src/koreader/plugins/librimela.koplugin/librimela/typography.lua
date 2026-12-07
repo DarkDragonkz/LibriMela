@@ -84,8 +84,23 @@ Typo.FONTS = {
 --- File of an installed font family, for drawing UI text in that font
 -- (theme tiles, Personalizza preview, Home titles). style = nil | "bold".
 -- nil if the family is not installed.
+-- A-10: titles of the Home, the Libreria and the lists ask for the same faces again and
+-- again, and each lookup walks every installed font. KOReader fills FontList.fontinfo at
+-- start; the memo is dropped whenever that table is replaced.
+local font_memo, font_memo_src = {}, nil
+
 function Typo.fontFile(face, style)
     if not face then return nil end
+    if FontList.fontinfo ~= font_memo_src then font_memo, font_memo_src = {}, FontList.fontinfo end
+    local key = face .. "|" .. tostring(style)
+    local hit = font_memo[key]
+    if hit ~= nil then return hit or nil end
+    local best = Typo._findFont(face, style)
+    font_memo[key] = best or false
+    return best
+end
+
+function Typo._findFont(face, style)
     local want_bold = style == "bold"
     local best
     for path, fontinfos in pairs(FontList.fontinfo or {}) do

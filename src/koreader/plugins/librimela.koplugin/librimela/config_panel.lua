@@ -200,11 +200,7 @@ end
 --- Is the restyle on? (standalone interface, setting not turned off)
 function CP.enabled()
     local okS, Settings = pcall(require, "librimela/settings")
-    if not okS then return false end
-    if not Settings.read("enabled") then return false end
-    if Settings.read("config_restyle") == false then return false end
-    local okR, Router = pcall(require, "librimela/standalone/router")
-    return okR and Router.isStandalone() or false
+    return okS and Settings.standaloneSwitch("config_restyle") or false
 end
 
 --------------------------------------------------------------------------

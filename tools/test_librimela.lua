@@ -1921,5 +1921,22 @@ do -- 4.10.7: in the native interface no class hook of the standalone one is ins
     Settings.save("ui_mode", before)
 end
 
+print("== Ricerca dei font ricordata (A-10)")
+do
+    local FL = require("fontlist")
+    local Typo = require("librimela/typography")
+    local saved = FL.fontinfo
+    FL.fontinfo = { ["/f/Prova-Regular.ttf"] = { { name = "Prova" } }, ["/f/Prova-Bold.ttf"] = { { name = "Prova", bold = true } } }
+    check("fontFile: regular and bold found", Typo.fontFile("Prova") == "/f/Prova-Regular.ttf"
+        and Typo.fontFile("Prova", "bold") == "/f/Prova-Bold.ttf")
+    FL.fontinfo["/f/Prova-Regular.ttf"] = nil
+    check("fontFile: same list -> remembered answer", Typo.fontFile("Prova") == "/f/Prova-Regular.ttf")
+    check("fontFile: a missing face is remembered as missing", Typo.fontFile("Assente") == nil and Typo.fontFile("Assente") == nil)
+    FL.fontinfo = { ["/g/Prova-Regular.ttf"] = { { name = "Prova" } } }
+    check("fontFile: new list -> looked up again", Typo.fontFile("Prova") == "/g/Prova-Regular.ttf"
+        and Typo.fontFile("Prova", "bold") == nil)
+    FL.fontinfo = saved
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

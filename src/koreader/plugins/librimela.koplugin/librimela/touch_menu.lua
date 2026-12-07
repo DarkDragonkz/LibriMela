@@ -57,11 +57,7 @@ TMR.COLOR = { ink = "#000000", text_off = "#8C8C8C", chevron = "#6B6B6B",
 --- Is the restyle on? (standalone interface, setting not turned off)
 function TMR.enabled()
     local okS, Settings = pcall(require, "librimela/settings")
-    if not okS then return false end
-    if not Settings.read("enabled") then return false end
-    if Settings.read("menu_restyle") == false then return false end
-    local okR, Router = pcall(require, "librimela/standalone/router")
-    return okR and Router.isStandalone() or false
+    return okS and Settings.standaloneSwitch("menu_restyle") or false
 end
 
 --- What a row shows, from the item and the state KOReader computed for it

@@ -60,11 +60,7 @@ local function Settings() return require("librimela/settings") end
 
 --- The drawer is part of the standalone interface (SimpleUI mode keeps SimpleUI's).
 function RT.enabled()
-    local S = Settings()
-    if not S.isOn("enabled") then return false end
-    if S.read("reader_tab") == false then return false end
-    local ok, Router = pcall(require, "librimela/standalone/router")
-    return ok and Router.isStandalone() or false
+    return Settings().standaloneSwitch("reader_tab")
 end
 
 --- Top and bottom menus open separately (KOReader opens both on the top gesture).

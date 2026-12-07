@@ -3665,5 +3665,35 @@ do -- 4.10.7: Glue.installHooks calls the plugin's installer, errors contained
     check("glue: installHooks calls the plugin, contains errors, tolerates old plugins", n == 1)
 end
 
+print("== Interruttori del ridisegno condivisi (A-06)")
+do
+    local Settings = require("librimela/settings")
+    local Router = require("librimela/standalone/router")
+    local RT = require("librimela/reader_tab")
+    local TMR = require("librimela/touch_menu")
+    local CP = require("librimela/config_panel")
+    local function all() return RT.enabled(), TMR.enabled(), CP.enabled() end
+    Router.setMode("standalone")
+    Settings.save("enabled", true)
+    local a, b, c = all()
+    check("switch: standalone and enabled -> the three hooks act", a and b and c)
+    Settings.save("menu_restyle", false)
+    a, b, c = all()
+    check("switch: one key off turns off only its hook", a and not b and c)
+    Settings.save("menu_restyle", nil)
+    Settings.save("enabled", false)
+    a, b, c = all()
+    check("switch: plugin disabled -> none acts", not a and not b and not c)
+    Settings.save("enabled", true)
+    Router.setMode("simpleui")
+    a, b, c = all()
+    check("switch: SimpleUI mode -> none acts", not a and not b and not c)
+    Router.setMode("native")
+    check("switch: native mode -> none acts", not RT.enabled() and not TMR.enabled() and not CP.enabled())
+    check("switch: native mode -> a missing key is off too", Settings.standaloneSwitch("no_such_switch") == false)
+    Router.setMode("standalone")
+    check("switch: a missing key counts as on", Settings.standaloneSwitch("no_such_switch") == true)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
