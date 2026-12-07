@@ -1,6 +1,7 @@
 --[[
 LibriMela — Italian for a closed list of KOReader strings that its catalogue
-(l10n/it_IT/koreader.po) leaves in English (LM-056-T2, LM-094, LM-106).
+(l10n/it_IT/koreader.po) leaves in English (LM-056-T2, LM-094, LM-106; from
+4.10.5 also the menus, messages and network errors found missing in the catalogue).
 
 Only fills gaps: an entry is added to KOReader's gettext table when the language is
 Italian and KOReader has no translation of its own, so a newer KOReader with its own
@@ -23,6 +24,89 @@ L.IT = {
     ["Show dot leaders"] = "Mostra i puntini guida",
     ["Show full ToC"] = "Mostra l'indice completo",
     ["Whole words"] = "Parole intere",                                   -- readersearch
+    -- 4.10.5: exporter.koplugin (Strumenti › Esporta evidenziazioni)
+    ["Export highlights and notes"] = "Esporta evidenziazioni e note",
+    ["Export from current book"] = "Esporta dal libro corrente",
+    ["Export from all books in history"] = "Esporta da tutti i libri della cronologia",
+    ["Share from current book"] = "Condividi dal libro corrente",
+    ["Show messages"] = "Mostra i messaggi",
+    ["Export to %1"] = "Esporta in %1",
+    ["Delete local export file after uploading"] = "Elimina il file esportato dopo il caricamento",
+    ["Could not upload export file"] = "Impossibile caricare il file esportato",
+    ["Successfully uploaded export file"] = "File esportato caricato",
+    ["Overwrite export file"] = "Sovrascrivi il file esportato",
+    ["Use Kindle export file name"] = "Usa il nome del file di esportazione del Kindle",
+    -- 4.10.5: readtimer.koplugin (Timer di lettura)
+    ["Snooze time"] = "Tempo di rinvio",
+    ["Snooze time: %1"] = "Tempo di rinvio: %1",
+    ["Extra minutes added when tapping the snooze button on the timer expiry dialog."] = "Minuti aggiunti quando si tocca il pulsante di rinvio alla fine del timer.",
+    -- 4.10.5: movetoarchive, qrclipboard, statistics, vocabbuilder
+    ["copied to:"] = "copiato in:",
+    ["moved to:"] = "spostato in:",
+    ["Generate QR code from clipboard"] = "Genera un codice QR dagli appunti",
+    ["Clipboard is empty"] = "Gli appunti sono vuoti",
+    ["Statistics database is busy"] = "Il database delle statistiche è occupato",
+    ["Vocabulary builder database is busy"] = "Il database del vocabolario è occupato",
+    ["Accept new words"] = "Accetta nuove parole",
+    -- 4.10.5: lettore: evidenziazioni, segnalibri, indice, ricerca, numeri di pagina
+    ["Merge highlights"] = "Unisci evidenziazioni",
+    ["Invert highlight color in night mode"] = "Inverti il colore dell'evidenziazione in modalità notte",
+    ["Incorrect color code"] = "Codice colore non valido",
+    ["Prompt to add note to page bookmark"] = "Chiedi di aggiungere una nota al segnalibro di pagina",
+    ["Save full chapter titles in annotations"] = "Salva i titoli completi dei capitoli nelle annotazioni",
+    ["Include all chapters in regular flow"] = "Includi tutti i capitoli nel flusso normale",
+    ["Include chapter in hidden flow"] = "Includi il capitolo nel flusso nascosto",
+    ["Include chapter in regular flow"] = "Includi il capitolo nel flusso normale",
+    ["As typed"] = "Come scritto",
+    ["Legacy search"] = "Ricerca classica",
+    ["Stable pages"] = "Pagine stabili",
+    ["Stable pages: %1"] = "Pagine stabili: %1",
+    ["Custom page numbers"] = "Numeri di pagina personalizzati",
+    ["Clear custom page numbers"] = "Cancella i numeri di pagina personalizzati",
+    ["Add multiple chapter start page numbers"] = "Aggiungi i numeri di pagina di inizio di più capitoli",
+    ["About custom page numbers"] = "Informazioni sui numeri di pagina personalizzati",
+    ["Dynamic filler 1"] = "Riempimento dinamico 1",
+    ["Dynamic filler 2"] = "Riempimento dinamico 2",
+    -- 4.10.5: file manager e cronologia
+    ["Copy here"] = "Copia qui",
+    ["Move here"] = "Sposta qui",
+    ["Cannot open previous document"] = "Impossibile aprire il documento precedente",
+    ["File does not exist"] = "Il file non esiste",
+    ["Show filename in Open previous menu items"] = "Mostra il nome del file nelle voci «Apri precedente»",
+    ["most recent document"] = "documento più recente",
+    ["Open and search all results"] = "Apri e cerca tutti i risultati",
+    ["Open and search forward"] = "Apri e cerca in avanti",
+    ["Open at first search result"] = "Apri al primo risultato della ricerca",
+    ["Use patterns"] = "Usa i modelli",
+    ["Incorrect pattern"] = "Modello non valido",
+    ["Choose download directory"] = "Scegli la cartella dei download",
+    ["Crop cover to fit screen"] = "Ritaglia la copertina per riempire lo schermo",
+    ["Workarounds"] = "Soluzioni alternative",
+    ["Action name"] = "Nome dell'azione",
+    ["%1 (unavailable)"] = "%1 (non disponibile)",
+    ["all selected conditions"] = "tutte le condizioni selezionate",
+    -- 4.10.5: rete (Tascabile, aggiornamenti, Wallabag), sistema
+    ["Connection closed by the server."] = "Connessione chiusa dal server.",
+    ["Connection timed out: no response within %1 seconds."] = "Connessione scaduta: nessuna risposta entro %1 secondi.",
+    ["Connection timed out: no response."] = "Connessione scaduta: nessuna risposta.",
+    ["Secure connection timed out: could not send data within %1 seconds."] = "Connessione sicura scaduta: impossibile inviare i dati entro %1 secondi.",
+    ["Secure connection timed out: could not send data."] = "Connessione sicura scaduta: impossibile inviare i dati.",
+    ["Secure connection timed out: no data received within %1 seconds."] = "Connessione sicura scaduta: nessun dato ricevuto entro %1 secondi.",
+    ["Secure connection timed out: no data received."] = "Connessione sicura scaduta: nessun dato ricevuto.",
+    ["Transfer aborted: took longer than %1 seconds."] = "Trasferimento interrotto: ha richiesto più di %1 secondi.",
+    ["Transfer aborted: took too long."] = "Trasferimento interrotto: ha richiesto troppo tempo.",
+    ["Server URL:"] = "URL del server:",
+    ["Username and password"] = "Nome utente e password",
+    ["Client ID and secret"] = "ID client e chiave segreta",
+    ["The server URL should start with http:// or https://."] = "L'URL del server deve iniziare con http:// o https://.",
+    ["Abort?"] = "Interrompere?",
+    ["Analyzing local install…"] = "Analisi dell'installazione locale…",
+    ["Development (nightly build)"] = "Sviluppo (versione notturna)",
+    ["Downloading update…"] = "Download dell'aggiornamento…",
+    ["Need to fetch %1 out of %2 files (%3), proceed?"] = "Bisogna scaricare %1 file su %2 (%3). Procedere?",
+    ["The device could not suspend. Reboot to restore sleep."] = "Il dispositivo non è riuscito a sospendersi. Riavvia per ripristinare la sospensione.",
+    ["Screenshot failed:"] = "Screenshot non riuscito:",
+    ["Failed to render this content."] = "Impossibile mostrare questo contenuto.",
 }
 
 L._added = nil -- { tr = translation table, keys = { msgid, ... } }

@@ -1,11 +1,19 @@
 # Menu nativi di KOReader — matrice (D4.4)
 
-Stato al 06/12/2026. **La parità grafica con SimpleUI non è raggiunta**: sono ridisegnati il menu
+Stato al 07/12/2026 (4.10.5). **La parità grafica con SimpleUI non è raggiunta**: sono ridisegnati il menu
 inferiore del lettore, le schede del menu superiore (D4.7), in modo leggero Indice e
 Segnalibri e le finestre di KOReader (D4.8); alcune schermate native restano con l'aspetto
 di KOReader solo in parte: dopo D4.9 restano di KOReader la tastiera virtuale (eccezione
 documentata), il contenuto grafico di «Mappa del libro» e «Navigatore di pagina», il testo
 del dizionario e la vista a copertine delle raccolte (Cover Browser).
+
+Revisione 4.10.5 (punto 7 della richiesta del 07/12): percorse nel lettore e nel file manager le
+finestre raggiungibili dai menu. Aggiunte le finestre di testo lungo (`TextViewer`), «Scorri» di
+«Vai a» (`SkimToWidget`) e «Stato di lettura del libro» (`BookStatusWidget`, anche a fine
+libro); tradotte 77 stringhe di KOReader assenti dal catalogo italiano (menu ⋯, Esporta
+evidenziazioni, Timer di lettura, numeri di pagina, errori di rete…, `l10n.lua`). Restano
+native, senza cornice da ridisegnare: il riquadro delle note a piè di pagina
+(`FootnoteWidget`, bordo 0) e l'ordinamento (`SortWidget`, a schermo intero).
 L'interruttore è «Menu e finestre di KOReader ridisegnati» (`menu_restyle`).
 
 Regole per ogni adattamento:
@@ -43,7 +51,7 @@ Regole per ogni adattamento:
 | Altro, azioni di una voce di Tascabile | prima `ButtonDialog` | foglio d'azioni (`actions.lua`) | come sopra | ✅ D4.5 | — | D4.5.9, screenshot 151 |
 | Finestra di Tascabile dentro LibriMela | finestra di Tascabile | UI Integration API 1 (`integration/ui.lua`, `UI_API.md`) | barre, colori, caratteri, menu e pannello rapido di LibriMela | ✅ D4.5 | API diversa o LibriMela spento: Tascabile resta com'è | D4.5.1–D4.5.9, screenshot 141–149 |
 | Obiettivi | prima due `ButtonDialog` (`standalone/insights.lua`) | foglio LibriMela (`sheet.lua`) | scelte segmentate per minuti al giorno e libri all'anno, la scelta si salva subito | ✅ D4.8 | — | 4 test automatici; screenshot 207, 208 (prima: 203, 204) |
-| Ricerca nella Libreria | `InputDialog` e tastiera | chiamato dal plugin | nativo | ⏳ (la tastiera resta nativa) | — | — |
+| Ricerca nella Libreria | `InputDialog` e tastiera | chiamato dal plugin | finestra e campo come le finestre di testo (D4.9), tastiera con cornice grigia (4.1.0) | ✅ (verificata 4.10.5; i tasti restano di KOReader) | — | `emu-D7-nativo-ricerca-libreria` |
 | Conferme, messaggi | `ConfirmBox`, `MultiConfirmBox`, `InfoMessage` | hook di classe dopo `init` (`dialogs.lua`) | cornice e linee come le finestre di scelta | ✅ D4.8 (cornice e linee) | provati solo nei test automatici (stessa cornice di ButtonDialog); `Notification` (barra in alto) resta nativa | test automatici |
 | Altre regolazioni della luce | `FrontLightWidget` | dopo `layout` (anche dopo ogni +/−) | cornice, pillole, barra nera su grigio, calore in grigio sottile | ✅ D4.9 | — | screenshot 226, 227, 237, 238 notte (prima: 218) |
 | Informazioni sul libro | `BookInfo` (`KeyValuePage`) | titolo (TitleBar) e dopo `KeyValuePage._populateItems` | titolo serif, linea chiara, chiavi in grigio #555, valori neri, chevron di pagina | ✅ D4.9 | anche le altre KeyValuePage (statistiche di KOReader) | test automatici; screenshot 228 (prima: 219) |
@@ -52,6 +60,10 @@ Regole per ogni adattamento:
 | Reti Wi-Fi | `NetworkSetting` | dopo `init` | cornice grigia arrotondata con margine interno (prima: bordo nero, angoli vivi) | ✅ 4.1.0 | righe a strisce, icone del segnale e barra delle pagine di KOReader; nell'emulatore solo con reti finte (`tools/audit/lmprobe.koplugin`) | test automatici; `ui-audit` B160 → A160 |
 | Tastiera virtuale | `VirtualKeyboard` | dopo `addKeys` (a ogni cambio di livello) | cornice esterna grigia invece di nera | ✅ 4.1.0 | tasti, livelli, popup e inversione al tocco di KOReader (eccezione) | test automatici; `ui-audit` B161 → A161, A162 |
 | Scelte dell'evidenziazione | `ReaderHighlight` → `ButtonDialog` | come le finestre di scelta | cornice e linee | ✅ D4.8 | — | screenshot 215 |
+| Testi lunghi (descrizione del libro, traduzioni, «Visualizza») | `TextViewer` | `DL.WINDOWS`, dopo `init` | angoli della scheda, bordo grigio, linee chiare tra i pulsanti | ✅ 4.10.5 | struttura diversa → cornice di KOReader | test automatici; emulatore: descrizione di un libro (foto non salvata: testo dell'editore) |
+| «Vai a» › Scorri | `SkimToWidget` | `DL.WINDOWS`, dopo `init` | cornice della scheda, pulsanti a pillola grigia, barra arrotondata nera su grigio | ✅ 4.10.5 | come sopra | `emu-D7-nativo-scorri` |
+| Stato di lettura del libro (≡ › «Stato di lettura del libro», fine del libro) | `BookStatusWidget` | hook dopo `init` (`DL.restyleBookStatus`) | barra di avanzamento LibriMela, riquadro della recensione arrotondato grigio, stato Lettura / In attesa / Finito come controllo segmentato (pillola nera) | ✅ 4.10.5 | stelle, statistiche, recensione e salvataggio restano di KOReader; senza i campi attesi → aspetto nativo | test automatici; `emu-D7-nativo-stato-prima` / `-dopo` / `-cambio` |
+| Stringhe inglesi rimaste | catalogo `it_IT` di KOReader | `l10n.lua` (solo voci mancanti) | — | ✅ 4.10.5 (77 stringhe) | una traduzione di KOReader, se arriva, ha la precedenza | test automatici; `emu-D7-nativo-menu-tradotto` |
 
 ## Menu inferiore: come funziona
 

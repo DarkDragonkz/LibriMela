@@ -66,6 +66,10 @@ DL.WINDOWS = {
     { "ui/widget/frontlightwidget", "layout" },
     { "ui/widget/dictquicklookup", "init" },
     { "ui/widget/networksetting", "init", "network" },   -- 4.1.0: Wi-Fi network list
+    -- 4.10.5: long texts (descriptions, translations, «Visualizza») and the
+    -- «Vai a» page skimmer: same window frame as the others (Size.radius.window)
+    { "ui/widget/textviewer", "init" },
+    { "ui/widget/skimtowidget", "init" },
 }
 
 DL.COLOR = { border = "#BDBDBD", line = "#D6D6D6", fill = "#EFEFEF", ink = "#000000", text2 = "#555555" }
@@ -283,6 +287,61 @@ function DL.restyleControls(root)
     return c
 end
 
+--- ToggleSwitches under `root` (KOReader's segmented choice: toggle_frame +
+-- toggle_content), each once, not looking inside them.
+function DL.findToggles(root, depth)
+    local found, seen = {}, {}
+    local function walk(w, d)
+        if type(w) ~= "table" or seen[w] or d > (depth or 20) then return end
+        seen[w] = true
+        if type(w.toggle_frame) == "table" and type(w.toggle_content) == "table" and type(w.update) == "function" then
+            found[#found + 1] = w
+            return
+        end
+        for _, c in ipairs(w) do walk(c, d + 1) end
+    end
+    walk(root, 0)
+    return found
+end
+
+--- A ToggleSwitch as LibriMela's segmented control (4.10.5): grey track, the
+-- chosen item a black pill with white text, the others on the track. Sizes,
+-- texts, taps and callbacks stay KOReader's (ToggleSwitch:update repaints the
+-- items with these colours at every change).
+function DL.restyleToggle(sw)
+    if not (type(sw) == "table" and type(sw.toggle_frame) == "table" and type(sw.toggle_content) == "table"
+            and type(sw.update) == "function") then return false end
+    local fill, r = hex(DL.COLOR.fill), px(DL.RADIUS_CONTROL)
+    sw.toggle_frame.background = fill
+    sw.toggle_frame.color = fill
+    sw.toggle_frame.radius = r
+    sw.fgcolor = hex(DL.COLOR.ink)
+    sw.bgcolor = fill
+    for _, row in ipairs(sw.toggle_content) do
+        if type(row) == "table" then
+            for _, cell in ipairs(row) do if type(cell) == "table" then cell.radius = r end end
+        end
+    end
+    sw:update()
+    return true
+end
+
+--- «Stato di lettura del libro» (BookStatusWidget, also at the end of a book,
+-- 4.10.5): progress as LibriMela's bar, the review box rounded with a grey
+-- edge, the status (Lettura / In attesa / Finito) as a segmented control.
+-- Stars, statistics, texts, review dialog and saving stay KOReader's.
+function DL.restyleBookStatus(w)
+    if type(w) ~= "table" or type(w[1]) ~= "table" then return false end
+    DL.restyleControls(w[1])
+    local nf = w.note_frame
+    if type(nf) == "table" and type(nf.paintTo) == "function" then
+        nf.radius = px(DL.RADIUS_CONTROL)
+        nf.color = hex(DL.COLOR.border)
+    end
+    for _, sw in ipairs(DL.findToggles(w[1])) do pcall(DL.restyleToggle, sw) end
+    return true
+end
+
 --- One window, after KOReader built it. Returns true if restyled.
 function DL.restyleWindow(win)
     if type(win) ~= "table" then return false end
@@ -478,7 +537,8 @@ installAll = function(classes)
                                Notification = "ui/widget/notification", TitleBar = "ui/widget/titlebar",
                                NumberPicker = "ui/widget/numberpickerwidget",
                                KeyValuePage = "ui/widget/keyvaluepage", Button = "ui/widget/button",
-                               VirtualKeyboard = "ui/widget/virtualkeyboard" }) do
+                               VirtualKeyboard = "ui/widget/virtualkeyboard",
+                               BookStatusWidget = "ui/widget/bookstatuswidget" }) do
             local ok, C = pcall(require, path)
             if ok and type(C) == "table" then classes[k] = C end
         end
@@ -522,6 +582,7 @@ installAll = function(classes)
     after(classes.Notification, "init", DL.restyleNotification, "notification")
     after(classes.VirtualKeyboard, "addKeys", DL.restyleKeyboard, "keyboard")
     after(classes.KeyValuePage, "_populateItems", DL.restyleKeyValuePage, "book information")
+    after(classes.BookStatusWidget, "init", DL.restyleBookStatus, "book status")
     -- KOReader's tap feedback on a coloured button ends with square corners
     -- (radius = nil): our pills get their radius back and are repainted
     hook(classes.Button, "_undoFeedbackHighlight", function(orig) return function(self, ...)

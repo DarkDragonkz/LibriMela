@@ -1992,6 +1992,45 @@ do
     local has_net = false
     for _, w in ipairs(DL.WINDOWS) do if w[1] == "ui/widget/networksetting" and w[3] == "network" then has_net = true end end
     check("windows: the Wi-Fi list is hooked after init", has_net)
+    local hooked = {}
+    for _, w in ipairs(DL.WINDOWS) do hooked[w[1]] = w[2] end
+    check("windows (4.10.5): TextViewer and «Vai a» (SkimToWidget) hooked after init",
+        hooked["ui/widget/textviewer"] == "init" and hooked["ui/widget/skimtowidget"] == "init")
+    -- TextViewer: frame inside the movable, ButtonTable separators
+    local tv_line = { style = "solid", background = "GRAY", dimen = { w = 400, h = 1 } }
+    local tv_frame = { radius = 4, bordersize = 2, paintTo = function() end, { { tv_line } } }
+    local tv = { movable = { tv_frame } }
+    check("restyleWindow on a TextViewer-like window: card radius, grey border, light lines",
+        DL.restyleWindow(tv) == true and tv_frame.radius == 44 and tv_frame.color == "hex#BDBDBD")
+    -- 4.10.5: «Stato di lettura del libro» (BookStatusWidget)
+    local function cell() return { radius = 2, color = "DG", background = "W", { { fgcolor = "B" } } } end
+    local updated = 0
+    local sw = { toggle_frame = { radius = 2, color = "DG", background = "W" },
+        toggle_content = { { cell(), cell(), cell() } }, position = 3 }
+    function sw:update()
+        updated = updated + 1
+        for j, c in ipairs(self.toggle_content[1]) do
+            c.background = (j == self.position) and self.fgcolor or self.bgcolor
+        end
+    end
+    check("restyleToggle: grey track, chosen item black, the others on the track, rounded",
+        DL.restyleToggle(sw) == true and updated == 1 and sw.toggle_frame.background == "hex#EFEFEF"
+        and sw.toggle_frame.color == "hex#EFEFEF" and sw.toggle_frame.radius == 24
+        and sw.toggle_content[1][3].background == "hex#000000" and sw.toggle_content[1][1].background == "hex#EFEFEF"
+        and sw.toggle_content[1][2].radius == 24)
+    check("restyleToggle: not a toggle -> false", DL.restyleToggle({}) == false and DL.restyleToggle(nil) == false)
+    local bar = { percentage = 0.08, fillcolor = "B", bgcolor = "W", height = 20, paintTo = function() end }
+    local sw2 = { toggle_frame = {}, toggle_content = { { cell() } }, update = function() end }
+    local note = { bordersize = 1, paintTo = function() end }
+    local bsw = { note_frame = note, { { { bar } }, { { sw2 } }, { note } } }
+    check("findToggles: the status switch inside the screen", #DL.findToggles(bsw[1]) == 1)
+    check("restyleBookStatus: bar rounded black on grey, review box rounded grey, status segmented",
+        DL.restyleBookStatus(bsw) == true and bar.fillcolor == "hex#000000" and bar.bgcolor == "hex#EFEFEF"
+        and bar.radius == 10 and note.radius == 24 and note.color == "hex#BDBDBD" and sw2.bgcolor == "hex#EFEFEF")
+    check("restyleBookStatus: nothing built -> false", DL.restyleBookStatus({}) == false and DL.restyleBookStatus(nil) == false)
+    local hs = io.open(PLUGIN_DIR .. "/librimela/dialogs.lua", "r"); local dsrc = hs:read("*a"); hs:close()
+    check("BookStatusWidget hooked after init", dsrc:find('BookStatusWidget = "ui/widget/bookstatuswidget"', 1, true)
+        and dsrc:find('after(classes.BookStatusWidget, "init", DL.restyleBookStatus', 1, true) and true or false)
     -- 4.1.0: virtual keyboard frame grey
     local kframe = { bordersize = 2, paintTo = function() end }
     check("restyleKeyboard (4.1.0): outer frame grey, border width kept",
@@ -3184,12 +3223,19 @@ do
         and G.translation["Entries per page: %1"] == "Voci per pagina: %1"
         and G.translation["Whole words"] == "Parole intere (KOReader)")
     check("install twice on the same table: nothing more", L.install(G) == 0)
-    check("placeholders kept (%1)", (function()
+    check("placeholders kept (%1, %2, %3)", (function()
         for k, v in pairs(L.IT) do
-            if (k:find("%1", 1, true) ~= nil) ~= (v:find("%1", 1, true) ~= nil) then return false end
+            for _, ph in ipairs({ "%1", "%2", "%3" }) do
+                if (k:find(ph, 1, true) ~= nil) ~= (v:find(ph, 1, true) ~= nil) then return false end
+            end
         end
         return true
     end)())
+    check("4.10.5: menus, messages and network errors", L.IT["Export highlights and notes"] == "Esporta evidenziazioni e note"
+        and L.IT["Snooze time: %1"] == "Tempo di rinvio: %1"
+        and L.IT["Connection timed out: no response."] == "Connessione scaduta: nessuna risposta."
+        and L.IT["Need to fetch %1 out of %2 files (%3), proceed?"] == "Bisogna scaricare %1 file su %2 (%3). Procedere?"
+        and count >= 80)
     G.translation["Entry font size"] = "cambiata da altri"
     local back = L.uninstall()
     check("uninstall: only our entries, still ours, taken back",
