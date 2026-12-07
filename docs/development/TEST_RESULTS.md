@@ -1223,3 +1223,36 @@ Aggiornamento in-app 4.10.4 → 4.10.5 dalla release pubblicata: offerta con le 
 Kindle: non provato.
 
 Aggiornamento in-app 4.10.5 → 4.10.6 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.6 · Aggiornato» (`emu-D7-aggiorna-4106-1`…`3`).
+
+## 4.10.7 — nativa senza hook, persistenza e updater protetti (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 364/364 (nuovi: `Backup.copyChecked` e backup non segnato se incompleto; modalità nativa senza hook; `limitSink`, `isZip`, `checkEntries` con link, tipi speciali, duplicati, percorsi, dimensione, numero di voci; SimpleUI: modifiche successive dell'utente conservate, istantanea vecchia, store che fallisce o senza `setNoFlush`; Cover Browser `false` conservato e istantanea vecchia; `openStore` con file illeggibile, vuoto valido o assente, controlli su file veri) |
+| 4.0 (`test_standalone.lua`) | 1039/1039 (nuovo: `Glue.installHooks`; il controllo sull'ordine di installazione legge la nuova lista) |
+| sintassi e globali | 48 file, 0 errori |
+| build | due build dello stesso commit danno ZIP identici (SHA-256 uguali); un file non tracciato non entra nel pacchetto; l'EPUB di calibrazione resta valido (`mimetype` primo, non compresso) |
+
+### LuaJIT e librerie vere di KOReader (istanza isolata `lm-inst`, codice di sviluppo)
+
+| Prova | Esito |
+|---|---|
+| `env.extract` sul pacchetto della release 4.10.6 | 113 file estratti |
+| ZIP con un collegamento simbolico | rifiutato («Elemento non consentito»), nessun file scritto |
+| tar.gz rinominato `.zip` | rifiutato («non è un archivio ZIP») |
+| `env.request` all'API di GitHub con `verify=peer` | risposta valida, release v4.10.6 |
+| download dell'asset con limite abbassato a 1000 byte | interrotto («Risposta troppo grande») |
+
+Il timeout totale usa `socketutil.table_sink` di KOReader: provato solo con i test automatici (serve un server lento).
+
+### Emulatore (profilo isolato `lm-audit`, :79)
+
+| Prova | Esito | Foto (`ui-audit/g2/`) |
+|---|---|---|
+| Avvio con «Interfaccia nativa di KOReader» | file manager e menu in alto di KOReader senza scheda né stile LibriMela | `emu-G2-nativa-avvio`, `-nativa-menu` |
+| LibriMela › Home e interfaccia › Home LibriMela (autonoma), senza riavvio | si apre la Home di LibriMela | `emu-G2-home-interfaccia`, `-autonoma-home` |
+| Libro aperto dalla Home, tocco in alto | tendina di LibriMela | `emu-G2-autonoma-lettore-tendina` |
+
+Kindle: non provato.

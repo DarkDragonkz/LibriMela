@@ -2,6 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.7 — 07/12/2026
+Interfaccia nativa più leggera, dati e aggiornamenti più protetti.
+- **Interfaccia nativa.** Con «Interfaccia nativa di KOReader» LibriMela non modifica più menu, finestre ed elenchi di KOReader: restano solo le funzioni di lettura (temi, intestazione, piè di pagina, segnalibro) e le traduzioni. Scegliendo la Home di LibriMela, menu e tendina ridisegnati tornano subito, senza riavviare.
+- **Copia di sicurezza.** La copia delle impostazioni di KOReader fatta al primo avvio conta solo se è riuscita davvero (per esempio con la memoria piena si riprova all'avvio successivo). Gli angoli dei gesti non vengono assegnati se la copia non riesce.
+- **Impostazioni protette.** Se il file delle impostazioni di LibriMela, il registro dei libri finiti o quello dei capitoli diventano illeggibili (per esempio dopo uno spegnimento improvviso), LibriMela ne tiene una copia (`.corrupt-<data>`) prima di riscriverli, e non reimporta le vecchie impostazioni della 2.x.
+- **SimpleUI e Cover Browser.** «Ripristina la Home di prima» rimette solo ciò che LibriMela aveva cambiato: le modifiche fatte dopo in SimpleUI restano. Il ripristino della griglia di Cover Browser conserva le opzioni spente.
+- **Aggiornamenti.** Il download si ferma se supera la dimensione prevista o dura troppo; si installano solo veri archivi ZIP, senza collegamenti e con un numero e una dimensione di file limitati.
+- **Pacchetto.** Lo ZIP completo ha anche il suo file `.sha256`; due costruzioni dello stesso codice danno file identici.
+
 ## 4.10.6 — 07/12/2026
 Orizzontale, filtro «Scaricati», aggiornamenti più sicuri.
 - **Orizzontale.** In Altro non compare più una barra nera in basso. In Cerca le ricerche recenti si fermano allo spazio libero, così «Altri posti dove cercare» non finisce sotto la barra delle schede e la barra risponde ai tocchi.

@@ -1,6 +1,6 @@
 # Matrice di finalizzazione — LibriMela
 
-Aggiornata: 07/12/2026, dopo la release **4.10.6**. È la matrice unica della missione di
+Aggiornata: 07/12/2026, dopo la release **4.10.7**. È la matrice unica della missione di
 finalizzazione (G1–G6): riunisce `REQUIREMENTS_MATRIX.md`, `NEXT_TASKS.md`, la roadmap, le
 eccezioni, la revisione di sicurezza e l'inventario architetturale. Le voci storiche chiuse con
 foto e test restano descritte in `REQUIREMENTS_MATRIX.md` e `TEST_RESULTS.md`; qui compaiono con
@@ -55,9 +55,9 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | A-04 SQLite statistiche | §11 n.4, S-13 | P1 | **Chiuso** | `standalone/data.lua` | connessione non chiusa dopo un errore | `Data.withStats` | T | TR 4.10.6 | `c5dab1e` | 4.10.6 | apertura ancora in `rw` (WAL) |
 | A-05 helper duplicati (`hex`, `px`, `req`) | §6, §11 n.5 | P3 | **Aperto** | dialogs, touch_menu, config_panel, … | duplicazioni storiche | `librimela/util.lua` | — | — | — | — | — |
 | A-06 predicato `restyleOn` | §11 n.6 | P3 | **Aperto** | 5 file | 5 copie quasi uguali | — | — | — | — | — | — |
-| A-07 hook attivi in modalità nativa | inv. arch. §9.4 | P2 | **Aperto** | `main.lua`, `ARCHITECTURE.md:101` | il documento dice che in nativa non si aggancia nulla | allineare codice o documento | — | — | — | — | — |
-| A-08 require inutilizzati | §5 | P3 | **Aperto** | `header.lua:13`, `home.lua:22` | residui | rimuovere | — | — | — | — | — |
-| A-09 migrazione segnata come fatta anche se fallisce | §7 | P2 | **Aperto** | `main.lua:143-145` | flag scritto prima dell'esito | — | — | — | — | — | — |
+| A-07 hook attivi in modalità nativa | inv. arch. §9.4 | P2 | **Chiuso** | `main.lua`, `standalone/glue.lua`, `ARCHITECTURE.md` | in nativa gli hook erano installati e spenti solo a runtime | `installStandaloneHooks` solo con l'autonoma; alla scelta dell'autonoma si installano senza riavvio | T + E | `g2/emu-G2-*` | `2a8bd18` | 4.10.7 | tornando alla nativa restano installati (spenti) fino al riavvio |
+| A-08 require inutilizzati | §5 | P3 | **Chiuso** | `header.lua`, `standalone/home.lua` | residui | rimossi | T, controllo globali | — | `f90d1b5` | 4.10.7 | — |
+| A-09 backup segnato come fatto anche se fallisce | §7 | P2 | **Chiuso** | `backup.lua`, `main.lua` | `file_backup_done` scritto senza controllare le copie | `Backup.copyChecked` (stessa dimensione); backup incompleto non segnato; angoli dei gesti non assegnati senza copia | T | TR 4.10.7 | `f90d1b5` | 4.10.7 | `migrated_v3` resta segnato: la rinomina dei preset è facoltativa e protetta da pcall |
 | A-10 I/O nei percorsi di UI | §8 | P2 | **Aperto** | `widgets.lua`, `typography.lua`, `data.lua` | font e statistiche riletti a ogni build | memo e cache (§11 n.8–9) | — | — | — | — | misure solo su PC |
 | A-11 `.luacheckrc`, convenzioni | §12 | P3 | **Aperto** | radice | luacheck non installato in CI | file di configurazione + documento | — | — | — | — | — |
 | A-12 refactoring grandi (data.lua, main.lua, screen mixin) | §11 n.10–15 | P3 | **Rinviato** | — | rischio alto senza test di caratterizzazione completi | non in questa missione salvo necessità | — | — | — | — | — |
@@ -75,20 +75,20 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | S-01 TLS | inv. sic. | P1 | **Chiuso** | `updater.lua` | LuaSec di KOReader ≤ 2026.07 usa `verify="none"` | `verify="peer"` + `Updater.caFile` (sistema o `data/ca-bundle.crt`); senza CA non si scarica | T + prova LuaJIT di KOReader (CA giusta 200, CA sbagliata errore) + E | TR 4.10.6 | `a997c98` | 4.10.6 | il nome host non è controllato dalle LuaSec vecchie |
 | S-02 firma | inv. sic. | P1 | **Aperto** | `updater.lua`, CI | SHA-256 dallo stesso server | firma (minisign/ed25519) con chiave pubblica nel plugin | — | — | — | — | richiede una chiave privata fuori dal repo |
-| S-03 supply chain CI | inv. sic. | P2 | **Aperto** | `.github/workflows/*` | action e lupa non fissati, token con scrittura | fissare per SHA, permessi minimi | — | — | — | — | — |
+| S-03 supply chain CI | inv. sic. | P2 | **Chiuso** | `.github/workflows/*` | action e lupa non fissati, token con scrittura su tutto il job | action fissate per commit, `lupa==2.8`, `persist-credentials: false`, release in due job (solo `publish` scrive) | CI | run CI verde | `84d1dfd` | 4.10.7 | hash dei pacchetti pip non fissati |
 | S-04 file fuori dal plugin | inv. sic. | P1 | **Chiuso** | `updater.lua` | lo ZIP poteva scrivere ogni `koreader/*` | solo `koreader/styletweaks/` (`isExtraFile`) | T | TR 4.10.6 | `a997c98` | 4.10.6 | — |
 | S-05 symlink | inv. sic. | P1 | **Chiuso** | `updater.lua` | `purgeDir` seguiva i link | i link si rimuovono senza seguirli | T | TR 4.10.6 | `a997c98` | 4.10.6 | — |
 | S-06 backup e rollback | inv. sic. | P1 | **Chiuso** | `updater.lua`, `main.lua` | nessuna copia della versione precedente, `install` senza pcall | `.old` conservato, ripristino controllato e messaggio onesto, pcall | T + E (4.10.5 → 4.10.6, `.old` presente) | `d7/emu-D7-aggiorna-4106-*` | `a997c98`, `58182dc` | 4.10.6 | — |
-| S-07 timeout e dimensione | inv. sic. | P2 | **Aperto** | `updater.lua` | nessun limite totale | limite di dimensione e timeout totale | — | — | — | — | — |
-| S-08 ZIP | inv. sic. | P2 | **Aperto** | `updater.lua` | formati e dimensione decompressa | controllo dimensione dichiarata ed elenco voci | — | — | — | — | — |
+| S-07 timeout e dimensione | inv. sic. | P2 | **Chiuso** | `updater.lua` | nessun limite durante il trasferimento | `limitSink` (MAX_ZIP), `socketutil.table_sink` con timeout totale 120 s | T + LuaJIT vero (limite) | TR 4.10.7 | `8591e64` | 4.10.7 | timeout totale provato solo nei test |
+| S-08 ZIP | inv. sic. | P2 | **Chiuso** | `updater.lua` | libarchive apre ogni formato; link, duplicati, zip bomb | `isZip`, `checkEntries` (solo file e cartelle, percorsi, duplicati, 2000 voci, 64 MB), dimensione controllata dopo l'estrazione | T + LuaJIT vero (link e tar rifiutati) | TR 4.10.7 | `8591e64` | 4.10.7 | — |
 | S-09 versioni mescolate | inv. sic. | P2 | **Chiuso** | `main.lua` | vedi A-03 | `moduleNames` | T | — | `a997c98` | 4.10.6 | — |
-| S-10 SimpleUI restore | inv. sic. | P2 | **Aperto** | `simpleui.lua` | `restore()` cancella modifiche successive | ripristinare solo le chiavi ancora uguali al valore impostato | — | — | — | — | — |
-| S-11 backup file e doc | inv. sic. | P3 | **Aperto** | `settings.lua`, docs | errori di copia ignorati; cartella `applebooks_backup` vs `librimela_backup` | controllo errori, documento corretto | — | — | — | — | — |
-| S-12 istantanee originali | inv. sic. | P3 | **Aperto** | `settings.lua` | file corrotto azzerato | copia `.bak` prima di riscrivere | — | — | — | — | — |
+| S-10 SimpleUI restore | inv. sic. | P2 | **Chiuso** | `simpleui.lua`, `main.lua` | `restore()` cancellava le modifiche successive | istantanea v2 delle sole chiavi scritte con valore applicato; ripristino solo se invariate; `apply`/`restore` protetti; istantanea salvata dopo il `flush` | T | TR 4.10.7 | `8f033ad` | 4.10.7 | non provato con SimpleUI vero in questa missione |
+| S-11 backup file e doc | inv. sic. | P3 | **Chiuso** | `backup.lua`, `docs/05`–`09` | errori di copia ignorati; cartella sbagliata nei documenti | vedi A-09; `librimela_backup` nei documenti, nota su `applebooks_backup` | T | — | `f90d1b5` | 4.10.7 | — |
+| S-12 istantanee originali | inv. sic. | P3 | **Chiuso** | `settings.lua`, `standalone/data.lua` | file illeggibile azzerato e reimportato dalla 2.x | `Settings.openSafe`: copia `.corrupt-<data>` una volta per sessione, migrazione 2.x solo se il file non esiste; anche terminati e alias | T (anche su file veri) | TR 4.10.7 | `8f033ad`, `24e2cf5` | 4.10.7 | — |
 | S-13 SQLite | inv. sic. | P2 | **Chiuso** | vedi A-04 | | | T | | `c5dab1e` | 4.10.6 | `rw` mantenuto |
-| S-14 Cover Browser `false` | inv. sic. | P3 | **Aperto** | `settings.lua` | `false` confuso con assente | sentinella per "assente" | — | — | — | — | — |
-| S-15 percorsi personali, build | inv. sic. | P2 | **Aperto** | `CHECKPOINT.md:21`, `tools/test_standalone.lua`, `tools/build.py` | percorsi del PC nei file; la build copia file non tracciati | pulizia; build solo da `git ls-files` | — | — | — | — | — |
-| Checksum ZIP completo | spec §29 | P3 | **Aperto** | `.github/workflows/release.yml` | solo l'aggiornamento ha il `.sha256` | aggiungere `LibriMela-vX.zip.sha256` | — | release v4.10.6 | — | — | — |
+| S-14 Cover Browser `false` | inv. sic. | P3 | **Chiuso** | `library.lua` | `false` confuso con assente | istantanea v2 con `values`/`absent`; istantanee vecchie ancora lette | T | TR 4.10.7 | `8f033ad` | 4.10.7 | — |
+| S-15 percorsi personali, build | inv. sic. | P2 | **Chiuso** | `CHECKPOINT.md`, `tools/test_standalone.lua`, `tools/build.py` | percorsi del PC nei file; la build copiava file non tracciati | percorsi tolti; build solo da `git ls-files` (avviso senza git) | build | TR 4.10.7 | `84d1dfd` | 4.10.7 | — |
+| Checksum ZIP completo e build riproducibile | spec §29, G5 | P3 | **Chiuso** | `tools/build.py`, `tools/make_calibration_epub.py`, `release.yml` | solo l'aggiornamento aveva il `.sha256`; ZIP con orari e UUID variabili | `.sha256` anche per lo ZIP completo; orario fisso (SOURCE_DATE_EPOCH o commit), UUID stabile dell'EPUB | build doppia | TR 4.10.7 | `84d1dfd` | 4.10.7 | — |
 | E-3 dati intatti | RM, CLAUDE.md | P1 | **Parziale** | — | «dati intatti» scritto solo fino alla 4.3.0 | prova esplicita: statistiche, note, segnalibri prima/dopo l'aggiornamento | — | — | — | — | — |
 
 ## G5 — documentazione e repository
