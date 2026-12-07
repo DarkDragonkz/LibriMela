@@ -154,6 +154,14 @@ end
 -- Tascabile is reached through its own event when it offers one (otherwise its
 -- screen, where «Altro › Aggiornamenti» is), KOReader itself through its OTA
 -- manager on the devices that have it (Device:hasOTAUpdates, as its own menu).
+--- A plugin's `on…` method: KOReader wraps them in a callable table (HandlerSandbox
+-- in frontend/pluginloader.lua), so type() is "table", not "function".
+function Nav.callable(m)
+    if type(m) == "function" then return true end
+    local mt = type(m) == "table" and getmetatable(m) or nil
+    return type(mt) == "table" and mt.__call ~= nil
+end
+
 function Nav.updateItems(plugin, f, Device)
     local items = {}
     if plugin and type(plugin.checkUpdatesNow) == "function" then
@@ -162,10 +170,10 @@ function Nav.updateItems(plugin, f, Device)
     end
     local tasc = type(f) == "table" and f.tascabile or nil
     if type(tasc) == "table" then
-        if type(tasc.onTascabileCheckUpdates) == "function" then
+        if Nav.callable(tasc.onTascabileCheckUpdates) then
             items[#items + 1] = { text = "Tascabile", icon = "explore",
                 callback = function() tasc:onTascabileCheckUpdates() end }
-        elseif type(tasc.onTascabileOpen) == "function" then
+        elseif Nav.callable(tasc.onTascabileOpen) then
             items[#items + 1] = { text = "Tascabile: apri Altro › Aggiornamenti", icon = "explore",
                 callback = function() tasc:onTascabileOpen() end }
         end
