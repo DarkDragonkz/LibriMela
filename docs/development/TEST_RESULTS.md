@@ -1114,3 +1114,5 @@ Prova della sessione di Tascabile (non mia), Tascabile 0.20.1 pubblicata con Lib
 
 Non provato nell'emulatore: la vista scorrevole di Altro (lo schermo 1272×1696 non la richiede; c'è il test automatico).
 Kindle: non provato.
+
+Aggiornamento in-app 4.10.1 → 4.10.2 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.2 · Aggiornato» (`emu-D7-aggiorna-4102-1`…`3`).

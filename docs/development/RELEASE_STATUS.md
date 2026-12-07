@@ -1,6 +1,22 @@
 # Stato delle release
 
-## Corrente: v4.10.1 (07/12/2026)
+## Corrente: v4.10.2 (07/12/2026)
+
+Altro sempre sopra la barra, capitoli dei provider con il loro nome nella Cronologia, titoli e autori più leggibili nella Home (punti 1–3 della verifica indipendente). Workflow run `47886610700`: success.
+Tag `v4.10.2` sul commit `745f7bc` di `main`, release normale (non bozza, non prerelease), **Latest**.
+URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.10.2
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.10.2.zip` | 5 463 340 | `ea8d58ce254bf9ced15c589194bb3300b19fa8bfd87fcee423856631ea0e8742` |
+| `librimela-update-v4.10.2.zip` | 283 409 | `3655605d2d61ab2ed6adac1df35e84d67f56e22bac9b8a410d983f61296a0338` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.10.2.zip.sha256` | 95 | — |
+
+Updater 4.10.1 → 4.10.2: **provato nell'emulatore** (profilo isolato): offerta con le note, SHA-256
+verificato, riavvio, «Installata 4.10.2 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-4102-1…3`).
+Kindle: non provato.
+
+## Precedente: v4.10.1 (07/12/2026)
 
 Icona download (`lm-download.svg`) per Tascabile e per le azioni `download`/`offline`. Workflow run `47875679002`: success.
 Tag `v4.10.1` sul commit `6514845` di `main` (dal 07/12/2026 si lavora solo su `main`), release normale (non bozza, non prerelease), **Latest**.
@@ -17,7 +33,7 @@ verificato, riavvio, «Installata 4.10.1 · Aggiornato», `icons/lm-download.svg
 nell'installazione (`ui-audit/d7/emu-D7-aggiorna-4101-1…3`). Kindle: non provato. Nessuna PR:
 il tag è già su `main`.
 
-## Precedente: v4.10.0 (07/12/2026)
+## Prima: v4.10.0 (07/12/2026)
 
 Richieste 7–12 di Tascabile E-Ink, UI API 1.5. Workflow run `47871970279`: success.
 Tag `v4.10.0` sul commit `8e4c1b8`, release normale (non bozza, non prerelease), **Latest**.
