@@ -171,7 +171,8 @@ function Quick.valueLabels(light, warmth)
     return out
 end
 
-function Quick.show(plugin)
+--- @param opts { from_top = bool }: drawer pulled down from the top edge (4.1.1)
+function Quick.show(plugin, opts)
     local Sheet = require("librimela/sheet")
     local UI = require("librimela/ui")
     local W = require("librimela/standalone/widgets")
@@ -190,6 +191,7 @@ function Quick.show(plugin)
     sheet = Sheet:new{
         title = "Controlli",
         name = "librimela_quick",
+        from_top = type(opts) == "table" and opts.from_top or false,
         build = function(sh, w)
             local VerticalGroup = require("ui/widget/verticalgroup")
             local VerticalSpan = require("ui/widget/verticalspan")

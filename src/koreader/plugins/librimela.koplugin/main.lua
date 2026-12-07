@@ -61,7 +61,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.1.0"
+local VERSION = "4.1.1"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
@@ -246,6 +246,9 @@ function LibriMela:onLibriMelaHome() return require("librimela/standalone/glue")
 function LibriMela:initFileManager()
     -- UI Integration API: the FileManager instance (tabs, quick panel, screens)
     pcall(function() require("librimela/integration/ui")._setPlugin(self) end)
+    -- 4.1.1: the drawer also first in the library's top menu (standalone only, see reader_tab)
+    local okFM, errFM = pcall(function() require("librimela/reader_tab").installFM(self) end)
+    if not okFM then logger.warn("LibriMela: library drawer not installed:", errFM) end
     -- Home LibriMela modules inside SimpleUI (registry kept in memory: every start)
     pcall(function() require("librimela/simpleui").register() end)
     UIManager:nextTick(function()
@@ -1218,6 +1221,10 @@ function LibriMela:showDiagnostics()
             .. " · rendering a colori: " .. yn(Screen.isColorEnabled and Screen:isColorEnabled()),
         "Waveform a colori Kaleido: " .. yn(has("hasKaleidoWfm")) .. " · dithering hardware: " .. yn(has("canHWDither")),
         "Modalità notte: " .. yn(Screen.night_mode),
+        "Ultimo avvio: " .. (function()
+            local okR, Router = pcall(require, "librimela/standalone/router")
+            return okR and Router.startText(Settings.read("last_start")) or "?"
+        end)(),
         "",
         "Profilo schermo: " .. (profile or "personalizzato")
             .. " (refresh ogni " .. tostring(G_reader_settings:readSetting("full_refresh_count") or "?")

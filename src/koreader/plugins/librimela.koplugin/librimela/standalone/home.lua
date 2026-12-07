@@ -345,12 +345,12 @@ function Home:onTab(id) require("librimela/standalone/nav").go(self.plugin, id, 
 function Home:refresh()
     self:free()
     self:build()
-    UIManager:setDirty(self, function() return "ui", self.dimen, self.has_images end)
+    UIManager:setDirty(self, function() return "ui", self.dimen, self.has_images or W.colorOn() end)
 end
 
 function Home:onShow()
     Router.bootDone()
-    UIManager:setDirty(self, function() return "flashui", self.dimen, self.has_images end)
+    UIManager:setDirty(self, function() return "flashui", self.dimen, self.has_images or W.colorOn() end)
     self:indexMissing()
     return true
 end

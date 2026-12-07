@@ -88,6 +88,8 @@ function Nav.moreItems(plugin, current, leave)
             if plugin and plugin.path then UI.path = plugin.path end
             UIManager:show(require("librimela/controls").PowerSheet:new{})
         end },
+        { text = "Aggiornamenti", icon = "update", group = "koreader", callback = function()
+            Nav.showUpdates(plugin) end },
         { text = "Torna all'interfaccia nativa", icon = "native", group = "koreader", callback = function()
             -- one tap changed the whole interface (found in the D5 audit): ask first
             Nav.confirm("Tornare all'interfaccia nativa di KOReader?\n\nLa Home e la Libreria di LibriMela si "
@@ -145,6 +147,43 @@ function Nav.showCollections(plugin, current, leave)
     local items = Nav.collectionItems(plugin, current, leave)
     if #items == 1 then return Nav.nativeCollections() end -- no collection yet: KOReader's screen
     return require("librimela/actions").show{ title = "Raccolte", items = items }
+end
+
+--- «Aggiornamenti» (4.1.1): one row for each thing that can be updated from here.
+-- KOReader has no common updater for plugins: LibriMela checks its GitHub releases,
+-- Tascabile is reached through its own event when it offers one (otherwise its
+-- screen, where «Altro › Aggiornamenti» is), KOReader itself through its OTA
+-- manager on the devices that have it (Device:hasOTAUpdates, as its own menu).
+function Nav.updateItems(plugin, f, Device)
+    local items = {}
+    if plugin and type(plugin.checkUpdatesNow) == "function" then
+        items[#items + 1] = { text = "LibriMela · installata " .. tostring(plugin.version or "?"), icon = "update",
+            callback = function() plugin:checkUpdatesNow() end }
+    end
+    local tasc = type(f) == "table" and f.tascabile or nil
+    if type(tasc) == "table" then
+        if type(tasc.onTascabileCheckUpdates) == "function" then
+            items[#items + 1] = { text = "Tascabile", icon = "explore",
+                callback = function() tasc:onTascabileCheckUpdates() end }
+        elseif type(tasc.onTascabileOpen) == "function" then
+            items[#items + 1] = { text = "Tascabile: apri Altro › Aggiornamenti", icon = "explore",
+                callback = function() tasc:onTascabileOpen() end }
+        end
+    end
+    if type(Device) == "table" and type(Device.hasOTAUpdates) == "function" and Device:hasOTAUpdates() then
+        items[#items + 1] = { text = "KOReader", icon = "gear", callback = function()
+            local OTAManager = require("ui/otamanager")
+            local okN, NetworkMgr = pcall(require, "ui/network/manager")
+            local run = function() OTAManager:fetchAndProcessUpdate() end
+            if okN and type(NetworkMgr.runWhenOnline) == "function" then NetworkMgr:runWhenOnline(run) else run() end
+        end }
+    end
+    return items
+end
+
+function Nav.showUpdates(plugin)
+    return require("librimela/actions").show{ title = "Aggiornamenti",
+        items = Nav.updateItems(plugin, Nav.fm(), require("device")) }
 end
 
 --- «Altro» as a sheet: what plugin windows (UI Integration API) show for their tab.

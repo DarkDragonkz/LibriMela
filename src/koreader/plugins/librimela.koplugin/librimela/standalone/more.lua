@@ -51,34 +51,46 @@ function More:build()
     local sw, sh = self.dimen.w, self.dimen.h
     local m = W.px(More.MARGIN)
     local w = sw - 2 * m
-    local content = VerticalGroup:new{ align = "left" }
-    table.insert(content, VerticalSpan:new{ width = W.px(6) })
-    table.insert(content, W.screenStatusBar(w, self.plugin))
-    table.insert(content, W.largeTitle("Altro", w))
-
-    for _, g in ipairs(More.grouped(Nav.moreItems(self.plugin, self))) do
-        table.insert(content, VerticalSpan:new{ width = W.px(14) })
-        table.insert(content, W.groupCaption(g.label, w))
-        local rows = {}
-        for i, it in ipairs(g.items) do
-            table.insert(rows, UI.row{ width = w, icon = it.icon, label = it.text, chevron = true,
-                name = "more:" .. g.label .. ":" .. i,
-                -- the items close this screen themselves when they show another
-                -- LibriMela screen or the file list; the others open on top of it
-                callback = it.callback })
-        end
-        table.insert(content, UI.group{ width = w, rows = rows })
-    end
-
     local KoVersion
     pcall(function() KoVersion = require("version"):getCurrentRevision() end)
     local line = More.versionLine(self.plugin and self.plugin.version, KoVersion)
-    if line ~= "" then
-        table.insert(content, VerticalSpan:new{ width = W.px(18) })
-        table.insert(content, CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(24) },
-            W.text(line, 13, { color = W.C.text2, max_width = w }) })
+    local items = More.grouped(Nav.moreItems(self.plugin, self))
+    local function compose(gap, vgap)
+        local content = VerticalGroup:new{ align = "left" }
+        table.insert(content, VerticalSpan:new{ width = W.px(6) })
+        table.insert(content, W.screenStatusBar(w, self.plugin))
+        table.insert(content, W.largeTitle("Altro", w))
+        for _, g in ipairs(items) do
+            table.insert(content, VerticalSpan:new{ width = W.px(gap) })
+            table.insert(content, W.groupCaption(g.label, w))
+            local rows = {}
+            for i, it in ipairs(g.items) do
+                table.insert(rows, UI.row{ width = w, icon = it.icon, label = it.text, chevron = true,
+                    name = "more:" .. g.label .. ":" .. i,
+                    -- the items close this screen themselves when they show another
+                    -- LibriMela screen or the file list; the others open on top of it
+                    callback = it.callback })
+            end
+            table.insert(content, UI.group{ width = w, rows = rows })
+        end
+        if line ~= "" and vgap then
+            table.insert(content, VerticalSpan:new{ width = W.px(vgap) })
+            table.insert(content, CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(24) },
+                W.text(line, 13, { color = W.C.text2, max_width = w }) })
+        end
+        return content
     end
-
+    -- 4.1.1: with «Aggiornamenti» the list is longer; the versions must stay above
+    -- the tab bar: tighter gaps first, then (smaller screens) without the version line
+    local avail = sh - W.px(W.NAV_H) - W.px(6)
+    local content
+    for _, try in ipairs(More.LAYOUTS) do
+        content = compose(try[1], try[2])
+        if More.fits(content, avail) then break end
+        content:free()
+        content = nil
+    end
+    content = content or compose(6, nil)
     local bottom = W.navBar(sw, Nav.tabs(), "more",
         function(id) Nav.go(self.plugin, id, self, "more") end)
     self[1] = FrameContainer:new{
@@ -90,6 +102,14 @@ function More:build()
             BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
         },
     }
+end
+
+--- { gap between groups, gap above the version line (nil = no line) }, roomiest first.
+More.LAYOUTS = { { 14, 18 }, { 8, 6 }, { 6, 4 }, { 6, nil } }
+
+function More.fits(widget, avail)
+    local ok, size = pcall(function() return widget:getSize() end)
+    return not ok or type(size) ~= "table" or (tonumber(size.h) or 0) <= avail
 end
 
 function More:refresh()

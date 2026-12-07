@@ -307,11 +307,11 @@ function Insights:refresh()
     self:loadData()
     self:free()
     self:build()
-    UIManager:setDirty(self, "ui", self.dimen)
+    UIManager:setDirty(self, "ui", self.dimen, W.colorOn())
 end
 
 function Insights:onShow()
-    UIManager:setDirty(self, "flashui", self.dimen)
+    UIManager:setDirty(self, "flashui", self.dimen, W.colorOn())
     return true
 end
 
