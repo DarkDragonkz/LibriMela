@@ -27,30 +27,52 @@ end
 --- Install (once per FileManager instance) the house-icon override.
 function Glue.hookHomeIcon(plugin)
     local fm = plugin.ui
-    if type(fm) ~= "table" or fm._lm_orig_onHome or type(fm.onHome) ~= "function" then return false end
+    if type(fm) ~= "table" then return false end
+    if fm._lm_orig_onHome then
+        -- still in a later plugin's chain after an unhook: switch it back on
+        if fm._lm_home_on == false then fm._lm_home_on = true return true end
+        return false
+    end
+    if type(fm.onHome) ~= "function" then return false end
     fm._lm_orig_onHome = fm.onHome
-    fm.onHome = function(this, ...)
-        if Router.isStandalone() and not Glue.simpleUIActive(this) then
+    -- D6.1: what was on the instance before (another plugin's override, or nothing =
+    -- the class method), so unhookHomeIcon puts exactly that back
+    fm._lm_prev_onHome = rawget(fm, "onHome") or false
+    local orig = fm.onHome
+    local wrapper = function(this, ...)
+        if this._lm_home_on and Router.isStandalone() and not Glue.simpleUIActive(this) then
             Glue.openHome(plugin)
             return true
         end
-        return this:_lm_orig_onHome(...)
+        return orig(this, ...)
+    end
+    fm._lm_home_wrapper = wrapper
+    fm._lm_home_on = true
+    fm.onHome = wrapper
+    return true
+end
+
+--- Remove the override (mode switched away from standalone). Puts back what was there
+-- before (D6.1: until 4.1.2 always nil, which dropped another plugin's instance
+-- override). If someone wrapped onHome after LibriMela, theirs stays in place and
+-- LibriMela's wrapper, still in their chain, only passes the call on.
+function Glue.unhookHomeIcon(plugin)
+    local fm = plugin.ui
+    if type(fm) ~= "table" or not fm._lm_orig_onHome then return false end
+    if rawget(fm, "onHome") == fm._lm_home_wrapper then
+        local prev = fm._lm_prev_onHome
+        fm.onHome = prev or nil -- nil = back to FileManager.onHome through the metatable
+        fm._lm_orig_onHome, fm._lm_prev_onHome, fm._lm_home_wrapper, fm._lm_home_on = nil, nil, nil, nil
+    else
+        -- a later override wraps ours: keep the chain, ours becomes a pass-through
+        fm._lm_home_on = false
     end
     return true
 end
 
---- Remove the override (mode switched away from standalone).
-function Glue.unhookHomeIcon(plugin)
-    local fm = plugin.ui
-    if type(fm) == "table" and fm._lm_orig_onHome then
-        fm.onHome = nil -- back to FileManager.onHome through the metatable
-        fm._lm_orig_onHome = nil
-    end
-end
-
 Glue.SCREENS = { home = "librimela/standalone/home", library = "librimela/standalone/library",
     insights = "librimela/standalone/insights", more = "librimela/standalone/more",
-    search = "librimela/standalone/search" }
+    search = "librimela/standalone/search", updates = "librimela/standalone/updates" }
 
 --- The LibriMela screen currently shown (at most one), or nil.
 function Glue.current()
@@ -64,6 +86,7 @@ function Glue.openScreen(plugin, id)
     local c = Glue.current()
     if c and c._lm_screen == id then return c end
     if c then UIManager:close(c) end
+    Router.state.native_fm = false -- back in LibriMela: books come back here (D6.1)
     require("librimela/ui").path = plugin.path or require("librimela/ui").path
     local Screen = require(Glue.SCREENS[id] or Glue.SCREENS.home)
     Glue._current = Screen.open(plugin)
@@ -92,11 +115,36 @@ function Glue.openTopMenu(plugin)
     local menu = plugin and plugin.ui and plugin.ui.menu
     if okRT and RT._fm_installed and RT.enabled() and type(menu) == "table" and type(menu.onShowMenu) == "function" then
         local ok, err = pcall(menu.onShowMenu, menu)
-        if ok then return "menu" end
+        if ok then
+            Glue.swallowTaps(menu.menu_container)
+            return "menu"
+        end
         require("logger").warn("LibriMela: library top menu failed:", err)
     end
     require("librimela/standalone/quick").show(plugin, { from_top = true })
     return "quick"
+end
+
+--- D6.1: a tap outside the drawer closes it and stops there. KOReader's TouchMenu
+-- closes on such a tap without consuming it (onTapCloseAllMenus returns nothing), so
+-- UIManager handed the same tap to the windows below that are always active - a
+-- guest window (Tascabile) then opened the row under the finger. Every tap while the
+-- drawer is up belongs to the drawer. Instance only, idempotent.
+function Glue.swallowTaps(container)
+    if type(container) ~= "table" or type(container.handleEvent) ~= "function" or container._lm_swallow then
+        return false
+    end
+    container._lm_swallow = true
+    local orig = container.handleEvent
+    container.handleEvent = function(w, ev)
+        local r = orig(w, ev)
+        if type(ev) == "table" and ev.handler == "onGesture" and type(ev.args) == "table"
+                and type(ev.args[1]) == "table" and ev.args[1].ges == "tap" then
+            return true
+        end
+        return r
+    end
+    return true
 end
 
 function Glue.addTopDrawer(screen, plugin)
@@ -127,7 +175,7 @@ function Glue.onFileManager(plugin)
     if show then
         if reason == "start" then Router.bootBegin() end
         local okA, API = pcall(require, "librimela/integration/ui")
-        if reason == "return" and okA and API.guestOnTop() then
+        if (reason == "return" or reason == "resume") and okA and API.guestOnTop() then
             -- a plugin window (Tascabile's series page) came back from the reader
             -- first: it stays on top, this screen comes back when it closes (D4.6)
             Router.state.pending_screen = screen
