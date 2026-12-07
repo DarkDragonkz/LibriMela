@@ -3375,5 +3375,34 @@ do
     check("scanHistory stores the file and the chapter", data:find("file = fp, chapter = d.chapter", 1, true) ~= nil)
 end
 
+print("== Indice e annotazioni: ricerca (4.10.3)")
+do
+    local AM = require("librimela/annotations_model")
+    check("fold: case and accents", AM.fold("  Perché  È  Città ") == "perche e citta" and AM.fold(nil) == "")
+    check("fold: KOReader's lower when given", AM.fold("ÀB", function(x) return "custom" end) == "custom")
+    check("matches: every word, in any field", AM.matches({ "Il drago rosso", "nota" }, "drago NOTA")
+        and not AM.matches({ "Il drago rosso" }, "drago blu") and AM.matches({ "x" }, "  "))
+    check("matches: accents ignored both ways", AM.matches({ "La città" }, "citta") and AM.matches({ "La citta" }, "città"))
+    local rows = { { title = "Capitolo uno", current = true }, { title = "Il ritorno" }, { title = "Epilogo" } }
+    local r = AM.searchToc(rows, "capitolo")
+    check("searchToc: by title, current stays current", #r == 1 and r[1].current == true)
+    check("searchToc: no query -> all rows", AM.searchToc(rows, nil) == rows and AM.searchToc(rows, " ") == rows)
+    local list = { { index = 1, item = { text = "Il colore è una questione", chapter = "Uno" } },
+        { index = 2, item = { note = "Esempio di nota", chapter = "Due" } },
+        { index = 3, item = { chapter = "Tre: il drago" } } }
+    check("searchItems: text, note, chapter", #AM.searchItems(list, "colore") == 1 and AM.searchItems(list, "nota")[1].index == 2
+        and AM.searchItems(list, "drago")[1].index == 3 and #AM.searchItems(list, "niente") == 0)
+    check("resultsLabel", AM.resultsLabel(1, "drago") == "1 risultato per «drago»"
+        and AM.resultsLabel(3, "x") == "3 risultati per «x»" and AM.resultsLabel(0, "x") == "Nessun risultato per «x»")
+    local function read(f) local h = io.open(PLUGIN_DIR .. "/" .. f, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
+    local src = read("librimela/annotations.lua")
+    check("screen: lens next to ⋯, filters the tab, «Mostra tutto», per book",
+        src:find('name = "annot:search"', 1, true) and src:find("AM.searchToc(rows, query, lower)", 1, true)
+        and src:find("AM.searchItems(AM.sort(", 1, true) and src:find('"Mostra tutto ›"', 1, true)
+        and src:find("if st.query_file ~= file then", 1, true) and true or false)
+    check("screen: «Nel libro» opens KOReader's full-text search with the words",
+        src:find("search.onShowFulltextSearchInput, search, q", 1, true) ~= nil)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

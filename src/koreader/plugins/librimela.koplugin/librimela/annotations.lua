@@ -41,7 +41,7 @@ local AN = InputContainer:extend{
 AN.MARGIN = 28
 AN.CARD_GAP = 12
 -- tab, order and page survive closing and reopening the screen (same session)
-AN.state = { tab = "toc", sort = "page", page = 1, annot_tab = "bookmarks" }
+AN.state = { tab = "toc", sort = "page", page = 1, annot_tab = "bookmarks", query = nil, query_file = nil }
 
 local function hex(c) return Blitbuffer.colorFromString(c) end
 
@@ -182,6 +182,10 @@ function AN:build()
 
     local st = AN.state
     st.tab = AM.validTab(st.tab) or "toc"
+    -- the search belongs to one book
+    local file = self.ui and self.ui.document and self.ui.document.file
+    if st.query_file ~= file then st.query, st.query_file = nil, file end
+    local query = AM.hasQuery(st.query) and st.query or nil
     local sw, sh = self.dimen.w, self.dimen.h
     local m = px(AN.MARGIN)
     local w = sw - 2 * m
@@ -194,7 +198,7 @@ function AN:build()
 
     -- ‹ book title (back to the book), ⋯ (KOReader's lists)
     local bh = px(52)
-    local more_w = px(48)
+    local more_w = px(48 + 54) -- 4.10.3: the lens and ⋯
     local back = HorizontalGroup:new{ align = "center",
         UI.icon("chevron-left", 26), HorizontalSpan:new{ width = px(8) },
         W.text(self:bookTitle(), nil, { face = W.serifFace(26, true), bold = true, max_width = w - more_w - px(50) }) }
@@ -203,8 +207,12 @@ function AN:build()
             UI.Tap:new{ name = "annot:back", callback = function() self:onClose() end,
                 LeftContainer:new{ dimen = Geom:new{ w = back:getSize().w + px(8), h = bh }, back } } },
         RightContainer:new{ dimen = Geom:new{ w = w, h = bh },
-            UI.round{ icon = "more", size = 44, icon_size = 22, name = "annot:more",
-                callback = function() self:showMenu() end } },
+            HorizontalGroup:new{ align = "center",
+                UI.round{ icon = "search", size = 44, icon_size = 22, name = "annot:search",
+                    callback = function() self:askSearch() end },
+                HorizontalSpan:new{ width = px(10) },
+                UI.round{ icon = "more", size = 44, icon_size = 22, name = "annot:more",
+                    callback = function() self:showMenu() end } } },
     }, bh)
     local th = px(60)
     add(LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
@@ -219,17 +227,22 @@ function AN:build()
 
     -- the list of this tab
     local rows, cur, items
+    local lower = AN.lower()
     if st.tab == "toc" then
         rows, cur = self:tocData()
+        rows = AM.searchToc(rows, query, lower)
     else
-        items = AM.sort(AM.filter(self:annotations(), st.tab), st.sort)
+        items = AM.searchItems(AM.sort(AM.filter(self:annotations(), st.tab), st.sort), query, lower)
     end
     local n = rows and #rows or #items
 
     -- «2 note» · «Ordina ›» (annotations) or «Capitolo attuale ›» (contents)
     local ih = px(44)
     local right
-    if st.tab == "toc" and cur then
+    if query then
+        right = UI.Tap:new{ name = "annot:clear", callback = function() self:setQuery(nil) end,
+            W.text("Mostra tutto ›", 15, { bold = true }) }
+    elseif st.tab == "toc" and cur then
         right = UI.Tap:new{ name = "annot:current", callback = function() self:goToCurrent() end,
             W.text("Capitolo attuale ›", 15, { bold = true }) }
     elseif st.tab ~= "toc" and n > 1 then
@@ -237,7 +250,9 @@ function AN:build()
             W.text("Ordina ›", 15, { bold = true }) }
     end
     add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = ih },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = ih }, W.text(AM.countLabel(n, st.tab), 15, { color = W.C.text2 }) },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = ih },
+            W.text(query and AM.resultsLabel(n, query) or AM.countLabel(n, st.tab), 15,
+                { color = W.C.text2, max_width = w - px(150) }) },
         right and RightContainer:new{ dimen = Geom:new{ w = w, h = ih }, right } or nil,
     }, ih)
 
@@ -266,7 +281,11 @@ function AN:build()
     self._open_on_current = nil
     st.page = math.max(1, math.min(st.page or 1, self.pages))
 
-    if n == 0 then
+    if n == 0 and query then
+        add(UI.emptyState{ width = w, height = math.max(px(200), avail - px(40)), icon = "search",
+            title = "Nessun risultato", text = "Prova con un'altra parola, oppure cerca nel testo del libro.",
+            action_label = "Cerca nel libro", on_action = function() self:searchBook(query) end }, px(200))
+    elseif n == 0 then
         local empty = {
             toc = { "toc", "Nessun indice", "Questo libro non ha un indice." },
             bookmarks = { "bookmark", "Nessun segnalibro", "Tocca l'angolo in alto a destra della pagina per aggiungere un segnalibro." },
@@ -443,6 +462,60 @@ function AN:showSort()
             end })
     end
     require("librimela/actions").show{ title = "Ordina", items = items }
+end
+
+--- KOReader's UTF-8 lower case, or nil (then string.lower in the model).
+function AN.lower()
+    local ok, util = pcall(require, "util")
+    return ok and util and util.stringLower or nil
+end
+
+--- 4.10.3: the lens. KOReader's keyboard; «Cerca» filters this screen, «Nel libro»
+-- opens KOReader's full-text search with the same words.
+function AN:askSearch()
+    local InputDialog = require("ui/widget/inputdialog")
+    local st = AN.state
+    local dlg
+    local function text()
+        local t = dlg:getInputText()
+        return AM.hasQuery(t) and t or nil
+    end
+    dlg = InputDialog:new{
+        title = st.tab == "toc" and "Cerca nell'indice" or "Cerca in " .. AM.TAB_LABELS[st.tab]:lower(),
+        input = st.query or "",
+        buttons = { {
+            { text = "Annulla", id = "close", callback = function() UIManager:close(dlg) end },
+            { text = "Nel libro", callback = function()
+                local q = text()
+                UIManager:close(dlg)
+                self:searchBook(q)
+            end },
+            { text = "Cerca", is_enter_default = true, callback = function()
+                local q = text()
+                UIManager:close(dlg)
+                self:setQuery(q)
+            end },
+        } },
+    }
+    UIManager:show(dlg)
+    dlg:onShowKeyboard()
+end
+
+function AN:setQuery(q)
+    local st = AN.state
+    st.query = AM.hasQuery(q) and q or nil
+    st.query_file = self.ui and self.ui.document and self.ui.document.file
+    st.page = 1
+    self:refresh()
+end
+
+--- KOReader's full-text search (ReaderSearch), with the words already typed.
+function AN:searchBook(q)
+    local search = self.ui and self.ui.search
+    if not (search and search.onShowFulltextSearchInput) then return end
+    self:close()
+    local ok, err = pcall(search.onShowFulltextSearchInput, search, q)
+    if not ok then logger.warn("LibriMela: full-text search", err) end
 end
 
 --- ⋯ next to the title: KOReader's own lists.

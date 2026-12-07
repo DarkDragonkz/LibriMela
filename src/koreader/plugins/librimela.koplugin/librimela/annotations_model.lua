@@ -179,4 +179,76 @@ function AM.highlightHex(name, palette)
     return AM.DEFAULT_HL
 end
 
+--------------------------------------------------------------------------
+-- 4.10.3: search inside the screen (contents by title; annotations by their
+-- text, note and chapter). Case and accents do not matter.
+--------------------------------------------------------------------------
+local FOLD = {}
+for base, list in pairs({
+    a = { "à", "á", "â", "ä", "ã", "å", "À", "Á", "Â", "Ä", "Ã", "Å" },
+    e = { "è", "é", "ê", "ë", "È", "É", "Ê", "Ë" },
+    i = { "ì", "í", "î", "ï", "Ì", "Í", "Î", "Ï" },
+    o = { "ò", "ó", "ô", "ö", "õ", "Ò", "Ó", "Ô", "Ö", "Õ" },
+    u = { "ù", "ú", "û", "ü", "Ù", "Ú", "Û", "Ü" },
+    c = { "ç", "Ç" }, n = { "ñ", "Ñ" },
+}) do
+    for _, ch in ipairs(list) do FOLD[ch] = base end
+end
+
+--- Pure: lower case (`lower` = KOReader's util.stringLower when given, else
+-- string.lower) without the accents of Latin letters, spaces collapsed.
+function AM.fold(s, lower)
+    if type(s) ~= "string" then return "" end
+    s = s:gsub("[\xC3][\x80-\xBF]", FOLD)
+    s = (lower or string.lower)(s) or s
+    s = s:gsub("[\xC3][\x80-\xBF]", FOLD)
+    return (s:gsub("%s+", " "):gsub("^ ", ""):gsub(" $", ""))
+end
+
+--- Pure: true when every word of `query` is in one of the strings of `fields`.
+function AM.matches(fields, query, lower)
+    local q = AM.fold(query, lower)
+    if q == "" then return true end
+    local hay = {}
+    for _, f in pairs(fields) do -- pairs: a missing text or note leaves a hole
+        if type(f) == "string" then hay[#hay + 1] = AM.fold(f, lower) end
+    end
+    hay = table.concat(hay, "\n")
+    for word in q:gmatch("%S+") do
+        if not hay:find(word, 1, true) then return false end
+    end
+    return true
+end
+
+--- Pure: contents rows whose title matches (the bold current chapter stays bold).
+function AM.searchToc(rows, query, lower)
+    if not AM.hasQuery(query) then return rows end
+    local out = {}
+    for _, r in ipairs(rows or {}) do
+        if AM.matches({ r.title }, query, lower) then out[#out + 1] = r end
+    end
+    return out
+end
+
+--- Pure: annotation entries ({ item, index }) whose text, note or chapter match.
+function AM.searchItems(list, query, lower)
+    if not AM.hasQuery(query) then return list end
+    local out = {}
+    for _, e in ipairs(list or {}) do
+        local a = e.item or {}
+        if AM.matches({ a.text, a.note, a.chapter }, query, lower) then out[#out + 1] = e end
+    end
+    return out
+end
+
+function AM.hasQuery(q) return type(q) == "string" and q:find("%S") ~= nil end
+
+--- «3 risultati per «drago»» / «Nessun risultato per «drago»».
+function AM.resultsLabel(n, query)
+    local q = AM.clip(query, 30) or ""
+    n = tonumber(n) or 0
+    if n == 0 then return "Nessun risultato per «" .. q .. "»" end
+    return n .. (n == 1 and " risultato" or " risultati") .. " per «" .. q .. "»"
+end
+
 return AM
