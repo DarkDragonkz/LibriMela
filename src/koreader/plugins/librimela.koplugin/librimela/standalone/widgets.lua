@@ -55,6 +55,7 @@ local function text(t, size, opts)
 end
 W.text = text
 
+
 --------------------------------------------------------------------------
 -- Daily goal ring (own painter: no SimpleUI needed)
 --------------------------------------------------------------------------

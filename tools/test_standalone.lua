@@ -1428,6 +1428,7 @@ do
     check("annotations: switch on by default", Settings.DEFAULTS.annotations_screen == true)
 end
 
+
 print("== Action sheet and UI Integration API (D4.5)")
 do
     local Actions = require("librimela/actions")
@@ -2970,6 +2971,17 @@ do
     check("confirm text: provider title and text", Nav.confirmText({ text = "X", confirm = { title = "T", text = "Sicuro?" } },
         { title = "S" }) == "T\n\nSicuro?")
     R._reset()
+end
+print("== Libreria vuota senza percorso grezzo (LM-026)")
+do
+    check("folder name: last part, trailing slash ignored", Data.folderName("/mnt/us/documents/") == "documents"
+        and Data.folderName("/home/kiro/Books") == "Books" and Data.folderName("") == nil and Data.folderName(nil) == nil)
+    local e = Data.emptyLibraryText(false, nil, "/mnt/us/documents")
+    check("empty library: title and the folder's name, never the path", e.title == "La Libreria è vuota"
+        and e.text:find("«documents»", 1, true) ~= nil and not e.text:find("/mnt", 1, true))
+    check("no home folder: says where to choose it", Data.emptyLibraryText(false, nil, nil).title == "Cartella dei libri non impostata")
+    check("search and filters: their own words", Data.emptyLibraryText(true, "dune", "/x").text:find("«dune»", 1, true) ~= nil
+        and Data.emptyLibraryText(true, nil, "/x").title == "Nessun libro con questi filtri")
 end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

@@ -61,7 +61,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.7.0"
+local VERSION = "4.7.1"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
@@ -766,16 +766,20 @@ function LibriMela:assignGesture()
     self:assignGestures({ "panel" })
 end
 
+--- LM-007a: the first-start text, for the 4.x interface (pure, tested).
+function LibriMela.welcomeText(version)
+    return "LibriMela " .. tostring(version) .. " installato.\n\n"
+        .. "• La Home di LibriMela, in stile Apple Books: menu in alto › scheda Impostazioni (ingranaggio) › LibriMela › Home e interfaccia › «Home LibriMela». Lì c'è anche «Avvia KOReader nella Home».\n"
+        .. "• Nel libro: il menu in basso ha le Impostazioni di lettura; scorrendo dall'alto si apre la tendina con luce, Wi-Fi e notte.\n"
+        .. "• Per tema, barra di stato e gesti in un colpo: nel libro, menu in alto › scheda Tipografia › LibriMela › «Configurazione consigliata».\n\n"
+        .. "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/."
+end
+
 function LibriMela:showWelcome(after)
     Settings.save("welcome_shown", true)
     Settings.flush()
     UIManager:show(InfoMessage:new{
-        text = "LibriMela " .. VERSION .. " installato.\n\n"
-            .. "1. Apri un libro EPUB.\n"
-            .. "2. Menu in alto > scheda «Tipografia» (icona documento) > LibriMela.\n"
-            .. "3. Usa «Configurazione consigliata» per attivare in un colpo il tema Rilassante (luce calda), la barra di stato, i colori delle evidenziazioni e i gesti.\n"
-            .. "4. Tocca al centro della pagina: compaiono i controlli come su iPhone (☰ per menu, temi e ⏻).\n\n"
-            .. "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/.",
+        text = LibriMela.welcomeText(VERSION),
         dismiss_callback = after and function() UIManager:nextTick(after) end,
     })
 end

@@ -275,13 +275,9 @@ function Library:build()
 
     if #self.items == 0 then
         add(VerticalSpan:new{ width = W.px(30) }, W.px(30))
-        local msg
-        if narrowed and #self.all > 0 then
-            msg = st.query and ("Nessun risultato per «" .. st.query .. "».") or "Nessun libro con questi filtri."
-        else
-            msg = self.root and ("Nessun libro in " .. self.root) or "Cartella home dei libri non impostata."
-        end
-        add(W.text(msg, 16, { color = W.C.text2, max_width = w }), W.px(26))
+        -- LM-026: an empty state with words, not the raw path of the folder
+        local e = Data.emptyLibraryText(narrowed and #self.all > 0, st.query, self.root)
+        add(UI.emptyState{ width = w, height = W.px(280), icon = e.icon, title = e.title, text = e.text }, W.px(280))
     else
         local range = self.page_ranges[st.page]
         for b = range.first, range.last do
