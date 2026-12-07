@@ -121,12 +121,12 @@ function Nav.collectionItems(plugin, current, leave)
     local Data = require("librimela/standalone/data")
     local items = {}
     for _, c in ipairs(Data.collections()) do
-        items[#items + 1] = { text = c.label, callback = function()
+        items[#items + 1] = { text = c.label, icon = c.id == "favorites" and "bookmark-on" or "collections", callback = function()
             if leave then pcall(leave) end
             Nav.openCollection(plugin, current, c.id)
         end }
     end
-    items[#items + 1] = { text = "Gestisci le raccolte (KOReader)", callback = Nav.nativeCollections }
+    items[#items + 1] = { text = "Gestisci le raccolte (KOReader)", icon = "gear", callback = Nav.nativeCollections }
     return items
 end
 
