@@ -1,6 +1,20 @@
 # Stato delle release
 
-## Corrente: v4.1.1 (07/12/2026)
+## Corrente: v4.1.2 (07/12/2026)
+
+Riga Tascabile in Altro › Aggiornamenti: KOReader avvolge i gestori dei plugin in una
+`HandlerSandbox` (`Nav.callable`). Workflow run `47792307043`: success. Tag annotato `v4.1.2` sul
+commit `ce761c0`, release normale, **Latest**.
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.1.2.zip` | 5 411 441 | `491a1c65d4e2bb1874e63cfd3c0f25947764bfd5a75078c8bd150abee7d8d832` |
+| `librimela-update-v4.1.2.zip` | 232 803 | `c0e09daee7d5edd8f8d8cb4595ae088d46375f74eb8ff405e1a18424cdb4ada8` |
+| `librimela-update-v4.1.2.zip.sha256` | 94 | — |
+
+Updater 4.1.1 → 4.1.2: non provato. `main` è alla 4.1.1 (PR #4); la 4.1.2 è solo sul ramo.
+
+## Precedente: v4.1.1 (07/12/2026)
 
 Correzioni dalle prove sul Kindle (Home salvata al riavvio, tendina dall'alto fuori dal
 libro, statistiche a colori, Altro › Aggiornamenti). Workflow `release.yml` run
