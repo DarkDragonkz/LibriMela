@@ -1303,3 +1303,14 @@ nell'istanza e l'aggiornamento fatto dall'app:
 | `statistics.sqlite3`: righe per tabella e somma delle durate | book 24, page_stat_data 391, numbers 1000, durata 16204 s | identico |
 | Plugin | 4.10.7 | 4.10.8, con la 4.10.7 in `librimela.koplugin.old` |
 | Pacchetti della CI | — | uguali byte per byte alla build locale |
+
+### X-06: tendina dall'alto nelle finestre di Tascabile 0.22.1 (emulatore, 4.10.8)
+
+| Finestra di Tascabile | Scorrimento dal bordo superiore | Tocco fuori dalla tendina |
+|---|---|---|
+| Esplora › Libreria di Tascabile | tendina di LibriMela (Wi-Fi, notte, aggiorna, spegni, luce, calore) | si chiude; la serie sotto il dito non si apre |
+| Esplora › Novità | tendina (`ui-audit/g6/emu-G6-tendina-novita-tascabile`) | si chiude, Novità invariata |
+| Esplora › Cronologia | tendina | si chiude, Cronologia invariata |
+
+Le foto della Libreria e della Cronologia di Tascabile non sono nel repository perché mostrano
+copertine di fumetti protetti. Prima erano già provate Esplora, Download e scheda della serie (`d61/`).

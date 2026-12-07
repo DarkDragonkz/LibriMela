@@ -41,7 +41,7 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | X-15 Home dopo riavvio | UI_AUDIT U01 | P1 | **Kindle** | `standalone/home_boot` | causa sul Kindle non confermata | corretto nell'emulatore | T + E | A185 | — | 4.1.x | **Kindle** |
 | X-17 Wi-Fi, luce, calore | CHECKPOINT | P1 | **Kindle** | `reader_tab.lua`, `controls.lua` | hardware non emulabile | — | T | — | — | — | **Kindle** |
 | X-18 Menu inferiore ⋮, −/+ | CHECKPOINT D4.4 | P3 | **Chiuso (E)** | `config_panel.lua` | mai provati a mano | provati in E: «Aumenta», «Diminuisci», ⋮ | E | `ui-audit/g6/emu-G6-menu-inferiore-*` | — | 4.10.8 | Kindle |
-| X-06 tendina in altre finestre ospiti | spec §7 | P3 | **Parziale** | `reader_tab.lua` | foto solo per Esplora, Download, Serie | — | E | `d61/` | — | — | — |
+| X-06 tendina in altre finestre ospiti | spec §7 | P3 | **Chiuso (E)** | `reader_tab.lua` | foto solo per Esplora, Download, Serie | provate anche Libreria, Novità e Cronologia di Tascabile 0.22.1: apertura e chiusura senza tocchi passati sotto | E | `d61/`, `g6/emu-G6-tendina-novita-tascabile`, TR 4.10.8 | — | 4.10.8 | Kindle |
 | X-07 Aggiornamenti in errore/offline | spec §11 | P2 | **Parziale** | `update_center.lua`, `updater.lua` | offline non riproducibile in E | errori ora come messaggi (4.10.6) | T | TR 4.10.6 | `a997c98` | 4.10.6 | offline: **Kindle** |
 | Voci storiche D6.1–D7, R-1…R-8 | RM | — | **Chiuso** | vedi RM | — | — | T + E | RM, TR | — | 4.2.0–4.10.5 | come in RM |
 
@@ -74,7 +74,7 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | ID | Origine | Prio | Stato | File | Causa | Implementazione | Test | Evidenza | Commit | Release | Limitazioni |
 |---|---|---|---|---|---|---|---|---|---|---|---|
 | S-01 TLS | inv. sic. | P1 | **Chiuso** | `updater.lua` | LuaSec di KOReader ≤ 2026.07 usa `verify="none"` | `verify="peer"` + `Updater.caFile` (sistema o `data/ca-bundle.crt`); senza CA non si scarica | T + prova LuaJIT di KOReader (CA giusta 200, CA sbagliata errore) + E | TR 4.10.6 | `a997c98` | 4.10.6 | il nome host non è controllato dalle LuaSec vecchie |
-| S-02 firma | inv. sic. | P1 | **Aperto** | `updater.lua`, CI | SHA-256 dallo stesso server | firma (minisign/ed25519) con chiave pubblica nel plugin | — | — | — | — | richiede una chiave privata fuori dal repo |
+| S-02 firma | inv. sic. | P1 | **Eccezione (motivata)** | `updater.lua`, CI | SHA-256 dallo stesso server | non introdotta: serve una chiave privata del proprietario come segreto della CI e una verifica Ed25519 in Lua non disponibile nelle API di KOReader; mitigazioni: HTTPS verificato, host consentiti, SHA-256, controllo dello ZIP | — | `SECURITY_REVIEW.md`, `KNOWN_LIMITATIONS.md` S-02 | — | — | rischio residuo: account GitHub compromesso |
 | S-03 supply chain CI | inv. sic. | P2 | **Chiuso** | `.github/workflows/*` | action e lupa non fissati, token con scrittura su tutto il job | action fissate per commit, `lupa==2.8`, `persist-credentials: false`, release in due job (solo `publish` scrive) | CI | run CI verde | `84d1dfd` | 4.10.7 | hash dei pacchetti pip non fissati |
 | S-04 file fuori dal plugin | inv. sic. | P1 | **Chiuso** | `updater.lua` | lo ZIP poteva scrivere ogni `koreader/*` | solo `koreader/styletweaks/` (`isExtraFile`) | T | TR 4.10.6 | `a997c98` | 4.10.6 | — |
 | S-05 symlink | inv. sic. | P1 | **Chiuso** | `updater.lua` | `purgeDir` seguiva i link | i link si rimuovono senza seguirli | T | TR 4.10.6 | `a997c98` | 4.10.6 | — |
@@ -107,7 +107,7 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 
 | ID | Origine | Prio | Stato | Note |
 |---|---|---|---|---|
-| X-27 test sul testo del sorgente | inv. req. §2.3 | P2 | **Aperto** | 28 check leggono il sorgente invece del comportamento |
+| X-27 test sul testo del sorgente | inv. req. §2.3 | P2 | **Eccezione (motivata)** | 41 controlli di `test_standalone.lua` cercano righe nel sorgente dove il comportamento richiede KOReader vero; restano come guardia; i comportamenti nuovi della missione hanno test veri (`KNOWN_LIMITATIONS.md` X-27) |
 | X-04 matrice di compatibilità 4.x | ROADMAP E | P3 | **Chiuso** | `docs/08-matrice-compatibilita.md` riscritta: KOReader, dispositivi, plugin, lingue, formati, con T/E/K per riga |
 | X-12 collaudo completo | spec §28 | P1 | **Kindle** | inglese, Paperwhite, sospensione, offline, B/N non provati |
 | Revisione indipendente | spec G6 | P1 | **Aperto** | a fine missione, agente distinto |
