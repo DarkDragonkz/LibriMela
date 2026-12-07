@@ -937,4 +937,6 @@ Non provato: tasto Indietro, Tascabile con un capitolo uscito dalla cronologia d
 | Libreria aperta, colore spento | ridisegno immediato: barre nere, copertine in grigio | `emu-D7-colore-libreria-menu`, `emu-D7-colore-libreria-grigio` |
 | Home col colore spento, poi riacceso | copertine e anello in grigio; riacceso: copertine a colori, anello e barre arancio subito | `emu-D7-colore-home-grigio`, `emu-D7-colore-home-riacceso` |
 
+Aggiornamento in-app 4.8.0 → 4.8.1 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.8.1 · Aggiornato» (`emu-D7-aggiorna-481-1`…`3`).
+
 Non provato: tendina del libro col colore spento, Paperwhite (schermo in grigio, nessuna conversione attesa perché le copertine sono già in grigio), Kindle reale. Nell'emulatore il colore spento non sempre resta dopo un arresto forzato (impostazione non ancora salvata da KOReader).
