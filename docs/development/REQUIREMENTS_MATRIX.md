@@ -49,8 +49,8 @@ la versione dall'updater integrato.
 | M-1 | Libreria: titolo serif, «N titoli», segmenti, pillole Recenti/Filtri/Raccolte, righe con fonte, stato, barra arancio e %, «Pagina X di Y», scheda attiva arancio | fatto (4.4.0); T, E (`emu-D7-libreria-prima` / `-dopo`) |
 | M-2 | Indice e annotazioni: segmenti Indice/Segnalibri/Note/Evidenziazioni, schede con capitolo, pagina ed evidenziazione, «Esporta», «Torna alla lettura» | da fare |
 | M-3 | Cronologia: gruppi Oggi/Ieri, ora, avanzamento, ⋯ | da fare |
-| M-4 | Tendina inferiore: «Impostazioni di lettura» con ✕, riga di icone, schede segmentate, etichetta sopra e valore a destra, cursore arancio con A−/A+ | da fare |
-| LM-073…077, LM-084d | Etichette del ConfigDialog non troncate | da fare (con M-4) |
+| M-4 | Tendina inferiore: «Impostazioni di lettura» con ✕, riga di icone, schede segmentate, etichetta sopra e valore a destra, cursore arancio con A−/A+ | fatto (4.5.0): EPUB e PDF, giorno e notte; le schede troppo alte per lo schermo (PDF, fino a 8 opzioni) passano al formato compatto con il nome a sinistra; T, E (`ui-audit/d7/emu-D7-tendina-*`) |
+| LM-073…077, LM-084d | Etichette del ConfigDialog non troncate | fatto (4.5.0): nome sopra il controllo a tutta larghezza, nomi italiani chiari (`CP.LABELS`); nel formato compatto dei PDF il nome può ancora accorciarsi; T, E |
 | LM-064b | Cursore di Personalizza tema al posto giusto | da fare |
 | LM-008 / 027 / 118 | Notte: l'arancio resta arancio | fatto (4.4.0): `UI.paintHex`, colori cromatici pre-invertiti di notte; T, E (Home, Libreria, Lettura: `emu-D7-*-notte`) |
 | LM-111 | Colore spento: ridisegno immediato delle copertine | da fare |

@@ -1,6 +1,22 @@
 # Stato delle release
 
-## Corrente: v4.3.0 (07/12/2026)
+## Corrente: v4.4.0 (07/12/2026)
+
+D7a — Libreria e accento arancio secondo il mockup, notte con l'arancio. Workflow run
+`47837619535`: success. Tag `v4.4.0` sul commit `ef65973`, release normale (non bozza, non
+prerelease), **Latest**. URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.4.0
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.4.0.zip` | 5 425 971 | `8f879884492116edd9d0a8164cc03341ceefa780d8c5ba93da2d306a621c279f` |
+| `librimela-update-v4.4.0.zip` | 247 090 | `d5b7dd94723c6f52abb24879fe0f3df13dc8fe6740a552db404fdd2a52e5c5de` (uguale al `.sha256`, scaricato e verificato; dentro `VERSION = "4.4.0"`) |
+| `librimela-update-v4.4.0.zip.sha256` | 94 | — |
+
+Updater 4.3.0 → 4.4.0: **provato nell'emulatore** (profilo isolato): offerta con le note,
+SHA-256 verificato, riavvio, «Installata 4.4.0 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-1…3`).
+Kindle: non provato. `main` alla 4.4.0: PR #8 unita il 07/12/2026 (merge `e8afe08`).
+
+## Precedente: v4.3.0 (07/12/2026)
 
 D6.2 — Content API 1.1 (azioni dichiarate, stato, avanzamento e provenienza dal fornitore),
 Libreria che si ridisegna dopo `changed()`, stati al singolare. Workflow run `47835049573`:

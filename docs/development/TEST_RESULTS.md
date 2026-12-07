@@ -777,5 +777,32 @@ Non provato: un Tascabile che usa la 1.1 (non esiste ancora), Kindle reale.
 | Home | anello, barre di Continua a leggere e scheda Home arancio | `emu-D7-home-dopo` |
 | Notte: Home, Libreria, Lettura | arancio resta arancio (anello, barre, grafico, calendario, scheda); grigi invertiti come prima | `emu-D7-home-notte`, `-libreria-notte`, `-lettura-notte` |
 | Lettura di giorno | invariata | `emu-D7-lettura-giorno` |
+| Aggiornamento in-app 4.3.0 → 4.4.0 dalla release pubblicata | offerta con le note, SHA-256 verificato, riavvio, «Installata 4.4.0 · Aggiornato», nessun errore nel log | `emu-D7-aggiorna-1`…`3` |
 
 Non provato: modalità in bianco e nero (colori spenti) dopo il cambiamento (il codice usa il nero come prima, coperto dai test), foglio «Ordina per» della capsula Recenti, schede di Tascabile con l'API (`progressBar`), Kindle reale (inversione hardware: stessa regola, da verificare).
+
+## 4.5.0 — D7 M-4 tendina inferiore (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 300/300 (nuovi: dimensione esplicita del Tint, cursore con A−/A+) |
+| 4.0 (`test_standalone.lua`) | 826/826 (nuovi: `CP.label`, `CP.cap`, `CP.asSlider`, `CP.valueText`) |
+| sintassi | 41 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, colori attivi)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Prima: nome tagliato a sinistra («Espansione delle par...») | — | `emu-D7-tendina-prima-schermo`, `-prima-testo` |
+| EPUB, tutte le schede | intestazione con ✕, schede in alto, nomi interi sopra, valore a destra, scelta in nero, cursori arancio | `emu-D7-tendina-schermo`, `-testo`, `-margini`, `-pagina`, `-contrasto`, `-altro` |
+| A+ e scelta | 22 → 24 con A+ (testo più grande), «Larga» diventa nera; valori poi ripristinati | `emu-D7-tendina-scelta-larga` |
+| ✕ | chiude la tendina | — |
+| Tendina dall'alto del lettore | barra della pagina e cursore Luce arancio | `emu-D7-tendina-superiore-lettore` |
+| PDF (`Prova-2col.pdf`), 7 schede | «Adatta» compresa; Contrasto (6 opzioni visibili) passa al formato compatto e sta nello schermo | `emu-D7-tendina-pdf-adatta`, `-pdf-compatta` |
+| Notte (EPUB e PDF) | scelta bianca su nero, cursori arancio; di notte la scheda Altro del PDF ha un'opzione in più e passa al formato compatto | `emu-D7-tendina-notte-altro`, `-pdf-notte` |
+
+Trovati e corretti durante la prova: il riempimento arancio del cursore restava nero perché il Tint misurava il contenitore vuoto 0 × 0, quindi ora ha una dimensione esplicita. Misurare il gruppo verticale a metà costruzione bloccava gli scostamenti e il disegno della tendina chiudeva KOReader: ora l'altezza si conta a mano e il disegno è protetto da `pcall`.
+
+Non provato: fumetti CBZ e capitoli di Tascabile (stesse tabelle `koptoptions` del PDF), bianco e nero, Kindle reale.

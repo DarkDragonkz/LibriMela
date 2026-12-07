@@ -2,6 +2,16 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.5.0 — 07/12/2026
+Tendina inferiore di lettura secondo il mockup (D7, M-4).
+- **«Impostazioni di lettura».** In alto il titolo e il pulsante ✕ per chiudere. Sotto ci sono la riga di icone (Indice, Segnalibri, Cerca, Vai a, Aa, Home) e le schede Schermo · Margini · Pagina · Testo · Contrasto · Altro, scritte per esteso.
+- **Nome sopra, valore a destra.** Ogni impostazione ha il nome per intero sopra il controllo, per esempio «Dimensione del carattere 22» o «Interlinea 100 %». I nomi non sono più tagliati.
+- **Dimensione del carattere con il cursore.** Si sceglie con un cursore arancio e i tasti A− e A+.
+- **Scelte in nero.** Nei selettori la scelta attiva è nera con il testo bianco, per esempio Piccola · Media · Grande.
+- **Cursori arancio.** Con i colori attivi diventano arancio anche il cursore della Luce e la barra della pagina nella tendina dall'alto del lettore. Gli altri cursori di LibriMela usano lo stesso componente.
+- **PDF e fumetti.** Le schede con molte opzioni restano tutte sullo schermo: se non ci stanno, il nome torna a sinistra.
+- **Più sicuro.** Un errore nel disegno della tendina non chiude più KOReader.
+
 ## 4.4.0 — 07/12/2026
 Nuovo aspetto secondo il mockup approvato, prima parte del lavoro D7: la Libreria e l'accento arancio.
 - **Libreria come nel mockup.** I filtri Tutti · Libri · Manga · Comics occupano tutta la larghezza. Sotto ci sono tre pulsanti a capsula: «Recenti», che sceglie l'ordine; «Filtri», che mostra quanti filtri sono attivi e diventa nero quando ce n'è almeno uno; «Raccolte». Accanto c'è il pulsante della ricerca. L'elenco mostra 6 titoli per pagina invece di 4. Ogni riga ha autore · fonte, lo stato e a destra la barra con la percentuale. In fondo, «Pagina 1 di 4» con le frecce tonde.

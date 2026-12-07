@@ -138,12 +138,17 @@ end
 
 --- Paints its child in the accent (text, icon): the child is drawn black on a
 -- white 8-bit buffer, which, inverted, is the alpha mask of a colour blit.
--- Grey mode or no RGB blitter: the child as it is.
+-- Grey mode or no RGB blitter: the child as it is. `width` / `height` give the
+-- size when the child cannot (a FrameContainer around an empty span measures 0 x 0).
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
 UI.Tint = WidgetContainer:extend{}
+function UI.Tint:getSize()
+    if self.width and self.height then return Geom:new{ w = self.width, h = self.height } end
+    return self[1]:getSize()
+end
 function UI.Tint:paintTo(bb, x, y)
     local child = self[1]
-    local s = child:getSize()
+    local s = self:getSize()
     self.dimen = Geom:new{ x = x, y = y, w = s.w, h = s.h }
     local a = UI.accent()
     if not a or type(bb.colorblitFromRGB32) ~= "function" or s.w <= 0 or s.h <= 0 then
@@ -455,10 +460,13 @@ function UI.slider(o)
     local frac = (max > min) and (v - min) / (max - min) or 0
     local fill_w = math.max(th, math.floor(tw * frac))
     local knob_w, knob_h = UI.px(34), UI.px(26)
+    local fill = capsule(fill_w, th, o.enabled == false and "#9C9C9C" or (o.fill or UI.COLOR.ink), nil, VerticalSpan:new{ width = 0 })
+    -- D7 (mockup): the filled part in the accent (orange with colours on, black otherwise)
+    if o.enabled ~= false and not o.fill then fill = UI.Tint:new{ width = fill_w, height = th, fill } end
     local track = OverlapGroup:new{
         dimen = Geom:new{ w = tw, h = h },
         capsule(tw, th, "#D2D2D2", nil, VerticalSpan:new{ width = 0 }),
-        capsule(fill_w, th, o.enabled == false and "#9C9C9C" or (o.fill or UI.COLOR.ink), nil, VerticalSpan:new{ width = 0 }),
+        fill,
         capsule(knob_w, knob_h, UI.COLOR.card, "#9C9C9C", VerticalSpan:new{ width = 0 }),
     }
     -- vertical centring and knob position
@@ -516,12 +524,14 @@ function UI.slider(o)
     end
     return HorizontalGroup:new{
         align = "center",
-        sideButton(o.left_icon and UI.icon(o.left_icon, 18) or UI.text("−", 20), -step, o.name and (o.name .. "_less"),
+        sideButton(o.left_icon and UI.icon(o.left_icon, 18) or UI.text(o.left_text or "−", o.left_size or 20,
+            { bold = o.left_text ~= nil }), -step, o.name and (o.name .. "_less"),
             o.on_less, o.hold_less),
         HorizontalSpan:new{ width = gap },
         track_tap,
         HorizontalSpan:new{ width = gap },
-        sideButton(o.right_icon and UI.icon(o.right_icon, 24) or UI.text("+", 20), step, o.name and (o.name .. "_more"),
+        sideButton(o.right_icon and UI.icon(o.right_icon, 24) or UI.text(o.right_text or "+", o.right_size or 20,
+            { bold = o.right_text ~= nil }), step, o.name and (o.name .. "_more"),
             o.on_more, o.hold_more),
     }
 end

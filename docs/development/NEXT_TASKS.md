@@ -8,7 +8,7 @@ Stato per requisito in [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md).
 2. ~~D6.2 — Content API e Libreria unificata~~ fatto (4.3.0): Content API 1.1. Resta lato Tascabile
    l'adozione (azioni, `storage`, serie scaricate fuori dalla libreria per LM-055/LM-014).
    Testo originale: **D6.2 — Content API e Libreria unificata**: azioni dichiarate dal fornitore (apri, riprendi, stato, preferiti, raccolte, scarica, offline, info, menu), capacità e versione, risultati asincroni, notifiche, distinzione salvato/scaricato/cache/importato/online; conteggi coerenti con il Download Manager (LM-055, LM-014); `CONTENT_API.md` e consegna a Tascabile.
-3. **D7 — restyle secondo il mockup** (D7a fatto in 4.4.0: Libreria M-1, accento, notte LM-008/027/118; restano M-2, M-3, M-4, statistiche): Libreria (M-1), Indice e annotazioni (M-2), Cronologia (M-3), tendina inferiore con etichette intere e cursore arancio (M-4, LM-073…077, LM-064b), notte con l'arancio (LM-008/027/118), statistiche (LM-114/115/116/113).
+3. **D7 — restyle secondo il mockup** (D7a fatto in 4.4.0: Libreria M-1, accento, notte LM-008/027/118; M-4 tendina inferiore fatta in 4.5.0; restano M-2, M-3, statistiche, LM-064b): Libreria (M-1), Indice e annotazioni (M-2), Cronologia (M-3), tendina inferiore con etichette intere e cursore arancio (M-4, LM-073…077, LM-064b), notte con l'arancio (LM-008/027/118), statistiche (LM-114/115/116/113).
 4. **E — indice persistente e stabilità**: misure a 100/1000/3000/10000 documenti.
 5. **Prova sul Kindle** dall'updater integrato (utente): tendina su Tascabile, Altro › Aggiornamenti, ritorno dopo un libro aperto dal file manager.
 

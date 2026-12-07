@@ -1633,6 +1633,18 @@ do
         assert(UI.Tint:new{ UI.icon("library", 28) })
     end)
     check("D7 pieces build (track, track with %, capsules, tint)", ok, err)
+    -- the slider's filled part is a frame around an empty span (0 x 0): the tint
+    -- must use the size it is given, or it falls back to black (seen in the emulator)
+    local okT, tint = pcall(function()
+        local FrameContainer = require("ui/widget/container/framecontainer")
+        local VerticalSpan = require("ui/widget/verticalspan")
+        return UI.Tint:new{ width = 120, height = 8,
+            FrameContainer:new{ width = 120, height = 8, padding = 0, bordersize = 0, VerticalSpan:new{ width = 0 } } }
+    end)
+    check("tint: explicit size wins over the child's", okT and tint:getSize().w == 120 and tint:getSize().h == 8, tint)
+    local okS, sl = pcall(UI.slider, { width = 600, value = 22, min = 12, max = 40, left_text = "A−", right_text = "A+",
+        on_change = function() end })
+    check("slider: builds with A− / A+", okS and sl ~= nil, sl)
     local okW, W = pcall(require, "librimela/standalone/widgets")
     check("widgets module loads", okW, W)
     if okW and type(W) == "table" and W.listByline then

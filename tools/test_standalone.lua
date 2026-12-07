@@ -1285,6 +1285,30 @@ do
         "appbar.textsize", "appbar.contrast", "appbar.settings" }) do
         check("tab mapped: " .. ic, CP.TABS[ic] ~= nil)
     end
+    -- D7 (mockup): name above, value on the right, font sizes as a slider
+    check("label: LibriMela's Italian name first", CP.label({ name = "word_expansion" }, "Espansione") == "Espansione delle parole")
+    check("label: KOReader's name, then alt_name_text", CP.label({ name = "zz" }, "Nome") == "Nome"
+        and CP.label({ name = "zz", alt_name_text = "Alt" }) == "Alt" and CP.label({}) == nil)
+    check("label: font size (only alt_name_text in KOReader)", CP.label({ name = "font_size", alt_name_text = "Font Size" })
+        == "Dimensione del carattere")
+    check("cap: first letter upper case", CP.cap("piccola") == "Piccola" and CP.cap("un po'") == "Un po'"
+        and CP.cap("-1") == "-1" and CP.cap(22) == "22" and CP.cap(nil) == "")
+    local sizes = { name = "font_size", values = { 12, 16, 20, 22, 24, 26, 28 }, item_text = { "12" } }
+    check("asSlider: long list of numbers", CP.asSlider(sizes, "text") == true)
+    check("asSlider: short list, words, other kinds -> no", CP.asSlider({ values = { 1, 2, 3 } }, "text") == false
+        and CP.asSlider({ values = { "a", "b", "c", "d", "e", "f" } }, "text") == false
+        and CP.asSlider(sizes, "toggle") == false and CP.asSlider({}, "text") == false)
+    check("valueText: number", CP.valueText(sizes, { font_size = 22 }, "text") == "22"
+        and CP.valueText(sizes, { font_size = 22.5 }, "text") == "22.5")
+    check("valueText: show_true_value_func", CP.valueText({ name = "line_spacing", show_true_value_func = function(v)
+        return v .. " %" end }, { line_spacing = 100 }, "progress") == "100 %")
+    check("valueText: labels by position", CP.valueText({ name = "font_gamma", values = { 10, 15, 25 },
+        labels = { 0.8, 1.0, 1.45 } }, { font_gamma = 25 }, "progress") == "1.45")
+    check("valueText: none for toggles, tables, missing values", CP.valueText(sizes, { font_size = 22 }, "toggle") == nil
+        and CP.valueText({ name = "m" }, { m = { 1, 2 } }, "progress") == nil
+        and CP.valueText({ name = "m" }, {}, "progress") == nil)
+    check("valueText: a failing show_true_value_func -> nil", CP.valueText({ name = "m",
+        show_true_value_func = function() error("x") end }, { m = 1 }, "progress") == nil)
     Router.setMode("standalone")
     Settings.save("enabled", true)
     check("enabled: standalone", CP.enabled() == true)
