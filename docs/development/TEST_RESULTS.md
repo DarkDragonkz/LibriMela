@@ -1140,3 +1140,5 @@ Aggiornamento in-app 4.10.1 → 4.10.2 dalla release pubblicata: offerta con le 
 
 Il tasto Invio della tastiera fisica dell'emulatore scrive «1» invece di confermare: si è usato il pulsante «Cerca» della finestra.
 Kindle: non provato.
+
+Aggiornamento in-app 4.10.2 → 4.10.3 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.3 · Aggiornato» (`emu-D7-aggiorna-4103-1`…`3`).
