@@ -1,4 +1,4 @@
-# Content Provider API di LibriMela (versione 1)
+# Content Provider API di LibriMela (versione 1.1)
 
 Permette a un altro plugin (oggi Tascabile) di mostrare i suoi contenuti nella Home,
 nella Libreria e in Cerca di LibriMela, **una voce per contenuto** (per esempio una
@@ -63,6 +63,84 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `offline` | bool | filtro «Solo offline» della Libreria; indicatore nella riga dell'elenco |
 | `source` | stringa | (D4.10, facoltativo) nome della fonte: filtro «Fonte», gruppo per serie e didascalia quando due voci hanno lo stesso titolo; senza, la voce non ha fonte |
 | `new_count` | numero | (D4.10, facoltativo) capitoli nuovi: «N nuovi» nella riga e nella card, filtro «Con capitoli nuovi»; 0 o assente = nessuna indicazione |
+
+## Versione 1.1 (LibriMela 4.3.0)
+
+Solo aggiunte: un fornitore 1.0 funziona identico. Un fornitore 1.1 funziona anche con
+SimpleUI e con LibriMela 4.2, che ignorano i campi nuovi. Per sapere se ci sono:
+`(reg.MINOR or 0) >= 1`.
+
+### Campi nuovi del fornitore (tutti facoltativi)
+
+| Campo | Firma | Uso |
+|---|---|---|
+| `capabilities` | lista `{ "favorite", … }`, insieme `{ favorite = true }` o funzione che restituisce uno dei due | cosa sa fare il fornitore; `reg.capabilities(p)` aggiunge sempre `open` e, con `actions()`, `menu` |
+| `item_actions(key, ctx)` | `→ { azione, … }` | azioni di **una** voce, per il menu ⋯ e la pressione lunga; vale solo insieme a `run` |
+| `run(key, id, ctx, done)` | vedi sotto | esegue un'azione dichiarata |
+
+Azione dichiarata: `{ id, text?, icon?, enabled?, destructive?, confirm? }`.
+- `id` è una delle azioni standard o un id proprio. Un id proprio richiede `text`.
+- `enabled = false` nasconde l'azione.
+- `confirm` può essere `true` oppure `{ title?, text?, ok_label? }`: prima di eseguire LibriMela chiede conferma.
+- Le azioni distruttive chiedono sempre conferma.
+- I doppioni e le voci non valide vengono scartati.
+
+| id standard | Testo di LibriMela | Icona | Note |
+|---|---|---|---|
+| `resume` | Riprendi | page | |
+| `open` | Apri | page | senza `run` usa `open(key, ctx)` |
+| `mark_read` / `mark_unread` | Segna come letto / da leggere | check / page | |
+| `abandon` | Metti in pausa | sleep | |
+| `favorite` / `unfavorite` | Aggiungi ai / Togli dai preferiti | bookmark / bookmark-on | |
+| `collections` | Raccolte… | collections | |
+| `library_add` | Aggiungi alla libreria | library | |
+| `library_remove` | Togli dalla libreria | library | distruttiva: chiede conferma, sempre in fondo |
+| `download` / `offline` | Scarica… / Rendi disponibile offline | update | |
+| `metadata` / `info` | Modifica i dati… / Informazioni | text / more | |
+
+Ordine nel menu: quello della tabella; gli id propri vengono dopo, le azioni distruttive in
+fondo. Le righe 1.0 di `actions()` seguono quelle dichiarate.
+
+**`run(key, id, ctx, done)`**, con `ctx = { origin = "home" | "library" | "search" }`:
+- **sincrono:** restituisce `{ ok, error?, message?, changed? }`;
+- **asincrono:** restituisce `nil` e più tardi chiama `done(risultato)`, con lo stesso
+  risultato. LibriMela non aspetta: la schermata resta usabile;
+- `done` vale una volta sola: vince il primo risultato;
+- `ok` assente vale `true`, a meno che ci sia `error`;
+- `changed = true` equivale a chiamare `reg.changed(id)`: Home e Libreria si ridisegnano una volta;
+- dopo l'azione LibriMela mostra un messaggio breve con `error` (in caso di errore) o con
+  `message` (se il fornitore lo dà). Un `error()` dentro `run` diventa `ok = false`, senza
+  il prefisso `file.lua:N:`.
+
+### Campi nuovi della voce (tutti facoltativi)
+
+| Campo | Valori | Uso |
+|---|---|---|
+| `status` | `"unread"`, `"reading"`, `"finished"`, `"abandoned"` | stato di lettura: Da leggere, In lettura, Terminato, In pausa (righe e filtro «Stato»). Vince su `unread` |
+| `progress` | numero 0..1 | barra e percentuale nelle righe e nella scheda di Continua a leggere. **Lo decide il fornitore**: LibriMela non calcola mai una percentuale per una voce |
+| `storage` | `"saved"`, `"downloaded"`, `"cache"`, `"imported"`, `"online"` | provenienza: In libreria, Scaricato, In cache, Importato, Solo online. Vince su `offline`; per «Solo offline» conta tutto tranne `online` |
+| `favorite` | bool | in `bookInfo` (`favorite`), per i prossimi filtri |
+
+ID stabile tra fornitori: `reg.uid(p, key)` → `"<id>:<key>"`. Il `key` resta l'identità
+dentro il fornitore e non deve cambiare tra un avvio e l'altro.
+
+Compatibilità: `unread = true` vale `status = "unread"`; `offline = true/false` vale
+`storage = "downloaded"/"online"`.
+
+### Funzioni nuove del registro
+
+| Funzione | Descrizione |
+|---|---|
+| `MINOR` | `1` |
+| `ACTION_INFO`, `ACTION_ORDER`, `STATUSES`, `STORAGE`, `STORAGE_LABEL` | tabelle delle azioni standard, degli stati e delle provenienze |
+| `capabilities(p)` | insieme delle capacità |
+| `itemActions(p, key, origin)` | azioni normalizzate di una voce (mai vuoto: «Apri») |
+| `run(p, key, azione, origin, done)` | esegue un'azione, protetta |
+| `itemStatus(it)`, `storage(it)`, `isOffline(it)`, `progress(it)`, `uid(p, key)`, `errorText(err)` | normalizzazione dei campi |
+
+Prova: plugin `tools/audit/lmcontent.koplugin`, da copiare solo nel profilo di prova
+dell'emulatore. Aggiunge tre serie «Prova …» con tutte le azioni, compresa una che fallisce
+e uno scaricamento asincrono.
 
 ## API del registro
 

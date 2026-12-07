@@ -34,10 +34,12 @@ la versione dall'updater integrato.
 
 | ID | Requisito | Stato |
 |---|---|---|
-| C-ACT | Azioni dichiarate dal fornitore: apri, riprendi, stato, letto/non letto, abbandonato, preferiti, raccolte, aggiungi/togli, scarica, offline, metadati, info, menu | da fare |
-| C-CAP | ID stabili, rilevazione delle capacità, versione, risultati asincroni, notifiche di modifica, errori, conferme, compatibilità all'indietro | da fare |
-| C-SRC | Distinguere salvato / scaricato / cache / importato / online | da fare |
-| LM-055 / LM-014 | Download Manager e Libreria con gli stessi conteggi; filtro Comics completo | da fare |
+| C-ACT | Azioni dichiarate dal fornitore: apri, riprendi, stato, letto/non letto, abbandonato, preferiti, raccolte, aggiungi/togli, scarica, offline, metadati, info, menu | fatto, Content API 1.1 (4.3.0); T, E con il fornitore di prova (`ui-audit/d62/`) |
+| C-CAP | ID stabili (`uid`), capacità (`capabilities`), versione (`MINOR`), risultati asincroni (`done`), notifiche (`changed`), errori, conferme, compatibilità 1.0 | fatto (4.3.0); T, E |
+| C-SRC | Distinguere salvato / scaricato / cache / importato / online (`storage`) | fatto (4.3.0); T, E |
+| C-STA | Stato Terminato / In pausa e avanzamento dichiarati dal fornitore | fatto (4.3.0); T, E (`emu-D62-avanzamento-fornitore`) |
+| LM-LIB | La Libreria non si ridisegnava dopo un `changed()` del fornitore (`listen()` mai chiamato) | corretto (4.3.0); T, E |
+| LM-055 / LM-014 | Download Manager e Libreria con gli stessi conteggi; filtro Comics completo | lato Tascabile: proposta in `TASCABILE_INTEGRATION_HANDOFF.md` (serie scaricate fuori dalla libreria con `storage = "downloaded"`); LibriMela pronta |
 | LM-015 | Elenco della Libreria più denso (mockup: 6–7 righe per pagina) | da fare (D7) |
 
 ## Fase D7 — restyle secondo il mockup
