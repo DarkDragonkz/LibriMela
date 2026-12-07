@@ -1373,6 +1373,14 @@ do
     calls = {}
     find(ctl, "search").callback()
     check("Cerca nel libro -> full-text search", called("event ShowFulltextSearchInput"))
+    local file0 = rui.document.file
+    rui.document.file = "/mnt/us/comics/Fumetto.cbz"
+    ctl:rebuild()
+    check("comic (CBZ): no «Cerca nel libro», the other pills stay",
+        find(ctl, "search") == nil and find(ctl, "toc") and find(ctl, "themes") and find(ctl, "goto"))
+    rui.document.file = file0
+    ctl:rebuild()
+    check("book again: «Cerca nel libro» back", find(ctl, "search") ~= nil)
     calls = {}
     find(ctl, "goto").callback()
     check("Vai a pagina -> go-to dialog", called("event ShowGotoDialog"))
