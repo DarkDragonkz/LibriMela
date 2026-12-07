@@ -1,4 +1,4 @@
-# Consegna a Tascabile: UI Integration API 1.3
+# Consegna a Tascabile: UI Integration API 1.4
 
 Per chi lavora su Tascabile E-Ink (ramo `feature/librimela-content`). LibriMela **non**
 modifica il repository di Tascabile: questo documento dice cosa offre LibriMela e cosa
@@ -6,8 +6,11 @@ conviene cambiare dall'altra parte. Riferimento completo: [`UI_API.md`](UI_API.m
 
 ## In breve
 
-- **Versione:** `API_VERSION = 1`, `MINOR = 3`. La MINOR 3 è disponibile da LibriMela
-  **4.1.0**; la MINOR 2 dalla 4.0.0-alpha.13, la MINOR 1 (`on_refresh`) dalla 4.0.0-alpha.11.
+- **Versione:** `API_VERSION = 1`, `MINOR = 4`. La MINOR 4 è disponibile da LibriMela
+  **4.2.0**, la MINOR 3 dalla **4.1.0**; la MINOR 2 dalla 4.0.0-alpha.13, la MINOR 1 (`on_refresh`) dalla 4.0.0-alpha.11.
+- **Novità MINOR 4:** tendina globale (`enableTopDrawer`, `openTopDrawer`,
+  `isTopDrawerGesture`), scheda corrente (`currentTab`), «Altro» apre sempre la schermata
+  Altro di LibriMela. Contratto per il centro aggiornamenti: vedi «Aggiornamenti» più sotto.
 - **Novità MINOR 3 (solo aggiunte, la 1.2 resta identica):** interruttore, barra di
   avanzamento, stati vuoto ed errore, righe con sottotitolo e con interruttore in `group`,
   `roundButton` con contatore, pulsante indietro a chevron, e quattro wrapper per
@@ -27,6 +30,7 @@ local api = package.loaded["librimela/integration/ui"]
 local ok = type(api) == "table" and api.API_VERSION == 1 and api.active()
 local has_blocks = ok and (api.MINOR or 0) >= 2
 local has_13 = ok and (api.MINOR or 0) >= 3 and type(api.progressBar) == "function"
+local has_14 = ok and (api.MINOR or 0) >= 4
 ```
 
 - `active()` è `false` senza LibriMela, con LibriMela in modalità nativa o con SimpleUI:
@@ -196,6 +200,53 @@ Icone disponibili (`iconFile(name)`): back, bookmark, bookmark-on, chart, chevro
 clock, close, collections, contrast, explore, filter, folder, gear, goto, home, library,
 menu, moon, more, native, page, power, restart, rotate, scroll, search, sleep, sun,
 text, themes, toc, warning (1.3), wifi.
+
+## MINOR 4: tendina globale, schede e aggiornamenti (LibriMela 4.2.0)
+
+### Tendina dall'alto
+
+LibriMela gestisce **una sola** tendina per tutto il sistema. `attach(window, o)` la
+installa già sulla finestra principale di Tascabile: in emulatore funziona su Esplora, sulla
+pagina di una fonte (BatCave), sul Download Manager e sulla scheda di una serie
+(`d61shots/emu-D61-*`). Tascabile **non** deve disegnarne una sua.
+
+Per altre finestre a tutto schermo aperte **senza** `attach` (visori, impostazioni proprie):
+
+```lua
+if has_14 and type(api.enableTopDrawer) == "function" then api.enableTopDrawer(win) end
+```
+
+Idempotente, solo sull'istanza, nulla da staccare alla chiusura. Con LibriMela 4.1 manca:
+la finestra resta com'è.
+
+### Scheda accesa
+
+`api.currentTab()` dice dove si trova l'utente in LibriMela. Un risultato aperto da Cerca
+(ricerca online di Tascabile) può accendere `"search"` invece di `"explore"`: passare
+`tab = api.currentTab() or "explore"` ad `attach` quando la finestra nasce da una ricerca.
+
+### «Altro»
+
+Dalla 4.2.0 la scheda «Altro» apre sempre la schermata Altro di LibriMela, anche da
+Tascabile (P-004 dell'audit). Le voci «Altro» di Tascabile restano raggiungibili da Altro ›
+Tascabile E-Ink. Un `on_tab` che restituisce `true` per `"more"` continua a vincere.
+
+### Aggiornamenti (Altro › Aggiornamenti)
+
+La schermata elenca LibriMela, Tascabile e KOReader. Per la riga di Tascabile LibriMela
+cerca, sull'istanza del plugin (`FileManager.instance.tascabile`), in quest'ordine:
+
+| Metodo (facoltativo) | Firma | Uso |
+|---|---|---|
+| `librimelaUpdateStatus()` | `self → { installed, latest, state, checked, error, note }` | stato mostrato nella riga. `state` ∈ `"current"`, `"available"`, `"error"`, `"unknown"`, `"offline"`, `"incompatible"`; `checked` = `os.time()` dell'ultimo controllo; `note` testo breve facoltativo |
+| `onTascabileCheckUpdates()` | `self → nil` | azione «Controlla»: avvia il controllo e mostra il risultato con l'interfaccia di Tascabile |
+| `onTascabileOpen()` | `self → nil` | ripiego per le versioni senza i due metodi sopra: «Apri Tascabile», nota «Questa versione si aggiorna da Tascabile › Altro» |
+
+Senza `librimelaUpdateStatus` la versione installata viene da
+`package.loaded["tascabile/core/context"].VERSION` (presente nella 0.13.0). I metodi possono
+essere funzioni o tabelle richiamabili (KOReader avvolge gli `on…` dei plugin). Ogni chiamata
+è protetta da `pcall`: un errore diventa «Controllo non riuscito» nella riga, mai un crash.
+LibriMela non legge i file né i database di Tascabile.
 
 ## Risposta alle richieste di Tascabile
 

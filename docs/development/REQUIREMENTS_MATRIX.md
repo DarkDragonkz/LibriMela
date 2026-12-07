@@ -1,0 +1,77 @@
+# Matrice dei requisiti — revisione UI/UX definitiva (dalla 4.2.0)
+
+Fonti: specifica «LIBRIMELA — DEFINITIVE UI/UX OVERHAUL, UNIFIED LIBRARY, INTEGRATION &
+STABILIZATION» (07/12/2026), audit visivo `LibriMela_Visual_Audit` (FINDINGS, INDEX),
+audit di Tascabile, mockup [`mockup/LibriMela_mockup_Colorsoft.png`](mockup/LibriMela_mockup_Colorsoft.png),
+`NEXT_TASKS.md`.
+
+Legenda della colonna **Verifica**:
+- **T** = test automatici;
+- **E** = emulatore (profilo isolato `lm-audit`, display :79);
+- **K** = Kindle fisico.
+
+«—» vuol dire non eseguita. Le foto dell'emulatore sono in [`ui-audit/d61/`](ui-audit/d61/). Nessuna voce è verificata sul Kindle finché l'utente non installa
+la versione dall'updater integrato.
+
+## Fase D6.1 — correzioni funzionali prioritarie (4.2.0)
+
+| ID | Requisito | Stato | Versione | Verifica | Prova |
+|---|---|---|---|---|---|
+| P-002 / I-01 | Tendina dall'alto su ogni schermata, anche di Tascabile | fatto | 4.2.0 | T, E | `emu-D61-esplora-tendina`, `-download-tendina`, `-serie-tendina` |
+| P-002b | Chiudere la tendina con un tocco fuori non attiva la riga sotto | fatto | 4.2.0 | T, E | `emu-D61-chiusura-esplora`, `-download-chiusa`, `-serie-chiusa` |
+| P-004 | «Altro» uguale da ogni punto (anche da Tascabile) | fatto | 4.2.0 | T, E | `emu-D61-altro-da-esplora` |
+| P-001 | La ✕ di Cerca svuota il campo | fatto | 4.2.0 | T, E | `emu-D61-cerca-svuotata` |
+| LM-032a/b | Ricerca in Tascabile con il campo vuoto: chiede il testo e cerca **online** | fatto | 4.2.0 | T | — (E da rifare con rete) |
+| LM-032 | Risultati di Tascabile aperti da Cerca con la scheda «Cerca» accesa | contratto pronto (`currentTab`), lato Tascabile | 4.2.0 | T | — |
+| P-003 / LM-044b | Home del lettore → Home di LibriMela, mai il file manager nativo per sbaglio | fatto | 4.2.0 | T, E | `emu-D61-p003-*` |
+| P-003b | `unhookHomeIcon` conserva gli override di altri plugin | fatto | 4.2.0 | T | — |
+| LM-044 | «Impostazioni di KOReader» apre la scheda ⚙ | fatto | 4.2.0 | T, E | `emu-D61-impostazioni-ko` |
+| LM-038 / I-02 | Centro aggiornamenti: schermata con LibriMela, Tascabile, KOReader, stato, ultimo controllo, errori | fatto | 4.2.0 | T, E | `emu-D61-aggiornamenti2` |
+| LM-038b | Riga Tascabile: controlla davvero (se Tascabile lo offre) o apre Tascabile con una nota | fatto (ripiego), contratto per Tascabile | 4.2.0 | T, E | idem |
+| LM-036 | Foglio alimentazione sopra la barra, nessun tocco «attraversa» | fatto | 4.2.0 | T, E | `emu-D61-alimentazione*` |
+
+## Fase D6.2 — Libreria unificata e Content API (prossima)
+
+| ID | Requisito | Stato |
+|---|---|---|
+| C-ACT | Azioni dichiarate dal fornitore: apri, riprendi, stato, letto/non letto, abbandonato, preferiti, raccolte, aggiungi/togli, scarica, offline, metadati, info, menu | da fare |
+| C-CAP | ID stabili, rilevazione delle capacità, versione, risultati asincroni, notifiche di modifica, errori, conferme, compatibilità all'indietro | da fare |
+| C-SRC | Distinguere salvato / scaricato / cache / importato / online | da fare |
+| LM-055 / LM-014 | Download Manager e Libreria con gli stessi conteggi; filtro Comics completo | da fare |
+| LM-015 | Elenco della Libreria più denso (mockup: 6–7 righe per pagina) | da fare (D7) |
+
+## Fase D7 — restyle secondo il mockup
+
+| ID | Requisito | Stato |
+|---|---|---|
+| M-1 | Libreria: titolo serif, «N titoli», segmenti, pillole Recenti/Filtri/Raccolte, righe con fonte, stato, barra arancio e %, «Pagina X di Y», scheda attiva arancio | da fare |
+| M-2 | Indice e annotazioni: segmenti Indice/Segnalibri/Note/Evidenziazioni, schede con capitolo, pagina ed evidenziazione, «Esporta», «Torna alla lettura» | da fare |
+| M-3 | Cronologia: gruppi Oggi/Ieri, ora, avanzamento, ⋯ | da fare |
+| M-4 | Tendina inferiore: «Impostazioni di lettura» con ✕, riga di icone, schede segmentate, etichetta sopra e valore a destra, cursore arancio con A−/A+ | da fare |
+| LM-073…077, LM-084d | Etichette del ConfigDialog non troncate | da fare (con M-4) |
+| LM-064b | Cursore di Personalizza tema al posto giusto | da fare |
+| LM-008 / 027 / 118 | Notte: l'arancio resta arancio | da fare |
+| LM-111 | Colore spento: ridisegno immediato delle copertine | da fare |
+| LM-114 / 115 | Schermate «Più letti» e «Finiti quest'anno», scorrevoli e toccabili | da fare |
+| LM-116 / 110 | Capitoli di Tascabile associati alla serie nelle statistiche (senza modificare `statistics.sqlite3`) | da fare (alias md5 esistono dalla D4.10: da estendere) |
+| LM-113 | Anello dell'obiettivo aggiornato | da fare |
+| LM-026 | Libreria vuota senza percorso grezzo | da fare |
+| LM-007a | Primo avvio: testo che cita la Home | da fare |
+| LM-020, LM-129 | Titoli troncati (menu copertine di Tascabile: lato Tascabile; selettore cartelle) | da fare |
+| LM-056-T2, LM-094, LM-106 | Stringhe inglesi di KOReader | eccezione probabile: stringhe del core senza traduzione; valutare un override solo dove LibriMela ridisegna |
+
+## Fase E — indice persistente e stabilità
+
+| ID | Requisito | Stato |
+|---|---|---|
+| E-1 | Indice incrementale persistente (`Data.SCAN_MAX_FILES`, `SCAN_MAX_DEPTH`, `scanBooks`, `scanCached`, `extLookup`) | da fare |
+| E-2 | Misure con 100 / 1000 / 3000 / 10000 documenti | da fare |
+| E-3 | Nessuna perdita di libri, avanzamento, note, segnalibri, statistiche | regola permanente, verificata a ogni release (aggiornamento in-app in emulatore) |
+
+## Eccezioni e limiti noti
+
+- **LM-128**: errori di rete non riproducibili nell'emulatore (resta online col Wi-Fi spento).
+- **LM-101**: nessun dizionario nel profilo di prova.
+- **Riga KOReader** del centro aggiornamenti: nell'emulatore non c'è OTA, quindi compare la nota
+  «Aggiornamento integrato non disponibile su questo dispositivo». Sul Kindle è da provare.
+- **Due «Esplora»**: visto solo con Tascabile caricato due volte; non riprodotto.

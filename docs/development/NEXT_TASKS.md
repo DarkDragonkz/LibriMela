@@ -1,5 +1,17 @@
 # Prossimi task (in ordine)
 
+## Missione «revisione UI/UX definitiva» (dal 07/12/2026)
+
+Stato per requisito in [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md).
+
+1. ~~D6.1 — correzioni funzionali prioritarie~~ fatto (4.2.0).
+2. **D6.2 — Content API e Libreria unificata**: azioni dichiarate dal fornitore (apri, riprendi, stato, preferiti, raccolte, scarica, offline, info, menu), capacità e versione, risultati asincroni, notifiche, distinzione salvato/scaricato/cache/importato/online; conteggi coerenti con il Download Manager (LM-055, LM-014); `CONTENT_API.md` e consegna a Tascabile.
+3. **D7 — restyle secondo il mockup**: Libreria (M-1), Indice e annotazioni (M-2), Cronologia (M-3), tendina inferiore con etichette intere e cursore arancio (M-4, LM-073…077, LM-064b), notte con l'arancio (LM-008/027/118), statistiche (LM-114/115/116/113).
+4. **E — indice persistente e stabilità**: misure a 100/1000/3000/10000 documenti.
+5. **Prova sul Kindle** dall'updater integrato (utente): tendina su Tascabile, Altro › Aggiornamenti, ritorno dopo un libro aperto dal file manager.
+
+## Storico
+
 1. **Prova sul Kindle** della release LibriMela v4.0.0-alpha.13 (aggiornamento in-app dalla alpha.12) + Tascabile v0.12.0-alpha.4 (utente), in particolare la tendina in alto e il menu inferiore, con il Tascabile del ramo: criteri 1–10, con `crash.log` se
    qualcosa non va.
 2. ~~B1 — Libreria LibriMela~~ fatto (alpha.2).

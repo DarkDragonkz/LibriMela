@@ -690,3 +690,35 @@ spegnimento invariati.
 
 Non provato: reti Wi-Fi vere (l'emulatore non ha `wpa_supplicant`), un dizionario
 installato, Kindle reale.
+
+## 4.2.0 — D6.1 correzioni funzionali prioritarie (07/12/2026)
+
+### Automatici (Windows, lupa/LuaJIT 2.1)
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 290/290 (nuovi: `Controls.tapReady`, guardia di 0,4 s del foglio alimentazione) |
+| 4.0 (`test_standalone.lua`) | 779/779 (nuovi: tendina globale `isTopDrawerGesture`/`enableTopDrawer`/`openTopDrawer`, `swallowTaps`, «Altro» = leave, `currentTab`; Router `resume`/`native_fm`/`resumeScreen`; hook di `onHome` con override di un altro plugin prima e dopo; scheda ⚙ di KOReader; `searchFieldHit`; modello del centro aggiornamenti `update_center`) |
+| sintassi | 41 file, 0 errori |
+
+### Emulatore (profilo isolato `lm-audit/kindle_us`, schermo :79, Tascabile 0.13.0)
+
+Codice di lavoro della 4.2.0 (stringa di versione ancora 4.1.2 durante le prove).
+Foto in `ui-audit/d61/`.
+
+| Prova | Esito | Foto |
+|---|---|---|
+| Swipe dall'alto su Esplora di Tascabile | tendina aperta | `emu-D61-esplora-tendina` |
+| Tocco fuori dalla tendina su Esplora | chiusa, nessuna riga attivata sotto | `emu-D61-chiusura-esplora` |
+| Swipe dall'alto sul Download Manager di Tascabile, poi tocco fuori | aperta, poi chiusa senza effetti | `emu-D61-download-tendina`, `-download-chiusa` |
+| Swipe dall'alto sulla scheda di una serie, poi tocco fuori | aperta, poi chiusa senza effetti | `emu-D61-serie-tendina`, `-serie-chiusa` |
+| «Altro» dalla barra dentro Tascabile | schermata Altro di LibriMela | `emu-D61-altro-da-esplora` |
+| Altro › Impostazioni di KOReader | menu del file manager sulla scheda ⚙ | `emu-D61-impostazioni-ko` |
+| Altro › Aggiornamenti | schermata con LibriMela (stato e ultimo controllo), Tascabile 0.13.0 («Apri Tascabile» con la nota), KOReader (nessun OTA nell'emulatore) | `emu-D61-aggiornamenti2` |
+| Cerca: risultati, poi ✕ | campo vuoto e ricerche recenti | `emu-D61-cerca-risultati`, `-cerca-svuotata` |
+| File manager nativo (da Altro) → EPUB → tendina del lettore → casa | Home di LibriMela | `emu-D61-p003-*` |
+| Altro › Spegni | foglio sopra la barra; tocco sulla barra chiude senza agire | `emu-D61-alimentazione`, `-alimentazione-tab` |
+
+Non provato: ricerca online di Tascabile con il campo vuoto fino ai risultati (solo test
+automatici), azione «Controlla» di Tascabile (la 0.13.0 non la offre), aggiornamento OTA di
+KOReader, aggiornamento in-app 4.1.2 → 4.2.0, Kindle reale.
