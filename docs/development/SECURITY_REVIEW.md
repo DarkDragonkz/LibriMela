@@ -72,8 +72,8 @@ letto updater, build e CI della 4.10.8. Risultati e correzioni (4.10.9):
 
 ## Dati personali e credenziali
 
-Ricerca del 07/12/2026 nei file del repository e nei due ZIP della 4.10.7 di nomi utente, percorsi
-del PC (`C:\Users\…`, `/mnt/c/Users`), token GitHub, chiavi private, `password =`, `api_key =`,
+Ricerca del 07/12/2026 nei file del repository, nei due ZIP della 4.10.7 e nell'archivio di revisione finale di nomi utente, percorsi
+del PC (cartelle utente di Windows e di WSL), token GitHub, chiavi private, `password =`, `api_key =`,
 indirizzi Gmail: nessun risultato, a parte l'indirizzo pubblico dell'autore di Libre Baskerville
 nella sua licenza OFL (obbligatoria). I test usano percorsi finti (`/home/utente/Books`). Le prove
 nell'emulatore usano un profilo isolato con libri di prova; il gateway personale di Tascabile non è

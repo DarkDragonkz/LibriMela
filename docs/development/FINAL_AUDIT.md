@@ -99,6 +99,7 @@ Aree controllate senza difetti, secondo il revisore di correttezza:
 
 ## Pacchetto di revisione
 
-`dist/LibriMela_Final_Review.zip` contiene i file tracciati del repository alla 4.10.9 e i
-documenti finali. È fatto da `git ls-files`, quindi niente build, cache o file locali, e
+`dist/LibriMela_Final_Review.zip` contiene, alla 4.10.9, il sorgente (`src/`), test e strumenti
+(`tools/`), la CI, i documenti finali e per gli utenti, le foto dell'emulatore e l'elenco dei commit
+della missione. È fatto da `git ls-files`, quindi niente build, cache o file locali, e
 controllato con una ricerca di dati personali e credenziali prima della consegna.
