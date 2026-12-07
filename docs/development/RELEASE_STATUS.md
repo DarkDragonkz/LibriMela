@@ -1,6 +1,23 @@
 # Stato delle release
 
-## Corrente: v4.2.0 (07/12/2026)
+## Corrente: v4.3.0 (07/12/2026)
+
+D6.2 — Content API 1.1 (azioni dichiarate, stato, avanzamento e provenienza dal fornitore),
+Libreria che si ridisegna dopo `changed()`, stati al singolare. Workflow run `47835049573`:
+success. Tag annotato `v4.3.0` sul commit `1794039`, release normale (non bozza, non
+prerelease), **Latest**. URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.3.0
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.3.0.zip` | 5 423 672 | `41108ad15e585cad4215a331123d9aaf98778ab13b7927489a49ee63754c5e3b` |
+| `librimela-update-v4.3.0.zip` | 244 785 | `c0caaa3f8243c6947310a733f426333dfc10e18a9ca4b422d1140a5edd8419a0` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.3.0.zip.sha256` | 94 | — |
+
+Updater 4.2.0 → 4.3.0: **provato nell'emulatore** (profilo isolato): offerta, SHA-256
+verificato, riavvio, «Aggiornato», dati intatti (`ui-audit/d62/emu-D62-offerta-430`,
+`-aggiornato-430`). Kindle: non provato.
+
+## Precedente: v4.2.0 (07/12/2026)
 
 D6.1 — correzioni funzionali prioritarie dall'audit visivo (tendina globale anche su
 Tascabile, Altro uniforme, centro aggiornamenti, Cerca, ritorno dopo un libro aperto dal file
@@ -17,7 +34,7 @@ prerelease), **Latest**. URL: https://github.com/DarkDragonkz/LibriMela/releases
 Updater 4.1.2 → 4.2.0: **provato nell'emulatore** (profilo isolato): offerta con le note,
 download, SHA-256 verificato, riavvio, «Installata 4.2.0 · Aggiornato»; Home, Libreria (19
 titoli, filtro salvato), avanzamento e giorni di fila intatti (`ui-audit/d61/emu-D61-offerta-420`,
-`emu-D61-aggiornato-420`). Kindle: non provato.
+`emu-D61-aggiornato-420`). Kindle: non provato. `main` alla 4.2.0: PR #6 unita il 07/12/2026 (merge `e1086fa`).
 
 ## Precedente: v4.1.2 (07/12/2026)
 

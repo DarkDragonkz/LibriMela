@@ -1,4 +1,4 @@
-# Consegna a Tascabile: UI Integration API 1.4
+# Consegna a Tascabile: UI Integration API 1.4 e Content API 1.1
 
 Per chi lavora su Tascabile E-Ink (ramo `feature/librimela-content`). LibriMela **non**
 modifica il repository di Tascabile: questo documento dice cosa offre LibriMela e cosa
@@ -247,6 +247,41 @@ Senza `librimelaUpdateStatus` la versione installata viene da
 essere funzioni o tabelle richiamabili (KOReader avvolge gli `on…` dei plugin). Ogni chiamata
 è protetta da `pcall`: un errore diventa «Controllo non riuscito» nella riga, mai un crash.
 LibriMela non legge i file né i database di Tascabile.
+
+## Content API 1.1 (LibriMela 4.3.0): azioni e provenienza delle serie
+
+Contratto completo in [`CONTENT_API.md`](CONTENT_API.md), sezione «Versione 1.1». Tutto è
+facoltativo: Tascabile 0.13.0 (righe `actions()` 1.0) continua a funzionare uguale, come
+verificato nell'emulatore (`ui-audit/d62/`).
+
+Cosa conviene fare in `tascabile/ui/simpleui_library.lua`:
+
+1. **Azioni dichiarate** al posto delle righe `actions()`:
+   - `item_actions(key)` → `resume` («Riprendi · Cap. 180»), `info` («Apri la scheda della
+     serie»), un id proprio `x_news` con il testo «Mostra le novità (1)», `download`,
+     `favorite`/`unfavorite` se Tascabile ha i preferiti, `library_remove` con il testo di
+     conferma di Tascabile;
+   - `run(key, id, ctx, done)` → le stesse funzioni di oggi. Per lo scaricamento conviene
+     restituire `nil` e chiamare `done{ ok = true, changed = true, message = "…" }` alla
+     fine (o `done{ ok = false, error = "…" }`).
+   Tenere `actions()` per SimpleUI e per LibriMela fino alla 4.2: LibriMela 4.3 mostra prima
+   le azioni dichiarate, poi le righe 1.0, quindi conviene non duplicarle (`actions()` vuoto
+   quando `reg.MINOR >= 1`).
+2. **Stato e avanzamento:** `status` (`finished` quando l'ultimo capitolo è letto,
+   `abandoned` se Tascabile ha la pausa) e `progress` 0..1 calcolato da Tascabile. La riga
+   mostra la barra solo con `progress`.
+3. **Provenienza** (`storage`):
+   - `saved`: serie nella libreria senza capitoli scaricati;
+   - `downloaded`: almeno un capitolo sul dispositivo;
+   - `cache`: solo la cache della lettura online;
+   - `imported`: CBZ locali adottati;
+   - `online`: nient'altro.
+4. **Conteggi uguali al Download Manager (LM-055, LM-014).** Il Download Manager elenca 4
+   serie sul dispositivo, la Libreria 2, e il filtro Comics non mostra i Batman. La causa
+   probabile è che `items()` dà solo le serie della libreria di Tascabile. Proposta: dare
+   anche le serie con capitoli scaricati fuori dalla libreria, con `storage = "downloaded"`
+   e `kind = "comic"` per le fonti di fumetti. LibriMela le mostra in Libreria e nel filtro
+   Comics senza altre modifiche.
 
 ## Risposta alle richieste di Tascabile
 

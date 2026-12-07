@@ -271,13 +271,57 @@ function Nav.showActions(fp, screen)
     local p, it = Data.extLookup(fp)
     if not (p and it) then return end
     local items = {}
-    for _, r in ipairs(R.actions(p, it.key, screen)) do
-        local cb = r.callback
-        table.insert(items, { text = r.text, callback = function() pcall(cb) end })
+    for _, a in ipairs(R.itemActions(p, it.key, screen)) do
+        table.insert(items, { text = a.text, icon = a.icon, callback = function() Nav.runAction(p, it, a, screen) end })
     end
-    if #items == 0 then table.insert(items, { text = "Apri", callback = function() R.open(p, it.key, screen) end }) end
     require("librimela/actions").show{ title = it.title .. ((p.label and p.label ~= "") and (" · " .. p.label) or ""),
         items = items }
+end
+
+--- What to tell the user after an action (pure, tested): nil, or the text of
+-- a short message. Errors always speak; a success only with the provider's message.
+function Nav.actionFeedback(action, res)
+    if type(res) ~= "table" then return nil end
+    if res.ok == false then
+        local what = type(action) == "table" and action.text or "Azione"
+        what = tostring(what):gsub("…$", "")
+        return what .. " non riuscita" .. ((type(res.error) == "string" and res.error ~= "") and (": " .. res.error) or "")
+    end
+    if type(res.message) == "string" and res.message ~= "" then return res.message end
+end
+
+--- Text of the confirmation of an action (pure, tested): the provider's
+-- title/text, else "Togli dalla libreria?" and the item's title.
+function Nav.confirmText(a, it)
+    local c = type(a.confirm) == "table" and a.confirm or {}
+    local title = type(it) == "table" and it.title or ""
+    local text = type(c.text) == "string" and c.text ~= "" and c.text
+        or ((tostring(a.text):gsub("…$", "")) .. "?\n\n" .. title)
+    if type(c.title) == "string" and c.title ~= "" then text = c.title .. "\n\n" .. text end
+    return text
+end
+
+--- Run a declared action (Content API 1.1): confirmation first when the action
+-- asks for it (or is destructive), then the provider; a short message after.
+function Nav.runAction(p, it, a, screen)
+    local R = require("librimela/content/registry")
+    local function go()
+        R.run(p, it.key, a, screen, function(res)
+            local text = Nav.actionFeedback(a, res)
+            if text then
+                local ok, InfoMessage = pcall(require, "ui/widget/infomessage")
+                if ok then UIManager:show(InfoMessage:new{ text = text, timeout = res.ok == false and 4 or 2 }) end
+            end
+        end)
+    end
+    if not a.confirm then return go() end
+    local c = a.confirm
+    local ok, ConfirmBox = pcall(require, "ui/widget/confirmbox")
+    if not ok then return go() end
+    local text = Nav.confirmText(a, it)
+    UIManager:show(ConfirmBox:new{ text = text,
+        ok_text = type(c.ok_label) == "string" and c.ok_label or (a.text:gsub("…$", "")),
+        cancel_text = "Annulla", ok_callback = go })
 end
 
 --- Close the screen and show the file in the native file browser

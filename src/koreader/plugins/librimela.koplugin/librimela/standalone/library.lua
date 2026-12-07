@@ -341,11 +341,13 @@ end
 function Library:row(it, w)
     local fp = it.file
     local info = Data.bookInfo(fp)
-    local status = not info.ext and info.status and Data.STATUS_LABELS[info.status] or nil
+    local status = info.status and Data.STATUS_ROW[info.status] or nil
+    -- provider items: only the statuses that say something beyond the caption
+    if info.ext and info.status ~= "complete" and info.status ~= "abandoned" then status = nil end
     return W.listRow{
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
         percent = info.percent, caption = info.caption, status_label = status, ext = info.ext,
-        source = info.source, offline = info.offline, new_count = info.new_count,
+        source = info.source, offline = info.offline, storage_label = info.storage_label, new_count = info.new_count,
         width = w, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
         hold_callback = function() self:showBookActions(fp, info) end,
@@ -731,6 +733,7 @@ function Library.open(plugin)
         return nil
     end
     lib._shown = true
+    lib:listen() -- provider items changed (download, action, chapter read): reload once (fixed in 4.3.0)
     UIManager:show(lib)
     return lib
 end

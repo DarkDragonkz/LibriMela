@@ -54,7 +54,7 @@ local function validate(p)
     end
     if type(p.items) ~= "function" then return "provider.items must be a function" end
     if type(p.open) ~= "function" then return "provider.open must be a function" end
-    for _, k in ipairs({ "actions", "owns", "menu", "search_online", "describe" }) do
+    for _, k in ipairs({ "actions", "owns", "menu", "search_online", "describe", "item_actions", "run" }) do
         if p[k] ~= nil and type(p[k]) ~= "function" then
             return "provider." .. k .. " must be a function when provided"
         end
@@ -197,6 +197,183 @@ function R.actions(p, key, origin)
         end
     end
     return out
+end
+
+--------------------------------------------------------------------------
+-- MINOR 1 (LibriMela 4.3.0): declared actions, reading status, storage.
+-- Additions only: a 1.0 provider (actions() with { text, callback }) works as
+-- before, and a 1.1 provider works with SimpleUI, which ignores the new fields.
+--------------------------------------------------------------------------
+
+R.MINOR = 1
+
+--- Standard action ids, with LibriMela's own text and icon. A provider may
+-- give its own `text`; ids outside this list need `text`.
+R.ACTION_INFO = {
+    open           = { text = "Apri",                    icon = "page" },
+    resume         = { text = "Riprendi",                icon = "page" },
+    mark_read      = { text = "Segna come letto",        icon = "check" },
+    mark_unread    = { text = "Segna come da leggere",   icon = "page" },
+    abandon        = { text = "Metti in pausa",          icon = "sleep" },
+    favorite       = { text = "Aggiungi ai preferiti",   icon = "bookmark" },
+    unfavorite     = { text = "Togli dai preferiti",     icon = "bookmark-on" },
+    collections    = { text = "Raccolte…",               icon = "collections" },
+    library_add    = { text = "Aggiungi alla libreria",  icon = "library" },
+    library_remove = { text = "Togli dalla libreria",    icon = "library", destructive = true },
+    download       = { text = "Scarica…",                icon = "update" },
+    offline        = { text = "Rendi disponibile offline", icon = "update" },
+    metadata       = { text = "Modifica i dati…",        icon = "text" },
+    info           = { text = "Informazioni",            icon = "more" },
+}
+R.ACTION_ORDER = { "resume", "open", "mark_read", "mark_unread", "abandon", "favorite", "unfavorite",
+    "collections", "library_add", "download", "offline", "metadata", "info", "library_remove" }
+
+--- Reading status of an item: the provider's word, or (1.0) `unread`.
+R.STATUSES = { unread = true, reading = true, finished = true, abandoned = true }
+function R.itemStatus(it)
+    if type(it) ~= "table" then return "reading" end
+    if R.STATUSES[it.status] then return it.status end
+    return it.unread and "unread" or "reading"
+end
+
+--- Where the item lives. saved (kept in the provider's library), downloaded
+-- (files on the device), cache (temporary copy, may go), imported (local files
+-- the provider adopted), online (nothing on the device). nil = not said;
+-- 1.0 `offline` = true/false maps to downloaded/online.
+R.STORAGE = { saved = true, downloaded = true, cache = true, imported = true, online = true }
+R.STORAGE_LABEL = { saved = "In libreria", downloaded = "Scaricato", cache = "In cache",
+    imported = "Importato", online = "Solo online" }
+function R.storage(it)
+    if type(it) ~= "table" then return nil end
+    if R.STORAGE[it.storage] then return it.storage end
+    if it.offline == true then return "downloaded" end
+    if it.offline == false then return "online" end
+end
+--- Readable on the device without network?
+function R.isOffline(it)
+    local s = R.storage(it)
+    if s == nil then return nil end
+    return s ~= "online"
+end
+
+--- The provider's progress (0..1) or nil: LibriMela shows it, never computes it.
+function R.progress(it)
+    local v = type(it) == "table" and tonumber(it.progress)
+    if v and v >= 0 and v <= 1 then return v end
+end
+
+--- Stable id across providers: "<provider>:<key>".
+function R.uid(p, key)
+    return tostring(type(p) == "table" and p.id or p) .. ":" .. tostring(key)
+end
+
+--- What a provider can do: set of action ids. `capabilities` may be a table
+-- (list or set) or a function; `open` is always there, `menu` with a 1.0 actions().
+function R.capabilities(p)
+    local caps = { open = true }
+    if type(p) ~= "table" then return caps end
+    local c = p.capabilities
+    if type(c) == "function" then
+        local ok, r = pcall(c)
+        c = ok and r or nil
+    end
+    if type(c) == "table" then
+        for k, v in pairs(c) do
+            if type(k) == "number" and type(v) == "string" then caps[v] = true
+            elseif type(k) == "string" and v then caps[k] = true end
+        end
+    end
+    if p.actions then caps.menu = true end
+    return caps
+end
+
+local function normAction(a)
+    if type(a) ~= "table" or type(a.id) ~= "string" or a.id == "" then return nil end
+    local info = R.ACTION_INFO[a.id]
+    local text = type(a.text) == "string" and a.text ~= "" and a.text or (info and info.text)
+    if not text then return nil end
+    if a.enabled == false then return nil end
+    local confirm = a.confirm
+    if confirm == true then confirm = {} end
+    if type(confirm) ~= "table" then confirm = nil end
+    local destructive = a.destructive
+    if destructive == nil then destructive = info and info.destructive or false end
+    if destructive and not confirm then confirm = {} end
+    return { id = a.id, text = text, icon = type(a.icon) == "string" and a.icon or (info and info.icon),
+        destructive = destructive and true or false, confirm = confirm }
+end
+
+--- Actions of one item, in LibriMela's order: declared ones first (1.1, need
+-- `run`), then 1.0 rows ({ text, callback }, id "legacy"). Never empty: "open".
+function R.itemActions(p, key, origin)
+    local out, seen = {}, {}
+    if type(p) ~= "table" then return out end
+    local ctx = { origin = origin }
+    if p.item_actions and p.run then
+        local ok, list = pcall(p.item_actions, key, ctx)
+        if ok and type(list) == "table" then
+            local declared = {}
+            for _, a in ipairs(list) do
+                local n = normAction(a)
+                if n and not seen[n.id] then seen[n.id] = true; table.insert(declared, n) end
+            end
+            local rank = {}
+            for i, id in ipairs(R.ACTION_ORDER) do rank[id] = i end
+            for i, a in ipairs(declared) do a._i = i end
+            table.sort(declared, function(a, b) -- destructive actions always last
+                local ra = (a.destructive and 1000 or 0) + (rank[a.id] or 50)
+                local rb = (b.destructive and 1000 or 0) + (rank[b.id] or 50)
+                if ra ~= rb then return ra < rb end
+                return a._i < b._i
+            end)
+            for _, a in ipairs(declared) do a._i = nil; table.insert(out, a) end
+        elseif not ok then
+            logger.warn("LibriMela: provider", p.id, "item_actions failed:", list)
+        end
+    end
+    for _, r in ipairs(R.actions(p, key, origin)) do
+        table.insert(out, { id = "legacy", text = r.text, callback = r.callback })
+    end
+    if #out == 0 then table.insert(out, { id = "open", text = R.ACTION_INFO.open.text, icon = "page" }) end
+    return out
+end
+
+--- A provider error as the user reads it: without "file.lua:12: " in front.
+function R.errorText(err)
+    local t = tostring(err == nil and "" or err)
+    t = t:gsub("^[^\n]-%.lua:%d+: ", "")
+    return t
+end
+
+--- Run an action. `done(result)` is called once with
+-- { ok = bool, error = string?, message = string?, changed = bool? }: when the
+-- provider calls back (async), returns a result table (sync) or fails. A
+-- provider that returns nothing and never calls back is never waited for.
+function R.run(p, key, action, origin, done)
+    local fired = false
+    local function finish(res)
+        if fired then return end
+        fired = true
+        if type(res) ~= "table" then res = { ok = res ~= false } end
+        if res.ok == nil then res.ok = res.error == nil end
+        if res.changed and type(p) == "table" then R.changed(p.id) end
+        if type(done) == "function" then pcall(done, res) end
+    end
+    if type(p) ~= "table" or type(action) ~= "table" then return finish{ ok = false, error = "azione non valida" } end
+    if type(action.callback) == "function" then -- 1.0 row
+        local ok, err = pcall(action.callback)
+        return finish(ok and { ok = true } or { ok = false, error = R.errorText(err) })
+    end
+    if action.id == "open" and not (p.run and p.item_actions) then
+        return finish{ ok = R.open(p, key, origin) }
+    end
+    if type(p.run) ~= "function" then return finish{ ok = false, error = "azione non disponibile" } end
+    local ok, r = pcall(p.run, key, action.id, { origin = origin }, finish)
+    if not ok then
+        logger.warn("LibriMela: provider", p.id, "run", action.id, "failed:", r)
+        return finish{ ok = false, error = R.errorText(r) }
+    end
+    if type(r) == "table" then finish(r) end
 end
 
 --- Providers that can search their online sources: { { provider, label }, ... }.

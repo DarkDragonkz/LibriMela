@@ -117,11 +117,15 @@ function Data.bookInfo(fp)
     if Data.isExt(fp) then
         local prov, it = Data.extLookup(fp)
         it = it or {}
-        return { title = it.title or "", authors = it.authors, percent = nil, caption = it.caption,
-            status = it.unread and "new" or "reading", kind = Data.kindLabel(fp), search_text = it.search_text,
+        local R = req("librimela/content/registry") or {}
+        local storage = R.storage and R.storage(it)
+        return { title = it.title or "", authors = it.authors, percent = R.progress and R.progress(it) or nil,
+            caption = it.caption, status = Data.extStatus(it), kind = Data.kindLabel(fp), search_text = it.search_text,
             has_cover = it.cover_file ~= nil, indexed = true, ext = true,
             source = Data.sourceOf({ ext = { item = it, provider = prov or {} } }),
-            offline = it.offline, new_count = tonumber(it.new_count) }
+            offline = R.isOffline and R.isOffline(it) or it.offline, storage = storage,
+            storage_label = storage and R.STORAGE_LABEL and R.STORAGE_LABEL[storage] or nil,
+            favorite = it.favorite == true, new_count = tonumber(it.new_count) }
     end
     local info = { file = fp, kind = Data.kindLabel(fp) }
     local BIM = bim()
@@ -403,11 +407,21 @@ end
 Data.STATUSES = { "any", "reading", "new", "abandoned", "complete" }
 Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere",
     abandoned = "In pausa", complete = "Terminati" }
+--- The same statuses for one book (rows, cards): singular.
+Data.STATUS_ROW = { reading = "In lettura", new = "Da leggere", abandoned = "In pausa", complete = "Terminato" }
+
+--- Provider status (Content API 1.1 `status`, or 1.0 `unread`) as a LibriMela status.
+Data.EXT_STATUS = { unread = "new", reading = "reading", finished = "complete", abandoned = "abandoned" }
+function Data.extStatus(it)
+    local R = req("librimela/content/registry")
+    local st = R and R.itemStatus and R.itemStatus(it) or ((type(it) == "table" and it.unread) and "unread" or "reading")
+    return Data.EXT_STATUS[st] or "reading"
+end
 
 function Data.status(fp)
     if Data.isExt(fp) then
         local _, it = Data.extLookup(fp)
-        return (it and it.unread) and "new" or "reading"
+        return Data.extStatus(it)
     end
     local BookList = req("ui/widget/booklist")
     if BookList and type(BookList.getBookStatus) == "function" then
@@ -482,7 +496,12 @@ function Data.refine(items, opts)
         local ok = true
         if fmt ~= "any" then ok = Data.format(it.file) == fmt end
         if ok and coll then ok = not it.ext and opts.in_collection ~= nil and opts.in_collection(it.file, coll) == true end
-        if ok and opts.offline_only and it.ext then ok = it.ext.item.offline ~= false end
+        if ok and opts.offline_only and it.ext then
+            local R = req("librimela/content/registry")
+            local off = R and R.isOffline and R.isOffline(it.ext.item)
+            if off == nil then off = it.ext.item.offline ~= false end
+            ok = off
+        end
         if ok and src then
             if src == "local" then ok = not it.ext else ok = Data.sourceOf(it) == src end
         end

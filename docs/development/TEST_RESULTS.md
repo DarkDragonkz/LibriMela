@@ -724,3 +724,37 @@ automatici), azione «Controlla» di Tascabile (la 0.13.0 non la offre), aggiorn
 KOReader, Kindle reale.
 
 Aggiornamento in-app 4.1.2 → 4.2.0 dalla release pubblicata: provato nell'emulatore (offerta con le note, SHA-256 verificato, riavvio, «Aggiornato»; dati intatti), foto `emu-D61-offerta-420`, `emu-D61-aggiornato-420`.
+
+## 4.3.0 — D6.2 Content API 1.1 e Libreria (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 290/290 |
+| 4.0 (`test_standalone.lua`) | 815/815 (nuovi, 36: registro 1.1 con fornitore 1.0 e 1.1, ordine e normalizzazione delle azioni, conferma, esecuzione sincrona, asincrona, con errore e con doppia risposta, `changed`, stato, avanzamento, provenienza, `uid`, filtro «Solo offline», testo degli errori, messaggi, testo di conferma, Home e Libreria in ascolto del registro, stati al singolare) |
+| sintassi | 41 file, 0 errori |
+
+Il controllo «library: open() listens» fallisce senza la correzione e passa con la
+correzione (provato togliendo la modifica).
+
+### Emulatore (profilo isolato, :79, Tascabile 0.13.0 + fornitore di prova `lmcontent`)
+
+| Prova | Esito | Foto (`ui-audit/d62/`) |
+|---|---|---|
+| ⋯ di una serie 1.1 | azioni con icone nell'ordine di LibriMela, «Scarica» nascosta se già scaricata, «Togli» in fondo | `emu-D62-azioni-dichiarate` |
+| Aggiungi ai preferiti | il menu dopo offre «Togli dai preferiti» | — |
+| Segna come letto | il menu dopo offre «Segna come da leggere» | — |
+| Togli dalla libreria | conferma con il testo del fornitore; dopo «Togli» la Libreria passa da 22 a 21 titoli da sola | `emu-D62-conferma-togli`, `emu-D62-tolta-21-titoli` |
+| Scarica (asincrono, 1,5 s) | messaggio «Scaricato: Prova Tre» alla fine, riga da «Solo online» a «Scaricato» | `emu-D62-azioni-online-scarica`, `-scaricamento-asincrono`, `-scaricato` |
+| Azione che fallisce | messaggio d'errore (prima della correzione con `file.lua:53:`, ora tolto: verificato solo dai test) | `emu-D62-errore-prima` |
+| Avanzamento e stato del fornitore | barra 30% e 100%, «In cache» | `emu-D62-avanzamento-fornitore` |
+| Tascabile 0.13.0 (1.0) | ⋯ di One Piece con le sue tre righe, come prima | `emu-D62-tascabile-1.0-invariato` |
+
+Dopo la pubblicazione, con la release v4.3.0 installata dall'updater integrato (4.2.0 → 4.3.0:
+offerta con le note, SHA-256 verificato, riavvio, «Installata 4.3.0 · Aggiornato»): riga
+«Terminato» al singolare, messaggio «Azione che fallisce non riuscita: errore di prova» senza
+`file.lua:N:` (il registro di KOReader conserva il dettaglio), 22 titoli e scelte della Libreria
+intatti. Foto `emu-D62-offerta-430`, `-aggiornato-430`, `-terminato`, `-errore-dopo`.
+
+Non provato: un Tascabile che usa la 1.1 (non esiste ancora), Kindle reale.

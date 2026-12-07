@@ -150,7 +150,7 @@ function W.continueCard(o)
     local cover_w = math.floor(cover_h * 2 / 3)
     local cover = o.cover(cover_w, cover_h)
     local text_w = o.width - cover_w - 3 * pad - 2
-    local pct = (not o.ext and o.percent) and math.floor(o.percent * 100 + 0.5) or nil
+    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil -- provider items: only the provider's own progress (Content API 1.1)
     local info = VerticalGroup:new{ align = "left",
         TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 } }
     if W.hasText(o.authors) then
@@ -220,7 +220,9 @@ function W.listMeta(o)
     if o.ext then
         if W.hasText(o.source) then table.insert(parts, o.source) end
         if W.hasText(o.caption) then table.insert(parts, o.caption) end
-        if o.offline == true then table.insert(parts, "Scaricato")
+        if W.hasText(o.status_label) then table.insert(parts, o.status_label) end
+        if W.hasText(o.storage_label) then table.insert(parts, o.storage_label)
+        elseif o.offline == true then table.insert(parts, "Scaricato")
         elseif o.offline == false then table.insert(parts, "Solo online") end
     else
         if W.hasText(o.kind) then table.insert(parts, o.kind) end
@@ -238,7 +240,7 @@ function W.listRow(o)
     local more_w = o.more_callback and px(56) or 0
     local gap = px(18)
     local text_w = o.width - cover_w - gap - more_w - px(8)
-    local pct = (not o.ext and o.percent) and math.floor(o.percent * 100 + 0.5) or nil
+    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil -- provider items: only the provider's own progress (Content API 1.1)
     local info = VerticalGroup:new{ align = "left",
         TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 } }
     local function add(widget, space)
