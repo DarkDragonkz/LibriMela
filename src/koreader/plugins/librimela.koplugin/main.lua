@@ -61,14 +61,14 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.1.2"
+local VERSION = "4.2.0"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
 local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
                   "actions", "panel", "personalize", "reader_tab", "config_panel", "touch_menu", "dialogs", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
                   "content/registry", "integration/ui", "standalone/data", "standalone/glue", "standalone/home", "standalone/insights", "standalone/library", "standalone/nav", "standalone/quick",
-                  "standalone/router", "standalone/widgets" }
+                  "standalone/router", "standalone/widgets", "standalone/more", "standalone/search", "standalone/updates", "standalone/update_center" }
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -310,7 +310,8 @@ function LibriMela:autoCheckUpdates()
     if not ok or type(NetworkMgr.isConnected) ~= "function" or not NetworkMgr:isConnected() then return end
     Settings.save("last_update_check", now)
     Settings.flush()
-    local rel = Updater.check(self:updaterEnv(), VERSION)
+    local rel, info = Updater.check(self:updaterEnv(), VERSION)
+    self:noteUpdateCheck(rel, info)
     if rel and Settings.read("update_skipped") ~= rel.version then
         self:offerUpdate(rel, true)
     end
@@ -320,8 +321,38 @@ function LibriMela:updaterEnv()
     return self._updater_env or Updater.defaultEnv()
 end
 
+--- Remember the outcome of a check for the «Aggiornamenti» screen (4.2): latest
+-- version seen, state, time, error. rel = release table | false (up to date) | nil (error).
+function LibriMela:noteUpdateCheck(rel, info, now)
+    local rec = { checked = now or os.time() }
+    if rel then rec.state, rec.latest = "available", rel.version
+    elseif rel == false then rec.state, rec.latest = "current", VERSION
+    else rec.state, rec.error = "error", info and tostring(info) or nil end
+    Settings.save("update_last", rec)
+    Settings.flush()
+    return rec
+end
+
+--- { installed, latest, state, checked, error } for the «Aggiornamenti» screen.
+function LibriMela:updateStatus()
+    local rec = Settings.read("update_last")
+    local st = { installed = VERSION, state = "unknown",
+        checked = tonumber(Settings.read("last_update_check")) }
+    if type(rec) == "table" then
+        st.checked = tonumber(rec.checked) or st.checked
+        st.state, st.error = rec.state or "unknown", rec.error
+        st.latest = rec.latest
+        -- updated since that check (or the check found this very version): up to date
+        if st.state == "available" and rec.latest and not Updater.newer(rec.latest, VERSION) then
+            st.state, st.latest = "current", VERSION
+        end
+    end
+    return st
+end
+
 --- Menu: check now (asks to switch Wi-Fi on if needed, KOReader's own dialog).
-function LibriMela:checkUpdatesNow()
+-- `done` (optional): called after the check, e.g. to redraw the «Aggiornamenti» screen.
+function LibriMela:checkUpdatesNow(done)
     local run = function()
         local msg = InfoMessage:new{ text = "Controllo degli aggiornamenti…" }
         UIManager:show(msg)
@@ -329,7 +360,8 @@ function LibriMela:checkUpdatesNow()
         local rel, info = Updater.check(self:updaterEnv(), VERSION)
         UIManager:close(msg)
         Settings.save("last_update_check", os.time())
-        Settings.flush()
+        self:noteUpdateCheck(rel, info)
+        if type(done) == "function" then pcall(done) end
         if rel then
             self:offerUpdate(rel, false)
         elseif rel == false then

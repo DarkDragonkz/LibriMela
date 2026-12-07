@@ -19,8 +19,10 @@ is protected: a failure returns nil/false and the guest keeps its own look.
 
 local API = {
     API_VERSION = 1,
-    MINOR = 3,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
-                      -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input)
+    MINOR = 4,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+                      -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input;
+                      -- 4: global top drawer (isTopDrawerGesture, openTopDrawer, enableTopDrawer, automatic in attach),
+                      --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -110,13 +112,74 @@ function API.area()
 end
 
 --- What a tap on tab `id` does for a guest attached with `o` (pure, tested):
--- "guest" (o.on_tab handled it), "reselect", "more", "leave" (close the guest
--- and show LibriMela's screen).
+-- "guest" (o.on_tab handled it), "reselect", "leave" (close the guest and show
+-- LibriMela's screen). MINOR 4: «Altro» is "leave" too - the same Altro screen as
+-- from Home or Libreria (until 4.1.2 a sheet over the guest, which covered the bar:
+-- a tap meant for Home landed on «Torna all'interfaccia nativa», audit P-004).
 function API.tabAction(o, id, handled)
     if handled then return "guest" end
-    if id == "more" then return "more" end
-    if id == o.tab and id ~= "search" then return "reselect" end
+    if id == o.tab and id ~= "search" and id ~= "more" then return "reselect" end
     return "leave"
+end
+
+--------------------------------------------------------------------------
+-- Global top drawer (MINOR 4): the swipe down from the top edge opens LibriMela's
+-- drawer (KOReader's top menu with LibriMela's tab first, or the quick panel) over
+-- any window - LibriMela's screens and the guests'. One implementation, here and in
+-- standalone/glue.lua; a guest never draws its own.
+--------------------------------------------------------------------------
+
+--- Is `ges` the drawer gesture? A swipe going down whose start lies in the top
+-- band (Glue.TOP_ZONE of the screen height). Horizontal swipes, taps, holds, pans
+-- and swipes that start lower (lists, sliders) are never taken. Pure, tested.
+function API.isTopDrawerGesture(ges, screen_h)
+    if type(ges) ~= "table" or ges.ges ~= "swipe" or ges.direction ~= "south" then return false end
+    local pos = ges.pos
+    if type(pos) ~= "table" or type(pos.y) ~= "number" then return false end
+    if not screen_h then
+        local okS, h = pcall(function() return require("device").screen:getHeight() end)
+        screen_h = okS and tonumber(h) or 0
+    end
+    local Glue = req("librimela/standalone/glue")
+    local zone = Glue and Glue.TOP_ZONE or (1 / 8)
+    return pos.y <= math.floor(screen_h * zone)
+end
+
+--- Open the drawer now (from any window). true if LibriMela showed it.
+function API.openTopDrawer()
+    if not API.active() then return false end
+    local Glue = req("librimela/standalone/glue")
+    if not Glue then return false end
+    local ok, r = pcall(Glue.openTopMenu, API._plugin)
+    if not ok then require("logger").warn("LibriMela UI API: top drawer", r) return false end
+    return r ~= nil
+end
+
+--- Let a full-screen window delegate the top swipe to LibriMela: the gesture is
+-- looked at before the window's own children (which would otherwise take it for
+-- their lists), every other event goes on unchanged. Instance only, idempotent.
+-- attach() does it for its window; a guest calls it for its other full-screen
+-- windows (Download Manager, settings, catalogues...). true if installed.
+function API.enableTopDrawer(window)
+    if type(window) ~= "table" or type(window.handleEvent) ~= "function" then return false end
+    if window._lm_top_drawer then return true end
+    window._lm_top_drawer = true
+    local orig = window.handleEvent
+    window.handleEvent = function(w, ev)
+        if type(ev) == "table" and ev.handler == "onGesture" and type(ev.args) == "table"
+                and API.isTopDrawerGesture(ev.args[1]) and API.openTopDrawer() then
+            return true
+        end
+        return orig(w, ev)
+    end
+    return true
+end
+
+--- The LibriMela tab the user is in (where a guest opened from LibriMela belongs):
+-- "home" | "library" | "explore" | "search" | "more", or nil.
+function API.currentTab()
+    local Router = req("librimela/standalone/router")
+    return Router and Router.state and Router.state.tab or nil
 end
 
 local function onTab(window, id)
@@ -131,11 +194,7 @@ local function onTab(window, id)
     if action == "guest" then return end
     local plugin = API._plugin
     local Nav = require("librimela/standalone/nav")
-    if action == "more" then
-        -- over the guest; items that show a LibriMela screen close the guest first
-        local under = require("librimela/standalone/glue").current()
-        Nav.showMore(plugin, under, function() o.close() end)
-    elseif action == "reselect" then
+    if action == "reselect" then
         if o.on_reselect then pcall(o.on_reselect) end
     else
         pcall(o.close)
@@ -196,6 +255,7 @@ function API.attach(window, o)
         window._lm_ui = nil
         return nil
     end
+    API.enableTopDrawer(window)
     API._watch(window)
     return API.area()
 end

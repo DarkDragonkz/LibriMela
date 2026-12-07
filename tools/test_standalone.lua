@@ -79,13 +79,24 @@ print("== Router: start-up and return decisions")
 Router._reset()
 local show, why = Router.decideOnFileManager(false)
 check("first FileManager in standalone with home_at_start: Home", show and why == "start", why)
+local scr
+show, why, scr = Router.decideOnFileManager(false)
+check("D6.1 P-003: later FileManager without return mark: back to LibriMela", show and why == "resume" and scr == "home", why)
+Router.go("library")
+show, why, scr = Router.decideOnFileManager(false)
+check("D6.1: resume on the last LibriMela tab", show and why == "resume" and scr == "library", tostring(scr))
+Router.go("explore")
+check("D6.1: Esplora is not a LibriMela screen: resume on the Home", select(3, Router.decideOnFileManager(false)) == "home")
+Router.go("home")
+Router.state.native_fm = true
 show, why = Router.decideOnFileManager(false)
-check("later FileManager without return mark: native list", not show and why == "none", why)
+check("D6.1: file manager chosen from Altro: books come back to it", not show and why == "none", why)
+Router.state.native_fm = false
 Router.markReturnHome()
 show, why = Router.decideOnFileManager(false)
 check("book opened from the Home: back to the Home", show and why == "return", why)
-show = Router.decideOnFileManager(false)
-check("return mark consumed once", not show)
+show, why = Router.decideOnFileManager(false)
+check("return mark consumed once", why ~= "return", why)
 Router.markReturnHome()
 show, why = Router.decideOnFileManager(true)
 check("SimpleUI loaded: never our Home", not show and why == "simpleui", why)
@@ -376,6 +387,38 @@ check("native mode: house icon goes to the home folder again", native_calls == 1
 Glue.unhookHomeIcon(plugin)
 check("unhook restores the class method", rawget(fm, "onHome") == nil and fm._lm_orig_onHome == nil)
 check("class untouched", FMClass.onHome ~= nil and rawget(FMClass, "_lm_orig_onHome") == nil)
+
+-- D6.1: another plugin's instance override, before and after LibriMela's
+local fm3 = setmetatable({}, FMClass)
+local other_calls = 0
+local function other(this, ...) other_calls = other_calls + 1; return "other" end
+fm3.onHome = other
+local plugin3 = { ui = fm3, path = "." }
+Router.setMode("standalone")
+check("D6.1 hook over another plugin's override", Glue.hookHomeIcon(plugin3))
+Router.setMode("native")
+check("D6.1 native: the call goes to the earlier override", fm3:onHome() == "other" and other_calls == 1)
+Glue.unhookHomeIcon(plugin3)
+check("D6.1 unhook puts the earlier override back (not nil)", rawget(fm3, "onHome") == other and fm3._lm_orig_onHome == nil)
+local fm4 = setmetatable({}, FMClass)
+local plugin4 = { ui = fm4, path = "." }
+Router.setMode("standalone")
+Glue.hookHomeIcon(plugin4)
+local ours = rawget(fm4, "onHome")
+local later_calls = 0
+fm4.onHome = function(this, ...) later_calls = later_calls + 1; return ours(this, ...) end -- a plugin after LibriMela
+local later = rawget(fm4, "onHome")
+Glue.unhookHomeIcon(plugin4)
+native_calls = 0
+fm4:onHome()
+check("D6.1 unhook keeps a later override; ours only passes the call on",
+    rawget(fm4, "onHome") == later and later_calls == 1 and native_calls == 1)
+home_opens = 0; Glue._current = nil
+check("D6.1 hook again switches ours back on inside the chain", Glue.hookHomeIcon(plugin4))
+fm4:onHome()
+check("D6.1 ... and the house opens the Home again", home_opens == 1)
+Glue._current = nil
+Router.setMode("standalone")
 
 print("== Glue: onFileManager")
 Router.setMode("standalone"); Router._reset()
@@ -1372,10 +1415,64 @@ do
     check("UI API: update/setTab on a window never attached", API.update({}) == false and API.setTab({}, "home") == false)
     local o = { tab = "explore" }
     check("UI API tab: handled by the guest", API.tabAction(o, "home", true) == "guest")
-    check("UI API tab: Altro opens the sheet over the guest", API.tabAction(o, "more", false) == "more")
+    check("D6.1 P-004: Altro from a guest = the Altro screen (leave), never a sheet over the bar",
+        API.tabAction(o, "more", false) == "leave" and API.tabAction({ tab = "more" }, "more", false) == "leave")
     check("UI API tab: lit tab -> reselect", API.tabAction(o, "explore", false) == "reselect")
     check("UI API tab: Cerca always leaves", API.tabAction({ tab = "search" }, "search", false) == "leave")
     check("UI API tab: another tab -> leave", API.tabAction(o, "library", false) == "leave")
+    -- D6.1 P-002 / I-01: global top drawer
+    check("MINOR 4", API.MINOR >= 4 and type(API.enableTopDrawer) == "function"
+        and type(API.openTopDrawer) == "function" and type(API.currentTab) == "function")
+    local H = 1696
+    check("drawer gesture: swipe down from the top band",
+        API.isTopDrawerGesture({ ges = "swipe", direction = "south", pos = { x = 600, y = 40 } }, H))
+    check("drawer gesture: a swipe down from the middle (lists, sliders) is not taken",
+        not API.isTopDrawerGesture({ ges = "swipe", direction = "south", pos = { x = 600, y = 800 } }, H))
+    check("drawer gesture: horizontal swipes, taps, holds never taken",
+        not API.isTopDrawerGesture({ ges = "swipe", direction = "west", pos = { x = 600, y = 40 } }, H)
+        and not API.isTopDrawerGesture({ ges = "tap", pos = { x = 600, y = 40 } }, H)
+        and not API.isTopDrawerGesture({ ges = "hold", pos = { x = 600, y = 40 } }, H)
+        and not API.isTopDrawerGesture(nil, H) and not API.isTopDrawerGesture({ ges = "swipe", direction = "south" }, H))
+    do
+        local Glue2 = require("librimela/standalone/glue")
+        local saved_open = Glue2.openTopMenu
+        local opened = 0
+        Glue2.openTopMenu = function() opened = opened + 1 return "menu" end
+        local seen = {}
+        local Win = { handleEvent = function(self, ev) seen[#seen + 1] = ev.handler return "child" end }
+        Win.__index = Win
+        local win = setmetatable({}, Win)
+        local scr = require("device").screen
+        local saved_gh = scr.getHeight
+        scr.getHeight = scr.getHeight or function() return 1696 end
+        API._setPlugin({ ui = {} })
+        Router.setMode("standalone")
+        check("enableTopDrawer installs on the instance", API.enableTopDrawer(win) and rawget(win, "handleEvent") ~= nil
+            and rawget(Win, "_lm_top_drawer") == nil)
+        local before = rawget(win, "handleEvent")
+        check("enableTopDrawer idempotent", API.enableTopDrawer(win) and rawget(win, "handleEvent") == before)
+        local r = win:handleEvent({ handler = "onGesture", args = { { ges = "swipe", direction = "south", pos = { x = 10, y = 20 } } } })
+        check("top swipe opens LibriMela's drawer before the window's children", r == true and opened == 1 and #seen == 0)
+        r = win:handleEvent({ handler = "onGesture", args = { { ges = "swipe", direction = "west", pos = { x = 10, y = 20 } } } })
+        check("other gestures reach the window unchanged (pages, holds)", r == "child" and opened == 1 and seen[1] == "onGesture")
+        Router.setMode("native")
+        r = win:handleEvent({ handler = "onGesture", args = { { ges = "swipe", direction = "south", pos = { x = 10, y = 20 } } } })
+        check("LibriMela not active: the window keeps the swipe", r == "child" and opened == 1)
+        Router.setMode("standalone")
+        Glue2.openTopMenu = saved_open
+        scr.getHeight = saved_gh
+        -- a tap outside the drawer closes it and does not reach the guest below
+        local inner = 0
+        local box = { handleEvent = function() inner = inner + 1 return nil end }
+        check("swallowTaps installs once", Glue2.swallowTaps(box) and not Glue2.swallowTaps(box))
+        check("tap while the drawer is up: consumed after the menu saw it",
+            box:handleEvent({ handler = "onGesture", args = { { ges = "tap" } } }) == true and inner == 1)
+        check("other events keep the menu's answer",
+            box:handleEvent({ handler = "onGesture", args = { { ges = "swipe" } } }) == nil and inner == 2)
+        Router.go("search")
+        check("currentTab", API.currentTab() == "search")
+        Router.go("home")
+    end
     check("UI API: icon names checked", API.iconFile("../x") == nil and API.iconFile(nil) == nil)
     check("UI API: menu needs a table", API.menu(nil) == nil)
     for _, k in ipairs({ "bg", "text", "text2", "card", "rule", "accent", "on_accent", "track" }) do
@@ -2549,6 +2646,74 @@ do
     check("drawer: panel error and no next tab -> KOReader's drawing", drawn)
     RT.uninstall()
     check("drawer: uninstall restores", TM3.updateItems ~= nil and RM.onShowMenu == saved.onShowMenu)
+end
+
+print("== D6.1: settings tab, search field, Aggiornamenti")
+do
+    check("LM-044: settings tab found after LibriMela's drawer tab",
+        Nav.settingsTabIndex({ { _lm_reader_tab = true }, { icon = "appbar.filebrowser" }, { icon = "appbar.settings" } }) == 3)
+    check("settings tab: missing / bad input", Nav.settingsTabIndex({ { icon = "x" } }) == nil and Nav.settingsTabIndex(nil) == nil)
+    local shown
+    local menu = { tab_item_table = { { _lm_reader_tab = true }, { icon = "appbar.settings" } },
+        onShowMenu = function(self, idx) shown = idx end }
+    check("openKOReaderSettings opens on the gear tab", Nav.openKOReaderSettings({ menu = menu }) and shown == 2)
+    check("openKOReaderSettings without a menu", Nav.openKOReaderSettings({}) == false)
+
+    check("P-001: tap on the ✕ end of the field clears", Nav.searchFieldHit(10, 600, 10 + 600 - 20, 112) == "clear")
+    check("P-001: tap on the text opens the keyboard", Nav.searchFieldHit(10, 600, 100, 112) == "field"
+        and Nav.searchFieldHit(10, 600, nil, 112) == "field")
+
+    local U = require("librimela/standalone/update_center")
+    local now = os.time{ year = 2026, month = 12, day = 7, hour = 15, min = 0 }
+    check("when: today", U.when(os.time{ year = 2026, month = 12, day = 7, hour = 12, min = 5 }, now) == "oggi 12:05")
+    check("when: yesterday", U.when(os.time{ year = 2026, month = 12, day = 6, hour = 21, min = 10 }, now) == "ieri 21:10")
+    check("when: older / never", U.when(os.time{ year = 2026, month = 12, day = 3, hour = 9 }, now) == "3 dic 2026"
+        and U.when(nil, now) == nil and U.when(0, now) == nil)
+    local sub = U.subtitle({ installed = "4.2.0", latest = "4.3.0", state = "available",
+        checked = os.time{ year = 2026, month = 12, day = 7, hour = 12, min = 5 } }, now)
+    check("subtitle: installed, latest, state, last check", sub == "Installata 4.2.0 · ultima 4.3.0 · Aggiornamento disponibile · controllo oggi 12:05", sub)
+    check("subtitle: error shown", U.subtitle({ installed = "4.2.0", state = "error", error = "rete assente" }, now)
+        == "Installata 4.2.0 · Controllo non riuscito · rete assente")
+    check("subtitle: same latest not repeated", U.subtitle({ installed = "1", latest = "1", state = "current" }, now)
+        == "Installata 1 · Aggiornato")
+    check("lines: versions, then state and check", #U.lines({ installed = "1", latest = "2", state = "available", checked = now }, now) == 2)
+    check("lines: checked before 4.2 (no outcome): no «Mai controllato»",
+        U.subtitle({ installed = "1", state = "unknown", checked = now }, now) == "Installata 1 · controllo oggi 15:00")
+    check("lines: never checked", U.subtitle({ installed = "1", state = "unknown" }, now) == "Installata 1 · Mai controllato")
+
+    local checked = 0
+    local lm = { updateStatus = function() return { installed = "4.2.0", state = "current" } end,
+        checkUpdatesNow = function(self, done) checked = checked + 1 if done then done() end end }
+    local Sandboxed = setmetatable({}, { __call = function(_, self) return true end }) -- KOReader's HandlerSandbox
+    local old_tasc = { onTascabileOpen = Sandboxed }
+    package.loaded["tascabile/core/context"] = { VERSION = "0.13.0" }
+    local rows = U.components(lm, { tascabile = old_tasc }, { hasOTAUpdates = function() return false end })
+    check("rows: LibriMela, Tascabile, KOReader", #rows == 3 and rows[1].id == "librimela" and rows[2].id == "tascabile"
+        and rows[3].id == "koreader")
+    local done_called = false
+    rows[1].action(function() done_called = true end)
+    check("LibriMela row: its own updater, then the screen redraws", checked == 1 and done_called)
+    check("I-02: Tascabile 0.13.0 (no public check): honest row that opens Tascabile, version from its context",
+        rows[2].action_label == "Apri Tascabile" and rows[2].status.installed == "0.13.0"
+        and rows[2].status.note ~= nil)
+    check("KOReader without OTA: no action, a note", rows[3].action == nil and rows[3].status.note ~= nil)
+    local tasc_checks = 0
+    local new_tasc = { onTascabileOpen = Sandboxed,
+        onTascabileCheckUpdates = setmetatable({}, { __call = function() tasc_checks = tasc_checks + 1 return true end }),
+        librimelaUpdateStatus = setmetatable({}, { __call = function()
+            return { installed = "0.14.0", latest = "0.14.1", state = "available", checked = now } end }) }
+    rows = U.components(lm, { tascabile = new_tasc }, { hasOTAUpdates = function() return true end })
+    check("Tascabile with the UPDATE contract: its status, its own check", rows[2].status.latest == "0.14.1"
+        and rows[2].action_label == "Aggiorna")
+    rows[2].action()
+    check("... the action is Tascabile's updater (sandboxed method)", tasc_checks == 1)
+    check("KOReader with OTA: action through KOReader's manager", rows[3].action ~= nil)
+    local bad = { onTascabileCheckUpdates = Sandboxed,
+        librimelaUpdateStatus = setmetatable({}, { __call = function() error("boom") end }) }
+    rows = U.components(nil, { tascabile = bad }, nil)
+    check("Tascabile status failing: error state, LibriMela keeps going", #rows == 2 and rows[1].status.state == "error")
+    check("no Tascabile: no row", #U.components(lm, {}, nil) == 2)
+    package.loaded["tascabile/core/context"] = nil
 end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

@@ -67,6 +67,7 @@ Negli altri casi l'ospite resta com'è.
 | `emptyState{ … }`, `errorState{ … }` | (MINOR 3) stato vuoto / di errore centrato |
 | `backButton{ on_tap, label }` | (MINOR 3) chevron «indietro» |
 | `confirm{ … }`, `alert{ … }`, `toast(text)`, `input{ … }` | (MINOR 3) conferma, avviso, messaggio breve, campo di testo con l'aspetto di LibriMela |
+| `isTopDrawerGesture`, `openTopDrawer()`, `enableTopDrawer(window)`, `currentTab()` | (MINOR 4) tendina globale e scheda corrente, vedi sotto |
 
 ### `attach(window, o)`
 
@@ -176,6 +177,44 @@ I wrapper usano i widget di KOReader: senza LibriMela attivo (o con la 1.2) l'os
 chiamare direttamente `ConfirmBox`, `InfoMessage` e `InputDialog`, che con LibriMela attivo
 sono comunque ridisegnati da `dialogs.lua`. Il visore di testo (`TextViewer`) resta nativo:
 vedi [`TASCABILE_INTEGRATION_HANDOFF.md`](TASCABILE_INTEGRATION_HANDOFF.md).
+
+## Aggiunte della MINOR 4 (LibriMela 4.2.0)
+
+Solo aggiunte; una modifica di comportamento (scheda «Altro»). Prima di usarle:
+`(api.MINOR or 0) >= 4` **e** `type(api.<funzione>) == "function"`.
+
+| Funzione | Argomenti | Risultato |
+|---|---|---|
+| `isTopDrawerGesture(ges, screen_h)` | gesto di KOReader; altezza schermo facoltativa | `true` solo per uno swipe verso il basso che parte nella fascia alta (1/8 dello schermo). Tocchi, pressioni, pan, swipe orizzontali o che partono più in basso: `false`. Pura |
+| `openTopDrawer()` | — | apre la tendina di LibriMela (menu superiore di KOReader con la scheda LibriMela per prima); `true` se mostrata, `false` se LibriMela non è attivo |
+| `enableTopDrawer(window)` | finestra a tutto schermo con `handleEvent` | avvolge `handleEvent` **dell'istanza**: lo swipe dall'alto apre la tendina prima che i figli (liste) lo consumino; ogni altro evento prosegue invariato. Idempotente (`window._lm_top_drawer`); `true` se installato |
+| `currentTab()` | — | scheda di LibriMela in cui si trova l'utente: `"home"`, `"library"`, `"explore"`, `"search"`, `"more"` o `nil` |
+
+Ciclo di vita: `attach(window, o)` chiama già `enableTopDrawer(window)`. L'ospite la chiama
+per le **altre** finestre a tutto schermo che apre senza `attach` (impostazioni proprie,
+cataloghi, visori). Il wrapper vive sull'istanza e sparisce con la finestra: non c'è nulla da
+staccare. Senza LibriMela attivo `openTopDrawer()` restituisce `false` e l'evento passa alla
+finestra come prima.
+
+Chiusura della tendina: un tocco fuori dal menu chiude la tendina **e viene consumato**, così
+non raggiunge la finestra sotto (prima apriva per errore la riga toccata).
+
+Scheda «Altro»: dalla MINOR 4 `tabAction(o, "more")` restituisce `"leave"` anche quando
+l'ospite è aperto: si apre sempre la schermata Altro di LibriMela, uguale da ogni punto. Un
+`on_tab` dell'ospite che restituisce `true` vince comunque (`"guest"`).
+
+```lua
+local ok, api = pcall(require, "librimela/integration/ui")
+if ok and type(api) == "table" and api.API_VERSION == 1 and (api.MINOR or 0) >= 4
+        and type(api.enableTopDrawer) == "function" then
+    api.enableTopDrawer(my_settings_window)   -- tendina globale anche qui
+    local tab = api.currentTab and api.currentTab() or nil
+    -- un risultato aperto da Cerca può accendere "search" invece di "explore"
+end
+```
+
+Fallback: con LibriMela 4.1 (MINOR 3) la tendina funziona solo dove LibriMela l'ha già
+installata (le proprie schermate e la finestra passata ad `attach`).
 
 ## Tascabile
 

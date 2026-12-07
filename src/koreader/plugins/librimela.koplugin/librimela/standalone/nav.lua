@@ -46,6 +46,7 @@ function Nav.go(plugin, id, current, here)
         if current then UIManager:close(current) end
         Glue.openScreen(plugin, id)
     elseif id == "explore" then
+        Router.go("explore")
         local f = Nav.fm()
         if f then f:handleEvent(Event:new("TascabileOpen")) end
     elseif id == "search" or id == "more" then
@@ -71,7 +72,7 @@ function Nav.moreItems(plugin, current, leave)
     local function away(fn) return function() if leave then pcall(leave) end fn() end end
     return {
         { text = "Impostazioni di KOReader", icon = "gear", group = "koreader", callback = function()
-            if f and f.menu then f.menu:onShowMenu() end end },
+            Nav.openKOReaderSettings(f) end },
         { text = "Statistiche di lettura", icon = "chart", group = "reading", callback = away(function()
             Nav.setParent("insights", "more")
             require("librimela/standalone/glue").openScreen(plugin, "insights") end) },
@@ -82,14 +83,18 @@ function Nav.moreItems(plugin, current, leave)
         { text = "Raccolte", icon = "collections", group = "reading", callback = function()
             Nav.showCollections(plugin, current, leave) end },
         { text = "File manager di KOReader", icon = "folder", group = "koreader", callback = away(function()
+            -- an explicit choice: a book opened from the file list comes back to it (P-003)
+            Router.state.native_fm = true
             if current then UIManager:close(current) end end) },
         { text = "Spegni, riavvia, sospendi", icon = "power", group = "device", callback = function()
             local UI = require("librimela/ui")
             if plugin and plugin.path then UI.path = plugin.path end
-            UIManager:show(require("librimela/controls").PowerSheet:new{})
+            UIManager:show(require("librimela/controls").PowerSheet:new{ above_bar = true })
         end },
-        { text = "Aggiornamenti", icon = "update", group = "koreader", callback = function()
-            Nav.showUpdates(plugin) end },
+        { text = "Aggiornamenti", icon = "update", group = "koreader", callback = away(function()
+            -- a screen of its own since 4.2 (versions, state, last check, errors)
+            if current then UIManager:close(current) end
+            require("librimela/standalone/glue").openScreen(plugin, "updates") end) },
         { text = "Torna all'interfaccia nativa", icon = "native", group = "koreader", callback = function()
             -- one tap changed the whole interface (found in the D5 audit): ask first
             Nav.confirm("Tornare all'interfaccia nativa di KOReader?\n\nLa Home e la Libreria di LibriMela si "
@@ -99,6 +104,35 @@ function Nav.moreItems(plugin, current, leave)
                 end))
         end },
     }
+end
+
+--- Position of KOReader's settings tab (the gear) among the tabs of its top menu;
+-- LibriMela's drawer is the first tab, so it is not a fixed number. Pure, tested.
+function Nav.settingsTabIndex(tabs)
+    if type(tabs) ~= "table" then return nil end
+    for i, t in ipairs(tabs) do
+        if type(t) == "table" and t.icon == "appbar.settings" then return i end
+    end
+    return nil
+end
+
+--- «Impostazioni di KOReader»: KOReader's top menu opened on its settings tab
+-- (until 4.1.2 on the last tab used, often LibriMela's drawer: audit LM-044).
+function Nav.openKOReaderSettings(f)
+    local menu = f and f.menu
+    if type(menu) ~= "table" or type(menu.onShowMenu) ~= "function" then return false end
+    if menu.tab_item_table == nil and type(menu.setUpdateItemTable) == "function" then
+        pcall(menu.setUpdateItemTable, menu)
+    end
+    menu:onShowMenu(Nav.settingsTabIndex(menu.tab_item_table))
+    return true
+end
+
+--- Where a tap on the search field landed (audit P-001): "clear" when it is in the
+-- ✕ area (`clear_w` px at the right end of the capsule x0..x0+w), else "field". Pure, tested.
+function Nav.searchFieldHit(x0, w, x, clear_w)
+    if type(x) ~= "number" or type(w) ~= "number" then return "field" end
+    return x >= (x0 or 0) + w - (clear_w or 0) and "clear" or "field"
 end
 
 --- KOReader's ConfirmBox (drawn with LibriMela's frame by dialogs.lua).

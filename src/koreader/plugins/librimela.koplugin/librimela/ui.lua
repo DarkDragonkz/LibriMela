@@ -491,7 +491,8 @@ end
 
 --- Row of a grouped list: label, optional left glyph, right value / switch.
 function UI.row(o)
-    local w, h = o.width, UI.px(o.height or (o.subtitle and 66 or 52))
+    local nsub = type(o.subtitle) == "table" and #o.subtitle or (o.subtitle and 1 or 0)
+    local w, h = o.width, UI.px(o.height or (nsub > 0 and (46 + 20 * nsub) or 52))
     local pad = UI.px(16)
     local left = HorizontalGroup:new{ align = "center" }
     if o.icon then
@@ -505,9 +506,12 @@ function UI.row(o)
     local label_w = math.floor(w * (o.value and 0.6 or 0.8))
     local label = UI.text(o.label, 17, { color = o.color, bold = o.bold, max_width = label_w })
     if o.subtitle then
-        -- second line in grey (API 1.3: rows with a subtitle)
-        label = VerticalGroup:new{ align = "left", label, VerticalSpan:new{ width = UI.px(2) },
-            UI.text(o.subtitle, 14, { color = UI.COLOR.text2, max_width = label_w }) }
+        -- second line in grey (API 1.3: rows with a subtitle); 4.2: a list = several grey lines
+        label = VerticalGroup:new{ align = "left", label }
+        for _, line in ipairs(type(o.subtitle) == "table" and o.subtitle or { o.subtitle }) do
+            table.insert(label, VerticalSpan:new{ width = UI.px(2) })
+            table.insert(label, UI.text(line, 14, { color = UI.COLOR.text2, max_width = label_w }))
+        end
     end
     table.insert(left, label)
     local right

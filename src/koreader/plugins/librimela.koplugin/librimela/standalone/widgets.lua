@@ -509,6 +509,7 @@ function W.groupCaption(label, w)
         margin = 0, bordersize = 0, W.text(label or "", 14, { color = W.C.text2, max_width = w - px(16) }) }
 end
 
+W.CLEAR_W = 56 -- the ✕ area at the right end of the search field
 --- Search field: grey capsule with the magnifier. o = { width, text, placeholder,
 -- on_tap, on_clear, name }. With text and on_clear, a ✕ on the right clears it.
 function W.searchField(o)
@@ -523,8 +524,17 @@ function W.searchField(o)
                 W.text(has and o.text or (o.placeholder or "Cerca"), 17,
                     { color = has and W.C.ink or W.C.text2, max_width = w - px(120) }) } },
     }
-    local row = OverlapGroup:new{ dimen = Geom:new{ w = w, h = fh },
-        UI.Tap:new{ name = o.name or "search:field", callback = o.on_tap, field } }
+    -- D6.1 (audit P-001): the field's tap covers the whole capsule and comes first,
+    -- so the ✕ never got its tap: the field decides by where the finger landed
+    local tap
+    tap = UI.Tap:new{ name = o.name or "search:field", field, callback = function(ges)
+        local x0 = tap and tap.dimen and tap.dimen.x or 0
+        if has and o.on_clear and require("librimela/standalone/nav").searchFieldHit(x0, w, ges and ges.pos and ges.pos.x, px(W.CLEAR_W)) == "clear" then
+            return o.on_clear()
+        end
+        if o.on_tap then return o.on_tap() end
+    end }
+    local row = OverlapGroup:new{ dimen = Geom:new{ w = w, h = fh }, tap }
     if has and o.on_clear then
         table.insert(row, RightContainer:new{ dimen = Geom:new{ w = w - px(8), h = fh },
             UI.Tap:new{ name = o.clear_name or "search:clear", callback = o.on_clear,

@@ -1348,6 +1348,8 @@ do
         check("small round buttons fit with the margin", U.px(U.SIZE.round_small) <= h - e)
     end
     local C = require("librimela/controls")
+    check("D6.1 power sheet: a tap right after opening does nothing", C.tapReady(10.0, 10.1) == false)
+    check("D6.1 power sheet: later taps act; no clock -> act", C.tapReady(10.0, 10.5) == true and C.tapReady(nil, 1) == true)
     local info = C.info(rui)
     check("top strip: pages left in the chapter", info.left_text == "7 pagine rimanenti nel capitolo", info.left_text)
     check("bottom strip: page X of Y and percent", info.page_text == "45 di 312" and info.percent == 14, info.page_text .. " " .. info.percent)
