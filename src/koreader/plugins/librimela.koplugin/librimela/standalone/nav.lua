@@ -78,8 +78,13 @@ function Nav.moreItems(plugin, current, leave)
             require("librimela/standalone/glue").openScreen(plugin, "insights") end) },
         { text = "Luce, Wi-Fi, notte", icon = "sun", group = "device", callback = function()
             require("librimela/standalone/quick").show(plugin) end },
-        { text = "Cronologia", icon = "clock", group = "reading", callback = function()
-            if f and f.history then f.history:onShowHist() end end },
+        { text = "Cronologia", icon = "clock", group = "reading", callback = away(function()
+            -- a screen of its own since 4.6 (mockup «Cronologia»); KOReader's list if it fails
+            if current then UIManager:close(current) end
+            local Glue = require("librimela/standalone/glue")
+            local ok = pcall(Glue.openScreen, plugin, "history")
+            if not (ok and Glue.current()) and f and f.history then f.history:onShowHist() end
+        end) },
         { text = "Raccolte", icon = "collections", group = "reading", callback = function()
             Nav.showCollections(plugin, current, leave) end },
         { text = "File manager di KOReader", icon = "folder", group = "koreader", callback = away(function()

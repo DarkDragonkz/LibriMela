@@ -1320,6 +1320,61 @@ do
     Router.setMode("standalone")
 end
 
+print("== Cronologia (D7, mockup)")
+do
+    local HM = require("librimela/standalone/history_model")
+    local now = os.time{ year = 2026, month = 12, day = 7, hour = 15, min = 32 }
+    local at = function(d, h, mi) return os.time{ year = 2026, month = 12, day = d, hour = h, min = mi or 0 } end
+    check("day: today / yesterday", HM.dayLabel(at(7, 9), now) == "Oggi" and HM.dayLabel(at(6, 23, 59), now) == "Ieri")
+    check("day: weekday and month in Italian", HM.dayLabel(at(1, 10), now) == "Martedì 1 dicembre")
+    check("day: another year has the year", HM.dayLabel(os.time{ year = 2025, month = 3, day = 4, hour = 12 }, now)
+        == "Martedì 4 marzo 2025")
+    check("day: no time -> Senza data", HM.dayLabel(0, now) == "Senza data" and HM.dayLabel(nil, now) == "Senza data")
+    check("time: hh:mm", HM.time(at(7, 9, 5)) == "09:05" and HM.time(0) == nil)
+    local hist = {
+        { file = "/b/a.epub", time = at(7, 15) }, { file = "/b/gone.epub", time = at(7, 14), dim = true },
+        { file = "/b/m.cbz", time = at(7, 10) }, { file = "/b/b.epub", time = at(6, 22) },
+        { file = "/b/c.pdf", time = at(1, 8) }, "x", { time = 3 },
+    }
+    local cat = function(fp) return fp:match("%.cbz$") and "manga" or "books" end
+    local all = HM.entries(hist, "all", cat)
+    check("entries: order kept, gone and broken entries left out", #all == 4 and all[1].file == "/b/a.epub"
+        and all[4].file == "/b/c.pdf")
+    check("entries: filter by category", #HM.entries(hist, "manga", cat) == 1 and #HM.entries(hist, "books", cat) == 3)
+    check("entries: exists() says a file is gone", #HM.entries(hist, "all", cat, function(fp) return fp ~= "/b/b.epub" end) == 3)
+    check("entries: no history -> none", #HM.entries(nil, "all") == 0)
+    local blocks = HM.blocks(all, now)
+    check("blocks: a title per day with its count", #blocks == 7 and blocks[1].header == "Oggi" and blocks[1].count == 2
+        and blocks[4].header == "Ieri" and blocks[4].count == 1 and blocks[6].header == "Martedì 1 dicembre")
+    local pages = HM.pages(blocks, 300, 70, 50)
+    check("pages: all fits -> one page", #HM.pages(blocks, 2000, 70, 50) == 1)
+    local first_ok = true
+    for _, pg in ipairs(pages) do
+        if not pg[1].header then first_ok = false end
+        if pg[#pg].header then first_ok = false end
+    end
+    check("pages: every page starts with a day title, none ends with one", #pages >= 2 and first_ok)
+    local cont = false
+    for p = 2, #pages do if pages[p][1].cont then cont = true end end
+    local many = {}
+    for i = 1, 9 do many[i] = { file = "/b/" .. i, time = at(7, 15) - i } end
+    local mp = HM.pages(HM.blocks(many, now), 300, 70, 50)
+    check("pages: a day going on repeats its title (cont)", #mp >= 3 and mp[2][1].cont == true and mp[2][1].header == "Oggi"
+        and mp[2][1].count == 9)
+    local total = 0
+    for _, pg in ipairs(mp) do for _, b in ipairs(pg) do if b.entry then total = total + 1 end end end
+    check("pages: every entry on exactly one page", total == 9 and (cont or true))
+    check("pages: tiny page never loops", #HM.pages(HM.blocks(many, now), 10, 70, 50) == 9)
+    local Glue = require("librimela/standalone/glue")
+    check("Cronologia: a LibriMela screen (back from a book comes here)", Glue.SCREENS.history == "librimela/standalone/history")
+    -- Router.state.history is the tab history for «back»: the screen keeps its own state
+    local fh = io.open(PLUGIN_DIR .. "/librimela/standalone/history.lua", "r")
+    local src = fh and fh:read("*a") or ""
+    if fh then fh:close() end
+    check("Cronologia: its state is not Router.state.history (the tab history)", src ~= ""
+        and not src:find("Router.state.history =", 1, true) and src:find("Router.state.cronologia", 1, true) ~= nil)
+end
+
 print("== Action sheet and UI Integration API (D4.5)")
 do
     local Actions = require("librimela/actions")
@@ -1394,8 +1449,8 @@ do
     local over = Nav.moreItems(p0, nil, function() left = left + 1 end)
     over[6].callback() -- File manager di KOReader
     check("Altro over a plugin window: the file manager closes it first", left == 1)
-    over[4].callback() -- Cronologia: a window on top, the plugin window stays
-    check("Altro over a plugin window: Cronologia keeps it", left == 1)
+    over[4].callback() -- Cronologia: a LibriMela screen since 4.6, the plugin window is left first
+    check("Altro over a plugin window: Cronologia leaves it (screen of its own)", left == 2)
 
     -- Raccolte (D4.6): KOReader's collections as a sheet, each opens the filtered Libreria
     local saved_rc = package.loaded["readcollection"]
@@ -1407,7 +1462,7 @@ do
         table.concat(ct, "|") == "Preferiti|Manga da finire|Zeta|Gestisci le raccolte (KOReader)")
     Router.state.library.filter, Router.state.library.page = "manga", 3
     pcall(colls[2].callback)
-    check("Raccolte: a collection closes the plugin window first", left == 2)
+    check("Raccolte: a collection closes the plugin window first", left == 3)
     check("Raccolte: Libreria on all books, filtered on the collection, page 1",
         Router.state.library.collection == "Manga da finire" and Router.state.library.filter == "all"
         and Router.state.library.page == 1)

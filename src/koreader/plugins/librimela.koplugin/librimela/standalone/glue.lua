@@ -72,7 +72,8 @@ end
 
 Glue.SCREENS = { home = "librimela/standalone/home", library = "librimela/standalone/library",
     insights = "librimela/standalone/insights", more = "librimela/standalone/more",
-    search = "librimela/standalone/search", updates = "librimela/standalone/updates" }
+    search = "librimela/standalone/search", updates = "librimela/standalone/updates",
+    history = "librimela/standalone/history" }
 
 --- The LibriMela screen currently shown (at most one), or nil.
 function Glue.current()
