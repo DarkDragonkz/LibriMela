@@ -477,6 +477,37 @@ Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "D
 --- The same statuses for one book (rows, cards): singular.
 Data.STATUS_ROW = { reading = "In lettura", new = "Da leggere", abandoned = "In pausa", complete = "Terminato" }
 
+--- 4.10.3: the statuses a reader can give a book (KOReader's «Book status»;
+-- «Da leggere» is only a book never opened).
+Data.SET_STATUSES = { "reading", "abandoned", "complete" }
+
+--- Set the reading status of a local book as KOReader's file manager does
+-- (filemanagerutil.saveSummary + BookList's cache). Only summary.status changes:
+-- the rest of the summary (note, rating, date) is kept. Provider items: false.
+function Data.setBookStatus(fp, status)
+    local ok_status = false
+    for _, s in ipairs(Data.SET_STATUSES) do if s == status then ok_status = true end end
+    if not ok_status or type(fp) ~= "string" or Data.isExt(fp) then return false end
+    local DS, FMU = req("docsettings"), req("apps/filemanager/filemanagerutil")
+    if not (DS and FMU and type(FMU.saveSummary) == "function") then return false end
+    local ok, err = pcall(function()
+        local ds = DS:open(fp)
+        local summary = ds:readSetting("summary")
+        if type(summary) ~= "table" then summary = {} end
+        summary.status = status
+        FMU.saveSummary(ds, summary)
+    end)
+    if not ok then
+        logger.warn("LibriMela: book status not saved", err)
+        return false
+    end
+    local BL = req("ui/widget/booklist")
+    if BL and type(BL.setBookInfoCacheProperty) == "function" then
+        pcall(BL.setBookInfoCacheProperty, fp, "status", status)
+    end
+    return true
+end
+
 --- Provider status (Content API 1.1 `status`, or 1.0 `unread`) as a LibriMela status.
 Data.EXT_STATUS = { unread = "new", reading = "reading", finished = "complete", abandoned = "abandoned" }
 function Data.extStatus(it)

@@ -492,9 +492,23 @@ function Library:showBookActions(fp, info)
     if #Data.collections() > 0 then
         table.insert(items, { text = "Raccolte…", icon = "collections", callback = function() self:showBookCollections(fp, info) end })
     end
+    -- 4.10.3: the reading status, as in KOReader's file manager (parity)
+    table.insert(items, { text = "Stato…", icon = "check", callback = function() self:showStatus(fp, info) end })
     table.insert(items, { text = "Categoria…", icon = "filter", callback = function() self:showCategory(fp, info) end })
     table.insert(items, { text = "Mostra nella cartella", icon = "folder", callback = function() Nav.showInFolder(fp, self, "library") end })
     require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
+end
+
+--- «In lettura · In pausa · Terminato», the current one checked.
+function Library:showStatus(fp, info)
+    local items = {}
+    for _, s in ipairs(Data.SET_STATUSES) do
+        table.insert(items, { text = Data.STATUS_ROW[s], checked = info and info.status == s or nil,
+            callback = function()
+                if Data.setBookStatus(fp, s) then self:refresh() end
+            end })
+    end
+    require("librimela/actions").show{ title = "Stato", items = items }
 end
 
 --- KOReader's collections with this book ticked: a tap adds or removes it (KOReader

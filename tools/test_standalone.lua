@@ -3404,5 +3404,40 @@ do
         src:find("search.onShowFulltextSearchInput, search, q", 1, true) ~= nil)
 end
 
+print("== Libreria: stato del libro come nel file manager (4.10.3)")
+do
+    local Data = require("librimela/standalone/data")
+    local names = { "docsettings", "apps/filemanager/filemanagerutil", "ui/widget/booklist" }
+    local saved = {}
+    for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+    local store, cache, flushed = { summary = { status = "reading", note = "mia nota", rating = 4 } }, {}, 0
+    package.loaded["docsettings"] = { open = function(_, fp)
+        return { file = fp, readSetting = function(_, k) return store[k] end,
+            saveSetting = function(_, k, v) store[k] = v end, flush = function() flushed = flushed + 1 end }
+    end }
+    package.loaded["apps/filemanager/filemanagerutil"] = { saveSummary = function(ds, summary)
+        summary.modified = "2026-12-07"; ds:saveSetting("summary", summary); ds:flush(); return ds end }
+    package.loaded["ui/widget/booklist"] = { setBookInfoCacheProperty = function(fp, k, v) cache[fp] = { k, v } end }
+    check("setBookStatus: complete saved, note and rating kept, cache updated",
+        Data.setBookStatus("/b/dune.epub", "complete") == true and store.summary.status == "complete"
+        and store.summary.note == "mia nota" and store.summary.rating == 4 and flushed == 1
+        and cache["/b/dune.epub"][1] == "status" and cache["/b/dune.epub"][2] == "complete")
+    check("setBookStatus: only KOReader's statuses (not «new»)", Data.setBookStatus("/b/dune.epub", "new") == false
+        and Data.setBookStatus("/b/dune.epub", "bogus") == false and store.summary.status == "complete")
+    check("setBookStatus: provider items untouched", Data.setBookStatus(Data.extPath("tasc", "s1"), "reading") == false
+        and store.summary.status == "complete")
+    store.summary = nil
+    check("setBookStatus: a book without summary gets one", Data.setBookStatus("/b/new.epub", "abandoned") == true
+        and store.summary.status == "abandoned")
+    package.loaded["apps/filemanager/filemanagerutil"] = {}
+    check("setBookStatus: without KOReader's helper -> false", Data.setBookStatus("/b/x.epub", "reading") == false)
+    for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+    check("SET_STATUSES have labels", Data.STATUS_ROW[Data.SET_STATUSES[1]] == "In lettura"
+        and Data.STATUS_ROW[Data.SET_STATUSES[2]] == "In pausa" and Data.STATUS_ROW[Data.SET_STATUSES[3]] == "Terminato")
+    local h = io.open(PLUGIN_DIR .. "/librimela/standalone/library.lua", "r"); local src = h:read("*a"); h:close()
+    check("Libreria: «Stato…» in the book menu, current status checked",
+        src:find('text = "Stato…"', 1, true) and src:find("checked = info and info.status == s", 1, true) and true or false)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
