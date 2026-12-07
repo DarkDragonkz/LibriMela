@@ -50,6 +50,12 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
 
 ## Hook
 
+- Tendina della libreria (4.1.1, `reader_tab.installFM`, da `LibriMela:initFileManager`):
+  hook **di classe** su `FileManagerMenu` (`setUpdateItemTable`, `onShowMenu`,
+  `_getTabIndexFromLocation`, `onCloseFileManagerMenu`); la stessa tendina del lettore
+  senza la parte del libro, prima scheda del menu in alto; `filemanagermenu_tab_index`
+  resta nella numerazione di KOReader. Lo scorrimento dall'alto delle schermate di
+  LibriMela (`Glue.addTopDrawer`, sull'istanza della schermata) apre questo menu.
 - `fm.onHome` **sull'istanza** del FileManager (icona casa → Home LibriMela).
   Originale in `fm._lm_orig_onHome`; rimosso da `Glue.unhookHomeIcon` (cambio modalità);
   sparisce comunque con l'istanza. Mai installato con SimpleUI caricato o fuori da
@@ -85,7 +91,7 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   `touch_menu` (standalone, `menu_restyle`) (D56–D59). Da D4.9 anche: `TitleBar.init`
   (prima: serif per i titoli a schermo intero, linea chiara), `NumberPickerWidget.init`,
   `InputText.initTextBox`/`unfocus`, `Notification.init`, `KeyValuePage._populateItems`,
-  `FrontLightWidget.layout`, `DictQuickLookup.init` (dopo) e `Button._undoFeedbackHighlight`
+  `FrontLightWidget.layout`, `DictQuickLookup.init`, `NetworkSetting.init`, `VirtualKeyboard.addKeys` (dopo; gli ultimi due dalla 4.1.0) e `Button._undoFeedbackHighlight`
   (rimette il raggio delle sole pillole di LibriMela) (D60–D62).
 
 Nessuna modifica ai file di KOReader.

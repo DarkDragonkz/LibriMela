@@ -67,8 +67,51 @@ function Glue.openScreen(plugin, id)
     require("librimela/ui").path = plugin.path or require("librimela/ui").path
     local Screen = require(Glue.SCREENS[id] or Glue.SCREENS.home)
     Glue._current = Screen.open(plugin)
-    if Glue._current then Glue._current._lm_screen = Glue.SCREENS[id] and id or "home" end
+    if Glue._current then
+        Glue._current._lm_screen = Glue.SCREENS[id] and id or "home"
+        Glue.addTopDrawer(Glue._current, plugin)
+    end
     return Glue._current
+end
+
+--- 4.1.1: a swipe down that starts at the top of a LibriMela screen pulls down the
+-- quick panel (light, warmth, Wi-Fi, night, power) - what the top gesture does in a
+-- book, where it opens the reader drawer. Instance only, once per screen.
+Glue.TOP_ZONE = 1 / 8 -- of the screen height
+function Glue.topZone()
+    local Screen = require("device").screen
+    local Geom = require("ui/geometry")
+    return Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = math.floor(Screen:getHeight() * Glue.TOP_ZONE) }
+end
+
+--- KOReader's top menu of the library with LibriMela's drawer as first tab (light,
+-- Wi-Fi, night, power, then every KOReader settings tab); the quick panel from the
+-- top if that menu is not there (drawer switched off, menu not available).
+function Glue.openTopMenu(plugin)
+    local okRT, RT = pcall(require, "librimela/reader_tab")
+    local menu = plugin and plugin.ui and plugin.ui.menu
+    if okRT and RT._fm_installed and RT.enabled() and type(menu) == "table" and type(menu.onShowMenu) == "function" then
+        local ok, err = pcall(menu.onShowMenu, menu)
+        if ok then return "menu" end
+        require("logger").warn("LibriMela: library top menu failed:", err)
+    end
+    require("librimela/standalone/quick").show(plugin, { from_top = true })
+    return "quick"
+end
+
+function Glue.addTopDrawer(screen, plugin)
+    if type(screen) ~= "table" or screen._lm_top_drawer then return false end
+    local okG, GestureRange = pcall(require, "ui/gesturerange")
+    if not okG then return false end
+    screen._lm_top_drawer = true
+    screen.ges_events = screen.ges_events or {}
+    screen.ges_events.LMTopDrawer = { GestureRange:new{ ges = "swipe", range = Glue.topZone } }
+    screen.onLMTopDrawer = function(_, _, ges)
+        if not (ges and ges.direction == "south") then return false end
+        Glue.openTopMenu(plugin)
+        return true
+    end
+    return true
 end
 
 function Glue.openHome(plugin) return Glue.openScreen(plugin, "home") end
@@ -78,7 +121,9 @@ function Glue.onFileManager(plugin)
     local fm = plugin.ui
     local sui = Glue.simpleUIActive(fm)
     if Router.isStandalone() and not sui then Glue.hookHomeIcon(plugin) end
+    local first = not Router.state.started
     local show, reason, screen = Router.decideOnFileManager(sui)
+    if first then pcall(Router.noteStart, show, reason) end
     if show then
         if reason == "start" then Router.bootBegin() end
         local okA, API = pcall(require, "librimela/integration/ui")
@@ -90,7 +135,7 @@ function Glue.onFileManager(plugin)
             Glue.openScreen(plugin, screen)
         end
     elseif reason == "guard" then
-        notify("La Home di LibriMela non si era aperta: questa volta la libreria di KOReader.")
+        notify("La Home di LibriMela non si era aperta due volte: questa volta la libreria di KOReader.")
     elseif reason == "simpleui" and not Settings.read("standalone_sui_warned") then
         Settings.save("standalone_sui_warned", true)
         Settings.flush()
@@ -104,7 +149,16 @@ function Glue.onFileManager(plugin)
 end
 
 --- Gesture / menu "LibriMela: Home".
+-- Opening the Home is a choice of interface (4.1.1): it is saved, so the next start of
+-- KOReader opens the Home too. Before, the gesture worked in the native mode as well and
+-- a restart went back to the native library. With SimpleUI loaded it stays a one-off.
 function Glue.homeAction(plugin)
+    if not Router.isStandalone() and not Glue.simpleUIActive(plugin.ui) then
+        Router.setMode("standalone")
+        Settings.save("standalone_sui_warned", nil)
+        Settings.flush()
+        if not (plugin.ui and plugin.ui.document) then Glue.hookHomeIcon(plugin) end
+    end
     if plugin.ui and plugin.ui.document then
         -- in a book: close it (progress saved by ReaderUI:onClose) and come back to the Home
         Router.markReturnHome()

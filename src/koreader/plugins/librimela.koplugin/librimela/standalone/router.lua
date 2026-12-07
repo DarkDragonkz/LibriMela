@@ -71,8 +71,11 @@ function Router.decideOnFileManager(simpleui_active)
     if simpleui_active then return false, "simpleui" end
     if ret then return true, "return", ret end
     if first then
-        if Settings.read("home_boot_pending") then
-            -- the Home did not finish showing last time: native library once
+        -- 4.1.1: one interrupted start (KOReader closed or killed while the Home was
+        -- being drawn) no longer changes the start screen; the native library comes
+        -- only after GUARD_LIMIT starts in a row that did not reach the Home.
+        local pending = tonumber(Settings.read("home_boot_pending")) or (Settings.read("home_boot_pending") and 1 or 0)
+        if pending >= Router.GUARD_LIMIT then
             Settings.save("home_boot_pending", nil)
             Settings.flush()
             return false, "guard"
@@ -82,9 +85,13 @@ function Router.decideOnFileManager(simpleui_active)
     return false, "none"
 end
 
---- Crash guard around the first Home of a session.
+Router.GUARD_LIMIT = 2
+
+--- Crash guard around the first Home of a session: counts the starts that did not
+-- reach the Home (true from LibriMela <= 4.1.0 counts as 1).
 function Router.bootBegin()
-    Settings.save("home_boot_pending", true)
+    local v = Settings.read("home_boot_pending")
+    Settings.save("home_boot_pending", (tonumber(v) or (v and 1 or 0)) + 1)
     Settings.flush()
 end
 
@@ -93,6 +100,24 @@ function Router.bootDone()
         Settings.save("home_boot_pending", nil)
         Settings.flush()
     end
+end
+
+--- 4.1.1: what the last start of KOReader showed and why (LibriMela's diagnostics).
+function Router.noteStart(show, reason)
+    Settings.save("last_start", { home = show and true or false, reason = tostring(reason), mode = Router.mode(),
+        time = os.time() })
+    Settings.flush()
+end
+
+Router.START_REASONS = {
+    start = "Home di LibriMela", mode = "interfaccia nativa scelta nel menu",
+    simpleui = "SimpleUI attivo", guard = "la Home non si era aperta due volte di fila",
+    none = "«Avvia KOReader nella Home» spento",
+}
+function Router.startText(t)
+    if type(t) ~= "table" then return "nessun dato" end
+    local why = Router.START_REASONS[t.reason] or tostring(t.reason)
+    return (t.home and "Home" or "libreria di KOReader") .. " (" .. why .. ", modalità " .. tostring(t.mode) .. ")"
 end
 
 --- Tab switch with a short history (for "back").

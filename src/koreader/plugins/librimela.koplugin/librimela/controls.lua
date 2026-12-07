@@ -233,18 +233,27 @@ function Controls:buttonRow(w)
 end
 
 --- Sospendi / Riavvia / Esci / Spegni, only those the device can do.
+-- Same calls as KOReader's own Exit menu (ui/elements/common_exit_menu_table.lua):
+-- UIManager:suspend() / askForPowerOff() directly, Restart / Exit broadcast to every
+-- window. A plain sendEvent stopped at the window on top (the Home, a LibriMela
+-- screen), which has no DeviceListener, so nothing happened.
 function Controls.powerActions(before)
-    local function send(ev)
+    local function run(fn)
         return function()
             if before then before() end
-            UIManager:sendEvent(Event:new(ev))
+            -- after the sheet has closed and the screen under it is back
+            UIManager:nextTick(fn)
         end
     end
+    local function broadcast(ev) return run(function() UIManager:broadcastEvent(Event:new(ev)) end) end
     local list = {}
-    if has("canSuspend") then table.insert(list, { icon = "sleep", label = "Sospendi", name = "suspend", callback = send("RequestSuspend") }) end
-    if has("canRestart") then table.insert(list, { icon = "restart", label = "Riavvia KOReader", name = "restart", callback = send("Restart") }) end
-    table.insert(list, { icon = "exit", label = "Esci da KOReader", name = "exit", callback = send("Exit") })
-    if has("canPowerOff") then table.insert(list, { icon = "power", label = "Spegni", name = "poweroff", bold = true, callback = send("RequestPowerOff") }) end
+    if has("canSuspend") then table.insert(list, { icon = "sleep", label = "Sospendi", name = "suspend",
+        callback = run(function() UIManager:suspend() end) }) end
+    if has("canRestart") then table.insert(list, { icon = "restart", label = "Riavvia KOReader", name = "restart",
+        callback = broadcast("Restart") }) end
+    table.insert(list, { icon = "exit", label = "Esci da KOReader", name = "exit", callback = broadcast("Exit") })
+    if has("canPowerOff") then table.insert(list, { icon = "power", label = "Spegni", name = "poweroff", bold = true,
+        callback = run(function() UIManager:askForPowerOff() end) }) end
     return list
 end
 

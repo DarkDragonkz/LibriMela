@@ -38,6 +38,7 @@ local Sheet = InputContainer:extend{
     title = nil,
     build = nil,     -- function(sheet, width) -> widget
     on_close = nil,
+    from_top = false, -- 4.1.1: the card hangs from the top edge (drawer pulled down)
     name = "librimela_sheet",
 }
 
@@ -75,10 +76,20 @@ function Sheet:init()
         radius = UI.px(30), padding = pad, padding_top = UI.px(8), margin = 0,
         VerticalGroup:new{ align = "left", handle, title_row, VerticalSpan:new{ width = UI.px(6) }, content },
     }
-    self[1] = BottomContainer:new{
-        dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh - margin },
-        HorizontalGroup:new{ HorizontalSpan:new{ width = margin }, self.frame },
-    }
+    local row = HorizontalGroup:new{ HorizontalSpan:new{ width = margin }, self.frame }
+    if self.from_top then
+        -- drawer: the card under the top edge, the handle at its bottom (swipe up closes)
+        self.frame[1] = VerticalGroup:new{ align = "left", title_row, VerticalSpan:new{ width = UI.px(6) }, content,
+            VerticalSpan:new{ width = UI.px(8) }, handle }
+        self.frame.padding_top = pad
+        self.frame.padding_bottom = UI.px(8)
+        self[1] = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = margin }, row }
+    else
+        self[1] = BottomContainer:new{
+            dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh - margin },
+            row,
+        }
+    end
     self.ges_events = {
         TapClose = { GestureRange:new{ ges = "tap", range = Geom:new{ x = 0, y = 0, w = sw, h = sh } } },
         SwipeClose = { GestureRange:new{ ges = "swipe", range = Geom:new{ x = 0, y = 0, w = sw, h = sh } } },
@@ -110,9 +121,11 @@ function Sheet:onTapClose(_, ges)
     return true
 end
 
---- Swipe down on the sheet closes it (as on iOS); other swipes are swallowed.
+--- Swipe down on the sheet closes it (as on iOS), swipe up on a drawer from the top;
+-- other swipes are swallowed.
 function Sheet:onSwipeClose(_, ges)
-    if ges and ges.direction == "south" then self:close() end
+    local dir = ges and ges.direction
+    if dir == (self.from_top and "north" or "south") then self:close() end
     return true
 end
 

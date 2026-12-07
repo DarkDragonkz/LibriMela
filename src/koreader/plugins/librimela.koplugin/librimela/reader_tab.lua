@@ -295,8 +295,9 @@ function RT.tabIcon(plugin_path)
     return "book.opened"
 end
 
-function RT.newTab(plugin_path)
-    return { id = RT.TAB_ID, icon = RT.tabIcon(plugin_path), remember = false, _lm_reader_tab = true }
+function RT.newTab(plugin_path, fm)
+    return { id = RT.TAB_ID, icon = RT.tabIcon(plugin_path), remember = false, _lm_reader_tab = true,
+             _lm_fm_tab = fm and true or nil }
 end
 
 local function tabIndex(menu)
@@ -317,13 +318,13 @@ end
 
 --- Insert (enabled) or remove (disabled) the drawer tab; idempotent.
 -- Keeps last_tab_index pointing at the same native tab.
-function RT.prepare(menu, enabled, plugin_path)
+function RT.prepare(menu, enabled, plugin_path, fm)
     local t = menu and menu.tab_item_table
     if type(t) ~= "table" then return end
     local idx = tabIndex(menu)
     local want = enabled and not hasSimpleUITab(t)
     if want and not idx then
-        table.insert(t, 1, RT.newTab(plugin_path))
+        table.insert(t, 1, RT.newTab(plugin_path, fm))
         if not menu._lm_rt_shifted then
             menu._lm_rt_shifted = true
             if tonumber(menu.last_tab_index) then menu.last_tab_index = menu.last_tab_index + 1 end
@@ -357,6 +358,8 @@ end
 local function closeMenu(ui)
     if ui and ui.menu and ui.menu.onTapCloseMenu then
         ui.menu:onTapCloseMenu() -- top menu and bottom config, as KOReader does
+    elseif ui and ui.menu and ui.menu.onCloseFileManagerMenu then
+        ui.menu:onCloseFileManagerMenu() -- the file manager's top menu (4.1.1)
     end
 end
 
@@ -457,6 +460,8 @@ function RT.buildPanel(menu, plugin)
 
     add(VerticalSpan:new{ width = px(14) })
 
+    -- outside a book (the file manager's top menu, 4.1.1): only the system part
+    if ui.document then
     -- 1. the book: cover, and beside it title, author, chapter and the progress
     --    (thin bar inside the text column: no separate block)
     local d = RT.bookData(ui, Registry and Registry.describe) or {}
@@ -517,6 +522,7 @@ function RT.buildPanel(menu, plugin)
     add(HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = px(18) },
         LeftContainer:new{ dimen = Geom:new{ w = text_w, h = info_h }, info } }, px(14))
     rule()
+    end
 
     local SYS = 44 -- compact: the bottom menu slides up under this one
     local function labelled(o) o.size = SYS; return RT.labelledButton(o) end
@@ -829,9 +835,10 @@ installAll = function(plugin, RM, TM, CD)
         if not (self.item_table and self.item_table._lm_reader_tab) then
             return orig(TM, "updateItems")(self, target_page, target_item_id)
         end
-        local plugin_now = RT.plugin
+        local fm_tab = self.item_table._lm_fm_tab
+        local plugin_now = fm_tab and RT.fm_plugin or RT.plugin
         local ok, err = false, "no reader"
-        if plugin_now and plugin_now.ui and plugin_now.ui.document then
+        if plugin_now and plugin_now.ui and (fm_tab or plugin_now.ui.document) then
             ok, err = pcall(renderPanel, self, plugin_now)
         end
         if not ok then
@@ -866,6 +873,91 @@ function RT.uninstall()
         end
     end
     RT._orig, RT._mine, RT.plugin = nil, nil, nil
+    RT._fm_installed, RT.fm_plugin = nil, nil
+end
+
+--------------------------------------------------------------------------
+-- 4.1.1: the same drawer outside a book, first tab of the file manager's top menu
+-- (FileManagerMenu), so the top gesture on the library and on LibriMela's screens
+-- opens light, warmth, Wi-Fi, night, power AND every KOReader settings tab beside it.
+--   FileManagerMenu.setUpdateItemTable  -> insert/remove the tab after the original
+--   FileManagerMenu.onShowMenu          -> open on the drawer when it is the default
+--   FileManagerMenu._getTabIndexFromLocation -> centre of the top edge = drawer
+--   FileManagerMenu.onCloseFileManagerMenu -> "filemanagermenu_tab_index" stays in
+--       KOReader's numbering (without the drawer), as the reader's per-book index
+--------------------------------------------------------------------------
+RT.fm_plugin = nil -- the LibriMela instance of the file manager
+
+local function fmStored()
+    return tonumber(G_reader_settings and G_reader_settings:readSetting("filemanagermenu_tab_index")) or 1
+end
+
+--- Tab to open in the file manager's menu, drawer-included numbering.
+-- asked: index from KOReader (nil = menu key / no gesture), centre: gesture in the middle
+function RT.fmResolve(menu, asked, centre, open_first, stored)
+    local idx = tabIndex(menu)
+    if not idx then return asked end
+    if asked == nil or centre then
+        if open_first then return idx end
+        return math.min((stored or 1) + 1, #menu.tab_item_table)
+    end
+    return asked
+end
+
+function RT.installFM(plugin, FMM, RM, TM, CD)
+    RT.fm_plugin = plugin
+    if not RT._orig then
+        local keep = RT.plugin
+        if not RT.install(plugin, RM, TM, CD) then return false end
+        RT.plugin = keep
+    end
+    if RT._fm_installed then return true end
+    local ok, err = pcall(function()
+        FMM = FMM or require("apps/filemanager/filemanagermenu")
+        wrap(FMM, "setUpdateItemTable", function(self, ...)
+            local r = orig(FMM, "setUpdateItemTable")(self, ...)
+            local okP, errP = pcall(RT.prepare, self, RT.enabled(), pluginPath() or (RT.fm_plugin and RT.fm_plugin.path), true)
+            if not okP then logger.warn("LibriMela drawer (library): prepare failed:", errP) end
+            return r
+        end)
+        wrap(FMM, "onShowMenu", function(self, tab_index, do_not_show)
+            if self.tab_item_table == nil then self:setUpdateItemTable() end
+            pcall(RT.prepare, self, RT.enabled(), RT.fm_plugin and RT.fm_plugin.path, true)
+            local okR, idx = pcall(RT.fmResolve, self, tab_index, false,
+                RT.openFirst() and not do_not_show, fmStored())
+            if okR then tab_index = idx end
+            return orig(FMM, "onShowMenu")(self, tab_index, do_not_show)
+        end)
+        if FMM._getTabIndexFromLocation then
+            wrap(FMM, "_getTabIndexFromLocation", function(self, ges)
+                local idx = orig(FMM, "_getTabIndexFromLocation")(self, ges)
+                local Screen = require("device").screen
+                local centre = RT.isCentre(ges, Screen:getWidth())
+                local okR, r = pcall(RT.fmResolve, self, idx, centre, RT.openFirst(), fmStored())
+                if okR and r then return r end
+                return idx
+            end)
+        end
+        wrap(FMM, "onCloseFileManagerMenu", function(self, ...)
+            local had = self.menu_container ~= nil and tabIndex(self) ~= nil
+            local r = orig(FMM, "onCloseFileManagerMenu")(self, ...)
+            if had and G_reader_settings then
+                -- saved with the drawer counted: back to KOReader's numbering
+                G_reader_settings:saveSetting("filemanagermenu_tab_index", math.max(1, fmStored() - 1))
+            end
+            return r
+        end)
+    end)
+    if ok then RT._fm_installed = true; return true end
+    logger.warn("LibriMela drawer (library): not installed, KOReader's menu kept:", err)
+    -- put back only the file manager methods already wrapped
+    if FMM and RT._orig and RT._orig[FMM] then
+        for name, fn in pairs(RT._orig[FMM]) do
+            if FMM[name] == RT._mine[FMM][name] then FMM[name] = fn end
+        end
+        RT._orig[FMM], RT._mine[FMM] = nil, nil
+    end
+    return false
 end
 
 function RT.installed() return RT._orig ~= nil end

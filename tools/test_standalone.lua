@@ -103,8 +103,22 @@ Router.setMode("standalone")
 Router._reset()
 Router.bootBegin()
 show, why = Router.decideOnFileManager(false)
-check("Home did not finish last time: native library once", not show and why == "guard", why)
+check("4.1.1: one interrupted start -> still the Home", show and why == "start", why)
+Router.bootBegin() -- second start in a row that does not reach the Home
+check("4.1.1: interrupted starts counted", Settings.read("home_boot_pending") == 2)
+Router._reset()
+show, why = Router.decideOnFileManager(false)
+check("Home did not finish twice in a row: native library once", not show and why == "guard", why)
 check("guard cleared", Settings.read("home_boot_pending") == nil)
+Settings.save("home_boot_pending", true) -- flag written by LibriMela <= 4.1.0
+Router._reset()
+show, why = Router.decideOnFileManager(false)
+check("4.1.1: old flag (true) counts as one start -> Home", show and why == "start", why)
+Settings.save("home_boot_pending", nil)
+check("start text: Home", Router.startText({ home = true, reason = "start", mode = "standalone" })
+    == "Home (Home di LibriMela, modalità standalone)")
+check("start text: native mode / no data", Router.startText({ home = false, reason = "mode", mode = "native" })
+    :find("libreria di KOReader (interfaccia nativa", 1, true) ~= nil and Router.startText(nil) == "nessun dato")
 Router._reset()
 show, why = Router.decideOnFileManager(false)
 check("next start: Home again", show and why == "start", why)
@@ -369,7 +383,9 @@ local fm2 = setmetatable({}, FMClass)
 Glue._current = nil
 home_opens = 0
 Glue.onFileManager({ ui = fm2 })
-check("start: Home opened and boot guard armed", home_opens == 1 and Settings.read("home_boot_pending") == true)
+check("start: Home opened and boot guard armed", home_opens == 1 and Settings.read("home_boot_pending") == 1)
+check("start: reason saved for the diagnostics", type(Settings.read("last_start")) == "table"
+    and Settings.read("last_start").home == true and Settings.read("last_start").reason == "start")
 Settings.save("home_boot_pending", nil)
 Router._reset(); shown = {}
 local fm3 = setmetatable({ simpleui = {} }, FMClass)
@@ -408,6 +424,49 @@ local sent
 local reader = { document = {}, handleEvent = function(_, ev) sent = ev.name end }
 Glue.homeAction({ ui = reader })
 check("in a book: Home event sent and return marked", sent == "Home" and Router.state.return_to == "home")
+
+print("== Glue: opening the Home saves the interface (4.1.1)")
+do
+    Router.setMode("native"); Router._reset(); Glue._current = nil
+    local fmh = setmetatable({}, FMClass)
+    home_opens = 0
+    Glue.homeAction({ ui = fmh, path = "." })
+    check("gesture in native mode: Home opened and standalone saved",
+        home_opens == 1 and Settings.read("ui_mode") == "standalone" and rawget(fmh, "_lm_orig_onHome") ~= nil)
+    -- the next start of KOReader (new session) opens the Home
+    Router._reset(); Glue._current = nil; home_opens = 0
+    Settings.save("home_boot_pending", nil)
+    Glue.onFileManager({ ui = setmetatable({}, FMClass) })
+    check("restart after the gesture: Home at start", home_opens == 1)
+    Settings.save("home_boot_pending", nil); Glue._current = nil
+    -- from a book in native mode: saved too, the Home comes back when the book closes
+    Router.setMode("native"); Router._reset()
+    Glue.homeAction({ ui = { document = {}, handleEvent = function() end } })
+    local show, reason = Router.decideOnFileManager(false)
+    check("from a book in native mode: saved, Home on return", Router.mode() == "standalone" and show and reason == "return")
+    -- SimpleUI loaded: one-off Home, the mode is not changed
+    Router.setMode("native"); Router._reset(); Glue._current = nil
+    Glue.homeAction({ ui = setmetatable({ simpleui = {} }, FMClass) })
+    check("with SimpleUI: mode left alone", Router.mode() == "native")
+    Glue._current = nil
+    Router.setMode("standalone"); Router._reset()
+end
+
+print("== Glue: drawer pulled down from the top of a LibriMela screen (4.1.1)")
+do
+    local saved_q, saved_gr = package.loaded["librimela/standalone/quick"], package.loaded["ui/gesturerange"]
+    local got
+    package.loaded["librimela/standalone/quick"] = { show = function(p, o) got = { p = p, o = o } end }
+    package.loaded["ui/gesturerange"] = { new = function(_, o) return o end }
+    local scr, plug = {}, { path = "." }
+    check("drawer gesture added once", Glue.addTopDrawer(scr, plug) and not Glue.addTopDrawer(scr, plug))
+    local ev = scr.ges_events and scr.ges_events.LMTopDrawer
+    check("swipe gesture limited to the top zone", ev and ev[1].ges == "swipe" and ev[1].range == Glue.topZone)
+    check("swipe east: not taken (pages, shelves)", scr:onLMTopDrawer(nil, { direction = "east" }) == false and got == nil)
+    check("swipe south: quick panel from the top",
+        scr:onLMTopDrawer(nil, { direction = "south" }) == true and got and got.p == plug and got.o.from_top == true)
+    package.loaded["librimela/standalone/quick"], package.loaded["ui/gesturerange"] = saved_q, saved_gr
+end
 
 print("== Reading Insights: aggregation")
 do
@@ -993,6 +1052,83 @@ RM.onShowMenu = foreign -- another patch wrapped on top of ours
 RT.uninstall()
 check("uninstall leaves a foreign wrapper alone", RM.onShowMenu == foreign and RM.setUpdateItemTable == orig_set)
 
+print("== Library drawer: first tab of the file manager's top menu (4.1.1)")
+do
+    local savedG = G_reader_settings
+    local gs = { data = {} }
+    function gs:readSetting(k) return self.data[k] end
+    function gs:saveSetting(k, v) self.data[k] = v end
+    function gs:isTrue(k) return self.data[k] == true end
+    G_reader_settings = gs
+    local FMM = {
+        setUpdateItemTable = function(self) self.tab_item_table = menuWith(5).tab_item_table end,
+        onShowMenu = function(self, tab_index, do_not_show)
+            self.opened = tab_index; self.menu_container = { { last_index = tab_index } }; return true end,
+        _getTabIndexFromLocation = function(self, ges)
+            if ges and ges.pos.x > 848 then return #self.tab_item_table end
+            if ges and ges.pos.x < 424 then return 1 end
+            return G_reader_settings:readSetting("filemanagermenu_tab_index") or 1
+        end,
+        onCloseFileManagerMenu = function(self)
+            G_reader_settings:saveSetting("filemanagermenu_tab_index", self.menu_container[1].last_index)
+            self.menu_container = nil; return true
+        end,
+    }
+    local orig_fm_show = FMM.onShowMenu
+    local RM2, TM2 = { setUpdateItemTable = function() end, onShowMenu = function() end }, { updateItems = function() end }
+    local fmplug = { path = ".", ui = { menu = nil } }
+    check("library drawer: installed", RT.installFM(fmplug, FMM, RM2, TM2) and RT._fm_installed and RT.fm_plugin == fmplug)
+    check("library drawer: install twice is a no-op", RT.installFM(fmplug, FMM, RM2, TM2) and RT._orig[FMM].onShowMenu == orig_fm_show)
+    local fmenu = setmetatable({}, { __index = FMM })
+    fmenu:onShowMenu()
+    check("library menu: drawer first and open on it", RT.tabIndex(fmenu) == 1 and #fmenu.tab_item_table == 6
+        and fmenu.opened == 1 and fmenu.tab_item_table[1]._lm_fm_tab == true)
+    -- the user moves to a native tab (3 with the drawer = KOReader's 2) and closes
+    fmenu.menu_container[1].last_index = 3
+    fmenu:onCloseFileManagerMenu()
+    check("library menu: saved in KOReader's numbering", gs.data.filemanagermenu_tab_index == 2)
+    fmenu:onShowMenu(fmenu:_getTabIndexFromLocation({ pos = { x = 600 } }))
+    check("library menu: centre of the top edge -> drawer", fmenu.opened == 1)
+    fmenu:onShowMenu(fmenu:_getTabIndexFromLocation({ pos = { x = 1200 } }))
+    check("library menu: right third -> last tab", fmenu.opened == 6)
+    Settings.save("reader_tab_open_first", false)
+    fmenu:onShowMenu(fmenu:_getTabIndexFromLocation({ pos = { x = 600 } }))
+    check("library menu: drawer not default -> last native tab (shifted)", fmenu.opened == 3)
+    Settings.save("reader_tab_open_first", nil)
+    fmenu:onShowMenu(nil, true) -- KOReader's onRebuildMenu: the tab the user was on
+    check("library menu: rebuild keeps the native tab", fmenu.opened == 3)
+    Router.setMode("native")
+    local nm = setmetatable({}, { __index = FMM })
+    nm:onShowMenu()
+    check("library menu: native mode -> no drawer, KOReader's index", not RT.tabIndex(nm) and nm.opened == nil)
+    Router.setMode("standalone")
+    -- TouchMenu: the library tab is drawn with the file manager's instance (no document)
+    local drawn
+    local saved_bp = RT.buildPanel
+    RT.buildPanel = function(_, p) drawn = p; error("stop here") end
+    local stubs = { "ui/widget/focusmanager", "ui/bidi", "datetime" }
+    local saved_st = {}
+    for _, n in ipairs(stubs) do saved_st[n] = package.loaded[n]; package.loaded[n] = package.loaded[n] or {} end
+    local tab_fm = RT.newTab(".", true)
+    TM2.updateItems({ item_table = tab_fm, tab_item_table = { tab_fm, { {} } }, bar = { switchToTab = function() end } })
+    for _, n in ipairs(stubs) do package.loaded[n] = saved_st[n] end
+    check("library tab: panel built for the file manager's instance", drawn == fmplug)
+    RT.buildPanel = saved_bp
+    -- LibriMela screens: the top swipe opens this menu, the quick panel as fallback
+    local shown_menu, quick_from_top = 0, nil
+    local saved_q = package.loaded["librimela/standalone/quick"]
+    package.loaded["librimela/standalone/quick"] = { show = function(_, o) quick_from_top = o and o.from_top end }
+    local p_ok = { ui = { menu = { onShowMenu = function() shown_menu = shown_menu + 1 end } } }
+    check("top swipe on a screen: KOReader's top menu with the drawer", Glue.openTopMenu(p_ok) == "menu" and shown_menu == 1)
+    Settings.save("reader_tab", false)
+    check("drawer switched off: quick panel from the top", Glue.openTopMenu(p_ok) == "quick" and quick_from_top == true)
+    Settings.save("reader_tab", nil)
+    package.loaded["librimela/standalone/quick"] = saved_q
+    RT.uninstall()
+    check("uninstall restores FileManagerMenu", FMM.onShowMenu == orig_fm_show and not RT._fm_installed)
+    G_reader_settings = savedG
+end
+
 print("== Content API: describe")
 R._reset()
 R.register({ id = "tasc", items = function() return {} end, open = function() end,
@@ -1141,8 +1277,9 @@ do
     local more = Nav.moreItems(p0, nil)
     local texts = {}
     for _, it in ipairs(more) do table.insert(texts, it.text) end
-    check("Altro: eight actions, KOReader settings first, native interface last", #more == 8
-        and texts[1] == "Impostazioni di KOReader" and texts[8] == "Torna all'interfaccia nativa")
+    check("Altro: nine actions, KOReader settings first, native interface last", #more == 9
+        and texts[1] == "Impostazioni di KOReader" and texts[9] == "Torna all'interfaccia nativa"
+        and texts[8] == "Aggiornamenti")
     local all_icons, groups_ok = true, true
     for _, it in ipairs(more) do
         if type(it.icon) ~= "string" then all_icons = false end
@@ -1152,7 +1289,7 @@ do
     local g = Nav.moreGroups(more)
     check("Altro (D5): three groups, Lettura first with Statistiche, Cronologia, Raccolte",
         #g == 3 and g[1].label == "Lettura" and #g[1].items == 3 and g[1].items[1].text == "Statistiche di lettura"
-        and g[2].label == "Dispositivo" and g[3].label == "KOReader" and #g[3].items == 3)
+        and g[2].label == "Dispositivo" and g[3].label == "KOReader" and #g[3].items == 4)
     local g2 = Nav.moreGroups({ { text = "x" }, { text = "y", group = "reading" } })
     check("Altro groups: unknown group goes last, empty groups dropped",
         #g2 == 2 and g2[1].label == "Lettura" and g2[2].label == "KOReader" and g2[2].items[1].text == "x")
@@ -1170,7 +1307,7 @@ do
     -- «Torna all'interfaccia nativa» asks first (one tap changed the whole interface)
     local asked, mode_before = nil, Router.mode()
     Nav.confirm_hook = function(text, ok_text) asked = { text = text, ok = ok_text } end
-    more[8].callback()
+    more[9].callback()
     check("native interface: confirmation first, mode unchanged until OK",
         asked and asked.ok == "Interfaccia nativa" and Router.mode() == mode_before)
     Nav.confirm_hook = nil
@@ -1336,6 +1473,81 @@ do
     check("roundButton: icon and on_tap; 46 px by default",
         API.roundButton{ icon = "search", on_tap = tap } == "ROUND" and got.round.size == 46
         and got.round.callback == tap and API.roundButton{ icon = "search" } == nil)
+
+    -- MINOR 3 (API 1.3)
+    check("UI API: MINOR 3 (1.3)", API.MINOR >= 3 and type(API.switch) == "function" and type(API.progressBar) == "function"
+        and type(API.emptyState) == "function" and type(API.errorState) == "function" and type(API.backButton) == "function"
+        and type(API.confirm) == "function" and type(API.alert) == "function" and type(API.toast) == "function"
+        and type(API.input) == "function")
+    local U = package.loaded["librimela/ui"]
+    U.badgeText = function(n) return n and tostring(n) or nil end
+    U.progress = function(o) got.progress = o return "PROGRESS" end
+    U.emptyState = function(o) got.empty = o return "EMPTY" end
+    U.backButton = function(o) got.back = o return "BACK" end
+    U.switch = function(on) return { switch = on } end
+    U.Tap = { new = function(_, o) got.tap = o return "TAP" end }
+    check("roundButton: count -> badge (MINOR 3)", API.roundButton{ icon = "bell", on_tap = tap, count = 3 } == "ROUND"
+        and got.round.badge == "3")
+    API.roundButton{ icon = "bell", on_tap = tap }
+    check("roundButton: no count -> no badge (1.2 behaviour)", got.round.badge == nil)
+    got.rows = nil
+    local toggled
+    API.group{ width = 600, rows = {
+        { label = "Sincronizza", subtitle = "Ogni ora", switch = true, on_toggle = function(v) toggled = v end },
+        { label = "Fonte", subtitle = "", value = "MangaDex", callback = tap } } }
+    check("group: subtitle and switch rows (MINOR 3)", got.rows[1].subtitle == "Ogni ora" and got.rows[1].switch == true
+        and got.rows[1].chevron == false and got.rows[1].value == nil and got.rows[2].subtitle == nil
+        and got.rows[2].switch == nil and got.rows[2].value == "MangaDex")
+    got.rows[1].callback()
+    check("group: tapping a switch row -> on_toggle(new state)", toggled == false)
+    local changed
+    check("switch: tappable, on_change(not on)", API.switch{ on = false, on_change = function(v) changed = v end } == "TAP"
+        and got.tap[1].switch == false and (got.tap.callback() or changed == true) and got.tap.name == "guest:switch"
+        and API.switch{ on = true } == nil)
+    check("progressBar: forwarded, needs width and value", API.progressBar{ width = 400, value = 0.42, show_percent = true } == "PROGRESS"
+        and got.progress.value == 0.42 and got.progress.show_percent == true and got.progress.height == 6
+        and API.progressBar{ width = 400 } == nil and API.progressBar{ value = 1 } == nil)
+    check("emptyState: no default icon/title; action only with on_action",
+        API.emptyState{ width = 600, title = "Nessun manga", text = "Aggiungi una fonte" } == "EMPTY"
+        and got.empty.icon == nil and got.empty.title == "Nessun manga" and got.empty.on_action == nil
+        and got.empty.action_label == nil and API.emptyState{} == nil)
+    check("errorState: warning icon, default title and Riprova",
+        API.errorState{ width = 600, text = "Rete assente", on_action = tap } == "EMPTY"
+        and got.empty.icon == "warning" and got.empty.title == "Si è verificato un errore"
+        and got.empty.action_label == "Riprova" and got.empty.on_action == tap and got.empty.name == "guest:error:action")
+    check("backButton: chevron with optional label", API.backButton{ on_tap = tap, label = "Libreria" } == "BACK"
+        and got.back.callback == tap and got.back.label == "Libreria" and API.backButton{} == nil
+        and (API.backButton{ on_tap = tap, label = "" } and got.back.label == nil))
+    local savedCB, savedID = package.loaded["ui/widget/confirmbox"], package.loaded["ui/widget/inputdialog"]
+    package.loaded["ui/widget/confirmbox"] = { new = function(_, o) o.kind = "confirm" return o end }
+    package.loaded["ui/widget/inputdialog"] = { new = function(_, o)
+        o.kind = "input"; o.getInputText = function() return "nuovo" end
+        o.onShowKeyboard = function(self) self.keyboard = true end
+        return o end }
+    shown = {}
+    local okd
+    local box = API.confirm{ title = "Eliminare la fonte?", text = "I capitoli scaricati restano.", ok_label = "Elimina",
+        on_ok = function() okd = true end }
+    check("confirm: ConfirmBox with title\\n\\ntext (LibriMela alert look), labels",
+        box and box.kind == "confirm" and box.text == "Eliminare la fonte?\n\nI capitoli scaricati restano."
+        and box.ok_text == "Elimina" and box.cancel_text == "Annulla" and shown[1] == box
+        and (box.ok_callback() or okd) and type(box.cancel_callback) == "function")
+    check("confirm: text only; nothing -> nil", API.confirm{ text = "Sicuro?" }.text == "Sicuro?" and API.confirm{} == nil)
+    local a = API.alert("Fatto")
+    local t = API.toast{ text = "Salvato" }
+    check("alert / toast: InfoMessage, toast closes after 2 s", a.kind == "info" and a.text == "Fatto" and a.timeout == nil
+        and t.timeout == 2 and API.alert{} == nil and API.toast(nil) == nil)
+    local done_text
+    shown, closed = {}, {}
+    local dlg = API.input{ title = "Rinomina", text = "Vecchio", hint = "Nome", on_done = function(s) done_text = s end }
+    check("input: InputDialog with keyboard, Annulla / OK", dlg.kind == "input" and dlg.keyboard and dlg.title == "Rinomina"
+        and dlg.input == "Vecchio" and dlg.input_hint == "Nome" and dlg.buttons[1][1].text == "Annulla"
+        and dlg.buttons[1][2].text == "OK" and dlg.buttons[1][2].is_enter_default)
+    dlg.buttons[1][2].callback()
+    check("input: OK closes and passes the text", done_text == "nuovo" and closed[1] == dlg and API.input{ title = "x" } == nil)
+    package.loaded["ui/widget/confirmbox"] = { new = function() error("boom") end }
+    check("confirm: an error is contained", API.confirm{ text = "x" } == nil)
+    package.loaded["ui/widget/confirmbox"], package.loaded["ui/widget/inputdialog"] = savedCB, savedID
 
     package.loaded["librimela/standalone/widgets"] = { largeTitle = function() error("boom") end }
     check("building blocks: an error is contained", API.largeTitle("x", 10) == nil)
@@ -1539,6 +1751,90 @@ do
     check("restyleWindow: light lines", sep.background == "hex#D6D6D6" and title_line.background == "hex#D6D6D6")
     check("restyleWindow: no frame -> false", DL.restyleWindow({ movable = { {} } }) == false
         and DL.restyleWindow(nil) == false)
+    -- 4.1.0: Wi-Fi network list (square black frame in `popup`)
+    local popup = { bordersize = 3, padding = 0, paintTo = function() end }
+    local nwin = { popup = popup }
+    check("restyleNetworkList (4.1.0): rounded grey frame, inner margin for the corners",
+        DL.restyleNetworkList(nwin) == true and popup.radius == 44 and popup.color == "hex#BDBDBD"
+        and popup.padding == 22 and popup.bordersize == 3)
+    check("restyleNetworkList: once; no popup -> false", DL.restyleNetworkList(nwin) == false
+        and DL.restyleNetworkList({}) == false and DL.restyleNetworkList(nil) == false)
+    local has_net = false
+    for _, w in ipairs(DL.WINDOWS) do if w[1] == "ui/widget/networksetting" and w[3] == "network" then has_net = true end end
+    check("windows: the Wi-Fi list is hooked after init", has_net)
+    -- 4.1.0: virtual keyboard frame grey
+    local kframe = { bordersize = 2, paintTo = function() end }
+    check("restyleKeyboard (4.1.0): outer frame grey, border width kept",
+        DL.restyleKeyboard({ { kframe } }) == true and kframe.color == "hex#BDBDBD" and kframe.bordersize == 2)
+    check("restyleKeyboard: nothing built -> false", DL.restyleKeyboard({}) == false and DL.restyleKeyboard(nil) == false
+        and DL.restyleKeyboard({ { {} } }) == false)
+
+    -- alerts (ConfirmBox / MultiConfirmBox / InfoMessage) as on iOS
+    check("alertAlignment: short sentence centred", DL.alertAlignment("Sei sicuro di voler spegnere il dispositivo?") == "center")
+    check("alertAlignment: lists and long texts left", DL.alertAlignment("Novità:\n- uno") == "left"
+        and DL.alertAlignment(string.rep("a", 161)) == "left" and DL.alertAlignment(nil) == nil)
+    local stub_paths = { "ui/widget/textboxwidget", "ui/widget/container/centercontainer", "ui/geometry",
+        "ui/widget/verticalgroup", "ui/widget/verticalspan" }
+    local saved_stubs = {}
+    for _, k in ipairs(stub_paths) do saved_stubs[k] = package.loaded[k] end
+    local function stubClass(kind)
+        return { new = function(_, o) o.built = kind; o.getSize = function() return { w = o.width or 0, h = 30 } end; return o end }
+    end
+    package.loaded["ui/widget/textboxwidget"] = stubClass("text")
+    package.loaded["ui/widget/container/centercontainer"] = stubClass("center")
+    package.loaded["ui/geometry"] = { new = function(_, o) return o end }
+    package.loaded["ui/widget/verticalgroup"] = stubClass("vgroup")
+    package.loaded["ui/widget/verticalspan"] = stubClass("vspan")
+    local function sized(t, w) t.getSize = function() return { w = w, h = 40 } end; t.resetLayout = function(s) s.reset = true end; return t end
+    local face = { size = 20 }
+    local freed = false
+    local function confirmWin(text)
+        local tw = { text = text, face = face, width = 400, free = function() freed = true end }
+        local group = sized({ align = "left", tw }, 400)
+        local row = sized({ { icon = "notice-question" }, { width = 10 }, group }, 470)
+        local buttons = { { text = "Annulla" }, { text = "Spegni" } }
+        local f = { radius = 8, bordersize = 2, paintTo = paint, padding = 5, padding_bottom = 0,
+            { row, { width = 10 }, buttons } }
+        return { movable = { f } }, f, row, group
+    end
+    local cw, cf, crow, cgroup = confirmWin("Sei sicuro di voler spegnere il dispositivo?")
+    check("findAlertRow: ConfirmBox row, its text and group", select(3, DL.findAlertRow(cf[1])) == cgroup)
+    check("restyleAlert: ConfirmBox restyled", DL.restyleAlert(cw) == true)
+    local ctext = cgroup[1][1]
+    check("restyleAlert: no icon, the text group alone, centred in the whole width with side margins",
+        crow[1] == cgroup and crow[2] == nil and crow[3] == nil and crow.reset
+        and cgroup[1].built == "center" and cgroup[1].dimen.w == 470 and ctext.built == "text"
+        and ctext.width == 430 and ctext.alignment == "center" and cgroup.align == "center")
+    check("restyleAlert: old text freed, same text and face", freed and ctext.text == "Sei sicuro di voler spegnere il dispositivo?"
+        and ctext.face == face)
+    check("restyleAlert: more room above, none added under the buttons", cf.padding_top == 28 and cf.padding_bottom == 0)
+    check("restyleAlert: as much room between text and buttons", cf[1][2].width == 28)
+    local iw2 = { text = "Novità:\n- uno\n- due", face = face, width = 400 }
+    local irow = sized({ {}, { width = 0 }, iw2 }, 400)
+    local iframe = { radius = 8, bordersize = 2, paintTo = paint, padding = 5, irow }
+    local info = { movable = { iframe } }
+    check("restyleAlert: InfoMessage (text directly in the row), a list stays left-aligned", DL.restyleAlert(info) == true
+        and irow[1].built == "center" and irow[1][1].alignment == "left" and irow[2] == nil and iframe.padding_bottom == 28)
+    check("alertParts: question + explanation", select(2, DL.alertParts("Tornare?\n\nLa Home si spegne.")) == "La Home si spegne.")
+    check("alertParts: lists, long or single texts -> nil", DL.alertParts("Novità\n\n- uno\n- due") == nil
+        and DL.alertParts("Solo una riga") == nil and DL.alertParts("T\n\n" .. string.rep("a", 321)) == nil)
+    local tw3, tw3g
+    do
+        local t = { text = "Tornare all'interfaccia nativa?\n\nLa Home si spegne.", face = face, width = 400 }
+        tw3g = sized({ align = "left", t }, 400)
+        local r3 = sized({ { icon = "q" }, { width = 10 }, tw3g }, 470)
+        tw3 = { movable = { { radius = 8, bordersize = 2, paintTo = paint, padding = 5, padding_bottom = 0, { r3, { width = 10 }, {} } } } }
+    end
+    DL.restyleAlert(tw3)
+    local vg = tw3g[1][1]
+    check("restyleAlert: title bold and message, both centred", vg.built == "vgroup" and vg[1].text == "Tornare all'interfaccia nativa?"
+        and vg[1].bold == true and vg[1].alignment == "center" and vg[3].text == "La Home si spegne." and vg[3].alignment == "center")
+    check("restyleAlert: a window with a picture is left alone", DL.restyleAlert({ image = {}, movable = { iframe } }) == false)
+    local scroll = { text = "x", face = face, dialog = {} }
+    local srow = sized({ {}, { width = 0 }, scroll }, 400)
+    check("restyleAlert: scrolling text (ScrollTextWidget) left alone",
+        DL.restyleAlert({ movable = { { radius = 8, bordersize = 2, paintTo = paint, srow } } }) == false and srow[3] == scroll)
+    for _, k in ipairs(stub_paths) do package.loaded[k] = saved_stubs[k] end
 
     -- hooks (fake classes)
     local IconWidget = { init = function(self) self.resolved = self.file or ("ko:" .. tostring(self.icon)) end }
@@ -1823,6 +2119,66 @@ do
         and #rest == 2)
 end
 
+print("== Altro › Aggiornamenti (4.1.1)")
+do
+    local calls = {}
+    local plug = { version = "4.1.1", checkUpdatesNow = function() calls[#calls + 1] = "lm" end }
+    local items = Nav.updateItems(plug, {}, { hasOTAUpdates = function() return false end })
+    check("updates: LibriMela only (no Tascabile, no OTA)", #items == 1 and items[1].text:find("4.1.1", 1, true) ~= nil)
+    items[1].callback()
+    check("updates: LibriMela row runs the check", calls[1] == "lm")
+    local fmT = { tascabile = { onTascabileOpen = function() calls[#calls + 1] = "open" end } }
+    items = Nav.updateItems(plug, fmT, { hasOTAUpdates = function() return true end })
+    check("updates: Tascabile without its event -> opens Tascabile; KOReader OTA listed",
+        #items == 3 and items[2].text:find("Tascabile", 1, true) and items[3].text == "KOReader")
+    items[2].callback()
+    check("updates: Tascabile row opens it", calls[2] == "open")
+    fmT.tascabile.onTascabileCheckUpdates = function() calls[#calls + 1] = "tasc" end
+    items = Nav.updateItems(plug, fmT, nil)
+    items[2].callback()
+    check("updates: Tascabile event used when offered", items[2].text == "Tascabile" and calls[3] == "tasc")
+    check("updates: every row has an icon", items[1].icon == "update" and items[2].icon == "explore")
+    check("updates: nothing known -> empty list, no crash", #Nav.updateItems(nil, nil, nil) == 0)
+end
+
+print("== Reading charts in colour (4.1.1)")
+do
+    -- the real widgets module, KOReader classes stubbed for this load (as the Library test)
+    local searchers = package.searchers or package.loaders
+    local before = {}
+    for k in pairs(package.loaded) do before[k] = true end
+    table.insert(searchers, function(name)
+        if name:match("^ui/") or name:match("^ffi/") then
+            return function()
+                return setmetatable({ extend = function(_, o) return o or {} end, new = function(_, o) return o or {} end },
+                    { __index = function() return function() end end })
+            end
+        end
+        return "no stub for " .. name
+    end)
+    local W = assert(loadfile(PLUGIN .. "/librimela/standalone/widgets.lua"))()
+    table.remove(searchers)
+    for k in pairs(package.loaded) do if not before[k] then package.loaded[k] = nil end end
+    local scr = require("device").screen
+    local saved = scr.isColorEnabled
+    scr.isColorEnabled = nil
+    check("no colour API: greys", W.colorOn() == false and W.heatColors() == W.HEAT and W.chartColors().today == "#000000")
+    scr.isColorEnabled = function() return false end
+    check("colour rendering off: greys", W.heatColors() == W.HEAT and W.chartColors() == W.CHART_GREY)
+    scr.isColorEnabled = function() return true end
+    check("colour rendering on: orange scale", W.colorOn() and W.heatColors() == W.HEAT_COLOR
+        and W.chartColors().today == "#E8590C")
+    check("colour scale: 5 levels, level 0 stays grey", #W.HEAT_COLOR == #W.HEAT and W.HEAT_COLOR[1] == W.HEAT[1])
+    local used = {}
+    local bb = { paintRect = function() used[#used + 1] = "grey" end, paintRectRGB32 = function() used[#used + 1] = "rgb" end }
+    W.fill(bb, 0, 0, 1, 1, "c")
+    scr.isColorEnabled = function() return false end
+    W.fill(bb, 0, 0, 1, 1, "c")
+    W.fill({ paintRect = function() used[#used + 1] = "old" end }, 0, 0, 1, 1, "c")
+    check("fill: RGB32 painter in colour mode, plain one otherwise", used[1] == "rgb" and used[2] == "grey" and used[3] == "old")
+    scr.isColorEnabled = saved
+end
+
 print("== Top menu footer (D4.10)")
 do
     local TMR = require("librimela/touch_menu")
@@ -1839,6 +2195,26 @@ do
     TMR.statusFooter(menu)
     check("footer: only the time when nothing else", got == "22:35", got)
     check("footer: no time_info -> untouched", TMR.statusFooter({}) == false)
+    -- 4.1.0: the text must fit the third of the footer KOReader gives it
+    W.statusText = function() return "22:35", "Wi-Fi  ·  80%" end
+    local narrow = { width = 600, padding = 0, page_num = 2, time_info = {
+        setText = function(self, t) got = t; self.w = #t * 10 end,
+        getSize = function(self) return { w = self.w } end } }
+    TMR.statusFooter(narrow)   -- slot 198 px: full text 240+, short 130+
+    check("footer (4.1.0): too wide -> without Wi-Fi", got == "22:35  ·  80%", got)
+    narrow.width = 300          -- slot 99 px
+    TMR.statusFooter(narrow)
+    check("footer (4.1.0): still too wide -> time alone", got == "22:35", got)
+    narrow.width = 1400
+    TMR.statusFooter(narrow)
+    check("footer (4.1.0): room enough -> full text", got == "22:35  ·  Wi-Fi  ·  80%", got)
+    narrow.width, narrow.page_num = 600, 1
+    TMR.statusFooter(narrow)    -- one page: the empty centre is free too (slot 396 px)
+    check("footer (4.1.0): one page -> full text in 600 px", got == "22:35  ·  Wi-Fi  ·  80%", got)
+    local sp = ((package.loaded["ui/size"] or {}).span or { horizontal_default = 0 }).horizontal_default
+    check("footerSlot: a third minus the span with pages, two thirds with one; nil without width",
+        TMR.footerSlot({ width = 1000, padding = 50, page_num = 3 }) == 297 - sp
+        and TMR.footerSlot({ width = 1000, padding = 50 }) == 594 - sp and TMR.footerSlot({}) == nil)
     W.statusText = real
 end
 

@@ -124,6 +124,8 @@ function UIManager:nextTick(f) table.insert(ticks, f) end
 function UIManager:broadcastEvent(ev) rec("broadcast", ev.name, tostring(ev.args[1])) end
 function UIManager:sendEvent(ev) rec("sendEvent", ev.name) end
 function UIManager:askForRestart() rec("askForRestart") end
+function UIManager:askForPowerOff() rec("askForPowerOff") end
+function UIManager:suspend() rec("suspend") end
 function UIManager:setRefreshRate(d, n)
     rec("setRefreshRate", tostring(d), tostring(n))
     G_reader_settings:saveSetting("full_refresh_count", d)
@@ -1401,10 +1403,21 @@ do
     check("⏻ shows the power card", ctl.mode == "power" and find(ctl, "suspend") and find(ctl, "restart") and find(ctl, "exit") and find(ctl, "poweroff"))
     calls = {}
     find(ctl, "poweroff").callback()
-    check("Spegni -> RequestPowerOff (device event), card closed", called("sendEvent RequestPowerOff") and called("close"))
+    check("Spegni: card closed first, nothing sent to the window on top", called("close") and not called("sendEvent RequestPowerOff"))
+    runTicks()
+    check("Spegni -> UIManager:askForPowerOff (as KOReader's Exit menu)", called("askForPowerOff"))
     calls = {}
     find(ctl, "suspend").callback()
-    check("Sospendi -> RequestSuspend", called("sendEvent RequestSuspend"))
+    runTicks()
+    check("Sospendi -> UIManager:suspend", called("suspend") and not called("sendEvent RequestSuspend"))
+    calls = {}
+    find(ctl, "restart").callback()
+    runTicks()
+    check("Riavvia -> Restart broadcast to every window (DeviceListener of FM or reader)", called("broadcast Restart"))
+    calls = {}
+    find(ctl, "exit").callback()
+    runTicks()
+    check("Esci -> Exit broadcast", called("broadcast Exit"))
     ctl:setMode("chrome")
     calls = {}
     find(ctl, "close").callback()
@@ -1443,7 +1456,8 @@ do
     check("library: ⏻ opens the power sheet", sheet and find(sheet, "poweroff") and find(sheet, "cancel"))
     calls = {}
     find(sheet, "exit").callback()
-    check("library: Esci da KOReader -> Exit", called("sendEvent Exit"))
+    runTicks()
+    check("library: Esci da KOReader -> Exit broadcast", called("broadcast Exit"))
 end
 
 print("== Home LibriMela in SimpleUI (fake SimpleUI 3.1.1)")
@@ -1571,6 +1585,30 @@ do
     S.restore()
     package.loaded["infra/sui_store"], package.loaded["modules/moduleregistry"] = nil, nil
     check("without SimpleUI: unavailable, nothing applied", not S.available() and S.apply() == nil)
+end
+
+print("== UI pieces for API 1.3")
+do
+    local UI = require("librimela/ui")
+    check("badgeText: numbers > 0, 99+, strings, nothing for 0/nil/''",
+        UI.badgeText(3) == "3" and UI.badgeText(120) == "99+" and UI.badgeText("new") == "new"
+        and UI.badgeText(0) == nil and UI.badgeText(nil) == nil and UI.badgeText("") == nil and UI.badgeText(-2) == nil)
+    local ok, err = pcall(function()
+        assert(UI.round{ icon = "search", size = 46, icon_size = 22, badge = "7", callback = function() end })
+        assert(UI.round{ icon = "search", size = 46, icon_size = 22, callback = function() end })
+        assert(UI.progress{ width = 400, value = 0.5 })
+        assert(UI.progress{ width = 400, value = 2, show_percent = true })
+        assert(UI.progress{ width = 400, value = 0 })
+        assert(UI.emptyState{ width = 600, icon = "warning", title = "Errore", text = "Riprova più tardi",
+            action_label = "Riprova", on_action = function() end })
+        assert(UI.emptyState{ width = 600, height = 400, title = "Vuoto" })
+        assert(UI.backButton{ callback = function() end, label = "Indietro" })
+        assert(UI.backButton{ callback = function() end })
+        assert(UI.row{ width = 600, label = "Fonte", subtitle = "MangaDex", switch = true })
+    end)
+    check("round badge, progress, empty/error state, back button, row subtitle build", ok, err)
+    local r = UI.row{ width = 600, label = "Fonte", subtitle = "x" }
+    check("row with subtitle is taller (66 px)", r.dimen and r.dimen.h == UI.px(66))
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))

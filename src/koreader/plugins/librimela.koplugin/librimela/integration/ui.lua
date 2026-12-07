@@ -19,7 +19,8 @@ is protected: a failure returns nil/false and the guest keeps its own look.
 
 local API = {
     API_VERSION = 1,
-    MINOR = 2,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons)
+    MINOR = 3,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+                      -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -334,6 +335,8 @@ end
 --- Group of rows in a rounded card (Impostazioni style).
 -- o = { width, rows = { { label, icon, value, chevron, callback }, ... } }; rows without
 -- a label are skipped. A row with a callback and no value shows the chevron.
+-- MINOR 3: `subtitle` (grey second line); `switch = true|false` with `on_toggle(new_state)`
+-- draws the iOS switch instead of value/chevron (the guest redraws with the new state).
 function API.group(o)
     if type(o) ~= "table" or not positive(o.width) or type(o.rows) ~= "table" then return nil end
     return build_piece("group", function()
@@ -342,10 +345,19 @@ function API.group(o)
         for i, r in ipairs(o.rows) do
             if type(r) == "table" and type(r.label) == "string" and r.label ~= "" then
                 local cb = type(r.callback) == "function" and r.callback or nil
+                local sw = nil
+                if type(r.switch) == "boolean" then
+                    -- MINOR 3: switch row; the whole row toggles, on_toggle(new_state)
+                    sw = r.switch
+                    local on_toggle = type(r.on_toggle) == "function" and r.on_toggle or nil
+                    cb = on_toggle and function() on_toggle(not sw) end or cb
+                end
+                local value = sw == nil and type(r.value) == "string" and r.value or nil
                 rows[#rows + 1] = UI.row{ width = o.width, label = r.label,
                     icon = type(r.icon) == "string" and r.icon or nil,
-                    value = type(r.value) == "string" and r.value or nil,
-                    chevron = r.chevron ~= false and cb ~= nil and r.value == nil,
+                    subtitle = type(r.subtitle) == "string" and r.subtitle ~= "" and r.subtitle or nil,
+                    value = value, switch = sw,
+                    chevron = sw == nil and r.chevron ~= false and cb ~= nil and value == nil,
                     name = "guest:row:" .. i, callback = cb }
             end
         end
@@ -374,12 +386,159 @@ function API.segmented(o)
 end
 
 --- Round icon button (the Libreria's search, collections and filter buttons).
--- o = { icon, on_tap, size } ; size in logical px, 46 by default.
+-- o = { icon, on_tap, size, count } ; size in logical px, 46 by default.
+-- count (MINOR 3): number (>0, shown "99+" above 99) or short string, drawn as a
+-- black badge at the top right; nil, 0 or "" draws no badge.
 function API.roundButton(o)
     if type(o) ~= "table" or type(o.icon) ~= "string" or type(o.on_tap) ~= "function" then return nil end
     return build_piece("roundButton", function()
-        return require("librimela/ui").round{ icon = o.icon, size = positive(o.size) and o.size or 46,
-            icon_size = 22, name = "guest:round:" .. o.icon, callback = o.on_tap }
+        local UI = require("librimela/ui")
+        return UI.round{ icon = o.icon, size = positive(o.size) and o.size or 46,
+            icon_size = 22, name = "guest:round:" .. o.icon, callback = o.on_tap,
+            badge = o.count ~= nil and UI.badgeText and UI.badgeText(o.count) or nil }
+    end)
+end
+
+--------------------------------------------------------------------------
+-- MINOR 3 (API 1.3): switches, progress, empty/error states, back button and
+-- wrappers for confirmations, alerts and text input with LibriMela's look.
+--------------------------------------------------------------------------
+
+--- iOS switch alone (to place in the guest's own rows).
+-- o = { on, on_change = function(new_state), name }. Tapping calls on_change(not on);
+-- the guest redraws with the new state.
+function API.switch(o)
+    if type(o) ~= "table" or type(o.on_change) ~= "function" then return nil end
+    return build_piece("switch", function()
+        local UI = require("librimela/ui")
+        local on = o.on == true
+        return UI.Tap:new{ name = type(o.name) == "string" and o.name or "guest:switch",
+            callback = function() o.on_change(not on) end, UI.switch(on) }
+    end)
+end
+
+--- Progress bar of the Libreria and Home (black on light grey, rounded).
+-- o = { width, value = 0..1, show_percent, height = 6 }; value is clamped.
+function API.progressBar(o)
+    if type(o) ~= "table" or not positive(o.width) or type(o.value) ~= "number" then return nil end
+    return build_piece("progressBar", function()
+        return require("librimela/ui").progress{ width = o.width, value = o.value,
+            show_percent = o.show_percent == true, height = positive(o.height) and o.height or 6 }
+    end)
+end
+
+local function state(what, o, defaults)
+    if type(o) ~= "table" or not positive(o.width) then return nil end
+    return build_piece(what, function()
+        local action = type(o.on_action) == "function" and o.on_action or nil
+        return require("librimela/ui").emptyState{ width = o.width,
+            height = positive(o.height) and o.height or nil,
+            icon = type(o.icon) == "string" and o.icon or defaults.icon,
+            title = type(o.title) == "string" and o.title or defaults.title,
+            text = type(o.text) == "string" and o.text or nil,
+            action_label = action and (type(o.action_label) == "string" and o.action_label or defaults.action) or nil,
+            on_action = action, name = "guest:" .. what .. ":action" }
+    end)
+end
+
+--- Empty state: icon, bold title, grey text, optional button, centred.
+-- o = { width, height, icon, title, text, action_label, on_action }
+function API.emptyState(o)
+    return state("empty", o, { icon = nil, title = nil, action = "OK" })
+end
+
+--- Error state: like emptyState, with warning icon, "Si è verificato un errore"
+-- and "Riprova" as defaults.
+function API.errorState(o)
+    return state("error", o, { icon = "warning", title = "Si è verificato un errore", action = "Riprova" })
+end
+
+--- Back button: chevron (lm-chevron-left) with an optional label, 48 px target.
+-- o = { on_tap, label }
+function API.backButton(o)
+    if type(o) ~= "table" or type(o.on_tap) ~= "function" then return nil end
+    return build_piece("backButton", function()
+        return require("librimela/ui").backButton{ callback = o.on_tap,
+            label = type(o.label) == "string" and o.label ~= "" and o.label or nil, name = "guest:back" }
+    end)
+end
+
+local function show(what, fn)
+    local ok, w = pcall(fn)
+    if not ok then require("logger").warn("LibriMela UI API: " .. what, w) return nil end
+    return w
+end
+
+--- Confirmation with LibriMela's alert look (bold title, centred text, Annulla / OK).
+-- o = { title, text, ok_label, cancel_label, on_ok, on_cancel }. Returns the dialog.
+-- Uses KOReader's ConfirmBox, restyled by LibriMela: works without LibriMela too.
+function API.confirm(o)
+    if type(o) ~= "table" or (type(o.title) ~= "string" and type(o.text) ~= "string") then return nil end
+    return show("confirm", function()
+        local ConfirmBox = require("ui/widget/confirmbox")
+        local UIManager = require("ui/uimanager")
+        local title, text = o.title, o.text
+        local body = (type(title) == "string" and type(text) == "string") and (title .. "\n\n" .. text)
+            or (type(title) == "string" and title or text)
+        local box = ConfirmBox:new{ text = body,
+            ok_text = type(o.ok_label) == "string" and o.ok_label or "OK",
+            cancel_text = type(o.cancel_label) == "string" and o.cancel_label or "Annulla",
+            ok_callback = type(o.on_ok) == "function" and o.on_ok or function() end,
+            cancel_callback = type(o.on_cancel) == "function" and o.on_cancel or function() end }
+        UIManager:show(box)
+        return box
+    end)
+end
+
+--- Alert (InfoMessage with LibriMela's look). o = { text, timeout } (seconds; nil = until tapped).
+function API.alert(o)
+    if type(o) == "string" then o = { text = o } end
+    if type(o) ~= "table" or type(o.text) ~= "string" then return nil end
+    return show("alert", function()
+        local InfoMessage = require("ui/widget/infomessage")
+        local msg = InfoMessage:new{ text = o.text, timeout = type(o.timeout) == "number" and o.timeout or nil }
+        require("ui/uimanager"):show(msg)
+        return msg
+    end)
+end
+
+--- Short message that closes itself (2 s unless `timeout` says otherwise).
+function API.toast(o)
+    if type(o) == "string" then o = { text = o } end
+    if type(o) ~= "table" or type(o.text) ~= "string" then return nil end
+    return API.alert{ text = o.text, timeout = type(o.timeout) == "number" and o.timeout or 2 }
+end
+
+--- Text input (KOReader's InputDialog with Annulla / OK and the keyboard open).
+-- o = { title, text, hint, ok_label, cancel_label, input_type, on_done = function(text), on_cancel }
+function API.input(o)
+    if type(o) ~= "table" or type(o.on_done) ~= "function" then return nil end
+    return show("input", function()
+        local InputDialog = require("ui/widget/inputdialog")
+        local UIManager = require("ui/uimanager")
+        local dialog
+        dialog = InputDialog:new{
+            title = type(o.title) == "string" and o.title or "",
+            input = type(o.text) == "string" and o.text or "",
+            input_hint = type(o.hint) == "string" and o.hint or nil,
+            input_type = type(o.input_type) == "string" and o.input_type or nil,
+            buttons = { {
+                { text = type(o.cancel_label) == "string" and o.cancel_label or "Annulla", id = "close",
+                  callback = function()
+                      UIManager:close(dialog)
+                      if type(o.on_cancel) == "function" then o.on_cancel() end
+                  end },
+                { text = type(o.ok_label) == "string" and o.ok_label or "OK", is_enter_default = true,
+                  callback = function()
+                      local t = dialog:getInputText()
+                      UIManager:close(dialog)
+                      o.on_done(t)
+                  end },
+            } },
+        }
+        UIManager:show(dialog)
+        dialog:onShowKeyboard()
+        return dialog
     end)
 end
 

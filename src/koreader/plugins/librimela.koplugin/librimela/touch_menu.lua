@@ -434,6 +434,20 @@ local function hook(Class, name, make)
     return true
 end
 
+--- Width the clock can use without covering anything: a third of the footer minus
+-- the span after it (touchmenu.lua: footer_width * 0.33, HorizontalSpan
+-- horizontal_default); with one page the centre ("‹ Pagina 1 di 2 ›") is empty and
+-- the clock may use it too. nil when the menu has no width (not laid out yet).
+function TMR.footerSlot(menu)
+    local w = type(menu.width) == "number" and menu.width or 0
+    local fw = w - 2 * (tonumber(menu.padding) or 0)
+    if fw <= 0 then return nil end
+    local okS, Size = pcall(require, "ui/size")
+    local span = okS and type(Size) == "table" and Size.span and tonumber(Size.span.horizontal_default) or 0
+    local cols = (tonumber(menu.page_num) or 1) > 1 and 0.33 or 0.66
+    return math.floor(fw * cols) - span
+end
+
 --- D4.10: the clock at the bottom right of the menu with the text of the Home and
 -- Library status bar ("22:35  ·  Wi-Fi  ·  80%"); the time_info button (tap =
 -- date, hold = battery statistics) stays KOReader's.
@@ -442,7 +456,20 @@ function TMR.statusFooter(menu)
     if not (ti and type(ti.setText) == "function") then return false end
     local left, right = require("librimela/standalone/widgets").statusText()
     if not left then return false end
-    ti:setText((right and right ~= "") and (left .. "  ·  " .. right) or left)
+    -- 4.1.0: KOReader gives the clock a third of the footer (RightContainer); the
+    -- longer text ran over "‹ Pagina 1 di 2 ›" and hid its right arrow. Shorten it
+    -- until it fits: without "Wi-Fi", then the time alone.
+    local texts = { left }
+    if right and right ~= "" then
+        local battery = right:match("([^·%s]+%%)%s*$")
+        table.insert(texts, 1, left .. "  ·  " .. right)
+        if battery and battery ~= right then table.insert(texts, 2, left .. "  ·  " .. battery) end
+    end
+    local avail = TMR.footerSlot(menu)
+    for i, t in ipairs(texts) do
+        ti:setText(t)
+        if not avail or i == #texts or type(ti.getSize) ~= "function" or ti:getSize().w <= avail then break end
+    end
     -- the footer groups cache their size: measure them again
     if menu.device_info and menu.device_info.resetLayout then menu.device_info:resetLayout() end
     if menu.footer and menu.footer.resetLayout then menu.footer:resetLayout() end

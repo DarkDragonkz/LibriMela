@@ -599,3 +599,72 @@ evidenziazioni, Kindle reale (vedi `UI_AUDIT.md`, «Non verificato»).
 Offerta con le note, installazione con SHA-256 verificato, riavvio con la alpha.13, dati
 intatti (219 file su 220 identici, cambia solo la data dell'ultimo controllo), nessuna
 nuova offerta al controllo successivo. Dettagli e foto in `RELEASE_STATUS.md`.
+
+### 4.0.1 — azioni di spegnimento e icone dei cursori (07/12/2026)
+
+Test automatici: 3.x 285/285 (nuovi: Spegni → `askForPowerOff`, Sospendi → `suspend`,
+Riavvia ed Esci in broadcast, anche dalla libreria), 4.0 650/650, sintassi 0 errori.
+Emulatore (profilo separato, Home autonoma, Controlli): tocchi accanto alle icone, fuori
+dal disegno: luce 50 → 48 % (−3, +1), calore 50 → 45; «Spegni» chiede conferma
+(«Sei sicuro di voler spegnere il dispositivo?»); «Riavvia KOReader» fa ripartire il
+processo (nuovo `luajit reader.lua` alle 02:13:14); «Sospendi» manda `onSuspend` e
+mostra lo screensaver. Kindle reale: non ancora provato.
+
+Avvisi (ConfirmBox, MultiConfirmBox, InfoMessage) come su iOS (`dialogs.lua`,
+`DL.restyleAlert`): test 4.0 664/664 (nuovi: allineamento, titolo + messaggio, finestre con
+immagine e testo a scorrimento lasciate a KOReader, spazio sopra e prima dei pulsanti).
+Emulatore: «Spegni» da Altro (A131, prima B131) e «Torna all'interfaccia nativa» con titolo in
+grassetto e messaggio centrato (A132). InfoMessage solo nei test automatici. Kindle: non provato.
+
+## 4.1.1 — correzioni dalle prove sul Kindle (07/12/2026)
+
+### Automatici (Windows, lupa/LuaJIT 2.1)
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 288/288 |
+| 4.0 (`test_standalone.lua`) | 729/729 (nuovi: modalità salvata aprendo la Home e riavvio, guardia d'avvio a 2 avvii e flag vecchio, testo dell'ultimo avvio, gesto dall'alto, tendina nel menu della libreria — inserimento, apertura, terzi del bordo, indice salvato nella numerazione di KOReader, ricostruzione, modalità nativa, disinstallazione —, colori dei grafici e `W.fill`, Altro › Aggiornamenti) |
+| sintassi | 39 file, 0 errori |
+
+### Emulatore (profilo isolato `lm-inst`, schermo :79, codice della 4.1.1)
+
+- Tre avvii di fila in modalità standalone: sempre la Home (A185).
+- Scorrimento dall'alto sulla Home: menu di KOReader con la tendina come prima scheda (A180) e la scheda impostazioni accanto (A181). Chiusura con Esc.
+- Statistiche con `color_rendering` acceso: barre, calendario e legenda arancioni (A182). Prima della correzione con `paintRectRGB32` i colori uscivano grigi.
+- Altro con la voce Aggiornamenti e la riga delle versioni sopra la barra (A183); foglio Aggiornamenti (A184): nell'emulatore solo LibriMela, perché Tascabile non è nel profilo e l'emulatore non ha aggiornamenti di KOReader (`hasOTAUpdates` = no).
+
+### Non verificato
+
+- Sul Kindle: nessuna prova (il Kindle non era collegato). In particolare la causa esatta del ritorno alla libreria nativa sul dispositivo non è confermata: corretta la strada del gesto/menu «Home» in modalità nativa e resa più tollerante la guardia d'avvio; la riga «Ultimo avvio» della diagnostica dirà il motivo.
+- Righe Tascabile e KOReader del foglio Aggiornamenti: solo test automatici.
+- Gesto «LibriMela: Home» in modalità nativa nell'emulatore: solo test automatici.
+
+## 4.1.0 — UI Integration API 1.3 e finestre di KOReader (07/12/2026)
+
+### Automatici (Windows, lupa/LuaJIT 2.1)
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 288/288 (nuovi: «UI pieces for API 1.3»: contatore, barra, stati, indietro, sottotitolo costruiti con i widget) |
+| 4.0 (`test_standalone.lua`) | 690/690 (nuovi: 16 per la MINOR 3 con inoltri e fallback 1.2, 5 per il piè di pagina della tendina, 3 per l'elenco reti, 2 per la tastiera) |
+| sintassi | 39 file, 0 errori |
+
+### Emulatore (profilo isolato `lm-inst`, schermo :79, codice della 4.1.0)
+
+Finestre di KOReader aperte una per una (dizionario, menu dell'evidenziazione, nota,
+note ed evidenziazioni, mappa del libro, navigatore di pagina, cronologia, gestione
+estensioni, menu su più pagine, reti Wi-Fi, password con tastiera virtuale): foto
+A150–A169, prima B158, B160, B161; schede K01–K11 in `UI_AUDIT.md`. Trovati e corretti:
+ora sopra la freccia di pagina della tendina, cornice nera dell'elenco reti, cornice nera
+della tastiera. Tastiera provata: 4 caratteri scritti, maiuscole (la cornice resta grigia
+dopo il cambio di livello).
+
+Schermata ospite costruita solo con l'API 1.3 (plugin di prova `tools/audit/lmprobe.koplugin`,
+non incluso nel pacchetto): tutti i pezzi nuovi, `confirm`, `input`, `toast`, indietro che
+chiude l'ospite (A163, A165–A168).
+
+Regressioni: Home, Libreria, Cerca, Altro, tendina del lettore, foglio Spegni e avviso di
+spegnimento invariati.
+
+Non provato: reti Wi-Fi vere (l'emulatore non ha `wpa_supplicant`), un dizionario
+installato, Kindle reale.

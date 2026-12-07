@@ -34,6 +34,8 @@ local LineWidget = require("ui/widget/linewidget")
 local RightContainer = require("ui/widget/container/rightcontainer")
 local TextWidget = require("ui/widget/textwidget")
 local VerticalGroup = require("ui/widget/verticalgroup")
+local OverlapGroup = require("ui/widget/overlapgroup")
+local VerticalSpan = require("ui/widget/verticalspan")
 local Screen = Device.screen
 
 local UI = {}
@@ -140,7 +142,29 @@ function UI.round(o)
             UI.icon(o.active and (o.icon .. "-on") or o.icon, o.icon_size or 24),
         },
     }
+    local label = UI.badgeText(o.badge)
+    if label then
+        -- counter (API 1.3): black disc with the white number, on the top-right edge
+        local d = UI.px(20)
+        local bw = math.max(d, UI.px(10) + #label * UI.px(8))
+        local badge = FrameContainer:new{
+            width = bw, height = d, padding = 0, margin = 0, radius = math.floor(d / 2), bordersize = 0,
+            background = hex(UI.COLOR.ink),
+            CenterContainer:new{ dimen = Geom:new{ w = bw, h = d },
+                TextWidget:new{ text = label, face = UI.face(11), bold = true, fgcolor = hex("#FFFFFF"), padding = 0 } },
+        }
+        badge.overlap_offset = { w - bw, 0 }
+        frame = OverlapGroup:new{ dimen = Geom:new{ w = w, h = size }, frame, badge }
+    end
     return Tap:new{ callback = o.callback, name = o.name, frame }
+end
+
+--- Text of a counter: nil for nothing / 0, "99+" above 99 (pure).
+function UI.badgeText(n)
+    if type(n) == "string" then return n ~= "" and n or nil end
+    if type(n) ~= "number" or n <= 0 then return nil end
+    n = math.floor(n)
+    return n > 99 and "99+" or tostring(n)
 end
 
 --- Round icon button with a small grey label below (reader drawer, bottom menu,
@@ -295,8 +319,6 @@ end
 --------------------------------------------------------------------------
 -- Controls of "Temi e impostazioni" and "Personalizza tema"
 --------------------------------------------------------------------------
-local OverlapGroup = require("ui/widget/overlapgroup")
-local VerticalSpan = require("ui/widget/verticalspan")
 
 local function capsule(w, h, bg, border, child)
     return FrameContainer:new{
@@ -317,8 +339,10 @@ end
 function UI.slider(o)
     local w = o.width
     local h = UI.px(44)
-    local side = UI.px(36)
-    local gap = UI.px(8)
+    -- the icons at the ends are − / + buttons: a wide target (36 was about 3 mm on
+    -- the Colorsoft, and a finger that missed it landed on the track and jumped there)
+    local side = UI.px(o.side or 60)
+    local gap = UI.px(4)
     local tw = w - 2 * (side + gap)
     local th = UI.px(8)
     local min, max, step = o.min or 0, o.max or 100, o.step or 1
@@ -383,7 +407,7 @@ function UI.slider(o)
                 if o.enabled == false then return end
                 if action then action() else set(v + delta) end
             end,
-            CenterContainer:new{ dimen = Geom:new{ w = side, h = h }, content } }
+            CenterContainer:new{ dimen = Geom:new{ w = side, h = UI.px(56) }, content } }
     end
     return HorizontalGroup:new{
         align = "center",
@@ -467,7 +491,7 @@ end
 
 --- Row of a grouped list: label, optional left glyph, right value / switch.
 function UI.row(o)
-    local w, h = o.width, UI.px(o.height or 52)
+    local w, h = o.width, UI.px(o.height or (o.subtitle and 66 or 52))
     local pad = UI.px(16)
     local left = HorizontalGroup:new{ align = "center" }
     if o.icon then
@@ -478,8 +502,14 @@ function UI.row(o)
         table.insert(left, CenterContainer:new{ dimen = Geom:new{ w = UI.px(30), h = h }, UI.text(o.glyph, 18, { bold = true }) })
         table.insert(left, HorizontalSpan:new{ width = UI.px(10) })
     end
-    table.insert(left, UI.text(o.label, 17, { color = o.color, bold = o.bold,
-        max_width = math.floor(w * (o.value and 0.6 or 0.8)) }))
+    local label_w = math.floor(w * (o.value and 0.6 or 0.8))
+    local label = UI.text(o.label, 17, { color = o.color, bold = o.bold, max_width = label_w })
+    if o.subtitle then
+        -- second line in grey (API 1.3: rows with a subtitle)
+        label = VerticalGroup:new{ align = "left", label, VerticalSpan:new{ width = UI.px(2) },
+            UI.text(o.subtitle, 14, { color = UI.COLOR.text2, max_width = label_w }) }
+    end
+    table.insert(left, label)
     local right
     if o.switch ~= nil then
         right = UI.switch(o.switch)
@@ -521,6 +551,69 @@ function UI.group(o)
         color = hex("#D4D4D4"), background = hex(UI.COLOR.card),
         v,
     }
+end
+
+--- Progress bar (Libreria and Home style, API 1.3): black on light grey, rounded;
+-- o = { width, value (0..1), height (logical px, 6), show_percent }.
+function UI.progress(o)
+    local w = o.width
+    local v = math.max(0, math.min(1, tonumber(o.value) or 0))
+    local h = UI.px(o.height or 6)
+    local pw = o.show_percent and UI.px(48) or 0
+    local bw = w - pw
+    local done = v > 0 and math.max(h, math.floor(bw * v)) or 0
+    local bar = OverlapGroup:new{ dimen = Geom:new{ w = bw, h = h },
+        capsule(bw, h, "#D2D2D2", nil, VerticalSpan:new{ width = 0 }) }
+    if done > 0 then table.insert(bar, capsule(math.min(bw, done), h, UI.COLOR.ink, nil, VerticalSpan:new{ width = 0 })) end
+    if not o.show_percent then return bar end
+    return HorizontalGroup:new{ align = "center", bar,
+        RightContainer:new{ dimen = Geom:new{ w = pw, h = UI.px(20) },
+            TextWidget:new{ text = math.floor(v * 100 + 0.5) .. "%", face = UI.face(13), bold = true, padding = 0 } } }
+end
+
+--- Empty or error state (API 1.3): icon, bold title, grey text, optional button,
+-- centred in `width` x `height`. o = { width, height, icon, title, text,
+-- action_label, on_action, name }.
+function UI.emptyState(o)
+    local TextBoxWidget = require("ui/widget/textboxwidget")
+    local w = o.width
+    local inner = math.min(w - UI.px(40), UI.px(560))
+    local vg = VerticalGroup:new{ align = "center" }
+    if o.icon then
+        table.insert(vg, UI.icon(o.icon, 48))
+        table.insert(vg, VerticalSpan:new{ width = UI.px(14) })
+    end
+    if o.title then
+        table.insert(vg, TextBoxWidget:new{ text = o.title, face = UI.face(20), bold = true, width = inner, alignment = "center" })
+    end
+    if o.text then
+        table.insert(vg, VerticalSpan:new{ width = UI.px(6) })
+        table.insert(vg, TextBoxWidget:new{ text = o.text, face = UI.face(15), width = inner, alignment = "center",
+            fgcolor = hex(UI.COLOR.text2) })
+    end
+    if o.action_label and o.on_action then
+        table.insert(vg, VerticalSpan:new{ width = UI.px(18) })
+        local label = UI.text(o.action_label, 16, { bold = true })
+        local bw = label:getSize().w + UI.px(44)
+        table.insert(vg, Tap:new{ name = o.name or "empty:action", callback = o.on_action,
+            capsule(bw, UI.px(44), UI.COLOR.fill, UI.COLOR.border,
+                CenterContainer:new{ dimen = Geom:new{ w = bw, h = UI.px(44) }, label }) })
+    end
+    local h = o.height or (vg:getSize().h + UI.px(40))
+    return CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, vg }
+end
+
+--- Back button (API 1.3): chevron, optional label ("Indietro"), large target.
+function UI.backButton(o)
+    local hg = HorizontalGroup:new{ align = "center", UI.icon("chevron-left", o.icon_size or 26) }
+    if o.label then
+        table.insert(hg, HorizontalSpan:new{ width = UI.px(4) })
+        table.insert(hg, UI.text(o.label, 17))
+    end
+    local size = hg:getSize()
+    local h = math.max(UI.px(48), size.h)
+    return Tap:new{ name = o.name or "back", callback = o.callback,
+        LeftContainer:new{ dimen = Geom:new{ w = size.w + UI.px(12), h = h }, hg } }
 end
 
 return UI

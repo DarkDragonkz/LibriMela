@@ -68,7 +68,7 @@ function W.ring(d, frac, track, fill)
         local cx, cy = x + r, y + r
         bb:paintCircle(cx, cy, r, hex(track or W.C.rule), t)
         if frac and frac > 0 then
-            local c = hex(fill or W.C.bar)
+            local c = hex(fill or W.chartColors().ring)
             local steps = math.max(8, math.ceil(2 * math.pi * r * math.min(1, frac)))
             local span = 2 * math.pi * math.min(1, frac)
             for i = 0, steps do
@@ -76,7 +76,7 @@ function W.ring(d, frac, track, fill)
                 local ca, sa = math.cos(a), math.sin(a)
                 for k = 0, t - 1 do
                     local rr = r - k - 0.5
-                    bb:paintRect(math.floor(cx + rr * ca), math.floor(cy + rr * sa), 2, 2, c)
+                    W.fill(bb, math.floor(cx + rr * ca), math.floor(cy + rr * sa), 2, 2, c)
                 end
             end
         end
@@ -380,6 +380,27 @@ end
 -- Calendar shades, level 0 (no reading) to 4 (an hour or more).
 W.HEAT = { "#E6E6E6", "#BDBDBD", "#8C8C8C", "#555555", "#1C1C1C" }
 
+-- 4.1.1: with KOReader's colour rendering on (the Colorsoft's colour mode) the charts
+-- use an orange scale, saturated enough for the Kaleido filter; greys otherwise.
+W.HEAT_COLOR = { "#E6E6E6", "#FFD8A8", "#FFA94D", "#F76707", "#C2410C" }
+W.CHART_COLOR = { today = "#E8590C", day = "#FFA94D", ring = "#E8590C" }
+W.CHART_GREY = { today = "#000000", day = "#9A9A9A", ring = "#1C1C1C" }
+
+function W.colorOn()
+    return (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
+end
+function W.heatColors() return W.colorOn() and W.HEAT_COLOR or W.HEAT end
+
+--- Filled rectangle: in colour mode through paintRectRGB32 (as KOReader's coloured
+-- highlights), the plain paintRect turns any colour into its grey.
+function W.fill(bb, x, y, w, h, color)
+    if W.colorOn() and type(bb.paintRectRGB32) == "function" then
+        return bb:paintRectRGB32(x, y, w, h, color)
+    end
+    return bb:paintRect(x, y, w, h, color)
+end
+function W.chartColors() return W.colorOn() and W.CHART_COLOR or W.CHART_GREY end
+
 --- One bar of the 7-day chart: bottom-aligned, `frac` of the height.
 local function barCell(w, h, frac, color)
     local cell = Widget:extend{ dimen = Geom:new{ w = w, h = h } }
@@ -388,7 +409,7 @@ local function barCell(w, h, frac, color)
         self.dimen.x, self.dimen.y = x, y
         local bw = math.max(px(8), math.floor(w * 0.46))
         local bh = frac > 0 and math.max(px(4), math.floor(h * math.min(1, frac))) or px(2)
-        bb:paintRect(x + math.floor((w - bw) / 2), y + h - bh, bw, bh, hex(frac > 0 and color or W.C.rule))
+        W.fill(bb, x + math.floor((w - bw) / 2), y + h - bh, bw, bh, hex(frac > 0 and color or W.C.rule))
     end
     return cell:new{}
 end
@@ -403,6 +424,7 @@ function W.barChart(days, w, h, on_tap)
     local bar_h = math.max(px(20), h - top_h - label_h)
     local max = 0
     for _, d in ipairs(days) do if (d.secs or 0) > max then max = d.secs end end
+    local pal = W.chartColors()
     local row = HorizontalGroup:new{ align = "bottom" }
     for _, d in ipairs(days) do
         local secs = d.secs or 0
@@ -410,7 +432,7 @@ function W.barChart(days, w, h, on_tap)
         local col = VerticalGroup:new{ align = "center",
             CenterContainer:new{ dimen = Geom:new{ w = slot, h = top_h },
                 text(mins > 0 and tostring(mins) or " ", 12, { bold = d.today, color = d.today and W.C.ink or W.C.text2 }) },
-            barCell(slot, bar_h, max > 0 and secs / max or 0, d.today and W.C.ink or "#9A9A9A"),
+            barCell(slot, bar_h, max > 0 and secs / max or 0, d.today and pal.today or pal.day),
             CenterContainer:new{ dimen = Geom:new{ w = slot, h = label_h },
                 text(d.letter or "", 14, { bold = d.today, color = d.today and W.C.ink or W.C.text2 }) },
         }
@@ -431,6 +453,7 @@ function W.heatmap(heat, w, max_h, level_of, today)
     local c = math.floor((w - gap * (weeks - 1)) / weeks)
     c = math.max(px(8), math.min(c, math.floor((max_h - gap * 6) / 7)))
     local gw, gh = weeks * c + (weeks - 1) * gap, 7 * c + 6 * gap
+    local shades = W.heatColors()
     local grid = Widget:extend{ dimen = Geom:new{ w = gw, h = gh } }
     function grid:getSize() return self.dimen end
     function grid:paintTo(bb, x, y)
@@ -441,7 +464,7 @@ function W.heatmap(heat, w, max_h, level_of, today)
                 local cell = column[r]
                 if cell then
                     local cx, cy = x + (col - 1) * (c + gap), y + (r - 1) * (c + gap)
-                    bb:paintRect(cx, cy, c, c, hex(W.HEAT[(level_of(cell.secs) or 0) + 1]))
+                    W.fill(bb, cx, cy, c, c, hex(shades[(level_of(cell.secs) or 0) + 1]))
                     if cell.day == today then bb:paintBorder(cx - px(2), cy - px(2), c + px(4), c + px(4), px(2), hex(W.C.ink)) end
                 end
             end
@@ -453,10 +476,11 @@ end
 --- "Meno ■■■■■ Più" legend for the heatmap.
 function W.heatLegend(c)
     local row = HorizontalGroup:new{ align = "center", text("Meno", 12, { color = W.C.text2 }), HorizontalSpan:new{ width = px(8) } }
-    for i = 1, #W.HEAT do
+    local shades = W.heatColors()
+    for i = 1, #shades do
         local sq = Widget:extend{ dimen = Geom:new{ w = c, h = c } }
         function sq:getSize() return self.dimen end
-        function sq:paintTo(bb, x, y) bb:paintRect(x, y, c, c, hex(W.HEAT[i])) end
+        function sq:paintTo(bb, x, y) W.fill(bb, x, y, c, c, hex(shades[i])) end
         table.insert(row, sq:new{})
         table.insert(row, HorizontalSpan:new{ width = px(4) })
     end

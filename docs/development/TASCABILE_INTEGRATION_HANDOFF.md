@@ -1,4 +1,4 @@
-# Consegna a Tascabile: UI Integration API 1.2
+# Consegna a Tascabile: UI Integration API 1.3
 
 Per chi lavora su Tascabile E-Ink (ramo `feature/librimela-content`). LibriMela **non**
 modifica il repository di Tascabile: questo documento dice cosa offre LibriMela e cosa
@@ -6,8 +6,12 @@ conviene cambiare dall'altra parte. Riferimento completo: [`UI_API.md`](UI_API.m
 
 ## In breve
 
-- **Versione:** `API_VERSION = 1`, `MINOR = 2`. Disponibile da LibriMela **4.0.0-alpha.13**
-  (prima release con MINOR 2). MINOR 1 (`on_refresh`) c'è dalla 4.0.0-alpha.11.
+- **Versione:** `API_VERSION = 1`, `MINOR = 3`. La MINOR 3 è disponibile da LibriMela
+  **4.1.0**; la MINOR 2 dalla 4.0.0-alpha.13, la MINOR 1 (`on_refresh`) dalla 4.0.0-alpha.11.
+- **Novità MINOR 3 (solo aggiunte, la 1.2 resta identica):** interruttore, barra di
+  avanzamento, stati vuoto ed errore, righe con sottotitolo e con interruttore in `group`,
+  `roundButton` con contatore, pulsante indietro a chevron, e quattro wrapper per
+  conferme, avvisi, messaggi brevi e campi di testo con l'aspetto di LibriMela.
 - **Novità MINOR 2:** sei mattoni per costruire le schermate come «Altro» e «Cerca»
   (titolo grande, didascalia, campo a capsula, gruppi di righe, segmenti, pulsante
   tondo) e le icone nelle voci del foglio d'azioni.
@@ -22,6 +26,7 @@ conviene cambiare dall'altra parte. Riferimento completo: [`UI_API.md`](UI_API.m
 local api = package.loaded["librimela/integration/ui"]
 local ok = type(api) == "table" and api.API_VERSION == 1 and api.active()
 local has_blocks = ok and (api.MINOR or 0) >= 2
+local has_13 = ok and (api.MINOR or 0) >= 3 and type(api.progressBar) == "function"
 ```
 
 - `active()` è `false` senza LibriMela, con LibriMela in modalità nativa o con SimpleUI:
@@ -48,10 +53,43 @@ local has_blocks = ok and (api.MINOR or 0) >= 2
 | `searchField(o)` | `width`, `on_tap` obbligatori; `text`, `placeholder`, `on_clear` | widget o `nil` | 1.2 |
 | `group(o)` | `width`, `rows = { { label, icon, value, chevron, callback } }` | widget o `nil` | 1.2 |
 | `segmented(o)` | `width`, `items = { { id, label } }`, `on_select(id)`; `selected` | widget o `nil` | 1.2 |
-| `roundButton(o)` | `icon`, `on_tap`; `size` (46) | widget o `nil` | 1.2 |
+| `roundButton(o)` | `icon`, `on_tap`; `size` (46); `count` | widget o `nil` | 1.2 (`count` 1.3) |
+| `group(o)`, righe 1.3 | in più per riga: `subtitle`; `switch = true/false` con `on_toggle(nuovo)` | widget o `nil` | 1.3 |
+| `switch(o)` | `on_change(nuovo)` obbligatorio; `on`, `name` | widget o `nil` | 1.3 |
+| `progressBar(o)` | `width`, `value` (0..1) obbligatori; `show_percent`, `height` (6) | widget o `nil` | 1.3 |
+| `emptyState(o)` | `width` obbligatorio; `height`, `icon`, `title`, `text`, `action_label`, `on_action` | widget o `nil` | 1.3 |
+| `errorState(o)` | come `emptyState`; predefiniti icona `warning`, «Si è verificato un errore», «Riprova» | widget o `nil` | 1.3 |
+| `backButton(o)` | `on_tap` obbligatorio; `label` | widget o `nil` | 1.3 |
+| `confirm(o)` | `title` e/o `text`; `ok_label` («OK»), `cancel_label` («Annulla»), `on_ok`, `on_cancel` | finestra mostrata o `nil` | 1.3 |
+| `alert(o)` | `text` (o una stringa); `timeout` in secondi (nessuno = fino al tocco) | finestra mostrata o `nil` | 1.3 |
+| `toast(o)` | `text` (o una stringa); `timeout` (2 s) | finestra mostrata o `nil` | 1.3 |
+| `input(o)` | `on_done(testo)` obbligatorio; `title`, `text`, `hint`, `ok_label`, `cancel_label`, `input_type`, `on_cancel` | finestra mostrata o `nil` | 1.3 |
 
 Ogni funzione è protetta: con argomenti sbagliati o un errore interno restituisce
 `nil`/`false` e scrive un avviso nel registro di KOReader. Non solleva mai errori.
+
+### Dettagli della MINOR 3
+
+- **Interruttori.** `switch` e le righe con `switch` non cambiano stato da sole: al tocco
+  chiamano `on_change(not on)` / `on_toggle(not switch)` e l'ospite ridisegna con il nuovo
+  valore (come fa LibriMela in Impostazioni). In una riga con `switch` il valore e il
+  chevron sono ignorati: tutta la riga è il bersaglio del tocco.
+- **Righe con sottotitolo.** `subtitle` è una seconda riga grigia (14 pt) sotto l'etichetta;
+  la riga passa da 52 a 66 px logici. Una stringa vuota equivale a nessun sottotitolo.
+- **Contatore.** `count` accetta un numero (> 0; oltre 99 diventa «99+») o una stringa
+  breve; `nil`, `0` e `""` non disegnano nulla. Il contatore è un disco nero con testo
+  bianco in alto a destra del pulsante.
+- **Barra di avanzamento.** Nera su grigio chiaro con estremi arrotondati, la stessa di
+  Libreria e Home; `value` fuori da 0..1 viene limitato. `show_percent` aggiunge «42%» a destra.
+- **Stati vuoto ed errore.** Centrati nell'area `width × height` (senza `height`: altezza
+  del contenuto più 40 px). Il pulsante compare solo con `on_action`.
+- **Indietro.** Icona `chevron-left` con eventuale etichetta, bersaglio alto 48 px.
+- **Wrapper.** `confirm`, `alert`, `toast` e `input` usano `ConfirmBox`, `InfoMessage` e
+  `InputDialog` di KOReader, già ridisegnati da LibriMela: con `title` e `text`, `confirm`
+  compone «titolo\n\ntesto», che LibriMela mostra come avviso iOS (titolo in grassetto e
+  messaggio centrato, `dialogs.lua`, 4.0.1). Mostrano la finestra e la restituiscono;
+  `input` apre anche la tastiera. Senza la MINOR 3 Tascabile continua a usare direttamente
+  i widget di KOReader: con LibriMela attivo hanno comunque lo stesso aspetto.
 
 ## Ciclo di vita e proprietà delle risorse
 
@@ -130,6 +168,8 @@ Ogni mattone può restituire `nil`: in quel caso usare il widget attuale di Tasc
 | `MINOR < 2` | barre di LibriMela, stile `librimela` interno (com'è oggi) |
 | un mattone restituisce `nil` | il widget equivalente di Tascabile |
 | `menu` con `icon` su LibriMela < 1.2 | l'icona è ignorata, la voce resta |
+| `MINOR < 3` o funzione 1.3 assente | componenti di Tascabile (`C.empty_state`, barra propria, `ConfirmBox`, `InputDialog`, `InfoMessage`) |
+| `count`, `subtitle`, `switch` passati a LibriMela 1.2 | ignorati: pulsante senza contatore, riga senza sottotitolo né interruttore. Per l'interruttore controllare `type(api.switch) == "function"` prima di affidarsi alla riga |
 
 ## Cosa cambiare in Esplora (dall'audit del 07/12/2026)
 
@@ -155,21 +195,24 @@ Confronto con le schermate di LibriMela (`ui-audit/after/emu-A004-cerca.png`,
 Icone disponibili (`iconFile(name)`): back, bookmark, bookmark-on, chart, chevron-*,
 clock, close, collections, contrast, explore, filter, folder, gear, goto, home, library,
 menu, moon, more, native, page, power, restart, rotate, scroll, search, sleep, sun,
-text, themes, toc, wifi.
+text, themes, toc, warning (1.3), wifi.
 
 ## Risposta alle richieste di Tascabile
 
 Riferimento: `Tascabile-E-Ink/docs/development/LIBRIMELA_API_REQUESTS.md` (07/12/2026),
 letto in sola lettura.
 
-| # | Richiesta | Stato in LibriMela 1.2 |
+| # | Richiesta | Stato in LibriMela 1.3 (4.1.0) |
 |---|---|---|
-| 1 | `round`, `segmented`, `group`/`row`, `switch` dall'API | **fatta in parte**: `roundButton`, `segmented`, `group` (righe con icona, valore, chevron), in più `largeTitle`, `groupCaption`, `searchField`. `switch` non c'è ancora: Tascabile tiene il suo |
-| 2 | Conferma in stile foglio | non come funzione. Con LibriMela attivo, `ConfirmBox` di KOReader ha già angoli, bordo grigio e linee di LibriMela (hook di `dialogs.lua`, D4.8): usare `ConfirmBox` va bene |
-| 3 | Campo di testo in un foglio | come la 2: `InputDialog` è già ridisegnato da `dialogs.lua`. LibriMela stessa lo usa per «Cerca» |
-| 4 | Avviso breve | come la 2: `InfoMessage` è già ridisegnato da `dialogs.lua` |
-| 5 | Stato vuoto e avanzamento | non ancora; candidato per la MINOR 3 |
-| 6 | Visore di testo in un foglio | non ancora; `TextViewer` resta nativo con il titolo serif degli schermi interi |
+| 1 | `round`, `segmented`, `group`/`row`, `switch` dall'API | **fatta**: 1.2 `roundButton`, `segmented`, `group`, `largeTitle`, `groupCaption`, `searchField`; 1.3 `switch`, righe con `subtitle` e `switch`, `roundButton{ count }`, `backButton` |
+| 2 | Conferma in stile foglio | **fatta**: `confirm{ title, text, ok_label, on_ok }`; resta valido usare `ConfirmBox` direttamente |
+| 3 | Campo di testo in un foglio | **fatta**: `input{ title, hint, on_done }` (InputDialog ridisegnato, tastiera aperta) |
+| 4 | Avviso breve | **fatta**: `toast(text)` (2 s) e `alert{ text, timeout }` |
+| 5 | Stato vuoto e avanzamento | **fatta**: `emptyState`, `errorState`, `progressBar` |
+| 6 | Visore di testo in un foglio | **non fatta, per scelta**: `TextViewer` di KOReader ha scorrimento, ricerca e selezione che un foglio di LibriMela dovrebbe rifare; con LibriMela attivo ha già il titolo serif e i bordi grigi. Tascabile continua a usarlo |
+
+Richieste aggiunte nell'aggiornamento 1.2 di Tascabile: righe con sottotitolo, icona
+«indietro» a chevron e contatore su `roundButton` sono tutte nella 1.3.
 
 D'accordo con la regola di Tascabile: oltre a `MINOR >= 2`, controllare che la funzione
 esista (`type(api.segmented) == "function"`) prima di chiamarla.
@@ -177,7 +220,8 @@ esista (`type(api.segmented) == "function"`) prima di chiamarla.
 ## Verifica
 
 - Test automatici di LibriMela: `tools/test_standalone.lua`, sezione «Action sheet and
-  UI Integration API» (MINOR 2: 9 controlli).
+  UI Integration API» (MINOR 2: 9 controlli; MINOR 3: 16 controlli, inoltri e fallback) e
+  `tools/test_librimela.lua`, «UI pieces for API 1.3» (i widget reali si costruiscono).
 - Emulatore: le stesse funzioni costruiscono «Altro» e «Cerca» di LibriMela
   (`ui-audit/after/emu-A004-cerca.png`, `emu-A005-altro.png`).
 - Non verificato: Esplora di Tascabile costruita con i mattoni (lavoro dell'altra chat).
