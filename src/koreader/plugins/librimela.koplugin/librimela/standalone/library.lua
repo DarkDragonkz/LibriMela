@@ -57,6 +57,8 @@ function Library:load()
     self.root = root
     local t0 = Data.now()
     self.all = Data.libraryItems(root, 0, self.plugin and self.plugin.ui)
+    -- G3: a scan limit reached is said, never silent
+    self.scan_notice = root and Data._scan and Data._scan.root == root and Data.limitNotice(Data._scan.info) or nil
     local ms = Data.sinceMs(t0)
     if ms and #self.all >= Data.LOG_MIN_ITEMS then
         logger.info("LibriMela: Libreria, scansione di", #self.all, "titoli in", ms, "ms")
@@ -243,6 +245,11 @@ function Library:build()
         }, lh)
     else
         add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
+    end
+    if self.scan_notice then
+        local nh = W.px(34)
+        add(LeftContainer:new{ dimen = Geom:new{ w = w, h = nh },
+            W.text(self.scan_notice, 13, { color = W.C.text2, max_width = w }) }, nh)
     end
     add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
 

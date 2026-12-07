@@ -223,10 +223,24 @@ do
     check("scan: 4 books, recursive", #items == 4, #items)
     check("scan: sidecar .sdr and hidden folders skipped", not set["/b/a.sdr/metadata.epub.lua"] and not set["/b/.hidden/secret.epub"])
     check("scan: unsupported files skipped", not set["/b/notes.txt"])
+    local _, info0 = Data.scanBooks("/b/", env)
+    check("scan: nothing left out, no notice", info0.truncated == false and info0.too_deep == false and Data.limitNotice(info0) == nil)
     local saved = Data.SCAN_MAX_FILES
     Data.SCAN_MAX_FILES = 2
-    check("scan: capped", #Data.scanBooks("/b", env) == 2)
+    local capped, info2 = Data.scanBooks("/b", env)
+    check("scan: capped and said (G3: never silent)", #capped == 2 and info2.truncated == true
+        and Data.limitNotice(info2) == "Mostrati i primi 2 file: la cartella dei libri ne contiene di più.", Data.limitNotice(info2))
+    Data.SCAN_MAX_FILES = 4
+    local exact, info4 = Data.scanBooks("/b", env)
+    check("scan: exactly at the limit is not 'more'", #exact == 4 and info4.truncated == false)
     Data.SCAN_MAX_FILES = saved
+    local saved_d = Data.SCAN_MAX_DEPTH
+    Data.SCAN_MAX_DEPTH = 0
+    local shallow, infod = Data.scanBooks("/b", env)
+    check("scan: deeper folders said too", #shallow == 2 and infod.too_deep == true
+        and Data.limitNotice(infod):find("oltre 0 livelli", 1, true) ~= nil)
+    Data.SCAN_MAX_DEPTH = saved_d
+    check("thousands", Data.thousands(10000) == "10 000" and Data.thousands(999) == "999" and Data.thousands(1234567) == "1 234 567")
     local ltr = function() return nil end
     local manga = Data.arrange(items, "manga", "title", nil, nil, ltr)
     check("filter manga (folder name) + sort title", #manga == 2 and manga[1].file == "/b/Manga/op1.cbz")

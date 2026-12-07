@@ -279,7 +279,9 @@ end
 Data.SCAN_MAX_FILES = 10000
 Data.SCAN_MAX_DEPTH = 8
 
---- Books under `root`: { { file, mtime }, ... } (no order).
+--- Books under `root`: { { file, mtime }, ... } (no order), and what the limits left out:
+-- { truncated = more files than SCAN_MAX_FILES, too_deep = folders below SCAN_MAX_DEPTH }
+-- (4.10.7, G3: no book disappears without a word, see Data.limitNotice).
 -- env (tests): { dir = iterator(path), attr = function(path) -> {mode, modification}, has_provider = fn }
 function Data.scanBooks(root, env)
     env = env or {}
@@ -291,14 +293,14 @@ function Data.scanBooks(root, env)
         local DR = req("document/documentregistry")
         has_provider = DR and function(p) return DR:hasProvider(p) end or function() return false end
     end
-    local out = {}
-    if not (dir and attr and type(root) == "string") then return out end
+    local out, info = {}, { truncated = false, too_deep = false }
+    if not (dir and attr and type(root) == "string") then return out, info end
     local function walk(path, depth)
-        if depth > Data.SCAN_MAX_DEPTH or #out >= Data.SCAN_MAX_FILES then return end
+        if depth > Data.SCAN_MAX_DEPTH then info.too_deep = true; return end
+        if #out >= Data.SCAN_MAX_FILES then info.truncated = true; return end
         local ok, iter, state = pcall(dir, path)
         if not ok or not iter then return end
         for name in iter, state do
-            if #out >= Data.SCAN_MAX_FILES then break end
             if name ~= "." and name ~= ".." and name:sub(1, 1) ~= "." then
                 local full = path .. "/" .. name
                 local a = attr(full)
@@ -306,13 +308,38 @@ function Data.scanBooks(root, env)
                     -- sidecar folders are KOReader's, not books
                     if not name:match("%.sdr$") then walk(full, depth + 1) end
                 elseif a and a.mode == "file" and has_provider(full) then
+                    if #out >= Data.SCAN_MAX_FILES then info.truncated = true; break end
                     table.insert(out, { file = full, mtime = tonumber(a.modification) or 0 })
                 end
             end
+            if info.truncated then break end
         end
     end
     walk(root:gsub("/$", ""), 0)
-    return out
+    return out, info
+end
+
+--- One line for the Libreria when a limit left books out, or nil.
+function Data.limitNotice(info)
+    if type(info) ~= "table" then return nil end
+    local parts = {}
+    if info.truncated then
+        parts[#parts + 1] = string.format("Mostrati i primi %s file: la cartella dei libri ne contiene di più",
+            Data.thousands(Data.SCAN_MAX_FILES))
+    end
+    if info.too_deep then
+        parts[#parts + 1] = string.format("cartelle oltre %d livelli non lette", Data.SCAN_MAX_DEPTH)
+    end
+    if #parts == 0 then return nil end
+    local s = table.concat(parts, "; ")
+    return s:sub(1, 1):upper() .. s:sub(2) .. "."
+end
+
+--- 10000 -> "10 000" (Italian thousands, thin space not available in every font).
+function Data.thousands(n)
+    local s = tostring(math.floor(tonumber(n) or 0))
+    local out = s:reverse():gsub("(%d%d%d)", "%1 "):reverse()
+    return (out:gsub("^ ", ""))
 end
 
 -- D4.3: main filters as Apple Books' library (PDF are books; the format is a
@@ -865,8 +892,8 @@ function Data.scanCached(root, max_age, env)
     local now = os.time()
     local c = Data._scan
     if c and c.root == root and max_age and max_age > 0 and now - c.at <= max_age then return c.items end
-    local items = Data.scanBooks(root, env)
-    Data._scan = { root = root, at = now, items = items }
+    local items, info = Data.scanBooks(root, env)
+    Data._scan = { root = root, at = now, items = items, info = info }
     return items
 end
 
