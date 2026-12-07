@@ -2715,5 +2715,129 @@ do
     check("no Tascabile: no row", #U.components(lm, {}, nil) == 2)
     package.loaded["tascabile/core/context"] = nil
 end
+print("== Content Provider API 1.1: actions, status, storage")
+do
+    local R = require("librimela/content/registry")
+    local Data = require("librimela/standalone/data")
+    local Nav = require("librimela/standalone/nav")
+    R._reset()
+    check("MINOR 1", R.MINOR == 1 and R.API_VERSION == 1)
+    check("refused: run not a function", R.register({ id = "x", items = function() return {} end,
+        open = function() end, run = 1 }) == nil)
+    -- 1.0 provider: legacy rows, nothing else
+    local legacy_hit = 0
+    local old = { id = "old", items = function() return { { key = "a", title = "A", unread = true, offline = false } } end,
+        open = function() end,
+        actions = function() return { { text = "Fai", callback = function() legacy_hit = legacy_hit + 1 end } } end }
+    check("1.0 provider still registers", R.register(old) == true)
+    local acts = R.itemActions(old, "a", "library")
+    check("1.0 rows become legacy actions", #acts == 1 and acts[1].id == "legacy" and acts[1].text == "Fai")
+    local res
+    R.run(old, "a", acts[1], "library", function(r) res = r end)
+    check("legacy action runs its callback, ok", legacy_hit == 1 and res and res.ok == true)
+    check("1.0 unread/offline map to status and storage", R.itemStatus({ unread = true }) == "unread"
+        and R.storage({ offline = false }) == "online" and R.storage({ offline = true }) == "downloaded"
+        and R.storage({}) == nil and R.isOffline({}) == nil)
+    local bare = { id = "bare", items = function() return {} end, open = function() end }
+    R.register(bare)
+    local b = R.itemActions(bare, "k", "home")
+    check("no actions at all: Apri", #b == 1 and b[1].id == "open" and b[1].text == "Apri")
+    local opened
+    bare.open = function(key, ctx) opened = key .. "@" .. ctx.origin end
+    R.run(bare, "k", b[1], "home", function(r) res = r end)
+    check("Apri without run(): provider open()", opened == "k@home" and res.ok == true)
+    check("capabilities: open always, menu with actions()", R.capabilities(bare).open and not R.capabilities(bare).menu
+        and R.capabilities(old).menu)
+    -- 1.1 provider
+    local runs, later = {}, nil
+    local items = {
+        { key = "s1", title = "Serie", kind = "manga", status = "finished", progress = 0.5, storage = "cache", favorite = true },
+        { key = "s2", title = "Altra", status = "bogus", unread = true, progress = 7, storage = "nowhere", offline = true },
+    }
+    local new = { id = "new", label = "Nuovo", items = function() return items end, open = function() end,
+        capabilities = { "favorite", "download", library_remove = true },
+        item_actions = function(key)
+            return {
+                { id = "library_remove" }, { id = "favorite" }, { id = "resume", text = "Riprendi · Cap. 3" },
+                { id = "x_custom" }, { id = "x_report", text = "Segnala" }, { id = "download", enabled = false },
+                { id = "favorite" }, "junk",
+            }
+        end,
+        run = function(key, id, ctx, done)
+            table.insert(runs, key .. ":" .. id .. "@" .. tostring(ctx.origin))
+            if id == "favorite" then return { ok = true, changed = true, message = "Aggiunto ai preferiti" } end
+            if id == "x_report" then error("rete assente") end
+            if id == "resume" then later = done; return nil end
+            if id == "library_remove" then done({ ok = false, error = "occupato" }); done({ ok = true }) end
+        end }
+    check("1.1 provider registers", R.register(new) == true)
+    local caps = R.capabilities(new)
+    check("capabilities: list and set forms", caps.favorite and caps.download and caps.library_remove and caps.open)
+    new.capabilities = function() error("x") end
+    check("capabilities: failing function, still open", R.capabilities(new).open and not R.capabilities(new).favorite)
+    acts = R.itemActions(new, "s1", "library")
+    local ids = {}
+    for _, a in ipairs(acts) do table.insert(ids, a.id) end
+    check("declared actions: LibriMela's order, custom after, destructive last, no dupes/disabled/junk/textless",
+        table.concat(ids, ",") == "resume,favorite,x_report,library_remove", table.concat(ids, ","))
+    check("standard text and icon, provider text wins", acts[2].text == "Aggiungi ai preferiti" and acts[2].icon == "bookmark"
+        and acts[1].text == "Riprendi · Cap. 3")
+    check("destructive action asks for confirmation", acts[4].destructive and type(acts[4].confirm) == "table"
+        and not acts[2].confirm)
+    local heard = 0
+    local off = R.onChange(function(id) if id == "new" then heard = heard + 1 end end)
+    R.run(new, "s1", acts[2], "library", function(r) res = r end)
+    check("sync result table, changed -> cache dropped and screens told", res.ok and res.message == "Aggiunto ai preferiti"
+        and heard == 1)
+    R.run(new, "s1", acts[3], "search", function(r) res = r end)
+    check("provider error -> ok=false with the reason, no crash", res.ok == false and tostring(res.error):find("rete assente"))
+    check("error text without file:line", R.errorText("plugins/x.koplugin/main.lua:53: rete assente") == "rete assente"
+        and R.errorText("occupato") == "occupato" and R.errorText(nil) == "")
+    res = nil
+    R.run(new, "s1", acts[1], "home", function(r) res = r end)
+    check("async: nothing until the provider calls back", res == nil and later ~= nil)
+    later({ changed = false })
+    check("async: callback result, ok inferred", res and res.ok == true)
+    local n = 0
+    R.run(new, "s1", acts[4], "library", function(r) n = n + 1; res = r end)
+    check("done is called once (first result wins)", n == 1 and res.ok == false and res.error == "occupato")
+    check("ctx.origin passed to run", runs[1] == "s1:favorite@library" and runs[3] == "s1:resume@home")
+    off()
+    -- status / storage / progress
+    check("status: provider word, else unread", R.itemStatus(items[1]) == "finished" and R.itemStatus(items[2]) == "unread")
+    check("progress: 0..1 only", R.progress(items[1]) == 0.5 and R.progress(items[2]) == nil)
+    check("storage: valid word, else offline flag", R.storage(items[1]) == "cache" and R.storage(items[2]) == "downloaded"
+        and R.isOffline(items[1]) == true and R.isOffline({ storage = "online" }) == false)
+    check("uid: provider:key", R.uid(new, "s1") == "new:s1" and R.uid("x", 3) == "x:3")
+    local p1 = Data.extPath("new", "s1")
+    local info = Data.bookInfo(p1)
+    check("Data: finished -> Terminati, progress shown, storage label", Data.status(p1) == "complete"
+        and info.percent == 0.5 and info.storage == "cache" and info.storage_label == "In cache" and info.favorite == true)
+    local row_ok = true
+    for k in pairs(Data.STATUS_LABELS) do if k ~= "any" and not Data.STATUS_ROW[k] then row_ok = false end end
+    check("row status labels: one per status, singular", row_ok and Data.STATUS_ROW.complete == "Terminato")
+    check("Data: abandoned -> In pausa", Data.extStatus({ status = "abandoned" }) == "abandoned"
+        and Data.extStatus({}) == "reading" and Data.extStatus({ unread = true }) == "new")
+    local lib = { { file = p1, ext = { provider = new, item = items[1] } },
+        { file = Data.extPath("new", "s3"), ext = { provider = new, item = { key = "s3", title = "On", storage = "online" } } } }
+    check("Solo offline: storage decides (cache counts, online not)", #Data.refine(lib, { offline_only = true }) == 1)
+    -- feedback
+    check("feedback: error with reason", Nav.actionFeedback({ text = "Scarica…" }, { ok = false, error = "rete" })
+        == "Scarica non riuscita: rete")
+    check("feedback: success silent unless the provider speaks", Nav.actionFeedback({ text = "A" }, { ok = true }) == nil
+        and Nav.actionFeedback({ text = "A" }, { ok = true, message = "Fatto" }) == "Fatto")
+    for _, scr in ipairs({ "home", "library" }) do -- both screens must hear the registry (Library did not before 4.3.0)
+        local f = io.open(PLUGIN_DIR .. "/librimela/standalone/" .. scr .. ".lua", "r")
+        local src = f and f:read("*a") or ""
+        if f then f:close() end
+        local open_body = src:match("\nfunction %a+%.open%(.-\nend\n") or ""
+        check(scr .. ": open() listens to provider changes", open_body:find(":listen%(%)") ~= nil)
+    end
+    check("confirm text: default question with the title", Nav.confirmText({ text = "Togli dalla libreria", confirm = {} },
+        { title = "Serie" }) == "Togli dalla libreria?\n\nSerie")
+    check("confirm text: provider title and text", Nav.confirmText({ text = "X", confirm = { title = "T", text = "Sicuro?" } },
+        { title = "S" }) == "T\n\nSicuro?")
+    R._reset()
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
