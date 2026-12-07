@@ -1286,6 +1286,40 @@ do
     check("on_refresh: an error is contained", API._hostChanged() == false)
     g2:onCloseWidget()
     check("on_refresh: nothing when no guest is open", API._hostChanged() == false and refreshed == 1)
+    -- MINOR 2: building blocks of LibriMela's screens for the guest
+    check("UI API: MINOR 2 (building blocks)", API.MINOR >= 2 and type(API.largeTitle) == "function"
+        and type(API.groupCaption) == "function" and type(API.searchField) == "function" and type(API.group) == "function")
+    local savedW, savedUI = package.loaded["librimela/standalone/widgets"], package.loaded["librimela/ui"]
+    local got = {}
+    package.loaded["librimela/standalone/widgets"] = {
+        largeTitle = function(t, w) got.title = { t, w } return "TITLE" end,
+        groupCaption = function(t, w) got.caption = { t, w } return "CAPTION" end,
+        searchField = function(o) got.field = o return "FIELD" end,
+    }
+    package.loaded["librimela/ui"] = {
+        row = function(o) got.rows = got.rows or {}; table.insert(got.rows, o) return o end,
+        group = function(o) got.group = o return "GROUP" end,
+    }
+    local tap = function() end
+    check("largeTitle / groupCaption: forwarded; bad arguments give nil",
+        API.largeTitle("Esplora", 600) == "TITLE" and got.title[1] == "Esplora" and got.title[2] == 600
+        and API.groupCaption("Fonti", 600) == "CAPTION"
+        and API.largeTitle(nil, 600) == nil and API.largeTitle("x", 0) == nil and API.groupCaption("x") == nil)
+    check("searchField: needs width and on_tap; guest names for the taps",
+        API.searchField{ width = 600, text = "one", on_tap = tap, on_clear = tap } == "FIELD"
+        and got.field.name == "guest:search" and got.field.on_clear == tap and got.field.text == "one"
+        and API.searchField{ width = 600 } == nil and API.searchField("x") == nil)
+    check("group: rows without a label skipped, chevron only with a callback and no value",
+        API.group{ width = 600, rows = { { label = "Fonti", icon = "explore", callback = tap }, { icon = "x" },
+            { label = "Lingua", value = "Italiano", callback = tap }, { label = "Info" } } } == "GROUP"
+        and #got.rows == 3 and got.rows[1].chevron == true and got.rows[1].icon == "explore"
+        and got.rows[2].chevron == false and got.rows[2].value == "Italiano" and got.rows[3].chevron == false)
+    got.rows = nil
+    check("group: nothing to show -> nil", API.group{ width = 600, rows = { { icon = "x" } } } == nil and got.rows == nil
+        and API.group{ width = 600 } == nil)
+    package.loaded["librimela/standalone/widgets"] = { largeTitle = function() error("boom") end }
+    check("building blocks: an error is contained", API.largeTitle("x", 10) == nil)
+    package.loaded["librimela/standalone/widgets"], package.loaded["librimela/ui"] = savedW, savedUI
     UIM.getTopmostVisibleWidget = nil
     Glue._current = nil
     Router._reset()

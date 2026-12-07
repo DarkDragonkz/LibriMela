@@ -114,13 +114,8 @@ end
 
 function Search:build()
     local BottomContainer = require("ui/widget/container/bottomcontainer")
-    local CenterContainer = require("ui/widget/container/centercontainer")
     local FrameContainer = require("ui/widget/container/framecontainer")
-    local HorizontalGroup = require("ui/widget/horizontalgroup")
-    local HorizontalSpan = require("ui/widget/horizontalspan")
-    local LeftContainer = require("ui/widget/container/leftcontainer")
     local OverlapGroup = require("ui/widget/overlapgroup")
-    local RightContainer = require("ui/widget/container/rightcontainer")
     local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
@@ -135,35 +130,16 @@ function Search:build()
     local function add(widget, h) table.insert(content, widget); used = used + h end
     local function section(label)
         add(VerticalSpan:new{ width = W.px(18) }, W.px(18))
-        add(FrameContainer:new{ padding = 0, padding_left = W.px(16), padding_bottom = W.px(6), margin = 0, bordersize = 0,
-            W.text(label, 14, { color = W.C.text2, max_width = w - W.px(16) }) }, W.px(26))
+        add(W.groupCaption(label, w), W.px(26))
     end
 
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
     add(W.screenStatusBar(w, self.plugin), W.px(30))
-    local th = W.px(72)
-    add(LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
-        W.text("Cerca", nil, { face = W.serifFace(40, true), bold = true }) }, th)
+    add(W.largeTitle("Cerca", w), W.px(W.LARGE_TITLE_H))
 
     -- the search field: grey capsule with the magnifier (tap = keyboard)
-    local fh = W.px(52)
-    local field = FrameContainer:new{
-        width = w, height = fh, padding = 0, margin = 0, bordersize = 0,
-        radius = math.floor(fh / 2), background = W.hex(UI.COLOR.fill),
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = fh },
-            HorizontalGroup:new{ align = "center",
-                HorizontalSpan:new{ width = W.px(16) }, UI.icon("search", 22), HorizontalSpan:new{ width = W.px(12) },
-                W.text(self.query or "Titoli, autori, file", 17,
-                    { color = self.query and W.C.ink or W.C.text2, max_width = w - W.px(120) }) } },
-    }
-    local field_row = OverlapGroup:new{ dimen = Geom:new{ w = w, h = fh },
-        UI.Tap:new{ name = "search:field", callback = function() self:ask() end, field } }
-    if self.query then
-        table.insert(field_row, RightContainer:new{ dimen = Geom:new{ w = w - W.px(8), h = fh },
-            UI.Tap:new{ name = "search:clear", callback = function() self:setQuery(nil) end,
-                CenterContainer:new{ dimen = Geom:new{ w = W.px(44), h = fh }, UI.icon("close", 18) } } })
-    end
-    add(field_row, fh)
+    add(W.searchField{ width = w, text = self.query, placeholder = "Titoli, autori, file", name = "search:field",
+        on_tap = function() self:ask() end, on_clear = function() self:setQuery(nil) end }, W.px(W.SEARCH_FIELD_H))
 
     local tail = self:elsewhere()
     local tail_h = W.px(18 + 26) + #tail * (W.px(52) + 1)

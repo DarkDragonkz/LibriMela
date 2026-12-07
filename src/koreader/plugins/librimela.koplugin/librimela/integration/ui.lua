@@ -19,7 +19,7 @@ is protected: a failure returns nil/false and the guest keeps its own look.
 
 local API = {
     API_VERSION = 1,
-    MINOR = 1,        -- additions within version 1 (1: on_refresh)
+    MINOR = 2,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, menu icons)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -277,7 +277,8 @@ end
 --------------------------------------------------------------------------
 
 --- LibriMela's context menu (action sheet).
--- o = { title, items = { { text, callback, enabled }, ... }, on_close }
+-- o = { title, items = { { text, callback, enabled, icon }, ... }, on_close }
+-- icon (MINOR 2): name of a LibriMela icon (lm-<name>.svg) drawn left of the text.
 function API.menu(o)
     if type(o) ~= "table" then return nil end
     local ok, sheet = pcall(function() return require("librimela/actions").show(o) end)
@@ -290,6 +291,67 @@ function API.quickPanel()
     local ok, err = pcall(function() require("librimela/standalone/quick").show(API._plugin) end)
     if not ok then require("logger").warn("LibriMela UI API: quick panel", err) end
     return ok
+end
+
+--------------------------------------------------------------------------
+-- Building blocks (MINOR 2): the pieces of LibriMela's own screens (Altro, Cerca),
+-- so a guest can build the same layout inside its area. They return KOReader
+-- widgets; the guest places them in its root. nil on bad arguments or errors.
+--------------------------------------------------------------------------
+
+local function build_piece(what, fn)
+    local ok, w = pcall(fn)
+    if not ok then require("logger").warn("LibriMela UI API: " .. what, w) return nil end
+    return w
+end
+
+local function positive(n) return type(n) == "number" and n > 0 end
+
+--- Large serif title (40 pt bold, row 72 px logical), left aligned.
+function API.largeTitle(text, width)
+    if type(text) ~= "string" or not positive(width) then return nil end
+    return build_piece("largeTitle", function() return require("librimela/standalone/widgets").largeTitle(text, width) end)
+end
+
+--- Grey caption above a group of rows.
+function API.groupCaption(label, width)
+    if type(label) ~= "string" or not positive(width) then return nil end
+    return build_piece("groupCaption", function() return require("librimela/standalone/widgets").groupCaption(label, width) end)
+end
+
+--- Search field: grey capsule with the magnifier.
+-- o = { width, text, placeholder, on_tap, on_clear }; on_tap opens the guest's own input.
+function API.searchField(o)
+    if type(o) ~= "table" or not positive(o.width) or type(o.on_tap) ~= "function" then return nil end
+    return build_piece("searchField", function()
+        return require("librimela/standalone/widgets").searchField{ width = o.width, text = o.text,
+            placeholder = o.placeholder, on_tap = o.on_tap,
+            on_clear = type(o.on_clear) == "function" and o.on_clear or nil,
+            name = "guest:search", clear_name = "guest:search:clear" }
+    end)
+end
+
+--- Group of rows in a rounded card (Impostazioni style).
+-- o = { width, rows = { { label, icon, value, chevron, callback }, ... } }; rows without
+-- a label are skipped. A row with a callback and no value shows the chevron.
+function API.group(o)
+    if type(o) ~= "table" or not positive(o.width) or type(o.rows) ~= "table" then return nil end
+    return build_piece("group", function()
+        local UI = require("librimela/ui")
+        local rows = {}
+        for i, r in ipairs(o.rows) do
+            if type(r) == "table" and type(r.label) == "string" and r.label ~= "" then
+                local cb = type(r.callback) == "function" and r.callback or nil
+                rows[#rows + 1] = UI.row{ width = o.width, label = r.label,
+                    icon = type(r.icon) == "string" and r.icon or nil,
+                    value = type(r.value) == "string" and r.value or nil,
+                    chevron = r.chevron ~= false and cb ~= nil and r.value == nil,
+                    name = "guest:row:" .. i, callback = cb }
+            end
+        end
+        if #rows == 0 then return nil end
+        return UI.group{ width = o.width, rows = rows }
+    end)
 end
 
 return API

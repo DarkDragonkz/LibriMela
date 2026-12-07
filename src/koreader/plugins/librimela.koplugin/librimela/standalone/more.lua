@@ -42,7 +42,6 @@ function More:build()
     local BottomContainer = require("ui/widget/container/bottomcontainer")
     local CenterContainer = require("ui/widget/container/centercontainer")
     local FrameContainer = require("ui/widget/container/framecontainer")
-    local LeftContainer = require("ui/widget/container/leftcontainer")
     local OverlapGroup = require("ui/widget/overlapgroup")
     local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
@@ -55,14 +54,11 @@ function More:build()
     local content = VerticalGroup:new{ align = "left" }
     table.insert(content, VerticalSpan:new{ width = W.px(6) })
     table.insert(content, W.screenStatusBar(w, self.plugin))
-    local th = W.px(72)
-    table.insert(content, LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
-        W.text("Altro", nil, { face = W.serifFace(40, true), bold = true }) })
+    table.insert(content, W.largeTitle("Altro", w))
 
     for _, g in ipairs(More.grouped(Nav.moreItems(self.plugin, self))) do
         table.insert(content, VerticalSpan:new{ width = W.px(14) })
-        table.insert(content, FrameContainer:new{ padding = 0, padding_left = W.px(16), padding_bottom = W.px(6),
-            margin = 0, bordersize = 0, W.text(g.label, 14, { color = W.C.text2 }) })
+        table.insert(content, W.groupCaption(g.label, w))
         local rows = {}
         for i, it in ipairs(g.items) do
             table.insert(rows, UI.row{ width = w, icon = it.icon, label = it.text, chevron = true,
