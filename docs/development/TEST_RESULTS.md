@@ -1018,4 +1018,26 @@ Non provato: Kindle reale (i tempi si leggeranno dalle righe «LibriMela: Librer
 | Romeo and Juliet › Controlli › Cerca nel libro | «Parole intere» | `emu-D7-traduzioni-ricerca` |
 | Indice e annotazioni › ⋯ › Indice di KOReader › menu in alto a sinistra | «Voci per pagina: 14», «Dimensione carattere delle voci: 19», «Mostra i puntini guida» | `emu-D7-traduzioni-indice` |
 
+Aggiornamento in-app 4.9.0 → 4.9.1 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.9.1 · Aggiornato» (`emu-D7-aggiorna-491-1`…`3`).
+
 Non provato: «Mostra l'indice completo» (compare solo dopo una ricerca nell'indice), «Elementi lista di info per pagina», Kindle reale.
+
+## 4.9.2 — ordine per autore con molti libri (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 307/307 |
+| 4.0 (`test_standalone.lua`) | 937/937 (nuovi: ordine per autore con libri senza autore in fondo, autori letti una volta per libro anche se mancano, autore non testuale ignorato, memoria per apertura e svuotata con nuovi metadati) |
+| sintassi | 48 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, libreria finta da 10000 file; cartella Home rimessa com'era dopo la prova)
+
+| Prova | Esito (dal log) |
+|---|---|
+| Apertura della Libreria (ordine per titolo) | scansione 107 ms, filtri e ordine 132 ms |
+| Ordina per › Autore | 569 ms (prima lettura degli autori) |
+| Filtro «Libri» con l'ordine per autore | 114 ms (autori dalla memoria; prima della 4.9.2: 493-581 ms) |
+
+Non provato: Kindle reale; autore cambiato dalle informazioni del libro con la Libreria aperta (si aggiorna alla riapertura).

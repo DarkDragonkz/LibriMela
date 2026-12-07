@@ -446,6 +446,22 @@ function Data.arrange(items, filter, sort, last_read, authors_of, rtl_of)
     return out
 end
 
+--- authors_of for Data.arrange that remembers each book's authors in `memo`
+-- (E, 4.9.1: one metadata read per book while a Libreria stays open; ~0.5 s at
+-- 10000 books in the emulator). info_fn(file) -> { authors } (default Data.bookInfo).
+function Data.authorsMemo(memo, info_fn)
+    info_fn = info_fn or Data.bookInfo
+    return function(f)
+        local a = memo[f]
+        if a == nil then
+            a = (info_fn(f) or {}).authors
+            if type(a) ~= "string" then a = false end
+            memo[f] = a
+        end
+        return a or nil
+    end
+end
+
 --- { [item] = lower-case title } for sorting, computed once per item.
 function Data.titleKeys(items)
     local tk = {}

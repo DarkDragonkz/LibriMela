@@ -66,7 +66,7 @@ la versione dall'updater integrato.
 
 | ID | Requisito | Stato |
 |---|---|---|
-| E-1 | Indice incrementale persistente (`Data.SCAN_MAX_FILES`, `SCAN_MAX_DEPTH`, `scanBooks`, `scanCached`, `extLookup`) | parziale (4.9.0): le misure (E-2) mostrano che la lettura della cartella non è il collo di bottiglia, l'ordinamento sì. Fatto: chiavi del titolo calcolate una volta (`Data.titleKeys`), limite da 3000 a 10000 file, elenco della Libreria riusato al cambio pagina e all'arrivo delle copertine, tempi nel log da 500 titoli. Indice persistente su disco rinviato (D73) finché i tempi del Kindle non lo chiedono. Emulatore: sì (`ui-audit/d7/emu-E-libreria-10000-*`); Kindle: no |
+| E-1 | Indice incrementale persistente (`Data.SCAN_MAX_FILES`, `SCAN_MAX_DEPTH`, `scanBooks`, `scanCached`, `extLookup`) | parziale (4.9.0): le misure (E-2) mostrano che la lettura della cartella non è il collo di bottiglia, l'ordinamento sì. Fatto: chiavi del titolo calcolate una volta (`Data.titleKeys`), limite da 3000 a 10000 file, elenco della Libreria riusato al cambio pagina e all'arrivo delle copertine, tempi nel log da 500 titoli. Ordine per autore: autori ricordati per apertura della Libreria (`Data.authorsMemo`, 4.9.2). Indice persistente su disco rinviato (D73) finché i tempi del Kindle non lo chiedono. Emulatore: sì (`ui-audit/d7/emu-E-libreria-10000-*`); Kindle: no |
 | E-2 | Misure con 100 / 1000 / 3000 / 10000 documenti | fatto su PC ed emulatore (4.9.0, tabelle in `TEST_RESULTS.md` «4.9.0»); Kindle: no, i tempi si leggeranno dal `crash.log` |
 | E-3 | Nessuna perdita di libri, avanzamento, note, segnalibri, statistiche | regola permanente, verificata a ogni release (aggiornamento in-app in emulatore) |
 

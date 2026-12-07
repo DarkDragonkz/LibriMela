@@ -2,6 +2,10 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.9.2 — 07/12/2026
+Ordine per autore più rapido nelle librerie grandi.
+- **Autori ricordati.** Con la Libreria ordinata per autore, LibriMela legge gli autori dei libri una volta sola finché la Libreria resta aperta. Cambiare filtro o stato non li rilegge. Con 10000 libri, nell'emulatore, si passa da circa mezzo secondo a circa un decimo di secondo. La prima apertura richiede ancora una lettura per ogni libro.
+
 ## 4.9.1 — 07/12/2026
 Voci di KOReader rimaste in inglese ora in italiano (LM-056, LM-094, LM-106).
 - **Libreria di KOReader.** Nel menu dell'ordinamento dei file, «Ignore leading articles» ora si legge «Ignora gli articoli iniziali».
