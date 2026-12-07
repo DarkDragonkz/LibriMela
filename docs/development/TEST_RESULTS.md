@@ -1092,3 +1092,25 @@ Tascabile 0.20.0 o successiva, che il mio profilo non ha.
 Aggiornamento in-app 4.10.0 → 4.10.1 dalla release pubblicata: «4.10.1 è disponibile (hai la 4.10.0)» con le note, SHA-256 verificato, riavvio, «Installata 4.10.1 · Aggiornato»; `lm-download.svg` presente nell'installazione (`emu-D7-aggiorna-4101-1`…`3`). Kindle: non provato.
 
 Prova della sessione di Tascabile (non mia), Tascabile 0.20.1 pubblicata con LibriMela 4.10.1 nell'emulatore, 07/12/2026: con `iconFile("download")` il pulsante Download di Esplora e della Libreria di Tascabile è il `roundButton` di LibriMela con `count` e `badge_outside`; le righe e «Scarica» usano lo stesso `lm-download.svg`; senza `iconFile` resta l'icona di Tascabile. Entrambi gli ordini di aggiornamento provati con dati identici. Ho guardato il suo screenshot (`out/tascabile-iso/z00.png` nel WSL, 18:15): Esplora con l'icona download nel pulsante tondo e il disco «99+» fuori dall'icona. Kindle: non provato.
+
+## 4.10.2 — Altro, Cronologia, Home (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 322/322 (nuovi: `authorsText`, `fitWords` con almeno due parole, `fitParts`, titolo su due righe nella card) |
+| 4.0 (`test_standalone.lua`) | 979/979 (nuovi: layout di Altro, `fits`, vista scorrevole e ripiego senza ScrollableContainer; alias con file e capitolo, `aliasesByFile`, `providerName` da provider, da alias e mai indovinato) |
+| sintassi | 48 file, 0 errori |
+
+### Emulatore (profilo isolato, :79)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Altro con 11 voci | l'ultima scheda finisce sopra la barra (righe da 48); «Aggiornamenti» si apre al tocco | `emu-D7-altro-fit` |
+| Cronologia, capitolo di Tascabile 0.13.0 | «One Piece», «Capitolo 180» (dal provider) | `emu-D7-cronologia-tascabile` |
+| Cronologia, associazione salvata (simulata su «Prova-2col», poi tolta) | «Serie di prova», «Capitolo 7» | `emu-D7-cronologia-alias` |
+| Home | «Romeo and Juliet» su due righe, «William Shakespe…», «Libro» tolto per far posto | `emu-D7-home-troncamento` |
+
+Non provato nell'emulatore: la vista scorrevole di Altro (lo schermo 1272×1696 non la richiede; c'è il test automatico).
+Kindle: non provato.

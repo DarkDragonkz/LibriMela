@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.2 — 07/12/2026
+Altro sempre sopra la barra, capitoli con il loro nome nella Cronologia, titoli più leggibili nella Home.
+- **Altro.** Con molte voci l'ultima scheda finiva sotto la barra in basso. Ora le righe si fanno un po' più basse quando serve e, se lo spazio non basta comunque (schermi piccoli, orizzontale), la lista scorre sopra la barra.
+- **Cronologia.** I capitoli letti online con Tascabile compaiono con il nome della serie e il capitolo («One Piece · Capitolo 180»), non con il nome in codice del file. Vale anche con Tascabile spento: LibriMela ricorda l'associazione dalla volta precedente.
+- **Home.** Nella scheda «Continua a leggere» il titolo può andare su due righe; con più autori compare il primo seguito da «e altri», e un autore lungo si accorcia a parola intera quando ne restano almeno due. Sotto le copertine la riga «1 nuovo · Cap. 180 · …» perde le parti finali intere invece di tagliarsi a metà.
+
 ## 4.10.1 — 07/12/2026
 Nuova icona per i download.
 - **Icona «Scarica».** LibriMela ha ora un'icona per i download: una freccia che scende in un vassoio, distinta da quella degli aggiornamenti (freccia nel cerchio). La usano le azioni «Scarica…» e «Rendi disponibile offline» dei contenuti dei plugin, e Tascabile può usarla per il suo pulsante Download.

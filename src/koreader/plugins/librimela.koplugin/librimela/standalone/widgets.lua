@@ -137,6 +137,66 @@ function W.hasText(s)
 end
 
 --------------------------------------------------------------------------
+-- 4.10.2: shorter texts that stay readable (Home)
+--------------------------------------------------------------------------
+--- Pure: KOReader keeps several authors one per line; the Home shows the first
+-- one and «e altri». Blank lines are skipped.
+function W.authorsText(authors)
+    if type(authors) ~= "string" then return authors end
+    local list = {}
+    for a in authors:gmatch("[^\n]+") do
+        a = a:match("^%s*(.-)%s*$")
+        if a ~= "" then list[#list + 1] = a end
+    end
+    if #list == 0 then return "" end
+    return #list == 1 and list[1] or (list[1] .. " e altri")
+end
+
+--- Pure: the text if fits(text); else whole words dropped from the end plus
+-- «…» («Gabriel García…», never «Gabriel García Már…»). At least two words
+-- stay: with one only («William…») nil, and TextWidget cuts the text as before
+-- («William Shakesp…» says more).
+function W.fitWords(text, fits)
+    if type(text) ~= "string" or fits(text) then return text end
+    local words = {}
+    for w in text:gmatch("%S+") do words[#words + 1] = w end
+    for n = #words - 1, 2, -1 do
+        local t = table.concat(words, " ", 1, n):gsub("[%s,;:%-]+$", "") .. "…"
+        if fits(t) then return t end
+    end
+    return nil
+end
+
+--- Pure: a «a · b · c» line without the last parts that do not fit (whole
+-- parts, no «…»: «1 nuovo · Cap. 180»). The first part always stays.
+function W.fitParts(text, fits, sep)
+    sep = sep or " · "
+    if type(text) ~= "string" or fits(text) then return text end
+    local parts, i = {}, 1
+    while true do
+        local a, b = text:find(sep, i, true)
+        if not a then parts[#parts + 1] = text:sub(i); break end
+        parts[#parts + 1] = text:sub(i, a - 1)
+        i = b + 1
+    end
+    for n = #parts - 1, 1, -1 do
+        local t = table.concat(parts, sep, 1, n)
+        if fits(t) then return t end
+    end
+    return parts[1]
+end
+
+--- fits(text) for one line of `face` (bold or not) within max_w pixels.
+function W.fitsLine(face, bold, max_w)
+    return function(t)
+        local tw = TextWidget:new{ text = t, face = face, bold = bold, padding = 0 }
+        local w = tw:getSize().w
+        tw:free()
+        return w <= max_w
+    end
+end
+
+--------------------------------------------------------------------------
 -- "Continua a leggere" card (same look as the 3.x SimpleUI module)
 --------------------------------------------------------------------------
 -- o = { name, title, authors, kind, percent (0..1|nil), caption (provider items: the
@@ -144,6 +204,8 @@ end
 --       width, height, callback, hold_callback }
 -- D4.10: the progress as in the Libreria list: a bar with the percentage at its
 -- right (books KOReader knows); provider items only their caption (never a %).
+W.CARD_TITLE_H = 46 -- two lines of the 17 pt title
+
 function W.continueCard(o)
     local TextBoxWidget = require("ui/widget/textboxwidget")
     local pad = px(12)
@@ -152,14 +214,23 @@ function W.continueCard(o)
     local cover = o.cover(cover_w, cover_h)
     local text_w = o.width - cover_w - 3 * pad - 2
     local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil -- provider items: only the provider's own progress (Content API 1.1)
-    local info = VerticalGroup:new{ align = "left",
-        TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 } }
+    -- 4.10.2: the title may take two lines (then «…»); the authors are cut at a
+    -- word, several authors become «first e altri»
+    local title = TextBoxWidget:new{ text = o.title or "", face = UI.face(17), bold = true, width = text_w,
+        bgcolor = hex(W.C.card), height = px(W.CARD_TITLE_H), height_adjust = true,
+        height_overflow_show_ellipsis = true }
+    local two_lines = title:getSize().h > px(W.CARD_TITLE_H) * 0.6
+    local info = VerticalGroup:new{ align = "left", title }
     if W.hasText(o.authors) then
+        local face = UI.face(15)
+        local authors = W.authorsText(o.authors)
+        authors = W.fitWords(authors, W.fitsLine(face, false, text_w)) or authors
         table.insert(info, VerticalSpan:new{ width = px(3) })
-        table.insert(info, TextWidget:new{ text = o.authors, face = UI.face(15),
+        table.insert(info, TextWidget:new{ text = authors, face = face,
             max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
     end
-    local caption = o.caption or o.kind
+    -- a book's kind («Libro») gives way to a two-line title: the bar keeps the progress
+    local caption = o.caption or (not (two_lines and pct) and o.kind or nil)
     if W.hasText(caption) then
         table.insert(info, VerticalSpan:new{ width = px(3) })
         -- two lines at most: "1 nuovo · Cap. 180 · 25%" stays readable
@@ -191,7 +262,8 @@ function W.coverTile(o)
         o.cover(o.width, cover_h),
         VerticalSpan:new{ width = px(6) },
         TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = o.width, padding = 0 },
-        TextWidget:new{ text = o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")), face = UI.face(12),
+        TextWidget:new{ text = W.fitParts(o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")),
+                W.fitsLine(UI.face(12), false, o.width)), face = UI.face(12),
             fgcolor = hex(W.C.text2), max_width = o.width, padding = 0 },
     }
     return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, vg }
