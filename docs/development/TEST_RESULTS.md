@@ -1065,3 +1065,11 @@ Non provato: Kindle reale; autore cambiato dalle informazioni del libro con la L
 Aggiornamento in-app 4.9.2 → 4.10.0 dalla release pubblicata: «4.10.0 è disponibile (hai la 4.9.2)» con le note (confronto di versione a due cifre corretto), SHA-256 verificato, riavvio, «Installata 4.10.0 · Aggiornato» (`emu-D7-aggiorna-4100-1`…`3`).
 
 Non provato nell'emulatore: richiesta 7 (Tascabile 0.13.0 del profilo non ha `onTascabileCheckUpdates`), `badge_outside`, `checked` e `highlight` disegnati da Tascabile (serve una sua versione che li usi); Kindle reale.
+
+Prove della sessione di Tascabile (non mie), con Tascabile 0.20.0 da `main` (commit `9dfca0e`, non ancora pubblicata) e LibriMela 4.10.0 nell'emulatore, 07/12/2026:
+- richiesta 7: «Controlla» chiama `done` e la riga si aggiorna subito;
+- richiesta 8: con `onTascabileOpenSettings` la riga «Tascabile E-Ink» di Altro apre le Impostazioni Tascabile;
+- richiesta 10: `highlight_on` e `colors.highlight` usati;
+- richiesta 11: `count` e `badge_outside` usati sulle icone di LibriMela; il pulsante Download resta di Tascabile perché LibriMela non ha un'icona download;
+- richiesta 12: nel foglio «Mostra» la spunta è quella di LibriMela.
+Kindle: non provato.
