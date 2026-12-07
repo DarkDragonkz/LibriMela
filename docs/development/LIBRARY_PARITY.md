@@ -1,6 +1,8 @@
 # Parità funzionale della Libreria unificata
 
-Verifica del 07/12/2026 (LibriMela 4.10.3, Tascabile 0.13.0 nel profilo isolato dell'emulatore).
+Verifica del 07/12/2026: LibriMela 4.10.3 con Tascabile 0.13.0, poi LibriMela 4.10.6 con **Tascabile
+0.22.1** (missione di finalizzazione, G1), sempre nel profilo isolato dell'emulatore e con un
+gateway di prova (mai quello personale dell'utente).
 Riferimenti: i requisiti «Libreria unificata» della specifica 4.0, il file manager di KOReader
 (menu di un libro) e la Libreria di SimpleUI (`SIMPLEUI_PARITY.md`).
 
@@ -30,6 +32,7 @@ Legenda delle prove: **T** test automatico, **E** emulatore (foto in `ui-audit/d
 | Mostra nella cartella | «Mostra nella cartella» (file manager di KOReader) | E |
 | Elimina, rinomina, sposta, azzera le impostazioni del libro | **non in LibriMela, per scelta**: azioni che possono perdere dati; si fanno da «Mostra nella cartella» nel file manager di KOReader | — |
 | Serie del provider | il menu del provider (Riprendi dal capitolo, scheda della serie, novità…) | E `emu-D7-libreria-serie-azioni` |
+| Serie di Tascabile 0.22.1 | azioni dichiarate dal provider (Content API 1.1): Riprendi #N · %, Aggiungi ai preferiti, Scarica capitoli…, Apri la scheda della serie, Stato di lettura…, Togli dalla Libreria (con conferma, sempre in fondo) | E `ui-audit/g1/emu-G1-c3-libreria-menu`, `emu-G1-c3-home-menu` |
 
 ## Elenco
 
@@ -40,10 +43,13 @@ Legenda delle prove: **T** test automatico, **E** emulatore (foto in `ui-audit/d
 | Ricerca per titolo, autore, serie | sì, lente; «Nei file (KOReader)» per la ricerca di KOReader | E, T |
 | Griglia 3/4/5 ed elenco | sì | E |
 | Pagine e gesti (scorrimento, tasti pagina) | sì | E |
-| Librerie grandi | fino a 10000 file (Fase E) | E (10000 titoli), T |
+| Librerie grandi | fino a 10000 file; oltre, una riga lo dice (G3) | E (10000 e 12000 file), T |
+| Filtro «Scaricati» (Tascabile 0.22.1) | libri sul dispositivo e serie con capitoli scaricati o importati, come il Download Manager di Tascabile | E `ui-audit/g1/emu-G1-lm055-*`, `emu-G1-filtri-scaricati`, T |
+| Preferiti di Tascabile | il filtro «Preferiti» comprende le serie preferite in Tascabile | E, T |
 
 ## Non verificato
 
 - Kindle reale (tutte le righe).
-- Tascabile 0.20 o successiva nella Libreria: le sue azioni nuove (Content API 1.1) sono provate
-  dalla sessione di Tascabile, non qui.
+- Azioni di Tascabile che non dichiara ancora: «Segna come letto», «Elimina capitoli»
+  (`KNOWN_LIMITATIONS.md` T-04).
+- Azioni distruttive sui file locali: escluse per scelta (EX-15).

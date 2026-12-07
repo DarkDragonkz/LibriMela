@@ -35,7 +35,7 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | Cerca orizzontale | G1, audit | P2 | **Chiuso** | `standalone/nav.lua`, `standalone/search.lua` | le ricerche recenti finivano sotto la barra delle schede | `Nav.fitRows` | T + E | `g1/emu-G1-cerca-orizzontale-*` | `84b2a0e` | 4.10.6 | — |
 | Esplora con Tascabile attuale | G1 | P2 | **Chiuso (E)** | — | prove precedenti solo con 0.13 | prova in verticale e orizzontale | E | `g1/emu-G1-esplora-*-0221` | `41e3fd2` | — | — |
 | Libreria orizzontale | G1 | P3 | **Chiuso (verificato)** | `standalone/library.lua` | — | 3 righe per pagina: la quarta non entra | E | foto G1 | — | — | — |
-| R-5 parità Libreria | RM, LIBRARY_PARITY | P2 | **Parziale** | `docs/development/LIBRARY_PARITY.md` | tabella verificata con Tascabile 0.13 | rifare la tabella con 0.22.1 | E (in parte) | `g1/` | — | — | azioni distruttive escluse (EX-15) |
+| R-5 parità Libreria | RM, LIBRARY_PARITY | P2 | **Chiuso (E)** | `docs/development/LIBRARY_PARITY.md` | tabella verificata con Tascabile 0.13 | tabella aggiornata con 0.22.1: azioni dichiarate, «Scaricati», Preferiti, limite G3 | E | `g1/emu-G1-c3-*-menu`, `emu-G1-lm055-*` | — | 4.10.6 | azioni distruttive escluse (EX-15); T-04 |
 | LM-113 | RM, NT §1 | P2 | **Aperto (non riproducibile)** | `standalone/home.lua` | segnalato sul Kindle | nessun difetto riprodotto | — | — | — | — | **Kindle** |
 | LM-026 / LM-007a | RM | P3 | **Chiuso (T)** | `standalone/library.lua`, `home.lua` | — | — | T | TR 4.7.1 | — | 4.7.1 | profilo nuovo non provato in E |
 | X-15 Home dopo riavvio | UI_AUDIT U01 | P1 | **Kindle** | `standalone/home_boot` | causa sul Kindle non confermata | corretto nell'emulatore | T + E | A185 | — | 4.1.x | **Kindle** |
