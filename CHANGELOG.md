@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.4 — 07/12/2026
+I libri terminati restano tali anche dopo averli rinominati o spostati.
+- **Terminati dopo rinomina o spostamento.** LibriMela ricorda anche l'impronta del file (la stessa che KOReader usa per riconoscerlo), non solo il percorso. Se un libro terminato viene rinominato o spostato in un'altra cartella, alla riapertura resta nei Terminati con la data originale e non compare due volte. Se lo si ricomincia a leggere esce dai Terminati come prima.
+- **Niente doppioni nei Terminati.** Un libro registrato due volte (vecchio percorso e nuovo) compare una volta sola. Per le voci più vecchie, salvate senza impronta, vale lo stesso titolo nello stesso giorno quando il vecchio file non esiste più.
+
 ## 4.10.3 — 07/12/2026
 Ricerca in Indice e annotazioni, stato del libro dalla Libreria.
 - **Cerca in Indice e annotazioni.** Accanto al ⋯ c'è la lente: cerca nei titoli dell'indice, oppure nel testo, nelle note e nei capitoli di segnalibri, note ed evidenziazioni. Maiuscole e accenti non contano. «Mostra tutto ›» torna all'elenco completo; «Nel libro» (o «Cerca nel libro» se non trova nulla) apre la ricerca nel testo di KOReader con le stesse parole.

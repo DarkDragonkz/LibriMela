@@ -1142,3 +1142,13 @@ Il tasto Invio della tastiera fisica dell'emulatore scrive «1» invece di confe
 Kindle: non provato.
 
 Aggiornamento in-app 4.10.2 → 4.10.3 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.3 · Aggiornato» (`emu-D7-aggiorna-4103-1`…`3`).
+
+## 4.10.4 — terminati dopo rinomina o spostamento (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 322/322 |
+| 4.0 (`test_standalone.lua`) | 1007/1007 (nuovi: md5 salvato alla chiusura; libro rinominato → voce spostata con la data originale; riletto → tolto; `finishedKey`; `mergeFinished` per md5, per titolo e giorno con il vecchio file sparito, vecchio file ancora presente, giorno diverso, senza `exists`) |
+| sintassi | 48 file, 0 errori |
