@@ -758,3 +758,24 @@ offerta con le note, SHA-256 verificato, riavvio, «Installata 4.3.0 · Aggiorna
 intatti. Foto `emu-D62-offerta-430`, `-aggiornato-430`, `-terminato`, `-errore-dopo`.
 
 Non provato: un Tascabile che usa la 1.1 (non esiste ancora), Kindle reale.
+
+## 4.4.0 — D7a accento arancio e Libreria secondo il mockup (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 298/298 (nuovi: `invertHex`, `isChromatic`, `paintHex` di giorno, di notte e in bianco e nero; costruzione di traccia, traccia con %, capsule, `Tint`; `listByline`; densità delle righe) |
+| 4.0 (`test_standalone.lua`) | 815/815 |
+| sintassi | 41 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, colori attivi)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Libreria, elenco | segmenti a tutta larghezza, capsule Recenti/Filtri/Raccolte e ricerca, 6 righe con autore · fonte, stato, barra arancio e %, «Pagina 1 di 4» con frecce tonde, scheda Libreria arancio | `emu-D7-libreria-prima`, `-libreria-dopo` |
+| Home | anello, barre di Continua a leggere e scheda Home arancio | `emu-D7-home-dopo` |
+| Notte: Home, Libreria, Lettura | arancio resta arancio (anello, barre, grafico, calendario, scheda); grigi invertiti come prima | `emu-D7-home-notte`, `-libreria-notte`, `-lettura-notte` |
+| Lettura di giorno | invariata | `emu-D7-lettura-giorno` |
+
+Non provato: modalità in bianco e nero (colori spenti) dopo il cambiamento (il codice usa il nero come prima, coperto dai test), foglio «Ordina per» della capsula Recenti, schede di Tascabile con l'API (`progressBar`), Kindle reale (inversione hardware: stessa regola, da verificare).

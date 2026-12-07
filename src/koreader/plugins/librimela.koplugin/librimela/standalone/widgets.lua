@@ -68,7 +68,7 @@ function W.ring(d, frac, track, fill)
         local cx, cy = x + r, y + r
         bb:paintCircle(cx, cy, r, hex(track or W.C.rule), t)
         if frac and frac > 0 then
-            local c = hex(fill or W.chartColors().ring)
+            local c = fill or W.chartColors().ring
             local steps = math.max(8, math.ceil(2 * math.pi * r * math.min(1, frac)))
             local span = 2 * math.pi * math.min(1, frac)
             for i = 0, steps do
@@ -167,18 +167,8 @@ function W.continueCard(o)
             height_overflow_show_ellipsis = true })
     end
     if pct then
-        local pw = px(46)
-        local bar_w = text_w - pw
-        local done = math.max(1, math.floor(bar_w * pct / 100))
-        local track = HorizontalGroup:new{ align = "center",
-            LineWidget:new{ background = hex(W.C.bar), dimen = Geom:new{ w = done, h = px(4) } } }
-        if bar_w - done > 0 then
-            table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = bar_w - done, h = px(4) } })
-        end
         table.insert(info, VerticalSpan:new{ width = px(8) })
-        table.insert(info, HorizontalGroup:new{ align = "center", track,
-            RightContainer:new{ dimen = Geom:new{ w = pw, h = px(18) },
-                TextWidget:new{ text = pct .. "%", face = UI.face(12), bold = true, padding = 0 } } })
+        table.insert(info, UI.trackWithPercent(text_w, pct / 100, { percent_w = 46 })) -- D7: accent bar
     end
     local frame = FrameContainer:new{
         width = o.width, height = o.height, padding = pad, margin = 0,
@@ -211,7 +201,7 @@ end
 -- of facts (kind · status, or source · caption · offline for provider items) and,
 -- when KOReader knows it, the progress bar with the percentage at its right.
 --------------------------------------------------------------------------
-W.LIST_COVER_W, W.LIST_ROW_H = 62, 108 -- 4 rows on a 1272x1696 page, 5 at 1072x1448 (Paperwhite)
+W.LIST_COVER_W, W.LIST_ROW_H = 44, 70 -- D7 (mockup): 6 rows on a 1272x1696 page
 
 --- Facts line of a list row (pure): { "Libro", "In lettura" } or
 -- { "MangaWorld", caption, "Solo online" }. o = listRow options.
@@ -231,45 +221,57 @@ function W.listMeta(o)
     return table.concat(parts, " · ")
 end
 
+--- Second line of a list row (pure): the author, and for provider items the
+-- source after it ("Eiichiro Oda · MangaWorld", mockup); nil when there is nothing.
+function W.listByline(o)
+    local parts = {}
+    if W.hasText(o.authors) then table.insert(parts, o.authors) end
+    if o.ext and W.hasText(o.source) then table.insert(parts, o.source) end
+    return #parts > 0 and table.concat(parts, " · ") or nil
+end
+
 -- o = { name, title, authors, kind, percent, caption, status_label, ext, source,
---       offline, new_count, cover = function(cw, ch), width, callback, hold_callback, more_callback }
+--       offline, storage_label, new_count, cover = function(cw, ch), width, callback,
+--       hold_callback, more_callback }
+-- D7 (mockup «Libreria unificata»): cover, title, author · source, then the facts
+-- on the left and the accent bar with the percentage on the right of the last line.
 function W.listRow(o)
     local row_h = px(W.LIST_ROW_H)
     local cover_w = px(W.LIST_COVER_W)
-    local cover_h = math.floor(cover_w * 3 / 2)
-    local more_w = o.more_callback and px(56) or 0
-    local gap = px(18)
-    local text_w = o.width - cover_w - gap - more_w - px(8)
+    local cover_h = math.min(math.floor(cover_w * 3 / 2), row_h - px(8))
+    local more_w = o.more_callback and px(52) or 0
+    local gap = px(16)
+    local text_w = o.width - cover_w - gap - more_w - px(6)
     local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil -- provider items: only the provider's own progress (Content API 1.1)
     local info = VerticalGroup:new{ align = "left",
-        TextWidget:new{ text = o.title, face = UI.face(17), bold = true, max_width = text_w, padding = 0 } }
+        TextWidget:new{ text = o.title, face = UI.face(16), bold = true, max_width = text_w, padding = 0 } }
     local function add(widget, space)
-        table.insert(info, VerticalSpan:new{ width = px(space or 3) })
+        table.insert(info, VerticalSpan:new{ width = px(space or 2) })
         table.insert(info, widget)
     end
-    if W.hasText(o.authors) then
-        add(TextWidget:new{ text = o.authors, face = UI.face(14), max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
+    local by = W.listByline(o)
+    if by then
+        add(TextWidget:new{ text = by, face = UI.face(13), max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
     end
-    local meta = W.listMeta(o)
+    local meta_o = {}
+    for k, v in pairs(o) do meta_o[k] = v end
+    meta_o.source = nil -- already on the second line
+    local meta = W.listMeta(meta_o)
+    local bar_w = pct and math.floor(text_w * 0.46) or 0
+    local meta_w = text_w - (pct and (bar_w + px(12)) or 0)
+    local last = HorizontalGroup:new{ align = "center" }
     if meta ~= "" then
         -- new chapters from the provider: the line in black and bold
         local fresh = (tonumber(o.new_count) or 0) > 0
-        add(TextWidget:new{ text = meta, face = UI.face(13), bold = fresh, max_width = text_w,
-            fgcolor = hex(fresh and W.C.ink or W.C.text2), padding = 0 })
+        local mw = TextWidget:new{ text = meta, face = UI.face(12), bold = fresh, max_width = meta_w,
+            fgcolor = hex(fresh and W.C.ink or W.C.text2), padding = 0 }
+        table.insert(last, mw)
+        if pct then table.insert(last, HorizontalSpan:new{ width = math.max(px(12), text_w - bar_w - mw:getSize().w) }) end
+    elseif pct then
+        table.insert(last, HorizontalSpan:new{ width = text_w - bar_w })
     end
-    if pct then
-        local pw = px(52)
-        local bar_w = text_w - pw
-        local done = math.max(1, math.floor(bar_w * pct / 100))
-        local track = HorizontalGroup:new{ align = "center",
-            LineWidget:new{ background = hex(W.C.bar), dimen = Geom:new{ w = done, h = px(4) } } }
-        if bar_w - done > 0 then
-            table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = bar_w - done, h = px(4) } })
-        end
-        add(HorizontalGroup:new{ align = "center", track,
-            RightContainer:new{ dimen = Geom:new{ w = pw, h = px(18) },
-                TextWidget:new{ text = pct .. "%", face = UI.face(12), bold = true, padding = 0 } } }, 7)
-    end
+    if pct then table.insert(last, UI.trackWithPercent(bar_w, pct / 100, { percent_w = 44 })) end
+    if #last > 0 then add(last, 4) end
     local main = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
         LeftContainer:new{ dimen = Geom:new{ w = o.width - more_w, h = row_h - px(1) },
             HorizontalGroup:new{ align = "center", o.cover(cover_w, cover_h), HorizontalSpan:new{ width = gap }, info } } }
@@ -277,7 +279,7 @@ function W.listRow(o)
     if o.more_callback then
         -- ⋯ at the end of the row (Apple Books): the book's actions
         table.insert(line, UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
-            CenterContainer:new{ dimen = Geom:new{ w = more_w, h = row_h - px(1) }, UI.icon("more", 26) } })
+            CenterContainer:new{ dimen = Geom:new{ w = more_w, h = row_h - px(1) }, UI.icon("more", 24) } })
     end
     return VerticalGroup:new{
         align = "left",
@@ -347,7 +349,7 @@ function W.screenStatusBar(w, plugin)
 end
 
 --------------------------------------------------------------------------
--- Bottom navigation bar: icon over label, active tab in black
+-- Bottom navigation bar: icon over label, active tab in the accent (black in grey mode)
 --------------------------------------------------------------------------
 -- tabs = { { id, label, icon } ... }, active = id, on_tap(id)
 W.NAV_H = 74
@@ -359,14 +361,16 @@ function W.navBar(w, tabs, active, on_tap)
     local row = HorizontalGroup:new{ align = "center" }
     for _, t in ipairs(tabs) do
         local on = t.id == active
+        local look = VerticalGroup:new{ align = "center",
+            UI.icon(t.icon, 28),
+            VerticalSpan:new{ width = px(3) },
+            TextWidget:new{ text = t.label, face = UI.face(12), bold = on, padding = 0,
+                fgcolor = hex(on and W.C.ink or W.C.text3) },
+        }
+        -- D7 (mockup): the active tab in the accent (colour mode), black otherwise
         local cell = CenterContainer:new{
             dimen = Geom:new{ w = tw, h = h - px(1) },
-            VerticalGroup:new{ align = "center",
-                UI.icon(t.icon, 28),
-                VerticalSpan:new{ width = px(3) },
-                TextWidget:new{ text = t.label, face = UI.face(12), bold = on, padding = 0,
-                    fgcolor = hex(on and W.C.ink or W.C.text3) },
-            },
+            on and UI.Tint:new{ look } or look,
         }
         table.insert(row, UI.Tap:new{ name = "tab:" .. t.id, callback = function() on_tap(t.id) end, cell })
     end
@@ -389,17 +393,21 @@ W.CHART_COLOR = { today = "#E8590C", day = "#FFA94D", ring = "#E8590C" }
 W.CHART_GREY = { today = "#000000", day = "#9A9A9A", ring = "#1C1C1C" }
 
 function W.colorOn()
+    if UI.colorOn then return UI.colorOn() end
     return (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
 end
 function W.heatColors() return W.colorOn() and W.HEAT_COLOR or W.HEAT end
 
---- Filled rectangle: in colour mode through paintRectRGB32 (as KOReader's coloured
--- highlights), the plain paintRect turns any colour into its grey.
+--- Filled rectangle, `color` = "#RRGGBB": in colour mode through paintRectRGB32
+-- (as KOReader's coloured highlights; the plain paintRect turns any colour into
+-- its grey), and at night a colour is painted inverted so that it stays itself
+-- (D7, LM-008/027/118: the orange used to come out blue); greys follow the night.
 function W.fill(bb, x, y, w, h, color)
     if W.colorOn() and type(bb.paintRectRGB32) == "function" then
-        return bb:paintRectRGB32(x, y, w, h, color)
+        local c = UI.paintHex and UI.paintHex(color, true, UI.nightMode and UI.nightMode()) or color
+        return bb:paintRectRGB32(x, y, w, h, hex(c))
     end
-    return bb:paintRect(x, y, w, h, color)
+    return bb:paintRect(x, y, w, h, hex(color))
 end
 function W.chartColors() return W.colorOn() and W.CHART_COLOR or W.CHART_GREY end
 
@@ -411,7 +419,7 @@ local function barCell(w, h, frac, color)
         self.dimen.x, self.dimen.y = x, y
         local bw = math.max(px(8), math.floor(w * 0.46))
         local bh = frac > 0 and math.max(px(4), math.floor(h * math.min(1, frac))) or px(2)
-        W.fill(bb, x + math.floor((w - bw) / 2), y + h - bh, bw, bh, hex(frac > 0 and color or W.C.rule))
+        W.fill(bb, x + math.floor((w - bw) / 2), y + h - bh, bw, bh, frac > 0 and color or W.C.rule)
     end
     return cell:new{}
 end
@@ -466,7 +474,7 @@ function W.heatmap(heat, w, max_h, level_of, today)
                 local cell = column[r]
                 if cell then
                     local cx, cy = x + (col - 1) * (c + gap), y + (r - 1) * (c + gap)
-                    W.fill(bb, cx, cy, c, c, hex(shades[(level_of(cell.secs) or 0) + 1]))
+                    W.fill(bb, cx, cy, c, c, shades[(level_of(cell.secs) or 0) + 1])
                     if cell.day == today then bb:paintBorder(cx - px(2), cy - px(2), c + px(4), c + px(4), px(2), hex(W.C.ink)) end
                 end
             end
@@ -482,7 +490,7 @@ function W.heatLegend(c)
     for i = 1, #shades do
         local sq = Widget:extend{ dimen = Geom:new{ w = c, h = c } }
         function sq:getSize() return self.dimen end
-        function sq:paintTo(bb, x, y) W.fill(bb, x, y, c, c, hex(shades[i])) end
+        function sq:paintTo(bb, x, y) W.fill(bb, x, y, c, c, shades[i]) end
         table.insert(row, sq:new{})
         table.insert(row, HorizontalSpan:new{ width = px(4) })
     end

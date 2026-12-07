@@ -1613,5 +1613,35 @@ do
     check("row with subtitle is taller (66 px)", r.dimen and r.dimen.h == UI.px(66))
 end
 
+print("== D7 accent (mockup Colorsoft)")
+do
+    local UI = require("librimela/ui")
+    check("invertHex: orange <-> its inverse, bad input untouched", UI.invertHex("#E8590C") == "#17A6F3"
+        and UI.invertHex("#17A6F3") == "#E8590C" and UI.invertHex("nero") == "nero")
+    check("isChromatic: orange yes, greys no", UI.isChromatic("#E8590C") and not UI.isChromatic("#D2D2D2")
+        and not UI.isChromatic("#000000") and not UI.isChromatic("x"))
+    check("paintHex: grey mode -> nil (ink), colour day -> itself, night -> inverted (stays orange on screen)",
+        UI.paintHex("#E8590C", false, false) == nil and UI.paintHex("#E8590C", true, false) == "#E8590C"
+        and UI.paintHex("#E8590C", true, true) == "#17A6F3")
+    check("paintHex: greys follow the night (never pre-inverted)", UI.paintHex("#E6E6E6", true, true) == "#E6E6E6")
+    local ok, err = pcall(function()
+        local t = UI.Track:new{ width = 100, height = 4, value = 0.3 }
+        assert(t:getSize().w == 100 and t:getSize().h == 4)
+        assert(UI.trackWithPercent(200, 0.42))
+        assert(UI.capsuleButton{ text = "Filtri · 2", width = 150, active = true, callback = function() end })
+        assert(UI.capsuleButton{ text = "Recenti", width = 150, callback = function() end })
+        assert(UI.Tint:new{ UI.icon("library", 28) })
+    end)
+    check("D7 pieces build (track, track with %, capsules, tint)", ok, err)
+    local okW, W = pcall(require, "librimela/standalone/widgets")
+    check("widgets module loads", okW, W)
+    if okW and type(W) == "table" and W.listByline then
+        check("row byline: author · source for provider items",
+            W.listByline({ authors = "Eiichiro Oda", source = "MangaWorld", ext = true }) == "Eiichiro Oda · MangaWorld"
+            and W.listByline({ authors = "Frank Herbert", source = "x" }) == "Frank Herbert" and W.listByline({}) == nil)
+        check("row density: 6 rows on the Colorsoft page", W.LIST_ROW_H <= 76)
+    end
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
