@@ -3169,7 +3169,8 @@ do
         src:find("st.page = p\n    self._same_list = true\n    self:refresh()", 1, true) ~= nil
         and src:find("local keep = self._same_list and self.items\n    self._same_list = nil", 1, true) ~= nil)
     check("Libreria: new covers keep the list, except the author order (new metadata)",
-        src:find('self._same_list = self:state().sort ~= "author"\n        self:refresh()', 1, true) ~= nil)
+        src:find('self._same_list = self:state().sort ~= "author"\n', 1, true) ~= nil
+        and src:find('if not self._same_list then self._authors = {} end\n        self:refresh()', 1, true) ~= nil)
 end
 print("== Stringhe di KOReader senza traduzione italiana (LM-056-T2, LM-094, LM-106)")
 do
@@ -3203,6 +3204,26 @@ do
     local f = io.open(PLUGIN_DIR .. "/main.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
     check("main.lua: added at start-up, errors contained",
         src:find('pcall(function() require("librimela/l10n").install() end)', 1, true) ~= nil)
+end
+print("== Ordine per autore con molti libri (Fase E, 4.9.2)")
+do
+    local reads = 0
+    local info = { ["/a.epub"] = { authors = "Zeta" }, ["/b.epub"] = { authors = "Alfa" }, ["/c.epub"] = {} }
+    local function info_fn(f) reads = reads + 1; return info[f] end
+    local memo = {}
+    local au = Data.authorsMemo(memo, info_fn)
+    local items = { { file = "/a.epub", mtime = 1 }, { file = "/b.epub", mtime = 2 }, { file = "/c.epub", mtime = 3 } }
+    local out = Data.arrange(items, "all", "author", {}, au)
+    check("author order: by author, books without one last", out[1].file == "/b.epub" and out[2].file == "/a.epub" and out[3].file == "/c.epub")
+    local first = reads
+    Data.arrange(items, "all", "author", {}, au)
+    check("authors read once per book, also when missing", first == 3 and reads == 3 and memo["/c.epub"] == false)
+    check("not a string -> no author", Data.authorsMemo({}, function() return { authors = 5 } end)("/x") == nil)
+    local f = io.open(PLUGIN_DIR .. "/librimela/standalone/library.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
+    check("Libreria: memo per opening, reset with new metadata",
+        src:find("self.last_read = Data.lastReadMap()\n    self._authors = {}", 1, true) ~= nil
+        and src:find("Data.authorsMemo(self._authors)", 1, true) ~= nil
+        and src:find("if not self._same_list then self._authors = {} end", 1, true) ~= nil)
 end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

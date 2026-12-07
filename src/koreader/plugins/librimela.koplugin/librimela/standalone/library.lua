@@ -62,6 +62,7 @@ function Library:load()
         logger.info("LibriMela: Libreria, scansione di", #self.all, "titoli in", ms, "ms")
     end
     self.last_read = Data.lastReadMap()
+    self._authors = {}
 end
 
 --------------------------------------------------------------------------
@@ -138,7 +139,9 @@ function Library:arrangeItems(st)
     selected = Data.refine(selected, { format = st.format, collection = st.collection,
         in_collection = Data.inCollection, offline_only = st.offline, source = st.source, new_only = st.new_only })
     self.homonyms = Data.homonyms(self.all)
-    self.items = Data.arrange(selected, st.filter, st.sort, self.last_read)
+    self._authors = self._authors or {}
+    self.items = Data.arrange(selected, st.filter, st.sort, self.last_read,
+        Data.authorsMemo(self._authors))
     local ms = Data.sinceMs(t0)
     if ms and #self.all >= Data.LOG_MIN_ITEMS then
         logger.info("LibriMela: Libreria, filtri e ordine", st.sort, "di", #self.all, "titoli in", ms, "ms")
@@ -727,6 +730,7 @@ function Library:indexMissing()
         self._indexing = nil
         -- new covers only: same list, unless the order depends on the new metadata
         self._same_list = self:state().sort ~= "author"
+        if not self._same_list then self._authors = {} end
         self:refresh()
     end
     self._poll = poll
