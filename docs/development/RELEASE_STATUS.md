@@ -1,6 +1,32 @@
 # Stato delle release
 
-## Corrente: v4.0.0 (07/12/2026)
+## Corrente: v4.0.1 (07/12/2026)
+
+Correzioni dalle prove dell'utente sul Kindle: Sospendi/Riavvia/Esci/Spegni sopra la Home
+(`controls.lua`), icone − / + dei cursori con area larga (`ui.lua`), avvisi e conferme come su
+iOS (`dialogs.lua`). Pubblicata su indicazione dell'utente («Si pubblica non hai bisogno della
+mia approvazione»).
+
+| Voce | Valore |
+|---|---|
+| Tag | `v4.0.1`, annotato, sul commit `34c38f4` del ramo `feature/librimela-4-standalone` |
+| Tipo | release normale: `draft = false`, `prerelease = false`, **Latest** (`releases/latest` risponde `v4.0.1`) |
+| Test prima del tag | 3.x 285/285, 4.0 664/664, sintassi 0 errori; workflow di release: success |
+| URL | https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.0.1 |
+
+| File | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.0.1.zip` | 5 402 609 | `23a201a1b0db41d11641db9c4ed85c202c6a3e009a3db7395c6abf8973a183e3` |
+| `librimela-update-v4.0.1.zip` | 224 131 | `86d94417b87ea19c5c1cfd7a57260deb5f6b0ef95eabbe4f942975520c3d5a63` (uguale al `.sha256`) |
+| `librimela-update-v4.0.1.zip.sha256` | 94 | — |
+
+Prova dell'aggiornamento 4.0.0 → 4.0.1 (emulatore, profilo separato): installata la 4.0.0 dalla
+sua release (ZIP `618e47af…`), offerta con le note della 4.0.1 (A140), «Aggiorna» → SHA-256
+verificato (A141), «Riavvia» → la 4.0.1 parte (`_meta.lua`), nessuna cartella `.old`; l'avviso
+di Spegni ha il nuovo aspetto (A142). Dati: 219 file su 220 identici (cambia solo la data del
+controllo in `librimela.lua`). Kindle reale: ha la alpha.13, l'aggiornamento è dell'utente.
+
+## Precedente: v4.0.0 (07/12/2026)
 
 Prima versione stabile della 4.0, chiesta dall'utente («Voglio che diventi la release v.4.0.0»).
 Stesso codice della alpha.13: cambiano solo il numero di versione e la sezione `## 4.0.0` del
