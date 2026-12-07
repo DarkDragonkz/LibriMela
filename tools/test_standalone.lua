@@ -3375,6 +3375,11 @@ do
         local sc = More.scrolling(content, 1000, 1400, parent)
         check("fallback: content scrolls inside the space above the tab bar",
             sc == made and sc[1] == content and sc.dimen.h == 1400 and sc.dimen.w == 1018 and sc.show_parent == parent)
+        local wide = { getSize = function() return { w = 1004, h = 3000 } end }
+        check("fallback (4.10.6): a content wider than asked gets its own width, no horizontal bar",
+            More.scrolling(wide, 1000, 1400, parent).dimen.w == 1004 + 18)
+        local narrow = { getSize = function() return { w = 900, h = 3000 } end }
+        check("fallback: a narrower content keeps the screen width", More.scrolling(narrow, 1000, 1400, parent).dimen.w == 1018)
         package.loaded["ui/widget/container/scrollablecontainer"] = nil
         local real_require = require
         require = function(m) if m == "ui/widget/container/scrollablecontainer" then error("missing") end return real_require(m) end

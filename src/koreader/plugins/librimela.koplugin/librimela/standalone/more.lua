@@ -123,7 +123,12 @@ function More.scrolling(content, w, avail, parent)
     if not ok or not SC then return content end
     local okw, bar = pcall(function() return SC:getScrollbarWidth() end)
     bar = okw and tonumber(bar) or 0
-    return SC:new{ dimen = Geom:new{ w = w + bar, h = avail }, show_parent = parent, content }
+    -- 4.10.6: the measured width, not only the wanted one: a content a few pixels
+    -- wider than `w` made KOReader add a horizontal scroll bar (black band at the
+    -- bottom in landscape)
+    local okc, size = pcall(function() return content:getSize() end)
+    local cw = okc and type(size) == "table" and tonumber(size.w) or w
+    return SC:new{ dimen = Geom:new{ w = math.max(w, cw) + bar, h = avail }, show_parent = parent, content }
 end
 
 function More.fits(widget, avail)
