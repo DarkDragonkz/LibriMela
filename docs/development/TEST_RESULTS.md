@@ -1221,3 +1221,5 @@ Aggiornamento in-app 4.10.4 → 4.10.5 dalla release pubblicata: offerta con le 
 | Updater con `verify=peer` | controllo su GitHub riuscito; con LuaJIT di KOReader il bundle `data/ca-bundle.crt` dà 200, una CA sbagliata «certificate verify failed» | — |
 
 Kindle: non provato.
+
+Aggiornamento in-app 4.10.5 → 4.10.6 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.6 · Aggiornato» (`emu-D7-aggiorna-4106-1`…`3`).
