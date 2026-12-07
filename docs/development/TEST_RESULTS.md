@@ -1152,3 +1152,18 @@ Aggiornamento in-app 4.10.2 → 4.10.3 dalla release pubblicata: offerta con le 
 | 3.x (`test_librimela.lua`) | 322/322 |
 | 4.0 (`test_standalone.lua`) | 1007/1007 (nuovi: md5 salvato alla chiusura; libro rinominato → voce spostata con la data originale; riletto → tolto; `finishedKey`; `mergeFinished` per md5, per titolo e giorno con il vecchio file sparito, vecchio file ancora presente, giorno diverso, senza `exists`) |
 | sintassi | 48 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, con la 4.10.4 installata dall'aggiornamento)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Calibrazione segnato Terminato, aperto e chiuso | voce nel registro dei terminati con percorso, titolo e impronta (`md5`); data portata a mano al 01/12 per vederla restare | — |
+| File manager di KOReader › pressione lunga › Rinomina → «CalibrazioneRinominata.epub» | KOReader sposta file e `.sdr` | `emu-D7-terminati-rinomina-1`, `-2` |
+| Riaperto e chiuso con il nuovo nome | la voce passa al nuovo percorso, data 2026-12-01 tenuta, una sola voce | — |
+| Altro › Statistiche di lettura › «Finiti nel 2026» | «2 di 12»; elenco con «Calibrazione Apple Books · Finito il 1 dicembre» una volta sola | `emu-D7-terminati-rinomina-3`, `-4` |
+
+Spostamento in un'altra cartella: solo test automatici (stesso meccanismo dell'impronta). Kindle: non provato.
+
+Nota sul profilo: il `settings.reader.lua` del profilo isolato (copiato a suo tempo da `kindle_us_lm4a`) aveva `home_dir` sulla cartella `Books` dell'altro profilo, quindi alcune prove precedenti hanno aperto quei libri. Ripristinato ciò che era certamente mio (data del riepilogo di Dune, `.sdr` di Calibrazione creata alle 19:26, spostata in un backup) e corretti i percorsi del profilo isolato verso i suoi `Books`; i file di Tascabile del profilo non sono stati toccati.
+
+Aggiornamento in-app 4.10.3 → 4.10.4 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.4 · Aggiornato» (`emu-D7-aggiorna-4104-1`…`3`).
