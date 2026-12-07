@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.8.1 — 07/12/2026
+Colore spento o riacceso: le schermate cambiano subito (LM-111).
+- **Ridisegno immediato.** Quando spegni o riaccendi «Resa dei colori» nel menu di KOReader (Impostazioni › Schermo), la schermata di LibriMela aperta si ridisegna subito con i nuovi colori: barre, anello dell'obiettivo, calendario e scheda attiva. Prima restava com'era fino al ridisegno successivo.
+- **Copertine in grigio.** Con il colore spento le copertine della Home, della Libreria, della Cronologia, di Cerca, degli elenchi delle statistiche e della tendina del libro sono in toni di grigio, come il resto dello schermo. Prima restavano a colori.
+
 ## 4.8.0 — 07/12/2026
 Nuove schermate «Più letti» e «Finiti nel 2026» nelle statistiche.
 - **Più letti.** Dalla schermata Lettura tocca l'elenco «Più letti · ultimi 7 giorni ›», oppure «Questo mese ›» o «Quest'anno ›» in basso. Si apre l'elenco di tutti i libri letti, dal più letto, con il tempo e le pagine. In alto scegli il periodo: 7 giorni · Questo mese · Quest'anno · Sempre. I numeri sono quelli dei totali di Lettura.

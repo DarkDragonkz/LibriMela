@@ -918,3 +918,23 @@ Aggiornamento in-app 4.7.1 → 4.8.0 dalla release pubblicata: offerta con le no
 Errore trovato nell'emulatore e corretto prima della release: il tocco su una riga riapriva l'elenco invece del libro (metodo `BookList:open` sovrascritto dal costruttore `BookList.open`).
 
 Non provato: tasto Indietro, Tascabile con un capitolo uscito dalla cronologia dopo la 4.8, bianco e nero, notte, Kindle reale.
+
+## 4.8.1 — LM-111 colore spento o riacceso (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 307/307 |
+| 4.0 (`test_standalone.lua`) | 913/913 (nuovi: `Glue.refreshCurrent` con schermata aperta, chiusa, in errore e assente; gestore `onColorRenderingUpdate` in `main.lua`; `Data.grayCover` con colore spento, acceso, copertina già grigia, nessuna copertina, copia fallita; cache della copertina della tendina per stato del colore) |
+| sintassi | 47 file, 0 errori |
+
+### Emulatore (profilo isolato, :79)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Lettura aperta, menu dall'alto › ⚙ › Schermo › «Resa dei colori» spento | la parte di Lettura sotto il menu è già grigia; chiuso il menu, barre, calendario e scheda Altro in grigio e nero | `emu-D7-colore-lettura-menu`, `emu-D7-colore-lettura-grigio` |
+| Libreria aperta, colore spento | ridisegno immediato: barre nere, copertine in grigio | `emu-D7-colore-libreria-menu`, `emu-D7-colore-libreria-grigio` |
+| Home col colore spento, poi riacceso | copertine e anello in grigio; riacceso: copertine a colori, anello e barre arancio subito | `emu-D7-colore-home-grigio`, `emu-D7-colore-home-riacceso` |
+
+Non provato: tendina del libro col colore spento, Paperwhite (schermo in grigio, nessuna conversione attesa perché le copertine sono già in grigio), Kindle reale. Nell'emulatore il colore spento non sempre resta dopo un arresto forzato (impostazione non ancora salvata da KOReader).
