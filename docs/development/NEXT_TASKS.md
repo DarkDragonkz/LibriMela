@@ -1,6 +1,6 @@
 # Prossimi task
 
-Aggiornato al 07/12/2026, durante la missione di finalizzazione (dopo la 4.10.7). Stato di ogni requisito in
+Aggiornato al 07/12/2026, a fine missione di finalizzazione (4.10.9, `FINAL_AUDIT.md`). Stato di ogni requisito in
 [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md); versioni pubblicate in
 [`RELEASE_STATUS.md`](RELEASE_STATUS.md). Si lavora solo su `main` (vedi `CLAUDE.md`).
 
@@ -14,7 +14,8 @@ Aggiornato al 07/12/2026, durante la missione di finalizzazione (dopo la 4.10.7)
    - Terminati dopo una rinomina (4.10.4);
    - «Stato di lettura del libro» a fine libro (4.10.5);
    - tempi della Libreria con la libreria reale (E-1, E-2);
-   - anello dell'obiettivo (LM-113).
+   - anello dell'obiettivo (LM-113);
+   - «Ripristina la Home di prima» con SimpleUI vero (orologio, data e batteria tornano, 4.10.9).
 2. **Correzioni da quanto emerge sul Kindle**, con release intermedie come finora.
 3. **Lato Tascabile** (repository separato, non si modifica da qui):
    - le voci T-01…T-07 di `KNOWN_LIMITATIONS.md` §5;
@@ -39,6 +40,9 @@ Lista unica in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 | Parità funzionale della Libreria (`LIBRARY_PARITY.md`) e «Stato…» | 4.10.3 |
 | Terminati riconosciuti dopo rinomina o spostamento | 4.10.4 |
 | Revisione delle finestre native residue e 77 stringhe tradotte | 4.10.5 |
+| Interfaccia nativa senza hook, impostazioni protette, limiti dell'updater | 4.10.7 |
+| Limiti della Libreria dichiarati, documentazione della 4.x | 4.10.8 |
+| Correzioni della revisione indipendente (sicurezza e correttezza) | 4.10.9 |
 
 Le fasi precedenti sono tutte chiuse:
 - D1–D4.11 (alpha.7–alpha.12);

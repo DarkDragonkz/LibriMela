@@ -1342,3 +1342,17 @@ diff 4.10.5..4.10.8. Dettagli in `SECURITY_REVIEW.md` e `FINAL_AUDIT.md`.
 
 Kindle: non provato.
 
+Aggiornamento in-app 4.10.8 → 4.10.9 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.9 · Aggiornato» (`emu-D7-aggiorna-4109-1`…`3`).
+
+Aggiornamento in-app 4.10.8 → 4.10.9 dalla release pubblicata (emulatore, profilo isolato): offerta
+con le note, SHA-256 verificato, riavvio, «Installata 4.10.9 · Aggiornato»
+(`emu-D7-aggiorna-4109-1`…`3`); poi «Controlla» con l'updater nuovo (controllo degli indirizzi con
+`socket.url` vero): «LibriMela è aggiornato: versione 4.10.9»; Libreria con 24 titoli, nessun avviso.
+
+| Controllo (E-3) | Prima | Dopo |
+|---|---|---|
+| MD5 di 218 file: `koreader/settings`, `history.lua`, `koreader/data`, sidecar `.sdr` | — | 217 identici; cambiato solo `librimela.lua` (controllo e stato dell'aggiornamento) |
+| `statistics.sqlite3`: righe per tabella e somma delle durate | book 24, page_stat_data 391, numbers 1000, durata 16204 s | identico |
+| Plugin | 4.10.8 | 4.10.9, con la 4.10.8 in `librimela.koplugin.old` |
+| Pacchetti della CI | — | uguali byte per byte alla build locale |
+

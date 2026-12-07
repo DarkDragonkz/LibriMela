@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 07/12/2026, missione di finalizzazione (G1–G6). Documento riscritto in forma breve: il
+Aggiornato: 07/12/2026, fine della missione di finalizzazione (G1–G6, release 4.10.9). Documento riscritto in forma breve: il
 racconto dettagliato delle fasi D1–D7, E e delle release 4.0–4.10 è in `CHANGELOG.md`,
 `TEST_RESULTS.md`, `DECISIONS.md` e nella storia di git (versione lunga: `git show b77f69c:docs/development/CHECKPOINT.md`).
 
@@ -9,11 +9,11 @@ racconto dettagliato delle fasi D1–D7, E e delle release 4.0–4.10 è in `CHA
 | Voce | Valore |
 |---|---|
 | Branch | `main` (dal 07/12/2026 si lavora solo lì; `feature/librimela-4-standalone` unito e cancellato su richiesta dell'utente) |
-| `main` | **alla 4.10.8** (tag sul commit `8a765a6`, sviluppo direttamente su `main`). |
+| `main` | **alla 4.10.9** (tag sul commit `6cfdcf4`, sviluppo direttamente su `main`). |
 | Release GitHub | ultima «Latest» in `RELEASE_STATUS.md` (asset, SHA-256 verificati, aggiornamento in-app provato nell'emulatore) |
 | Kindle Colorsoft | ultima installazione documentata sul dispositivo: 4.0.0-alpha.13 (07/12/2026, via MTP). Le versioni stabili si installano dall'updater integrato; nessuna è provata sul Kindle in questa missione |
 | Tascabile E-Ink | repository separato, non modificato da qui. Provato con 0.22.1 e 0.13.0 (`docs/08-matrice-compatibilita.md`) |
-| Matrice della missione | `FINALIZATION_MATRIX.md` |
+| Matrice della missione | `FINALIZATION_MATRIX.md`; resoconto finale in `FINAL_AUDIT.md` |
 | Limiti ed eccezioni | `KNOWN_LIMITATIONS.md` (lista unica) |
 
 `dist/` è ignorata da git: si rigenera con `python -I tools/build.py`.
@@ -33,14 +33,14 @@ Dettagli in `ARCHITECTURE.md`.
   plugin (`CONTENT_API.md`, `UI_API.md`).
 - Persistenza: `settings.lua` (`openSafe`, `openStore`), `backup.lua`, registri
   `librimela_finished.lua` e `librimela_stats_aliases.lua`; `statistics.sqlite3` solo letto.
-- Aggiornamenti: `updater.lua` (TLS, host consentiti, SHA-256, limiti, controllo dello ZIP, `.old`).
+- Aggiornamenti: `updater.lua` (TLS, `allowedUrl`, SHA-256, limiti, controllo dello ZIP, estrazione in memoria, `purgeTree`, `.old`).
 
 ## Test
 
 | Suite | Ultimo risultato |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 364/364 |
-| 4.x (`tools/test_standalone.lua`) | 1044/1044 |
+| 3.x (`tools/test_librimela.lua`) | 394/394 |
+| 4.x (`tools/test_standalone.lua`) | 1055/1055 |
 | Sintassi e globali (`tools/luacheck_syntax.py`) | 49 file, 0 errori |
 | luacheck 1.1.2 (`src`, `tools`, `.luacheckrc`) | 0 avvisi |
 | CI | `ci.yml` e `release.yml` eseguono tutto quanto sopra |
@@ -50,6 +50,7 @@ display :79, foto in `ui-audit/` (cartelle per fase). Risultati in `TEST_RESULTS
 
 ## Prossimo task preciso
 
-Missione di finalizzazione in corso: G5 (documentazione) e G6 (test, compatibilità, revisione
-indipendente), poi report finali, archivio `LibriMela_Final_Review.zip` e release. Stato voce per
-voce in `FINALIZATION_MATRIX.md`; dopo la missione l'elenco ordinato è in `NEXT_TASKS.md`.
+Missione di finalizzazione conclusa con la 4.10.9 (`FINAL_AUDIT.md`): revisione indipendente fatta
+e corretta, report finali scritti, archivio `dist/LibriMela_Final_Review.zip` prodotto (non in git).
+Prossimo passo: la prova sul Kindle dall'updater integrato, che fa l'utente; poi le correzioni che
+ne escono, con release intermedie. Elenco ordinato in `NEXT_TASKS.md`.

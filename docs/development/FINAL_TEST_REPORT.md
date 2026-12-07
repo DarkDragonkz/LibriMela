@@ -1,6 +1,6 @@
 # Rapporto finale dei test (G6)
 
-07/12/2026, LibriMela 4.10.8 e `main` successivo. Nessuna prova di questo rapporto è stata fatta
+07/12/2026, LibriMela 4.10.9. Nessuna prova di questo rapporto è stata fatta
 sul Kindle: il collaudo sul dispositivo **non è eseguito** e resta all'utente.
 
 ## Strategia: quattro livelli
@@ -8,7 +8,7 @@ sul Kindle: il collaudo sul dispositivo **non è eseguito** e resta all'utente.
 | Livello | Cosa prova | Come | Quando |
 |---|---|---|---|
 | **T** — test automatici | logica, dati, hook, updater, persistenza | Lua 5.4 tramite `lupa`, KOReader simulato con moduli finti (`tools/test_librimela.lua`, `tools/test_standalone.lua`); sintassi e globali (`tools/luacheck_syntax.py`); analisi statica `luacheck` (`.luacheckrc`) | a ogni commit, in locale e nella CI (`ci.yml`), e prima di ogni release (`release.yml`) |
-| **R** — LuaJIT e librerie vere di KOReader | parti che dipendono da librerie native: TLS, download, estrazione ZIP | script eseguiti con il `luajit` di KOReader 2026.07.2 nell'istanza isolata (`upd_real.sh`) | sulle modifiche all'updater (4.10.6, 4.10.7) |
+| **R** — LuaJIT e librerie vere di KOReader | parti che dipendono da librerie native: TLS, download, estrazione ZIP | script eseguiti con il `luajit` di KOReader 2026.07.2 nell'istanza isolata (`upd_real.sh`, `upd_real2.sh`) | sulle modifiche all'updater (4.10.6, 4.10.7, 4.10.9) |
 | **E** — emulatore di KOReader | schermate, tocchi, flussi completi, aggiornamento in-app dalla release pubblicata | KOReader 2026.07.2-363 in WSL, profilo isolato con libri di prova, schermo 1272×1696 a 300 dpi; foto in `ui-audit/` | a ogni incremento visibile e a ogni release |
 | **K** — Kindle Colorsoft | tutto ciò che dipende dall'hardware | l'utente, installando dall'updater integrato | dopo le release; **non eseguito in questa missione** |
 
@@ -20,14 +20,14 @@ il gateway personale di Tascabile non è mai stato usato.
 
 | Suite | Risultato |
 |---|---|
-| 3.x (`test_librimela.lua`, 42 gruppi) | 368/368 |
-| 4.x (`test_standalone.lua`, 63 gruppi) | 1051/1051 |
+| 3.x (`test_librimela.lua`) | 394/394 |
+| 4.x (`test_standalone.lua`) | 1055/1055 |
 | Sintassi e globali | 49 file, 0 errori |
 | luacheck 1.1.2 su `src` e `tools` | 0 avvisi |
-| CI su `main` e workflow di release 4.10.8 | verdi |
-| Build riproducibile | ZIP locali (Windows) = ZIP della CI (Linux), stessi SHA-256 (4.10.8) |
+| CI su `main` e workflow di release 4.10.9 | verdi |
+| Build riproducibile | ZIP locali (Windows) = ZIP della CI (Linux), stessi SHA-256 (4.10.8, 4.10.9) |
 
-Aumento durante la missione: dalla 4.10.5 (3.x 322, 4.x 1020) a 368 e 1051.
+Aumento durante la missione: dalla 4.10.5 (3.x 322, 4.x 1020) a 394 e 1055.
 
 ## Copertura per area
 
@@ -41,9 +41,9 @@ Aumento durante la missione: dalla 4.10.5 (3.x 322, 4.x 1020) a 368 e 1051.
 | Menu inferiore, ⋮ e −/+ (X-18) | sì | — | sì (4.10.8) | no | |
 | Modo nativo senza hook, cambio di modo senza riavvio | sì | — | sì (4.10.7) | no | |
 | Impostazioni: file illeggibile, migrazione, copie | sì (anche su file veri) | — | — | no | |
-| SimpleUI: applica e ripristina | sì | — | 3.x | no | SimpleUI vero non riprovato nella 4.10 |
-| Updater: TLS, host, limiti, ZIP, rollback | sì | sì | sì (4.10.5 → 4.10.6 → 4.10.7 → 4.10.8) | no | timeout totale solo in T |
-| Dati intatti dopo l'aggiornamento (E-3) | — | — | sì: 218 file e statistiche identici | no | |
+| SimpleUI: applica e ripristina | sì (anche chiavi scritte dai moduli, istantanee 4.10.6) | — | 3.x | no | SimpleUI vero non riprovato nella 4.10 |
+| Updater: TLS, host, limiti, ZIP, rollback | sì | sì (anche tar «poliglotta», userinfo, link annidati) | sì (4.10.5 → … → 4.10.8 → 4.10.9) | no | timeout totale solo in T |
+| Dati intatti dopo l'aggiornamento (E-3) | — | — | sì: 218 file e statistiche identici (4.10.8 e 4.10.9) | no | |
 | Traduzioni italiane di KOReader | sì | — | sì | no | |
 | Luce, calore, Wi-Fi veri, sospensione, rete assente | parziale (funzioni pure) | — | no | no | hardware non emulabile |
 
@@ -72,3 +72,11 @@ Elenco con motivazioni in `KNOWN_LIMITATIONS.md` §4 (K-01…K-12). I principali
 4. Un libro e un capitolo di Tascabile: apertura, chiusura, ritorno alla schermata giusta.
 5. Sospensione e ripresa con la Home aperta.
 6. Statistiche: minuti di oggi dopo una lettura, anello dell'obiettivo (LM-113).
+
+## Revisione indipendente
+
+Due agenti distinti, senza le conclusioni di chi aveva scritto il codice, hanno letto il diff
+4.10.5..4.10.8: uno per la sicurezza, uno per la correttezza. Dieci scoperte (una importante:
+ripristino incompleto della Home di SimpleUI), tutte corrette nella 4.10.9 con test nuovi.
+Elenco e verifiche: `FINAL_AUDIT.md` e `SECURITY_REVIEW.md`.
+
