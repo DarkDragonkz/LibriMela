@@ -157,6 +157,23 @@ clock, close, collections, contrast, explore, filter, folder, gear, goto, home, 
 menu, moon, more, native, page, power, restart, rotate, scroll, search, sleep, sun,
 text, themes, toc, wifi.
 
+## Risposta alle richieste di Tascabile
+
+Riferimento: `Tascabile-E-Ink/docs/development/LIBRIMELA_API_REQUESTS.md` (07/12/2026),
+letto in sola lettura.
+
+| # | Richiesta | Stato in LibriMela 1.2 |
+|---|---|---|
+| 1 | `round`, `segmented`, `group`/`row`, `switch` dall'API | **fatta in parte**: `roundButton`, `segmented`, `group` (righe con icona, valore, chevron), in più `largeTitle`, `groupCaption`, `searchField`. `switch` non c'è ancora: Tascabile tiene il suo |
+| 2 | Conferma in stile foglio | non come funzione. Con LibriMela attivo, `ConfirmBox` di KOReader ha già angoli, bordo grigio e linee di LibriMela (hook di `dialogs.lua`, D4.8): usare `ConfirmBox` va bene |
+| 3 | Campo di testo in un foglio | come la 2: `InputDialog` è già ridisegnato da `dialogs.lua`. LibriMela stessa lo usa per «Cerca» |
+| 4 | Avviso breve | come la 2: `InfoMessage` è già ridisegnato da `dialogs.lua` |
+| 5 | Stato vuoto e avanzamento | non ancora; candidato per la MINOR 3 |
+| 6 | Visore di testo in un foglio | non ancora; `TextViewer` resta nativo con il titolo serif degli schermi interi |
+
+D'accordo con la regola di Tascabile: oltre a `MINOR >= 2`, controllare che la funzione
+esista (`type(api.segmented) == "function"`) prima di chiamarla.
+
 ## Verifica
 
 - Test automatici di LibriMela: `tools/test_standalone.lua`, sezione «Action sheet and
