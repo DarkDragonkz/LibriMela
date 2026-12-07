@@ -66,6 +66,97 @@ UI.SIZE = { pill_h = 56, round = 56, round_small = 48, gap = 10, band_h = 60, ed
 
 function UI.px(v) return Screen:scaleBySize(v) end
 
+--------------------------------------------------------------------------
+-- Accent (D7, mockup Colorsoft): orange for progress and the active tab, only
+-- with KOReader's colour rendering on; black in grey mode (E-Ink rules).
+-- Night mode inverts the screen (software: the buffer pre-inverts every colour;
+-- Kindle: the controller inverts the panel), which turned the orange into blue
+-- (audit LM-008/027/118). Chromatic colours are therefore painted inverted at
+-- night, so they come out as themselves; greys keep following the night mode.
+--------------------------------------------------------------------------
+UI.ACCENT = "#E8590C"
+UI.TRACK = "#D2D2D2"
+
+--- "#RRGGBB" -> its inverse "#rrggbb" (pure).
+function UI.invertHex(c)
+    local r, g, b = tostring(c):match("^#(%x%x)(%x%x)(%x%x)$")
+    if not r then return c end
+    return string.format("#%02X%02X%02X", 255 - tonumber(r, 16), 255 - tonumber(g, 16), 255 - tonumber(b, 16))
+end
+--- Is "#RRGGBB" a colour (not a grey)? (pure)
+function UI.isChromatic(c)
+    local r, g, b = tostring(c):match("^#(%x%x)(%x%x)(%x%x)$")
+    return r ~= nil and not (r:upper() == g:upper() and g:upper() == b:upper())
+end
+--- The hex to paint for `c` (pure): nil in grey mode; inverted at night if chromatic.
+function UI.paintHex(c, color_on, night)
+    if not color_on then return nil end
+    if night and UI.isChromatic(c) then return UI.invertHex(c) end
+    return c
+end
+
+function UI.colorOn()
+    return (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
+end
+function UI.nightMode()
+    local ok, on = pcall(function() return G_reader_settings:isTrue("night_mode") end) -- luacheck: ignore
+    return ok and on and true or false
+end
+--- Accent to paint now ("#RRGGBB") or nil (grey mode: use ink).
+function UI.accent() return UI.paintHex(UI.ACCENT, UI.colorOn(), UI.nightMode()) end
+
+--- Flat progress track: `value` 0..1, done part in the accent (ink in grey mode)
+-- on a light grey track. Drawn with paintRectRGB32 in colour mode (paintRect
+-- would turn the orange into its grey).
+local Widget = require("ui/widget/widget")
+UI.Track = Widget:extend{ width = 0, height = 0, value = 0 }
+function UI.Track:getSize() return Geom:new{ w = self.width, h = self.height } end
+function UI.Track:paintTo(bb, x, y)
+    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
+    bb:paintRect(x, y, self.width, self.height, hex(UI.TRACK))
+    local v = math.max(0, math.min(1, tonumber(self.value) or 0))
+    local done = v > 0 and math.max(1, math.floor(self.width * v)) or 0
+    if done == 0 then return end
+    local a = UI.accent()
+    if a and type(bb.paintRectRGB32) == "function" then
+        bb:paintRectRGB32(x, y, done, self.height, hex(a))
+    else
+        bb:paintRect(x, y, done, self.height, hex(UI.COLOR.ink))
+    end
+end
+
+--- Track with the percentage at its right ("42%"), as in the Libreria rows.
+function UI.trackWithPercent(width, value, o)
+    o = o or {}
+    local pw = UI.px(o.percent_w or 50)
+    local v = math.max(0, math.min(1, tonumber(value) or 0))
+    return HorizontalGroup:new{ align = "center",
+        UI.Track:new{ width = math.max(1, width - pw), height = UI.px(o.height or 4), value = v },
+        RightContainer:new{ dimen = Geom:new{ w = pw, h = UI.px(18) },
+            TextWidget:new{ text = math.floor(v * 100 + 0.5) .. "%", face = UI.face(o.size or 12), bold = true, padding = 0 } } }
+end
+
+--- Paints its child in the accent (text, icon): the child is drawn black on a
+-- white 8-bit buffer, which, inverted, is the alpha mask of a colour blit.
+-- Grey mode or no RGB blitter: the child as it is.
+local WidgetContainer = require("ui/widget/container/widgetcontainer")
+UI.Tint = WidgetContainer:extend{}
+function UI.Tint:paintTo(bb, x, y)
+    local child = self[1]
+    local s = child:getSize()
+    self.dimen = Geom:new{ x = x, y = y, w = s.w, h = s.h }
+    local a = UI.accent()
+    if not a or type(bb.colorblitFromRGB32) ~= "function" or s.w <= 0 or s.h <= 0 then
+        return child:paintTo(bb, x, y)
+    end
+    local tmp = Blitbuffer.new(s.w, s.h, Blitbuffer.TYPE_BB8)
+    tmp:fill(Blitbuffer.COLOR_WHITE)
+    child:paintTo(tmp, 0, 0)
+    tmp:invertRect(0, 0, s.w, s.h)
+    bb:colorblitFromRGB32(tmp, x, y, 0, 0, s.w, s.h, hex(a))
+    tmp:free()
+end
+
 function UI.face(size, bold)
     -- cfont = the UI font (Inter when "Menu in font Inter" is on)
     return Font:getFace(bold and "cfont" or "cfont", size)
@@ -331,6 +422,20 @@ local function capsule(w, h, bg, border, child)
     }
 end
 
+--- Grey capsule with centred text (D7, mockup: «Recenti», «Filtri», «Raccolte»).
+-- o = { text, width, height (46), size (15), name, callback, active }: `active` =
+-- something is applied (black capsule, white text).
+function UI.capsuleButton(o)
+    local h = UI.px(o.height or 46)
+    local w = o.width
+    local bs = Screen:scaleBySize(1)
+    local label = TextWidget:new{ text = o.text, face = UI.face(o.size or 15), bold = true, padding = 0,
+        max_width = w - 2 * UI.px(10), fgcolor = hex(o.active and "#FFFFFF" or UI.COLOR.ink) }
+    local frame = capsule(w, h, o.active and UI.COLOR.ink or UI.COLOR.fill, o.active and UI.COLOR.ink or nil,
+        CenterContainer:new{ dimen = Geom:new{ w = w - (o.active and 2 * bs or 0), h = h - (o.active and 2 * bs or 0) }, label })
+    return Tap:new{ callback = o.callback, name = o.name, frame }
+end
+
 --- Horizontal slider: tap anywhere on the track (or on − / +) to set the
 -- value, or drag the knob (applied where the finger lifts).
 -- Options: on_change(v); on_less / on_more replace the − / + steps (fine tune);
@@ -568,7 +673,11 @@ function UI.progress(o)
     local done = v > 0 and math.max(h, math.floor(bw * v)) or 0
     local bar = OverlapGroup:new{ dimen = Geom:new{ w = bw, h = h },
         capsule(bw, h, "#D2D2D2", nil, VerticalSpan:new{ width = 0 }) }
-    if done > 0 then table.insert(bar, capsule(math.min(bw, done), h, UI.COLOR.ink, nil, VerticalSpan:new{ width = 0 })) end
+    if done > 0 then
+        -- D7: the accent in colour mode (a flat part, paintRect has no RGB rounded variant)
+        table.insert(bar, UI.accent() and UI.Track:new{ width = math.min(bw, done), height = h, value = 1 }
+            or capsule(math.min(bw, done), h, UI.COLOR.ink, nil, VerticalSpan:new{ width = 0 }))
+    end
     if not o.show_percent then return bar end
     return HorizontalGroup:new{ align = "center", bar,
         RightContainer:new{ dimen = Geom:new{ w = pw, h = UI.px(20) },
