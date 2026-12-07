@@ -98,6 +98,20 @@ function Glue.openScreen(plugin, id)
     return Glue._current
 end
 
+--- LM-111 (4.8.1): KOReader's «Color rendering» switch broadcasts ColorRenderingUpdate;
+-- the screen shown was built with the old colours (accent, bars, calendar), so it
+-- is rebuilt at once instead of at the next redraw. Returns true if one was.
+function Glue.refreshCurrent()
+    local c = Glue.current()
+    if not (c and type(c.refresh) == "function") then return false end
+    local ok, err = pcall(c.refresh, c)
+    if not ok then
+        require("logger").warn("LibriMela: refresh after colour change", err)
+        return false
+    end
+    return true
+end
+
 --- 4.1.1: a swipe down that starts at the top of a LibriMela screen pulls down the
 -- quick panel (light, warmth, Wi-Fi, night, power) - what the top gesture does in a
 -- book, where it opens the reader drawer. Instance only, once per screen.

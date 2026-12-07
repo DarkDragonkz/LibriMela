@@ -3070,5 +3070,53 @@ do
     check("statistics stay read only (no write to statistics.sqlite3)",
         not read("librimela/standalone/data.lua"):find("INSERT", 1, true) and not read("librimela/standalone/data.lua"):find("UPDATE ", 1, true))
 end
+print("== Colore spento: schermata ridisegnata subito (LM-111)")
+do
+    local saved = Glue._current
+    local fake = { _shown = true, n = 0 }
+    function fake:refresh() self.n = self.n + 1 end
+    Glue._current = fake
+    check("colour change: the screen shown is rebuilt", Glue.refreshCurrent() == true and fake.n == 1)
+    fake._shown = false
+    check("colour change: a closed screen is left alone", Glue.refreshCurrent() == false and fake.n == 1)
+    Glue._current = { _shown = true, refresh = function() error("boom") end }
+    check("colour change: an error in refresh is contained", Glue.refreshCurrent() == false)
+    Glue._current = nil
+    check("colour change: no screen -> nothing", Glue.refreshCurrent() == false)
+    Glue._current = saved
+    local f = io.open(PLUGIN_DIR .. "/main.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
+    local body = src:match("function LibriMela:onColorRenderingUpdate%(%).-\nend\n") or ""
+    check("main: ColorRenderingUpdate (KOReader's colour switch) rebuilds the screen",
+        body:find("refreshCurrent", 1, true) ~= nil and body:find("nextTick", 1, true) ~= nil)
+    -- covers in greys with colour rendering off (ImageWidget paints RGB as it is)
+    local FakeBB = { TYPE_BB8 = "bb8", TYPE_BBRGB32 = "rgb32", TYPE_BBRGB24 = "rgb24" }
+    local function bbOf(t, w, h)
+        local b = { t = t, w = w or 4, h = h or 6 }
+        function b:getType() return self.t end
+        function b:getWidth() return self.w end
+        function b:getHeight() return self.h end
+        function b:free() self.freed = true end
+        function b:blitFrom(src, x, y, sx, sy, w, h)
+            if src.fail then error("blit") end
+            self.from = { src = src, x = x, y = y, w = w, h = h }
+        end
+        return b
+    end
+    FakeBB.new = function(w, h, t) return bbOf(t, w, h) end
+    local rgb = bbOf("rgb32", 10, 15)
+    local g = Data.grayCover(rgb, false, FakeBB)
+    check("grey cover: colour off -> 8-bit grey copy, colour one freed",
+        g ~= rgb and g.t == "bb8" and g.w == 10 and g.h == 15 and g.from.src == rgb and g.from.w == 10 and rgb.freed)
+    local rgb2 = bbOf("rgb24")
+    check("grey cover: colour on -> unchanged", Data.grayCover(rgb2, true, FakeBB) == rgb2 and not rgb2.freed)
+    local gray = bbOf("bb8")
+    check("grey cover: already grey -> unchanged", Data.grayCover(gray, false, FakeBB) == gray and not gray.freed)
+    check("grey cover: no cover -> nil", Data.grayCover(nil, false, FakeBB) == nil)
+    local bad = bbOf("rgb32"); bad.fail = true
+    check("grey cover: a failed copy keeps the colour cover", Data.grayCover(bad, false, FakeBB) == bad and not bad.freed)
+    local f2 = io.open(PLUGIN_DIR .. "/librimela/reader_tab.lua", "r"); local rts = f2 and f2:read("*a") or ""; if f2 then f2:close() end
+    check("drawer cover: cached per colour state, provider cover greyed too",
+        rts:find("cache.color == color", 1, true) ~= nil and rts:find("Data.grayCover(Data.imageFile(", 1, true) ~= nil)
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

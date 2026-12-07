@@ -545,6 +545,14 @@ function LibriMela:onSetNightMode()
     UIManager:nextTick(function() Themes.refresh(self.ui) end)
 end
 
+-- LM-111: KOReader's «Color rendering» switch (screen_color_menu_table.lua) broadcasts
+-- ColorRenderingUpdate: the LibriMela screen shown is rebuilt with the new colours.
+function LibriMela:onColorRenderingUpdate()
+    UIManager:nextTick(function()
+        pcall(function() require("librimela/standalone/glue").refreshCurrent() end)
+    end)
+end
+
 -- The core "Auto warmth and night mode" plugin switches night mode by calling
 -- DeviceListener:onSetNightMode() directly (no SetNightMode event reaches us),
 -- then broadcasts AutoNightModeActivated - at every warmth step, so we only

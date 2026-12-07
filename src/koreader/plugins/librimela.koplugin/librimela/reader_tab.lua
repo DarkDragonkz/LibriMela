@@ -472,10 +472,11 @@ function RT.buildPanel(menu, plugin)
     -- the cover is read once per menu: a light or Wi-Fi change rebuilds the panel
     -- with a copy (the ImageWidget frees its own image when the panel goes)
     local cache = menu._lm_rt_cover
-    if not (cache and cache.file == file and cache.w == cover_w) then
-        local img = d.cover_file and Data.imageFile(d.cover_file, cover_w, cover_h)
+    local color = Data.colorOn()
+    if not (cache and cache.file == file and cache.w == cover_w and cache.color == color) then
+        local img = d.cover_file and Data.grayCover(Data.imageFile(d.cover_file, cover_w, cover_h), color)
             or (file and Data.cover(file, cover_w, cover_h))
-        cache = { file = file, w = cover_w, bb = img }
+        cache = { file = file, w = cover_w, bb = img, color = color }
         menu._lm_rt_cover = cache
     end
     local bb = cache.bb and cache.bb:copy() or nil
