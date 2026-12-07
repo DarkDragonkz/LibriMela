@@ -49,7 +49,8 @@ function Glue.unhookHomeIcon(plugin)
 end
 
 Glue.SCREENS = { home = "librimela/standalone/home", library = "librimela/standalone/library",
-    insights = "librimela/standalone/insights" }
+    insights = "librimela/standalone/insights", more = "librimela/standalone/more",
+    search = "librimela/standalone/search" }
 
 --- The LibriMela screen currently shown (at most one), or nil.
 function Glue.current()

@@ -930,6 +930,14 @@ end
 -- authors, secs, pages } }; chapters of one series of one source become one
 -- entry titled with the series (the source as second line); homonymous series
 -- of different sources stay apart. Sorted by time, most first.
+--- A title that is only a file code (hex name of a provider's chapter, 12+
+-- characters): not shown as a title (found in the D5 audit, «Più letti»).
+function Data.isCodeTitle(t)
+    if type(t) ~= "string" then return false end
+    local c = t:gsub("%.%w+$", "")
+    return #c >= 12 and c:match("^[%x%-_]+$") ~= nil and c:match("%d") ~= nil
+end
+
 function Data.mergeBooks(rows, aliases)
     aliases = aliases or {}
     local by, list = {}, {}
@@ -938,7 +946,9 @@ function Data.mergeBooks(rows, aliases)
         local key = a and a.key or ("book:" .. tostring(r.id or r.md5 or r.title))
         local e = by[key]
         if not e then
-            e = { key = key, title = a and a.title or r.title, authors = a and a.source or r.authors,
+            local title = a and a.title or r.title
+            if not a and Data.isCodeTitle(title) then title = "" end -- «Senza titolo» on screen
+            e = { key = key, title = title, authors = a and a.source or r.authors,
                   secs = 0, pages = 0, series = a ~= nil }
             by[key] = e
             table.insert(list, e)

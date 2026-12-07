@@ -73,6 +73,7 @@ local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
     is_doc_only = false,
+    version = VERSION, -- shown in «Altro» (D5)
 }
 
 local FIXED_EXT = { pdf = true, djvu = true, xps = true, oxps = true }
