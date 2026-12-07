@@ -1018,4 +1018,6 @@ Non provato: Kindle reale (i tempi si leggeranno dalle righe «LibriMela: Librer
 | Romeo and Juliet › Controlli › Cerca nel libro | «Parole intere» | `emu-D7-traduzioni-ricerca` |
 | Indice e annotazioni › ⋯ › Indice di KOReader › menu in alto a sinistra | «Voci per pagina: 14», «Dimensione carattere delle voci: 19», «Mostra i puntini guida» | `emu-D7-traduzioni-indice` |
 
+Aggiornamento in-app 4.9.0 → 4.9.1 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.9.1 · Aggiornato» (`emu-D7-aggiorna-491-1`…`3`).
+
 Non provato: «Mostra l'indice completo» (compare solo dopo una ricerca nell'indice), «Elementi lista di info per pagina», Kindle reale.
