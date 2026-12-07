@@ -176,9 +176,45 @@ function Data.bookInfo(fp)
     return info
 end
 
+--- True when KOReader renders in colour (its «Color rendering» switch).
+function Data.colorOn()
+    local Device = req("device")
+    local Screen = Device and Device.screen
+    return (Screen and Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
+end
+
+Data.RGB_TYPES = { "TYPE_BBRGB16", "TYPE_BBRGB24", "TYPE_BBRGB32" }
+
+--- LM-111 (4.8.1): with colour rendering off a cover is shown in greys, as
+-- everything else (KOReader's ImageWidget paints an RGB image as it is). A colour
+-- blitbuffer becomes an 8-bit grey one (the colour one is freed); others stay.
+function Data.grayCover(bb, color_on, Blitbuffer)
+    if not bb or color_on then return bb end
+    Blitbuffer = Blitbuffer or req("ffi/blitbuffer")
+    if not (Blitbuffer and type(bb.getType) == "function") then return bb end
+    local t, rgb = bb:getType(), false
+    for _, k in ipairs(Data.RGB_TYPES) do
+        if Blitbuffer[k] ~= nil and t == Blitbuffer[k] then rgb = true end
+    end
+    if not rgb then return bb end
+    local ok, g = pcall(function()
+        local w, h = bb:getWidth(), bb:getHeight()
+        local out = Blitbuffer.new(w, h, Blitbuffer.TYPE_BB8)
+        out:blitFrom(bb, 0, 0, 0, 0, w, h)
+        return out
+    end)
+    if not (ok and g) then return bb end
+    if type(bb.free) == "function" then bb:free() end
+    return g
+end
+
 --- Cover blitbuffer scaled to fit w x h (caller owns it), or nil.
 -- Only the Cover Browser cache is used: no document is opened here.
 function Data.cover(fp, w, h)
+    return Data.grayCover(Data.colorCover(fp, w, h), Data.colorOn())
+end
+
+function Data.colorCover(fp, w, h)
     if Data.isExt(fp) then
         local _, it = Data.extLookup(fp)
         return Data.imageFile(it and it.cover_file, w, h)

@@ -61,7 +61,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.8.0"
+local VERSION = "4.8.1"
 
 -- Every module, loaded before an update swaps the plugin folder so that this
 -- session keeps running the version it started with until the restart.
@@ -543,6 +543,14 @@ end
 function LibriMela:onSetNightMode()
     if skipNightRefresh(self) then return end
     UIManager:nextTick(function() Themes.refresh(self.ui) end)
+end
+
+-- LM-111: KOReader's «Color rendering» switch (screen_color_menu_table.lua) broadcasts
+-- ColorRenderingUpdate: the LibriMela screen shown is rebuilt with the new colours.
+function LibriMela:onColorRenderingUpdate()
+    UIManager:nextTick(function()
+        pcall(function() require("librimela/standalone/glue").refreshCurrent() end)
+    end)
 end
 
 -- The core "Auto warmth and night mode" plugin switches night mode by calling

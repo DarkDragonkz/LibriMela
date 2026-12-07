@@ -1,6 +1,23 @@
 # Stato delle release
 
-## Corrente: v4.7.1 (07/12/2026)
+## Corrente: v4.8.0 (07/12/2026)
+
+Statistiche: schermate «Più letti» e «Finiti nel 2026» (LM-114/115), alias delle serie salvati (LM-116).
+Workflow run `47856366871`: success.
+Tag `v4.8.0` sul commit `348b16a`, release normale (non bozza, non prerelease), **Latest**.
+URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.8.0
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.8.0.zip` | 5 454 982 | `e3c0d18e38f650530d007816d6e77900d502cc43a7cc1f5a5c48df2b9f13953a` |
+| `librimela-update-v4.8.0.zip` | 275 612 | `6dddf99535c5aea5d09104a437fe41f24a469436abe699c282d8fda44b3ebb29` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.8.0.zip.sha256` | 94 | — |
+
+Updater 4.7.1 → 4.8.0: **provato nell'emulatore** (profilo isolato): offerta con le note,
+SHA-256 verificato, riavvio, «Installata 4.8.0 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-480-1…3`).
+Kindle: non provato. `main` alla 4.8.0: PR #13 unita il 07/12/2026 (merge `97815b1`).
+
+## Precedente: v4.7.1 (07/12/2026)
 
 Correzioni dell'audit LM-064b, LM-026, LM-007a. Workflow run `47852747016`: success.
 Tag `v4.7.1` sul commit `eb1de06`, release normale (non bozza, non prerelease), **Latest**.
@@ -16,7 +33,7 @@ Updater 4.7.0 → 4.7.1: **provato nell'emulatore** (profilo isolato): offerta c
 SHA-256 verificato, riavvio, «Installata 4.7.1 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-471-1…3`).
 Kindle: non provato. `main` alla 4.7.1: PR #12 unita il 07/12/2026 (merge `2992a5b`).
 
-## Precedente: v4.7.0 (07/12/2026)
+## Prima: v4.7.0 (07/12/2026)
 
 D7 M-2 — Indice e annotazioni secondo il mockup. Workflow run `47850420743`: success.
 Tag `v4.7.0` sul commit `6796521`, release normale (non bozza, non prerelease), **Latest**.
