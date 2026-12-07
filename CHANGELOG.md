@@ -2,6 +2,17 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.0.0 — 07/12/2026
+LibriMela 4.0: una Home e una libreria come Apple Books, anche senza SimpleUI.
+- Dopo l'aggiornamento non cambia nulla finché non scegli l'aspetto in «LibriMela › Home e interfaccia»: Home LibriMela autonoma, Home di SimpleUI con i moduli LibriMela (come la 3.x) o interfaccia nativa di KOReader.
+- Home, Libreria, Cerca e Altro con la barra in basso; Lettura con obiettivi, giorni di fila e statistiche; raccolte e scaffali.
+- Nel libro: tendina in alto con luce, calore e avanzamento; menu ☰ e pannello delle impostazioni ridisegnati.
+- Menu, Indice, Segnalibri e finestre di KOReader con l'aspetto di LibriMela (si può tornare a quello di KOReader).
+- Con Tascabile: capitoli, fonti e serie nella Libreria e nelle statistiche; Esplora nella barra in basso.
+- Aggiornamenti dalla release di GitHub, con controllo SHA-256 e ripristino della versione precedente se qualcosa va storto.
+- Libri, avanzamento, note, segnalibri e statistiche restano dove sono.
+Le novità versione per versione sono nel CHANGELOG del repository (sezioni 4.0.0-alpha).
+
 ## 4.0.0-alpha.13 — 07/12/2026 (prova, non stabile)
 Cerca e Altro diventano schermate vere, come in Apple Books.
 - Cerca: titolo grande, campo di ricerca a capsula, ricerche recenti, risultati con copertina e avanzamento, «Mostra tutti nella Libreria» e gli altri posti dove cercare (file del dispositivo, fonti di Tascabile).
