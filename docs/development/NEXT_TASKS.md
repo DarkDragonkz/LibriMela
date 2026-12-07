@@ -1,6 +1,6 @@
 # Prossimi task
 
-Aggiornato al 07/12/2026, a fine missione di finalizzazione (4.10.9, `FINAL_AUDIT.md`). Stato di ogni requisito in
+Aggiornato all'08/12/2026, dopo la riconciliazione finale con Tascabile E-Ink 0.28.0 (4.10.10, `FINAL_AUDIT.md`). Stato di ogni requisito in
 [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md); versioni pubblicate in
 [`RELEASE_STATUS.md`](RELEASE_STATUS.md). Si lavora solo su `main` (vedi `CLAUDE.md`).
 
@@ -17,11 +17,9 @@ Aggiornato al 07/12/2026, a fine missione di finalizzazione (4.10.9, `FINAL_AUDI
    - anello dell'obiettivo (LM-113);
    - «Ripristina la Home di prima» con SimpleUI vero (orologio, data e batteria tornano, 4.10.9).
 2. **Correzioni da quanto emerge sul Kindle**, con release intermedie come finora.
-3. **Lato Tascabile** (repository separato, non si modifica da qui):
-   - le voci T-01…T-07 di `KNOWN_LIMITATIONS.md` §5;
-   - LM-020: titoli troncati nel menu copertine;
-
-   Le proposte sono in `TASCABILE_INTEGRATION_HANDOFF.md`.
+3. **Lato Tascabile:** nessuna voce aperta. T-01…T-07 e LM-020 sono chiuse con Tascabile 0.28.0
+   (`KNOWN_LIMITATIONS.md` §5); T-03 ha un caso limite chiuso per scelta di Tascabile. I contratti
+   sono in `TASCABILE_INTEGRATION_HANDOFF.md`, «Riconciliazione finale».
 4. **E-1, indice persistente su disco**: non introdotto (decisione motivata in
    `PERFORMANCE_REPORT.md`); si riapre se i tempi del Kindle, letti dal log, superano circa 1 s.
 
@@ -43,6 +41,10 @@ Lista unica in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
 | Interfaccia nativa senza hook, impostazioni protette, limiti dell'updater | 4.10.7 |
 | Limiti della Libreria dichiarati, documentazione della 4.x | 4.10.8 |
 | Correzioni della revisione indipendente (sicurezza e correttezza) | 4.10.9 |
+| Segnalazione 14: Libreria in orizzontale senza titoli sotto la paginazione | 4.10.10 |
+| «Ordina e filtra» scorrevole quando non entra nello schermo | 4.10.10 |
+| Ordine «Aggiornati» (`updated_time`, Content API MINOR 2) | 4.10.10 |
+| Riconciliazione con Tascabile 0.28.0 (T-01…T-07, aggiornamenti nei due ordini) | 4.10.10 |
 
 Le fasi precedenti sono tutte chiuse:
 - D1–D4.11 (alpha.7–alpha.12);

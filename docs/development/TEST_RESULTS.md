@@ -1232,7 +1232,7 @@ Aggiornamento in-app 4.10.5 → 4.10.6 dalla release pubblicata: offerta con le 
 |---|---|
 | 3.x (`test_librimela.lua`) | 364/364 (nuovi: `Backup.copyChecked` e backup non segnato se incompleto; modalità nativa senza hook; `limitSink`, `isZip`, `checkEntries` con link, tipi speciali, duplicati, percorsi, dimensione, numero di voci; SimpleUI: modifiche successive dell'utente conservate, istantanea vecchia, store che fallisce o senza `setNoFlush`; Cover Browser `false` conservato e istantanea vecchia; `openStore` con file illeggibile, vuoto valido o assente, controlli su file veri) |
 | 4.0 (`test_standalone.lua`) | 1039/1039 (nuovo: `Glue.installHooks`; il controllo sull'ordine di installazione legge la nuova lista) |
-| sintassi e globali | 48 file, 0 errori |
+| sintassi e globali | 49 file, 0 errori |
 | build | due build dello stesso commit danno ZIP identici (SHA-256 uguali); un file non tracciato non entra nel pacchetto; l'EPUB di calibrazione resta valido (`mimetype` primo, non compresso) |
 
 ### LuaJIT e librerie vere di KOReader (istanza isolata `lm-inst`, codice di sviluppo)
@@ -1377,5 +1377,30 @@ Riconciliazione finale con Tascabile-E-Ink 0.27.0. Correzioni nel solo repositor
 | Ordinamento «Aggiornati» | — | presente e selezionabile | `emu-D7-land-filtri-1` |
 | Esplora con Tascabile 0.27.0 | — | una sola scheda «Esplora», Novità, Libreria di Tascabile, Cronologia e fonti | — |
 | Errori Lua nel registro | — | nessuno | — |
+
+Kindle: non provato.
+
+Aggiornamento in-app 4.10.9 → 4.10.10 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.10 · Aggiornato» (`emu-D7-aggiorna-41010-1`…`3`).
+
+### Aggiornamenti nei due ordini con Tascabile (emulatore, profilo isolato, 08/12/2026)
+
+Partenza per entrambi: LibriMela 4.10.9 e Tascabile 0.26.0 dalle release pubblicate (SHA-256
+verificati). Nel frattempo Tascabile ha pubblicato la 0.28.0, che il suo updater ha offerto.
+
+| Ordine | Passi | Esito | Foto |
+|---|---|---|---|
+| A | LibriMela 4.10.9 → 4.10.10 da Altro › Aggiornamenti, riavvio; poi Tascabile 0.26.0 → 0.28.0 dal suo updater (stessa schermata), riavvio | entrambi «Aggiornato»; nessun errore nel registro | `emu-D7-aggiorna-41010-1`…`3` |
+| B | Tascabile 0.26.0 → 0.28.0, riavvio; poi LibriMela 4.10.9 → 4.10.10, riavvio | entrambi «Aggiornato»; nessun errore nel registro | `emu-D7-aggiorna-41010-b1`, `-b2` |
+
+| Controllo (E-3) | A | B |
+|---|---|---|
+| MD5 di 220 file (`koreader/settings`, `history.lua`, `koreader/data`, sidecar `.sdr`) | cambiati solo `librimela.lua` e `tascabile/settings.lua` | cambiati solo `librimela.lua`, `tascabile/settings.lua` e la sua copia `.bak`; spariti `statistics.sqlite3-wal` e `-shm`, chiusi da SQLite alla chiusura normale |
+| `statistics.sqlite3` (righe per tabella, somma delle durate) | identico | identico |
+| Plugin | 4.10.10, con la 4.10.9 in `librimela.koplugin.old`; Tascabile 0.28.0 | uguale |
+
+Con LibriMela 4.10.10 e Tascabile 0.28.0 insieme (verticale): «Aggiornati» ordina le serie; il menu
+di una serie di Tascabile mostra «Segna tutto come letto» e la conferma con il titolo, il testo e il
+pulsante «Segna» di Tascabile (annullata, nessun dato cambiato); una sola «Esplora». «File locali»
+non è visibile: il profilo di prova non ha cartelle importate.
 
 Kindle: non provato.

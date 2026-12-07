@@ -1,6 +1,6 @@
 # Rapporto finale dei test (G6)
 
-07/12/2026, LibriMela 4.10.9. Nessuna prova di questo rapporto è stata fatta
+07/12/2026, LibriMela 4.10.9; aggiornato l'08/12/2026 alla 4.10.10. Nessuna prova di questo rapporto è stata fatta
 sul Kindle: il collaudo sul dispositivo **non è eseguito** e resta all'utente.
 
 ## Strategia: quattro livelli
@@ -21,13 +21,13 @@ il gateway personale di Tascabile non è mai stato usato.
 | Suite | Risultato |
 |---|---|
 | 3.x (`test_librimela.lua`) | 394/394 |
-| 4.x (`test_standalone.lua`) | 1055/1055 |
+| 4.x (`test_standalone.lua`) | 1070/1070 |
 | Sintassi e globali | 49 file, 0 errori |
 | luacheck 1.1.2 su `src` e `tools` | 0 avvisi |
-| CI su `main` e workflow di release 4.10.9 | verdi |
-| Build riproducibile | ZIP locali (Windows) = ZIP della CI (Linux), stessi SHA-256 (4.10.8, 4.10.9) |
+| CI su `main` e workflow di release 4.10.10 | verdi |
+| Build riproducibile | ZIP locali (Windows) = ZIP della CI (Linux), stessi SHA-256 (4.10.8, 4.10.9, 4.10.10) |
 
-Aumento durante la missione: dalla 4.10.5 (3.x 322, 4.x 1020) a 394 e 1055.
+Aumento durante la missione: dalla 4.10.5 (3.x 322, 4.x 1020) a 394 e 1070 (1055 alla 4.10.9; 15 controlli in più con la riconciliazione finale).
 
 ## Copertura per area
 
@@ -50,6 +50,10 @@ Aumento durante la missione: dalla 4.10.5 (3.x 322, 4.x 1020) a 394 e 1055.
 ## Compatibilità
 
 Matrice completa, con il livello di prova per riga: `docs/08-matrice-compatibilita.md`.
+
+Riconciliazione finale (4.10.10): LibriMela 4.10.10 con Tascabile 0.27.0 e 0.28.0 nello stesso
+profilo (E); aggiornamento dall'app nei due ordini, da 4.10.9 + 0.26.0 a 4.10.10 + 0.28.0, con
+`statistics.sqlite3` identico (E, `TEST_RESULTS.md` 4.10.10).
 
 ## Limiti delle prove
 

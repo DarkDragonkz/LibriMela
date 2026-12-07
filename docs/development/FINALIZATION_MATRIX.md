@@ -16,7 +16,7 @@ un rimando.
 | Evidenza | foto in `docs/development/ui-audit/<cartella>/`, sezioni di `TEST_RESULTS.md` (TR) |
 
 Ambiente delle prove E di questa missione: KOReader 2026.07.2-363 nell'emulatore Linux (WSL),
-Tascabile E-Ink **0.22.1** (non la 0.13.0), gateway di prova di Tascabile avviato in un'istanza
+Tascabile E-Ink **0.22.1** (non la 0.13.0; riconciliazione finale con la **0.28.0**), gateway di prova di Tascabile avviato in un'istanza
 separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 
 ## G1 — completamento funzionale
@@ -29,8 +29,8 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | LM-032a/b | RM | P2 | **Chiuso** | `standalone/search.lua` | la riga delle fonti online non riportava la ricerca | `R.onlineSearches(q)` nell'etichetta | T + E | `g1/emu-G1-lm032-cerca` | `41e3fd2` | 4.10.6 | rete vera non provata (gateway di prova) |
 | LM-038b | RM, NT §3 | P2 | **Chiuso** | `update_center.lua` | — | prova congiunta: «Controlla» invoca `onTascabileCheckUpdates` | T + E | `g1/emu-G1-lm038b-*` | `41e3fd2` | 4.10.6 (doc) | — |
 | C3 / NT-5 | NT §5, ROADMAP C | P1 | **Chiuso (E)** | `standalone/glue.lua`, `router.lua` | mai riprovato dalla 4.x | prova da Libreria (Alfa › Riprendi) e da Home (Beta › Riprendi) | E | `g1/emu-G1-c3-*` | `41e3fd2` | 4.10.6 (doc) | **Kindle** |
-| C3 doc Tascabile | inventario Tascabile | P3 | **Tascabile** | Tascabile `TEST_RESULTS.md:56`, `COMPLETION_MATRIX.md:96` | p46 è identica a p42 (Beta #5): la prova di Tascabile non dimostra il ritorno da Alfa | segnalato nel rapporto finale | — | inventario Tascabile §2 | — | — | non si modifica Tascabile |
-| LM-020 | RM, NT §3 | P2 | **Tascabile** | Tascabile, menu copertine | titoli troncati nel menu copertine di Tascabile | nessun intervento possibile da LibriMela | — | — | — | — | da fare nel repo di Tascabile |
+| C3 doc Tascabile | inventario Tascabile | P3 | **Chiuso** | Tascabile `FINALIZATION_MATRIX.md` (FIN-001) | p46 era identica a p42 (Beta #5) | Tascabile ha rifatto la prova (FIN-001) | E (Tascabile) | Tascabile FIN-001 | — | Tascabile 0.27.0 | T-07 in `KNOWN_LIMITATIONS.md` §5 |
+| LM-020 | RM, NT §3 | P2 | **Chiuso** | LibriMela `actions.lua` (`splitTitle`); Tascabile `ui/sheet.lua` | Tascabile tagliava i titoli a 42 caratteri | LibriMela manda a capo dalla 4.0.0-alpha.11; Tascabile 0.28.0 passa il titolo intero | T (entrambi) | — | — | Tascabile 0.28.0 | T-01 |
 | Altro orizzontale (X-14) | G1, audit | P2 | **Chiuso** | `standalone/more.lua` | larghezza non misurata, barra nera in basso | `More.scrolling` con la larghezza misurata | T + E | `g1/emu-G1-altro-orizzontale-*` | `2f076ed` | 4.10.6 | — |
 | Cerca orizzontale | G1, audit | P2 | **Chiuso** | `standalone/nav.lua`, `standalone/search.lua` | le ricerche recenti finivano sotto la barra delle schede | `Nav.fitRows` | T + E | `g1/emu-G1-cerca-orizzontale-*` | `84b2a0e` | 4.10.6 | — |
 | Esplora con Tascabile attuale | G1 | P2 | **Chiuso (E)** | — | prove precedenti solo con 0.13 | prova in verticale e orizzontale | E | `g1/emu-G1-esplora-*-0221` | `41e3fd2` | — | — |
@@ -112,6 +112,26 @@ separata sulla porta 8543 con serie finte («Alfa … Zeta di prova»).
 | X-12 collaudo completo | spec §28 | P1 | **Kindle** | inglese, Paperwhite, sospensione, offline, B/N non provati |
 | Revisione indipendente | spec G6 | P1 | **Chiuso** | due agenti distinti (sicurezza, correttezza) sul diff 4.10.5..4.10.8; 5 + 5 scoperte, tutte corrette nella 4.10.9 con test (`SECURITY_REVIEW.md`, `FINAL_AUDIT.md`) |
 | NT-1 / NT-2 prova sul Kindle | NT | P1 | **Kindle** | installazione dall'updater integrato (l'utente) |
+
+## Riconciliazione finale con Tascabile E-Ink 0.28.0 (4.10.10)
+
+Verifica di ogni voce che i due progetti si attribuivano a vicenda, sul codice di entrambi e
+nell'emulatore. Dettaglio e responsabili in `KNOWN_LIMITATIONS.md` §5, contratti in
+`TASCABILE_INTEGRATION_HANDOFF.md`.
+
+| ID | Origine | Prio | Stato | Note |
+|---|---|---|---|---|
+| Segnalazione 14 | Tascabile `LIBRIMELA_API_REQUESTS.md` | P2 | **Chiuso** | difetto di LibriMela: in orizzontale una riga di copertine superava lo spazio sopra «Pagina 1 di N». `Library.gridFit` rimpicciolisce le copertine; test e foto `d7/emu-D7-land-griglia4` (4.10.10) |
+| «Ordina e filtra» in orizzontale | trovato nella verifica | P2 | **Chiuso** | la scheda usciva dallo schermo (titolo e «Fine» invisibili); ora scorre, la posizione resta dopo una scelta. Test e foto `d7/emu-D7-land-filtri-1`, `-2` (4.10.10) |
+| T-02, T-04, T-06 | `KNOWN_LIMITATIONS.md` §5 | P2 | **Chiuso** | fatti in Tascabile 0.28.0, verificati nel suo codice; T-04 anche nell'emulatore (menu e conferma) |
+| T-03 | `KNOWN_LIMITATIONS.md` §5 | P3 | **Chiuso** | «Da leggere» esportato come `unread`; caso limite (serie già iniziata) per scelta di Tascabile |
+| T-05 | `KNOWN_LIMITATIONS.md` §5 | P2 | **Chiuso** | LibriMela 4.10.10: `updated_time` (Content API MINOR 2) e ordine «Aggiornati»; Tascabile 0.28.0 lo esporta |
+| INV-060 | inventario Tascabile | P3 | **Chiuso** | impossibile nel codice (`Nav.tabs`), test della 4.10.10; resta l'osservazione sul Kindle (K-12) |
+| INV-061 / C3 | inventario Tascabile | P2 | **Kindle** | provata nell'emulatore in entrambi i repository; manca il dispositivo |
+| INV-059, I-03 | inventario Tascabile | P3 | **Chiuso** | INV-059 per scelta (nessun mattone per testo lungo, cartella, QR); I-03 risolto (filtro «Fonte», griglia 3/4/5) |
+| Compatibilità simultanea | riconciliazione | P1 | **Chiuso** | LibriMela 4.10.10 con Tascabile 0.27.0 e 0.28.0 nello stesso profilo: Libreria, Esplora, aggiornamenti, nessun errore nel registro |
+| Aggiornamenti nei due ordini | riconciliazione | P1 | **Chiuso** | A: LibriMela poi Tascabile; B: Tascabile poi LibriMela, da 4.10.9 + 0.26.0 a 4.10.10 + 0.28.0 (`TEST_RESULTS.md` 4.10.10) |
+| Dati dopo gli aggiornamenti | riconciliazione | P1 | **Chiuso** | `statistics.sqlite3` identico; cambiate solo le impostazioni dei due plugin |
 
 ## Eccezioni
 

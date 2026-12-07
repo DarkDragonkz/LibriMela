@@ -58,6 +58,7 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `cover_file` | percorso | copertina (solo file locale già presente); senza, copertina disegnata dal titolo |
 | `recent_time` | secondi | Continua a leggere, Recenti, ordine «Recenti» |
 | `added_time` | secondi | scaffale «Aggiunti», ordine «Aggiunti» |
+| `updated_time` | secondi | ordine «Aggiornati» (MINOR 2, LibriMela 4.10.10): ultimi contenuti nuovi; senza, vale la data di aggiunta |
 | `unread` | bool | stato: `true` = «Da leggere», altrimenti «In lettura» (il contratto non ha «Terminato») |
 | `search_text` | stringa | parole in più per la ricerca (titoli alternativi, fonte) |
 | `offline` | bool | filtro «Solo offline» della Libreria; indicatore nella riga dell'elenco |
@@ -131,7 +132,7 @@ Compatibilità: `unread = true` vale `status = "unread"`; `offline = true/false`
 
 | Funzione | Descrizione |
 |---|---|
-| `MINOR` | `1` |
+| `MINOR` | `2` (dalla 4.10.10: campo facoltativo `updated_time`) |
 | `ACTION_INFO`, `ACTION_ORDER`, `STATUSES`, `STORAGE`, `STORAGE_LABEL` | tabelle delle azioni standard, degli stati e delle provenienze |
 | `capabilities(p)` | insieme delle capacità |
 | `itemActions(p, key, origin)` | azioni normalizzate di una voce (mai vuoto: «Apri») |

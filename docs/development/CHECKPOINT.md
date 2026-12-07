@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 07/12/2026, fine della missione di finalizzazione (G1–G6, release 4.10.9). Documento riscritto in forma breve: il
+Aggiornato: 08/12/2026, riconciliazione finale con Tascabile E-Ink 0.28.0 (release 4.10.10), dopo la missione di finalizzazione (G1–G6). Documento riscritto in forma breve: il
 racconto dettagliato delle fasi D1–D7, E e delle release 4.0–4.10 è in `CHANGELOG.md`,
 `TEST_RESULTS.md`, `DECISIONS.md` e nella storia di git (versione lunga: `git show b77f69c:docs/development/CHECKPOINT.md`).
 
@@ -9,10 +9,10 @@ racconto dettagliato delle fasi D1–D7, E e delle release 4.0–4.10 è in `CHA
 | Voce | Valore |
 |---|---|
 | Branch | `main` (dal 07/12/2026 si lavora solo lì; `feature/librimela-4-standalone` unito e cancellato su richiesta dell'utente) |
-| `main` | **alla 4.10.9** (tag sul commit `6cfdcf4`, sviluppo direttamente su `main`). |
+| `main` | **alla 4.10.10** (tag sul commit `3ad6aff`, sviluppo direttamente su `main`). |
 | Release GitHub | ultima «Latest» in `RELEASE_STATUS.md` (asset, SHA-256 verificati, aggiornamento in-app provato nell'emulatore) |
 | Kindle Colorsoft | ultima installazione documentata sul dispositivo: 4.0.0-alpha.13 (07/12/2026, via MTP). Le versioni stabili si installano dall'updater integrato; nessuna è provata sul Kindle in questa missione |
-| Tascabile E-Ink | repository separato, non modificato da qui. Provato con 0.22.1 e 0.13.0 (`docs/08-matrice-compatibilita.md`) |
+| Tascabile E-Ink | repository separato, non modificato da qui. Provato con 0.28.0 (aggiornamenti dall'app nei due ordini, 4.10.10), 0.22.1 e 0.13.0 (`docs/08-matrice-compatibilita.md`); voci condivise riconciliate in `KNOWN_LIMITATIONS.md` §5 |
 | Matrice della missione | `FINALIZATION_MATRIX.md`; resoconto finale in `FINAL_AUDIT.md` |
 | Limiti ed eccezioni | `KNOWN_LIMITATIONS.md` (lista unica) |
 

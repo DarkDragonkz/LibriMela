@@ -38,7 +38,7 @@ Legenda delle prove: **T** test automatico, **E** emulatore (foto in `ui-audit/d
 
 | Funzione | Stato | Prova |
 |---|---|---|
-| Ordine (recenti, titolo, autore, aggiunti…) | sì, foglio «Ordina» | E, T |
+| Ordine (recenti, titolo, autore, aggiunti, aggiornati) | sì, foglio «Ordina»; «Aggiornati» con `updated_time` di Tascabile 0.28.0 (4.10.10) | E, T |
 | Filtri (stato, formato, raccolta, fonte, offline, capitoli nuovi) | sì, foglio «Filtri» | E, T |
 | Ricerca per titolo, autore, serie | sì, lente; «Nei file (KOReader)» per la ricerca di KOReader | E, T |
 | Griglia 3/4/5 ed elenco | sì | E |
@@ -50,6 +50,16 @@ Legenda delle prove: **T** test automatico, **E** emulatore (foto in `ui-audit/d
 ## Non verificato
 
 - Kindle reale (tutte le righe).
-- Azioni di Tascabile che non dichiara ancora: «Segna come letto», «Elimina capitoli»
-  (`KNOWN_LIMITATIONS.md` T-04).
+- Azioni di Tascabile 0.28.0 «Segna tutto come letto / non letto» ed «Elimina capitoli scaricati (N)…»:
+  menu e conferma visti nell'emulatore, azione non eseguita; l'esecuzione è coperta dai test di
+  Tascabile (`KNOWN_LIMITATIONS.md` T-04).
 - Azioni distruttive sui file locali: escluse per scelta (EX-15).
+
+## Riconciliazione con Tascabile 0.28.0 (4.10.10)
+
+Le due Librerie restano indipendenti: Tascabile mantiene la sua, LibriMela mostra le serie che
+Tascabile esporta. Con la 0.28.0 il fornitore esporta anche `updated_time`, il nome «File locali»
+e le azioni «Segna tutto come letto / non letto» ed «Elimina capitoli scaricati (N)…». Gli ordini
+di Tascabile (`last_read`, `title`, `updated`, `added`, `unread`, `source`) hanno un equivalente in
+LibriMela, tranne «non letti» e «fonte», coperti dai filtri «Stato» e «Fonte». Il dettaglio per
+voce è in `KNOWN_LIMITATIONS.md` §5.

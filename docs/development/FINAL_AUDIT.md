@@ -1,13 +1,15 @@
 # Audit finale (missione «Final production readiness»)
 
-07/12/2026. Versione finale della missione: **LibriMela 4.10.9** (tag `v4.10.9`, release normale,
-Latest). Base di partenza: 4.10.5.
+07/12/2026, aggiornato l'08/12/2026 con la riconciliazione finale. Versione finale: **LibriMela 4.10.10**
+(tag `v4.10.10`, release normale, Latest); fine della missione: 4.10.9. Base di partenza: 4.10.5.
 
 ## In breve
 
-LibriMela 4.10.9 è pronta per l'installazione dall'updater integrato. Tutte le voci della
+LibriMela 4.10.10 è pronta per l'installazione dall'updater integrato. Tutte le voci della
 matrice di finalizzazione che si potevano chiudere senza il Kindle sono chiuse e verificate.
-Restano aperte solo voci che richiedono il dispositivo reale o il repository di Tascabile.
+Restano aperte solo voci che richiedono il dispositivo reale. La riconciliazione finale con
+Tascabile E-Ink 0.28.0 (08/12/2026) ha chiuso tutte le voci che i due progetti si attribuivano a
+vicenda: nessuna resta senza responsabile.
 Due revisioni indipendenti, sicurezza e correttezza, hanno trovato dieci problemi, tutti corretti
 nella 4.10.9.
 
@@ -21,9 +23,9 @@ Fonte: [`FINALIZATION_MATRIX.md`](FINALIZATION_MATRIX.md).
 
 | Stato | Voci | Cosa sono |
 |---|---|---|
-| Chiuso | 52 | fatto e verificato al livello indicato in ogni riga |
-| Kindle | 5 | richiedono il dispositivo: collaudo X-12, NT-1/NT-2, X-15, X-17, e le misure E-2 da raccogliere dal log (`KNOWN_LIMITATIONS.md` §4) |
-| Tascabile | 2 | lavoro del repository di Tascabile, che da qui non si modifica: LM-020 e la documentazione di C3 |
+| Chiuso | 64 | fatto e verificato al livello indicato in ogni riga (52 della missione, 12 della riconciliazione con Tascabile) |
+| Kindle | 6 | richiedono il dispositivo: collaudo X-12, NT-1/NT-2, X-15, X-17, INV-061 (ritorno dalla serie, già provato nell'emulatore) e le misure E-2 da raccogliere dal log (`KNOWN_LIMITATIONS.md` §4) |
+| Tascabile | 0 | LM-020 e la documentazione di C3 chiuse con Tascabile 0.27.0 e 0.28.0 |
 | Eccezione motivata | 2 | S-02 (nessuna firma del pacchetto) e X-27 (test sul testo del sorgente) |
 | Parziale | 1 | X-07: aggiornamento senza rete, non riproducibile nell'emulatore |
 | Aperto | 1 | LM-113: anello dell'obiettivo, segnalato sul Kindle, mai riprodotto |
@@ -39,7 +41,7 @@ Fonte: [`FINALIZATION_MATRIX.md`](FINALIZATION_MATRIX.md).
 | G4 sicurezza | TLS verificato, host consentiti, limiti di download e di estrazione, rollback `.old`, impostazioni protette, build riproducibile | `SECURITY_REVIEW.md` |
 | G5 documentazione | README con schermate, CONTRIBUTING, SECURITY, THIRD_PARTY_NOTICES, modelli di issue e PR, archivio dei documenti 3.x | radice del repository, `docs/` |
 | G6 test | strategia per livelli, matrice di compatibilità, due revisioni indipendenti | `FINAL_TEST_REPORT.md`, `docs/08-matrice-compatibilita.md` |
-| Release | 4.10.6, 4.10.7, 4.10.8, 4.10.9. Per ognuna: CI verde, ZIP della CI uguali alla build locale, aggiornamento in-app provato nell'emulatore | `RELEASE_STATUS.md` |
+| Release | 4.10.6, 4.10.7, 4.10.8, 4.10.9, 4.10.10 (riconciliazione). Per ognuna: CI verde, ZIP della CI uguali alla build locale, aggiornamento in-app provato nell'emulatore | `RELEASE_STATUS.md` |
 
 ## Revisione indipendente
 
@@ -88,18 +90,46 @@ Aree controllate senza difetti, secondo il revisore di correttezza:
 - **Nessuna credenziale né dato personale** nel repository e nei pacchetti. La ricerca ha trovato
   solo l'indirizzo pubblico dell'autore del font, che la licenza OFL richiede.
 
+## Riconciliazione finale con Tascabile
+
+Controllo del codice e delle prove di entrambi i progetti (LibriMela 4.10.9 → 4.10.10, Tascabile
+0.27.0 → 0.28.0). Dettaglio per voce in `KNOWN_LIMITATIONS.md` §5 e nella sezione dedicata di
+`FINALIZATION_MATRIX.md`.
+
+- **Corretto in LibriMela (4.10.10):**
+  - Segnalazione 14: in orizzontale la paginazione non copre più i titoli della Libreria.
+  - La scheda «Ordina e filtra», più alta dello schermo in orizzontale, ora scorre.
+  - Nuovo ordine «Aggiornati» su `updated_time` (T-05, Content API MINOR 2).
+- **Corretto in Tascabile (0.28.0, dal suo repository):**
+  - T-01: titolo intero.
+  - T-02: `describe` con `device`.
+  - T-04: azioni con conferma.
+  - T-05: esporta `updated_time`.
+  - T-06: «File locali».
+  - Verificato qui sul suo codice e, per T-04 e T-05, nell'emulatore.
+- **Già risolto, solo documentazione:** T-01 lato LibriMela (dalla alpha.11), T-07 (FIN-001), I-03.
+- **Per scelta:**
+  - T-03, caso limite: una serie già iniziata e segnata «Da leggere» risulta «In lettura»;
+    responsabile Tascabile.
+  - INV-059.
+- **Non riproducibile:** INV-060. Il codice di LibriMela inserisce «Esplora» una volta sola.
+- **Aggiornamenti e dati:**
+  - Aggiornamento dall'app nei due ordini, da LibriMela 4.10.9 + Tascabile 0.26.0 a 4.10.10 + 0.28.0.
+  - `statistics.sqlite3` identico; cambiate solo le impostazioni dei due plugin.
+
 ## Cosa resta da fare
 
-1. **Collaudo sul Kindle (utente):** installare la 4.10.9 da *Altro › Aggiornamenti*, poi
+1. **Collaudo sul Kindle (utente):** installare la 4.10.10 da *Altro › Aggiornamenti*, poi
    provare luce, Wi-Fi, sospensione, rete assente e i tempi della Libreria. L'elenco è in
    `KNOWN_LIMITATIONS.md` §4 (K-01…K-12).
-2. **Tascabile:** le voci che dipendono dal suo repository sono in `KNOWN_LIMITATIONS.md` §5.
+2. **Tascabile:** nessuna voce aperta; le voci condivise e i loro contratti sono in
+   `KNOWN_LIMITATIONS.md` §5 e `TASCABILE_INTEGRATION_HANDOFF.md`.
 3. **Si riapre se:** una prova sul Kindle trova un difetto, oppure KOReader offre una verifica di
    firma (S-02).
 
 ## Pacchetto di revisione
 
-`dist/LibriMela_Final_Review.zip` contiene, alla 4.10.9, il sorgente (`src/`), test e strumenti
+`dist/LibriMela_Final_Review.zip` contiene, alla 4.10.10 (dopo la riconciliazione con Tascabile), il sorgente (`src/`), test e strumenti
 (`tools/`), la CI, i documenti finali e per gli utenti, le foto dell'emulatore e l'elenco dei commit
 della missione. È fatto da `git ls-files`, quindi niente build, cache o file locali, e
 controllato con una ricerca di dati personali e credenziali prima della consegna.

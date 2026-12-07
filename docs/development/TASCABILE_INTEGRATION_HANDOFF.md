@@ -328,6 +328,25 @@ aveva un'icona adatta. Dalla 4.10.1 c'è `download` (`lm-download.svg`). Uso con
 `local f = api.iconFile and api.iconFile("download")`, e se `f` è `nil` resta l'icona di Tascabile.
 Le azioni standard `download` e `offline` della Content API la usano già.
 
+## Riconciliazione finale (LibriMela 4.10.10 ↔ Tascabile 0.28.0)
+
+Contratti delle voci che i due progetti si attribuivano a vicenda. Tutti sono soddisfatti nelle
+release pubblicate; nessuno chiede altro lavoro a uno dei due repository.
+
+| Voce | Contratto | LibriMela | Tascabile |
+|---|---|---|---|
+| T-01 titoli lunghi | il fornitore passa il titolo intero; LibriMela lo manda a capo nel foglio d'azioni | dalla 4.0.0-alpha.11 | 0.28.0: niente più taglio a 42 caratteri |
+| T-02 serie fuori dalla Libreria | `describe(path)` riconosce gli stessi file di `owns(path)` con `{ device = true }` | usa `describe` nella tendina e nelle statistiche | 0.28.0 |
+| T-03 «Da leggere» | `status = "unread"` per una serie da leggere; `reading` / `finished` / `abandoned` per le altre | mostra lo stato ricevuto, non lo ricalcola | 0.28.0: `plan` senza capitoli letti → `unread`; con capitoli letti, stato dai capitoli (scelta di Tascabile) |
+| T-04 azioni | `item_actions` con id standard `mark_read`, `mark_unread` e `confirm = { title, text, ok_label }`; azioni proprie `x_…` con `destructive = true` e conferma; `run(key, id, ctx, done)` | ordine, conferma e messaggio di esito (`Nav.runAction`) | 0.28.0: `mark_read`, `mark_unread`, `x_delete` |
+| T-05 «Aggiornati» | campo facoltativo `updated_time` (secondi) nelle voci; Content API MINOR 2 | 4.10.10: lettura e ordine «Aggiornati», ripiego su `added_time` | 0.28.0: `updated_time = entry.updated_at` |
+| T-06 fonte locale | campo `source` con un nome leggibile anche per i file importati | lo mostra nel filtro «Fonte» | 0.28.0: «File locali» |
+| T-07 documentazione C3 | prova del ritorno dalla serie aperta con «Riprendi» | provata (E) | FIN-001: prova rifatta |
+
+Compatibilità: LibriMela 4.10.10 funziona anche con un Tascabile che non esporta `updated_time`
+(ordina per data di aggiunta) o che non dichiara le azioni 1.1 (resta «Apri»). Tascabile 0.28.0
+funziona con LibriMela precedenti: i campi in più vengono ignorati.
+
 ## Verifica
 
 - Test automatici di LibriMela: `tools/test_standalone.lua`, sezione «Action sheet and

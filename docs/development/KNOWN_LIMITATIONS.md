@@ -55,22 +55,30 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | K-09 | Anello dell'obiettivo (LM-113) e Home dopo il riavvio (X-15) | segnalati sul Kindle, non riprodotti nell'emulatore | utente |
 | K-10 | Timeout totale del download con un server lento | serve un server lento; provato solo nei test automatici | — |
 | K-11 | Ripristino della Home di SimpleUI con SimpleUI vero nella 4.10 | provato con i test automatici | — |
-| K-12 | Due «Esplora» nella barra | visto una volta con Tascabile caricato due volte, non riprodotto | — |
+| K-12 | Due «Esplora» nella barra (INV-060) | visto una volta con Tascabile caricato due volte; impossibile nel codice della 4.x (`Nav.tabs` inserisce «Esplora» una volta sola, test della 4.10.10), non riprodotto né da LibriMela né da Tascabile 0.28.0 | — |
 
-## 5. Dipendono da Tascabile E-Ink
+## 5. Voci condivise con Tascabile E-Ink (riconciliate con la 0.28.0)
 
-LibriMela non modifica il repository di Tascabile. Proposte e contratti sono in
-`TASCABILE_INTEGRATION_HANDOFF.md`.
+LibriMela non modifica il repository di Tascabile. Riconciliazione finale dell'08/12/2026 tra
+LibriMela 4.10.10 e Tascabile 0.28.0, controllata sul codice di entrambi (Tascabile letto da un
+clone in sola lettura) e nell'emulatore. Contratti in `TASCABILE_INTEGRATION_HANDOFF.md`,
+«Riconciliazione finale». **Nessuna attività implementabile resta attribuita a uno dei due
+progetti senza responsabile.**
 
-| ID | Limite | Cosa servirebbe in Tascabile |
-|---|---|---|
-| T-01 (LM-020) | Titoli troncati nel menu copertine di Tascabile | correzione nel suo menu |
-| T-02 | `describe()` di una serie con capitoli sul dispositivo non dichiara `owns` con `device = true` | dichiararlo, così «Sul dispositivo» la conta |
-| T-03 | Lo stato «da leggere» (`plan`) non viene esportato | esportarlo come `Da leggere` |
-| T-04 | Azioni «Segna come letto» ed «Elimina capitoli» non dichiarate | dichiararle (`mark_read`, azione con conferma) |
-| T-05 | `updated_time` delle serie non fornito: l'ordine «Aggiornati» usa la data di aggiunta | fornirlo |
-| T-06 | La sorgente locale non ha un nome leggibile nei filtri | un nome nella descrizione della sorgente |
-| T-07 | Nei documenti di Tascabile la prova p46 (ritorno da Alfa, C3) è identica alla p42 | rifare la foto |
+| ID | Voce | Esito | Dove | Responsabile |
+|---|---|---|---|---|
+| T-01 (LM-020) | Titoli lunghi nel menu delle copertine | **Chiuso.** LibriMela manda a capo i titoli lunghi nel foglio d'azioni dalla 4.0.0-alpha.11 (`Actions.splitTitle`); Tascabile 0.28.0 ha tolto il suo taglio a 42 caratteri | Tascabile `ui/sheet.lua` (0.28.0) | — |
+| T-02 | `describe()` delle serie scaricate fuori dalla Libreria | **Chiuso** in Tascabile 0.28.0: `describe(path)` usa `owns(…, { device = true })` come `owns` | Tascabile `ui/simpleui_library.lua` | — |
+| T-03 | Stato «Da leggere» | **Chiuso; caso limite per scelta di Tascabile.** `plan` senza capitoli letti è esportato come `status = "unread"` («Da leggere»). Una serie già iniziata e poi segnata a mano «Da leggere» risulta «In lettura»: Tascabile assegna `plan` anche come stato predefinito quando si aggiunge una serie e non distingue la scelta esplicita. Se un giorno servisse, il contratto resta lo stesso: Tascabile esporta `status = "unread"` quando lo stato è stato scelto dall'utente (serve un dato suo); LibriMela non cambia | Tascabile `M.status` | Tascabile, non pianificato |
+| T-04 | «Segna come letto» ed «Elimina capitoli» | **Chiuso.** Tascabile 0.28.0 dichiara `mark_read` e `mark_unread` (azioni standard, con `confirm = { title, text, ok_label }`) e `x_delete` (`destructive = true`, con conferma). LibriMela le mostra nel suo ordine e chiede la conferma con i testi di Tascabile (`Nav.runAction`). Menu e conferma visti nell'emulatore; azione annullata, non eseguita | Tascabile `item_actions`; LibriMela `registry.lua`, `nav.lua` | — |
+| T-05 | Ordine «Aggiornati» | **Chiuso.** LibriMela 4.10.10 legge `updated_time` (Content API MINOR 2) e offre «Aggiornati», con la data di aggiunta quando manca; Tascabile 0.28.0 esporta `updated_time = entry.updated_at` | LibriMela `data.lua`; Tascabile `M.items` | — |
+| T-06 | Nome della fonte locale | **Chiuso** in Tascabile 0.28.0: la fonte `local` si chiama «File locali». Non visto nell'emulatore (il profilo di prova non ha cartelle importate); coperto dai test di Tascabile | Tascabile `source_name` | — |
+| T-07 | Documentazione della prova C3 (p46 = p42) | **Chiuso** da Tascabile (FIN-001, prova rifatta). C3 / INV-061 è provata nell'emulatore in entrambi i repository; resta il Kindle (K-12 e collaudo) | Tascabile `FINALIZATION_MATRIX.md` | — |
+| Segn. 14 | Paginazione sopra i titoli della Libreria in orizzontale | **Chiuso** in LibriMela 4.10.10: era un difetto di LibriMela (una riga di copertine più alta dello spazio) | LibriMela `Library.gridFit` | — |
+| INV-060 | Due «Esplora» | **Non riproducibile**: vedi K-12 | LibriMela `nav.lua` | — |
+| INV-061 | Ritorno alla scheda della serie dopo «Riprendi» | **Chiuso (E)** in entrambi; resta la prova sul Kindle | — | utente (Kindle) |
+| INV-059 | Testo lungo, scelta cartella, QR in LibriMela | **Chiuso per scelta**: LibriMela non offre questi mattoni (Tascabile usa i widget di KOReader) | — | — |
+| I-03 | Filtri per fonte e griglia regolabile solo in Tascabile | **Chiuso**: LibriMela ha il filtro «Fonte» e la griglia 3/4/5 | LibriMela `library.lua` | — |
 
 ## 6. Codice
 

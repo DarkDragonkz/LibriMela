@@ -1,6 +1,26 @@
 # Stato delle release
 
-## Corrente: v4.10.9 (07/12/2026)
+## Corrente: v4.10.10 (07/12/2026)
+
+Riconciliazione finale con Tascabile: Libreria in orizzontale (Segnalazione 14), «Ordina e filtra» scorrevole, ordinamento «Aggiornati» (Content API MINOR 2). Workflow run `47934085199`: success.
+Tag `v4.10.10` sul commit `3ad6aff` di `main`, release normale (non bozza, non prerelease), **Latest**.
+URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.10.10
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.10.10.zip` | 5 800 119 | `7d643ed8a8dc2abe76f7b8a8f4c5ef85e37f53bb22782e431b6be9a1a0908bdf` |
+| `librimela-update-v4.10.10.zip` | 298 968 | `40790a79cb74957781af90a5b4d2de7e0ad45f2910737a1e1db054733217dc8a` (uguale al `.sha256`, scaricato e verificato) |
+| `LibriMela-v4.10.10.zip.sha256` | 89 | — |
+| `librimela-update-v4.10.10.zip.sha256` | 96 | — |
+
+Updater 4.10.9 → 4.10.10: **provato nell'emulatore** (profilo isolato): offerta con le note, SHA-256
+verificato, riavvio, «Installata 4.10.10 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-41010-1…3`).
+Nei due ordini con Tascabile: (A) LibriMela 4.10.9 → 4.10.10, poi Tascabile 0.26.0 → 0.28.0 dal suo
+updater; (B) prima Tascabile 0.26.0 → 0.28.0, poi LibriMela 4.10.9 → 4.10.10 (`emu-D7-aggiorna-41010-b1`, `-b2`).
+Dopo entrambi: `statistics.sqlite3` identico, cambiate solo le impostazioni dei due plugin.
+Kindle: non provato.
+
+## Precedente: v4.10.9 (07/12/2026)
 
 Correzioni della revisione indipendente (estrazione dell'aggiornamento, indirizzi, pulizia, Home SimpleUI, avvisi della Libreria, copia di sicurezza). Workflow run `47925860085`: success.
 Tag `v4.10.9` sul commit `6cfdcf4` di `main`, release normale (non bozza, non prerelease), **Latest**.
@@ -17,7 +37,7 @@ Updater 4.10.8 → 4.10.9: **provato nell'emulatore** (profilo isolato): offerta
 verificato, riavvio, «Installata 4.10.9 · Aggiornato» (`ui-audit/d7/emu-D7-aggiorna-4109-1…3`).
 Kindle: non provato.
 
-## Precedente: v4.10.8 (07/12/2026)
+## Prima: v4.10.8 (07/12/2026)
 
 limite della Libreria dichiarato, menu senza «alpha», font ricordati, documentazione della 4.x Workflow run `47919944519`: success.
 Tag `v4.10.8` sul commit `8a765a6` di `main`, release normale (non bozza, non prerelease), **Latest**.
