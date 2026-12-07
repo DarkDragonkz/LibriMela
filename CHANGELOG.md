@@ -2,6 +2,9 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.1.2 — 07/12/2026
+- **Altro › Aggiornamenti mostra Tascabile.** KOReader fornisce i comandi dei plugin in una forma che la 4.1.1 non riconosceva, quindi la riga di Tascabile non compariva mai. Ora compare. Con Tascabile dal commit `c1c22d2` in poi controlla gli aggiornamenti anche a Tascabile chiuso; con le versioni precedenti apre Tascabile.
+
 ## 4.1.1 — 07/12/2026
 Correzioni dalle prove sul Kindle.
 - **La Home resta la scelta anche dopo il riavvio.** Aprire la Home di LibriMela (gesto, menu «LibriMela: Home» o la scheda Home della tendina) la salva come interfaccia: alla prossima apertura KOReader parte di nuovo nella Home. Un solo avvio interrotto (KOReader chiuso mentre la Home si disegnava) non riporta più alla libreria nativa: serve che succeda due volte di fila. In LibriMela › Informazioni si legge com'è andato l'ultimo avvio e perché.

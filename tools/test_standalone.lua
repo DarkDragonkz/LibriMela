@@ -2139,6 +2139,17 @@ do
     check("updates: Tascabile event used when offered", items[2].text == "Tascabile" and calls[3] == "tasc")
     check("updates: every row has an icon", items[1].icon == "update" and items[2].icon == "explore")
     check("updates: nothing known -> empty list, no crash", #Nav.updateItems(nil, nil, nil) == 0)
+    -- 4.1.2: KOReader wraps plugin handlers in a callable table (HandlerSandbox)
+    local function sandboxed(fn) return setmetatable({}, { __call = function(_, ...) return fn(...) end }) end
+    local fmS = { tascabile = { onTascabileCheckUpdates = sandboxed(function() calls[#calls + 1] = "sandbox" end) } }
+    items = Nav.updateItems(plug, fmS, nil)
+    check("updates (4.1.2): sandboxed handler of a plugin recognised", #items == 2 and items[2].text == "Tascabile")
+    items[2].callback()
+    check("updates (4.1.2): sandboxed handler called", calls[#calls] == "sandbox")
+    fmS.tascabile = { onTascabileOpen = sandboxed(function() end) }
+    check("updates (4.1.2): sandboxed open -> fallback row", #Nav.updateItems(plug, fmS, nil) == 2)
+    check("callable: function, __call table, plain table, nil", Nav.callable(print) and Nav.callable(sandboxed(print))
+        and not Nav.callable({}) and not Nav.callable(nil))
 end
 
 print("== Reading charts in colour (4.1.1)")

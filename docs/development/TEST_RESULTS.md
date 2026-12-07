@@ -616,6 +616,21 @@ immagine e testo a scorrimento lasciate a KOReader, spazio sopra e prima dei pul
 Emulatore: «Spegni» da Altro (A131, prima B131) e «Torna all'interfaccia nativa» con titolo in
 grassetto e messaggio centrato (A132). InfoMessage solo nei test automatici. Kindle: non provato.
 
+## 4.1.2 — riga Tascabile in Altro › Aggiornamenti (07/12/2026)
+
+Segnalazione dalla sessione di Tascabile, verificata nel sorgente di KOReader:
+`frontend/pluginloader.lua` avvolge i gestori `on…` dei plugin in una `HandlerSandbox`,
+cioè una tabella con `__call`. Per questo `type(...) == "function"` falliva. Corretto con
+`Nav.callable`.
+
+| Suite | Risultato |
+|---|---|
+| 3.x | 288/288 |
+| 4.0 | 733/733 (nuovi: gestore avvolto riconosciuto e chiamato, riga di ripiego, `Nav.callable`) |
+| sintassi | 39 file, 0 errori |
+
+Emulatore di LibriMela: non provato, perché Tascabile non è nel profilo `lm-inst`. La sessione di Tascabile riferisce la riga funzionante nel suo emulatore isolato, con la sua correzione.
+
 ## 4.1.1 — correzioni dalle prove sul Kindle (07/12/2026)
 
 ### Automatici (Windows, lupa/LuaJIT 2.1)
