@@ -1,6 +1,25 @@
 # Stato delle release
 
-## Corrente: v4.1.2 (07/12/2026)
+## Corrente: v4.2.0 (07/12/2026)
+
+D6.1 — correzioni funzionali prioritarie dall'audit visivo (tendina globale anche su
+Tascabile, Altro uniforme, centro aggiornamenti, Cerca, ritorno dopo un libro aperto dal file
+manager, Impostazioni di KOReader, foglio alimentazione); UI API MINOR 4. Workflow run
+`47831898271`: success. Tag annotato `v4.2.0` sul commit `b654cb4`, release normale (non bozza, non
+prerelease), **Latest**. URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.2.0
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.2.0.zip` | 5 419 866 | `1daca3c95815f6f7319de98c344edcadff4bab2193e33811a7ef174bdeef2e75` |
+| `librimela-update-v4.2.0.zip` | 241 063 | `e26797f7c659c0366dcc6251d1e638326b6b1cf436a6b1764e197f33c7443c33` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.2.0.zip.sha256` | 94 | — |
+
+Updater 4.1.2 → 4.2.0: **provato nell'emulatore** (profilo isolato): offerta con le note,
+download, SHA-256 verificato, riavvio, «Installata 4.2.0 · Aggiornato»; Home, Libreria (19
+titoli, filtro salvato), avanzamento e giorni di fila intatti (`ui-audit/d61/emu-D61-offerta-420`,
+`emu-D61-aggiornato-420`). Kindle: non provato.
+
+## Precedente: v4.1.2 (07/12/2026)
 
 Riga Tascabile in Altro › Aggiornamenti: KOReader avvolge i gestori dei plugin in una
 `HandlerSandbox` (`Nav.callable`). Workflow run `47792307043`: success. Tag annotato `v4.1.2` sul

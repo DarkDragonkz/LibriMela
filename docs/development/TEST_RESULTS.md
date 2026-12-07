@@ -721,4 +721,6 @@ Foto in `ui-audit/d61/`.
 
 Non provato: ricerca online di Tascabile con il campo vuoto fino ai risultati (solo test
 automatici), azione «Controlla» di Tascabile (la 0.13.0 non la offre), aggiornamento OTA di
-KOReader, aggiornamento in-app 4.1.2 → 4.2.0, Kindle reale.
+KOReader, Kindle reale.
+
+Aggiornamento in-app 4.1.2 → 4.2.0 dalla release pubblicata: provato nell'emulatore (offerta con le note, SHA-256 verificato, riavvio, «Aggiornato»; dati intatti), foto `emu-D61-offerta-420`, `emu-D61-aggiornato-420`.
