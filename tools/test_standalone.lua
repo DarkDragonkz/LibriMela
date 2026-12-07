@@ -1019,6 +1019,12 @@ check("3.4.3 not newer than 4.0.0-alpha.1", not U.newer("3.4.3", "4.0.0-alpha.1"
 check("alpha.2 newer than alpha.1", U.newer("4.0.0-alpha.2", "4.0.0-alpha.1"))
 check("4.0.0-alpha.1 not newer than 4.0.0", not U.newer("4.0.0-alpha.1", "4.0.0"))
 check("plain versions unchanged", U.newer("3.4.2", "3.4.1") and not U.newer("3.4.1", "3.4.2"))
+check("prerelease numbers compared as numbers: alpha.12 after alpha.9, alpha.13 after alpha.12",
+    U.newer("4.0.0-alpha.12", "4.0.0-alpha.9") and not U.newer("4.0.0-alpha.9", "4.0.0-alpha.12")
+    and U.newer("4.0.0-alpha.13", "4.0.0-alpha.12") and not U.newer("4.0.0-alpha.12", "4.0.0-alpha.12"))
+check("prerelease order: beta after alpha, rc after beta, more parts after fewer, number before word",
+    U.newer("4.0.0-beta.1", "4.0.0-alpha.13") and U.newer("4.0.0-rc.1", "4.0.0-beta.2")
+    and U.newer("4.0.0-alpha.1.1", "4.0.0-alpha.1") and U.newer("4.0.0-alpha.x", "4.0.0-alpha.2"))
 check("meta version with suffix", U.metaVersion('version = "4.0.0-alpha.1",') == "4.0.0-alpha.1")
 
 print("== Library (D4.3): saved preferences and summary")
@@ -1317,6 +1323,20 @@ do
     got.rows = nil
     check("group: nothing to show -> nil", API.group{ width = 600, rows = { { icon = "x" } } } == nil and got.rows == nil
         and API.group{ width = 600 } == nil)
+    package.loaded["librimela/ui"].segmented = function(o) got.seg = o return "SEG" end
+    package.loaded["librimela/ui"].round = function(o) got.round = o return "ROUND" end
+    local picked
+    check("segmented: items with id and label, selected marked, tap -> on_select(id)",
+        API.segmented{ width = 600, selected = "news", on_select = function(id) picked = id end,
+            items = { { id = "library", label = "Libreria" }, { id = "news", label = "Novità" }, { label = "x" } } } == "SEG"
+        and #got.seg.items == 2 and got.seg.items[2].selected == true and got.seg.items[1].selected == false
+        and (got.seg.items[1].callback() or picked == "library"))
+    check("segmented: needs on_select and items", API.segmented{ width = 600, items = {} } == nil
+        and API.segmented{ width = 600, items = {}, on_select = tap } == nil)
+    check("roundButton: icon and on_tap; 46 px by default",
+        API.roundButton{ icon = "search", on_tap = tap } == "ROUND" and got.round.size == 46
+        and got.round.callback == tap and API.roundButton{ icon = "search" } == nil)
+
     package.loaded["librimela/standalone/widgets"] = { largeTitle = function() error("boom") end }
     check("building blocks: an error is contained", API.largeTitle("x", 10) == nil)
     package.loaded["librimela/standalone/widgets"], package.loaded["librimela/ui"] = savedW, savedUI

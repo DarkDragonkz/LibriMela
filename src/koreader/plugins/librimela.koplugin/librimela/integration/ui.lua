@@ -19,7 +19,7 @@ is protected: a failure returns nil/false and the guest keeps its own look.
 
 local API = {
     API_VERSION = 1,
-    MINOR = 2,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, menu icons)
+    MINOR = 2,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -351,6 +351,35 @@ function API.group(o)
         end
         if #rows == 0 then return nil end
         return UI.group{ width = o.width, rows = rows }
+    end)
+end
+
+--- Segmented capsule (the Libreria's Tutti · Libri · Manga · Comics).
+-- o = { width, items = { { id, label }, ... }, selected = id, on_select = function(id) }
+function API.segmented(o)
+    if type(o) ~= "table" or not positive(o.width) or type(o.items) ~= "table"
+        or type(o.on_select) ~= "function" then return nil end
+    return build_piece("segmented", function()
+        local items = {}
+        for _, it in ipairs(o.items) do
+            if type(it) == "table" and it.id ~= nil and type(it.label) == "string" then
+                local id = it.id
+                items[#items + 1] = { text = it.label, size = 15, selected = id == o.selected,
+                    name = "guest:seg:" .. tostring(id), callback = function() o.on_select(id) end }
+            end
+        end
+        if #items == 0 then return nil end
+        return require("librimela/ui").segmented{ width = o.width, height = 46, items = items }
+    end)
+end
+
+--- Round icon button (the Libreria's search, collections and filter buttons).
+-- o = { icon, on_tap, size } ; size in logical px, 46 by default.
+function API.roundButton(o)
+    if type(o) ~= "table" or type(o.icon) ~= "string" or type(o.on_tap) ~= "function" then return nil end
+    return build_piece("roundButton", function()
+        return require("librimela/ui").round{ icon = o.icon, size = positive(o.size) and o.size or 46,
+            icon_size = 22, name = "guest:round:" .. o.icon, callback = o.on_tap }
     end)
 end
 
