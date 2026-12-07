@@ -629,7 +629,14 @@ cioè una tabella con `__call`. Per questo `type(...) == "function"` falliva. Co
 | 4.0 | 733/733 (nuovi: gestore avvolto riconosciuto e chiamato, riga di ripiego, `Nav.callable`) |
 | sintassi | 39 file, 0 errori |
 
-Emulatore di LibriMela: non provato, perché Tascabile non è nel profilo `lm-inst`. La sessione di Tascabile riferisce la riga funzionante nel suo emulatore isolato, con la sua correzione.
+Emulatore di LibriMela (`lm-inst`): non provato, perché Tascabile non è nel profilo.
+Prova dal vivo della sessione di Tascabile nel suo emulatore isolato (:87, KOReader
+v2026.07.2, HandlerSandbox attiva, LibriMela `ce761c0`), annotata nel TEST_RESULTS di
+Tascabile (commit `d11ed50`):
+1. Tascabile sul ramo (`c1c22d2`, con `onTascabileCheckUpdates`): compare la riga
+   «Tascabile»; con Tascabile chiuso risponde «Hai già l'ultima versione (0.13.0)». OK.
+2. Release Tascabile 0.13.0 (solo i metodi avvolti da KOReader): compare la riga di
+   ripiego «Tascabile: apri Altro › Aggiornamenti» e apre Tascabile su Esplora. OK.
 
 ## 4.1.1 — correzioni dalle prove sul Kindle (07/12/2026)
 
