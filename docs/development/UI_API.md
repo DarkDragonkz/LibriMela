@@ -230,7 +230,7 @@ Richieste 10–12 di Tascabile (`LIBRIMELA_API_REQUESTS.md` del suo repository).
 
 ## Tascabile
 
-Ramo `feature/librimela-content` di Tascabile, `tascabile/ui/librimela.lua`. Senza
+Ramo `main` di Tascabile, `tascabile/ui/librimela.lua`. Senza
 LibriMela, con LibriMela spento o con un'altra versione dell'API non cambia nulla.
 
 Con LibriMela attivo, la finestra di Tascabile:

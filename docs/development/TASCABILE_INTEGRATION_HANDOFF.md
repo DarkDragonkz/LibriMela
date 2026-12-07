@@ -1,6 +1,6 @@
 # Consegna a Tascabile: UI Integration API 1.5 e Content API 1.1
 
-Per chi lavora su Tascabile E-Ink (ramo `feature/librimela-content`). LibriMela **non**
+Per chi lavora su Tascabile E-Ink (ramo `main`). LibriMela **non**
 modifica il repository di Tascabile: questo documento dice cosa offre LibriMela e cosa
 conviene cambiare dall'altra parte. Riferimento completo: [`UI_API.md`](UI_API.md).
 
