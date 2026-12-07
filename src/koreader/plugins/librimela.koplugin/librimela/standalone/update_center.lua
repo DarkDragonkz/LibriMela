@@ -49,6 +49,15 @@ end
 --- The same on one line (tests, logs).
 function UC.subtitle(st, now) return table.concat(UC.lines(st, now), " · ") end
 
+--- Text of every row, to notice a change of state (pure).
+function UC.signature(rows)
+    local parts = {}
+    for _, r in ipairs(rows or {}) do
+        parts[#parts + 1] = tostring(r.id) .. "=" .. UC.subtitle(r.status or {}) .. "|" .. tostring(r.action_label)
+    end
+    return table.concat(parts, "\n")
+end
+
 --- A plugin method that may be wrapped by KOReader (HandlerSandbox): callable?
 local function callable(m) return require("librimela/standalone/nav").callable(m) end
 
@@ -75,7 +84,10 @@ function UC.components(plugin, f, Dev)
         local row = { id = "tascabile", label = "Tascabile E-Ink", status = st }
         if callable(tasc.onTascabileCheckUpdates) then
             row.action_label = st.state == "available" and "Aggiorna" or "Controlla"
-            row.action = function() tasc:onTascabileCheckUpdates() end
+            -- `done` for a Tascabile that calls it back; the screen also re-reads the
+            -- state while the check runs (Tascabile request 7: its check is asynchronous)
+            row.action = function(done) tasc:onTascabileCheckUpdates(done) end
+            row.watch = true
         elseif callable(tasc.onTascabileOpen) then
             -- Tascabile 0.13.0 and older: no public check, its updater is in its own screen
             st.note = st.note or "Questa versione si aggiorna da Tascabile › Altro"

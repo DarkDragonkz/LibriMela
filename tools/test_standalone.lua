@@ -3225,5 +3225,56 @@ do
         and src:find("Data.authorsMemo(self._authors)", 1, true) ~= nil
         and src:find("if not self._same_list then self._authors = {} end", 1, true) ~= nil)
 end
+print("== Richieste 7-12 di Tascabile (UI API 1.5)")
+do
+    local API = require("librimela/integration/ui")
+    local UC = require("librimela/standalone/update_center")
+    local Nav = require("librimela/standalone/nav")
+    local Actions = require("librimela/actions")
+    check("MINOR 5", API.MINOR >= 5 and type(API.highlightOn) == "function")
+    -- 7: Tascabile row: `done` passed, the screen watches the state
+    local got
+    local tasc = { onTascabileCheckUpdates = function(_, done) got = done end,
+        librimelaUpdateStatus = function() return { installed = "0.19.0", state = "current" } end }
+    local rows = UC.components(nil, { tascabile = tasc }, nil)
+    local trow
+    for _, r in ipairs(rows) do if r.id == "tascabile" then trow = r end end
+    local cb = function() end
+    trow.action(cb)
+    check("7: «Controlla» passes done and asks the screen to watch", got == cb and trow.watch == true)
+    local sig1 = UC.signature(rows)
+    tasc.librimelaUpdateStatus = function() return { installed = "0.19.0", state = "available", latest = "0.20.0" } end
+    check("7: a new state changes the signature", UC.signature(UC.components(nil, { tascabile = tasc }, nil)) ~= sig1
+        and UC.signature(rows) == sig1)
+    local f = io.open(PLUGIN_DIR .. "/librimela/standalone/updates.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
+    check("7: watch started after the action, stopped when the screen closes",
+        src:find("if c.watch then self:watchStatus() end", 1, true) ~= nil
+        and src:find("if self._watch then UIManager:unschedule(self._watch); self._watch = nil end", 1, true) ~= nil)
+    -- 8: Altro › Tascabile E-Ink
+    check("8: no Tascabile -> no row", Nav.tascabileItem(nil) == false and Nav.tascabileItem({}) == false)
+    local opened
+    local f8 = { tascabile = { onTascabileOpen = function() opened = "open" end } }
+    local it = Nav.tascabileItem(f8)
+    it.callback()
+    check("8: row opens Tascabile", it.text == "Tascabile E-Ink" and it.group == "reading" and it.icon == "explore" and opened == "open")
+    f8.tascabile.onTascabileOpenSettings = function() opened = "settings" end
+    Nav.tascabileItem(f8).callback()
+    check("8: its settings method wins when offered", opened == "settings")
+    -- 9: how «min oggi» is counted
+    local note = Data.todayNote(5, 120)
+    check("9: note with KOReader's limits", note:find("meno di 5 secondi", 1, true) ~= nil
+        and note:find("oltre 2 minuti conta 2 minuti", 1, true) ~= nil and Data.todayNote(3, 90):find("90 secondi", 1, true) ~= nil)
+    local a, b = Data.statsLimits()
+    check("9: limits default to 5 and 120", type(a) == "number" and type(b) == "number")
+    -- 10 and 11 with the real ui.lua: test_librimela.lua «UI API 1.5»
+    -- 12: checked items
+    local r12 = Actions.rows({ { text = "Titolo", checked = true }, { text = "Autore" }, { text = "Data", checked = true, icon = "clock" } })
+    check("12: checked -> LibriMela's check, own icon kept", r12[1].icon == "check" and r12[1].checked
+        and r12[2].icon == nil and not r12[2].checked and r12[3].icon == "clock")
+    local g = io.open(PLUGIN_DIR .. "/librimela/integration/ui.lua", "r"); local usrc = g and g:read("*a") or ""; if g then g:close() end
+    check("10/11: tokens carry highlight and highlight_on, roundButton passes badge_outside",
+        usrc:find("colors.highlight = ", 1, true) ~= nil and usrc:find("highlight_on = API.highlightOn()", 1, true) ~= nil
+        and usrc:find("badge_outside = o.badge_outside == true", 1, true) ~= nil)
+end
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

@@ -11,6 +11,7 @@ one row per action, long texts wrapped, disabled actions in grey.
 
 `icon` (optional, D5): name of a LibriMela svg (icons/lm-<name>.svg), drawn on
 the left like the rows of «Spegni, riavvia» and of the «Altro» screen.
+`checked = true` (UI API 1.5): the current choice, with LibriMela's check on the left.
 ]]
 
 local Actions = {}
@@ -27,7 +28,9 @@ function Actions.rows(items)
                 text = it.text,
                 enabled = it.enabled ~= false and (it.callback == nil or type(it.callback) == "function"),
                 callback = type(it.callback) == "function" and it.callback or nil,
-                icon = type(it.icon) == "string" and it.icon ~= "" and it.icon or nil,
+                icon = type(it.icon) == "string" and it.icon ~= "" and it.icon
+                    or (it.checked == true and "check" or nil),
+                checked = it.checked == true,
             })
         end
     end
