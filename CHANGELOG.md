@@ -2,6 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.6 — 07/12/2026
+Orizzontale, filtro «Scaricati», aggiornamenti più sicuri.
+- **Orizzontale.** In Altro non compare più una barra nera in basso. In Cerca le ricerche recenti si fermano allo spazio libero, così «Altri posti dove cercare» non finisce sotto la barra delle schede e la barra risponde ai tocchi.
+- **Filtro «Scaricati».** In «Filtri › Disponibilità» mostra i libri sul dispositivo e le serie di Tascabile con capitoli scaricati o importati: le stesse serie del Download Manager di Tascabile. «Solo offline» non conta più le serie salvate in libreria senza capitoli.
+- **Preferiti.** Il filtro «Preferiti» comprende anche le serie che Tascabile segna come preferite.
+- **Cerca.** Con una ricerca in corso, la riga delle fonti online la riporta («Cerca «dune» nelle fonti di Tascabile»).
+- **Aggiornamenti più sicuri.** LibriMela controlla il certificato di GitHub prima di scaricare: senza i certificati di sistema l'aggiornamento non parte. Dal pacchetto copia fuori dal plugin solo gli stili; la versione precedente resta in `librimela.koplugin.old` fino all'aggiornamento successivo; un errore imprevisto diventa un messaggio, senza chiudere KOReader.
+- **Statistiche.** Il database delle statistiche viene chiuso anche quando una lettura non riesce.
+
 ## 4.10.5 — 07/12/2026
 Ultime finestre di KOReader con l'aspetto di LibriMela, menu in italiano, Terminati aggiornati subito.
 - **Stato di lettura del libro.** La schermata di KOReader (≡ › «Stato di lettura del libro», e alla fine di un libro) ha la barra di avanzamento di LibriMela, il riquadro della recensione arrotondato e lo stato Lettura / In attesa / Finito come i selettori di LibriMela. Stelle, statistiche e recensione funzionano come prima.

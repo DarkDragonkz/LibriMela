@@ -1195,3 +1195,29 @@ Le 77 stringhe tradotte sono state scelte confrontando le stringhe `_("…")` de
 Kindle: non provato.
 
 Aggiornamento in-app 4.10.4 → 4.10.5 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.5 · Aggiornato» (`emu-D7-aggiorna-4105-1`…`3`).
+
+## 4.10.6 — orizzontale, filtro «Scaricati», updater più sicuro (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 332/332 (nuovi: segmenti vuoti e «.» rifiutati, `isExtraFile`, `caFile`, ripristino non riuscito, solo styletweaks copiati, nota sulle copie non riuscite, `moduleNames` con lfs finto) |
+| 4.0 (`test_standalone.lua`) | 1038/1038 (nuovi: `Nav.fitRows`, «saved» non offline, `R.onDevice`, filtri Scaricati/Solo offline/Preferiti, preferenza «Scaricati», wrapper esterno dopo disinstallazione e reinstallazione, `withStats` che chiude la connessione dopo un errore) |
+| sintassi e globali | 48 file, 0 errori (`luacheck_syntax.py` ora rifiuta le assegnazioni a variabili globali, lette dal bytecode LuaJIT) |
+
+### Emulatore (profilo isolato `lm-audit`, :79, Tascabile 0.22.1, gateway di prova su 8543)
+
+| Prova | Esito | Foto (`ui-audit/g1/`) |
+|---|---|---|
+| Altro in orizzontale | nessuna barra nera, la pagina scorre | `emu-G1-altro-orizzontale-*` |
+| Cerca in orizzontale con ricerche recenti | le recenti si fermano prima di «Altri posti dove cercare», la barra delle schede risponde | `emu-G1-cerca-orizzontale-prima`, `-dopo` |
+| Esplora con Tascabile 0.22.1 | verticale e orizzontale corrette | `emu-G1-esplora-*-tascabile-0221` |
+| C3 da Libreria (Alfa › Riprendi) | apre Alfa #3 p.2 anche se l'ultima lettura era Beta #5; al ritorno scheda serie con Libreria accesa, «indietro» torna alla Libreria | `emu-G1-c3-libreria-*` |
+| C3 da Home (Beta › Riprendi) | apre Beta #5, al ritorno Home accesa | `emu-G1-c3-home-*` |
+| LM-032 | i risultati di Tascabile aperti da Cerca lasciano accesa Cerca | `emu-G1-lm032-*` |
+| LM-038b | «Controlla» di Tascabile esegue il controllo («Hai già l'ultima versione (0.22.1)») | `emu-G1-lm038b-*` |
+| LM-055 / LM-014 | dopo aver scaricato Alfa, Download Manager e filtro «Scaricati» contano la stessa serie | `emu-G1-lm055-*`, `emu-G1-filtr*-scaricat*` |
+| Updater con `verify=peer` | controllo su GitHub riuscito; con LuaJIT di KOReader il bundle `data/ca-bundle.crt` dà 200, una CA sbagliata «certificate verify failed» | — |
+
+Kindle: non provato.
