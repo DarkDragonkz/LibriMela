@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.4.0 — 07/12/2026
+Nuovo aspetto secondo il mockup approvato, prima parte del lavoro D7: la Libreria e l'accento arancio.
+- **Libreria come nel mockup.** I filtri Tutti · Libri · Manga · Comics occupano tutta la larghezza. Sotto ci sono tre pulsanti a capsula: «Recenti», che sceglie l'ordine; «Filtri», che mostra quanti filtri sono attivi e diventa nero quando ce n'è almeno uno; «Raccolte». Accanto c'è il pulsante della ricerca. L'elenco mostra 6 titoli per pagina invece di 4. Ogni riga ha autore · fonte, lo stato e a destra la barra con la percentuale. In fondo, «Pagina 1 di 4» con le frecce tonde.
+- **Accento arancio.** Con i colori attivi, le barre di avanzamento (Libreria, Continua a leggere, schede di Tascabile) e la scheda attiva della barra in basso sono arancio. In bianco e nero restano neri.
+- **Modalità notte con l'arancio.** Le barre, l'anello dell'obiettivo, i grafici e il calendario della schermata Lettura restano arancio di notte. Prima diventavano azzurri. Gli altri grigi seguono la notte come prima.
+
 ## 4.3.0 — 07/12/2026
 Libreria unificata, seconda parte del lavoro D6: i plugin di contenuti (come Tascabile) possono dichiarare cosa si può fare con ogni voce.
 - **Azioni delle serie nel menu ⋯.** Un plugin di contenuti può offrire Riprendi, Segna come letto o da leggere, Metti in pausa, Preferiti, Raccolte, Aggiungi o togli dalla libreria, Scarica, Rendi disponibile offline, Informazioni. Le azioni compaiono con le icone di LibriMela e sempre nello stesso ordine. «Togli dalla libreria» è sempre in fondo e chiede conferma.

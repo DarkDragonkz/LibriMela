@@ -4,6 +4,7 @@ Indice delle revisioni visive di LibriMela 4.0, dalla più recente.
 
 | Revisione | Versione | Documento | Foto |
 |---|---|---|---|
+| D7a — Libreria e accento secondo il mockup | 4.4.0 | [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md), [`TEST_RESULTS.md`](TEST_RESULTS.md) | `ui-audit/d7` |
 | D6.1 — correzioni funzionali dall'audit visivo | 4.2.0 | [`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md), [`TEST_RESULTS.md`](TEST_RESULTS.md) | `ui-audit/d61` |
 | D5 — audit UI/UX completo | 4.0.0-alpha.13 | [`UI_AUDIT.md`](UI_AUDIT.md) | `ui-audit/before`, `ui-audit/after`, `ui-audit/comparisons` |
 | D4.6–D4.11 — revisione del Full UI Overhaul | 4.0.0-alpha.11 / alpha.12 | [`VISUAL_REVIEW_D4.md`](VISUAL_REVIEW_D4.md) | screenshot 160–257 (fuori dal repository) |

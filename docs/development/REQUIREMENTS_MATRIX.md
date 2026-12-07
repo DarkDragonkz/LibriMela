@@ -40,19 +40,19 @@ la versione dall'updater integrato.
 | C-STA | Stato Terminato / In pausa e avanzamento dichiarati dal fornitore | fatto (4.3.0); T, E (`emu-D62-avanzamento-fornitore`) |
 | LM-LIB | La Libreria non si ridisegnava dopo un `changed()` del fornitore (`listen()` mai chiamato) | corretto (4.3.0); T, E |
 | LM-055 / LM-014 | Download Manager e Libreria con gli stessi conteggi; filtro Comics completo | lato Tascabile: proposta in `TASCABILE_INTEGRATION_HANDOFF.md` (serie scaricate fuori dalla libreria con `storage = "downloaded"`); LibriMela pronta |
-| LM-015 | Elenco della Libreria più denso (mockup: 6–7 righe per pagina) | da fare (D7) |
+| LM-015 | Elenco della Libreria più denso (mockup: 6–7 righe per pagina) | fatto (4.4.0): 6 righe per pagina; T, E (`ui-audit/d7/`) |
 
 ## Fase D7 — restyle secondo il mockup
 
 | ID | Requisito | Stato |
 |---|---|---|
-| M-1 | Libreria: titolo serif, «N titoli», segmenti, pillole Recenti/Filtri/Raccolte, righe con fonte, stato, barra arancio e %, «Pagina X di Y», scheda attiva arancio | da fare |
+| M-1 | Libreria: titolo serif, «N titoli», segmenti, pillole Recenti/Filtri/Raccolte, righe con fonte, stato, barra arancio e %, «Pagina X di Y», scheda attiva arancio | fatto (4.4.0); T, E (`emu-D7-libreria-prima` / `-dopo`) |
 | M-2 | Indice e annotazioni: segmenti Indice/Segnalibri/Note/Evidenziazioni, schede con capitolo, pagina ed evidenziazione, «Esporta», «Torna alla lettura» | da fare |
 | M-3 | Cronologia: gruppi Oggi/Ieri, ora, avanzamento, ⋯ | da fare |
 | M-4 | Tendina inferiore: «Impostazioni di lettura» con ✕, riga di icone, schede segmentate, etichetta sopra e valore a destra, cursore arancio con A−/A+ | da fare |
 | LM-073…077, LM-084d | Etichette del ConfigDialog non troncate | da fare (con M-4) |
 | LM-064b | Cursore di Personalizza tema al posto giusto | da fare |
-| LM-008 / 027 / 118 | Notte: l'arancio resta arancio | da fare |
+| LM-008 / 027 / 118 | Notte: l'arancio resta arancio | fatto (4.4.0): `UI.paintHex`, colori cromatici pre-invertiti di notte; T, E (Home, Libreria, Lettura: `emu-D7-*-notte`) |
 | LM-111 | Colore spento: ridisegno immediato delle copertine | da fare |
 | LM-114 / 115 | Schermate «Più letti» e «Finiti quest'anno», scorrevoli e toccabili | da fare |
 | LM-116 / 110 | Capitoli di Tascabile associati alla serie nelle statistiche (senza modificare `statistics.sqlite3`) | da fare (alias md5 esistono dalla D4.10: da estendere) |
