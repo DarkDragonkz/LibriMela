@@ -889,3 +889,30 @@ Aggiornamento in-app 4.7.0 → 4.7.1 dalla release pubblicata: offerta con le no
 
 Non provato: Libreria davvero vuota e primo avvio con un profilo nuovo (servirebbe il profilo vuoto dell'audit: solo test automatici), bianco e nero, Kindle reale.
 
+
+## 4.8.0 — statistiche «Più letti» e «Finiti nel 2026», LM-114/115/116 (07/12/2026)
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 307/307 |
+| 4.0 (`test_standalone.lua`) | 902/902 (nuovi: periodi, riga del tempo con «meno di 1 min», data «Finito il…», elenco e anni dei finiti, pagine, `Data.entryFile`, `md5s` di `mergeBooks`, `Data.mergeAliases`; sorgenti: collegamenti da Lettura, schermata registrata, ritorno dopo il libro, statistiche solo lette, nessun metodo `:open` accanto a `.open` delle schermate) |
+| sintassi | 47 file, 0 errori |
+
+### Emulatore (profilo isolato, :79, colori attivi)
+
+| Prova | Esito | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Lettura | «Più letti · ultimi 7 giorni ›», «Questo mese · 7 libri ›», «Quest'anno · 15 libri ›», «Finiti nel 2026 ›» | `emu-D7-lettura-collegamenti` |
+| Tocco sull'elenco dei 7 giorni | «Più letti», 7 giorni, 7 libri con posizione, tempo e pagine; «meno di 1 min» | `emu-D7-piuletti-7giorni` |
+| Sempre, pagina 2 | 15 libri, «Pagina 1 di 3», frecce | `emu-D7-piuletti-sempre`, `emu-D7-piuletti-pagina2` |
+| Tocco su Dune, chiusura del libro | il libro si apre; chiudendolo si torna a «Più letti» con lo stesso periodo | `emu-D7-piuletti-ritorno` (la pagina del libro non è fotografata: testo protetto) |
+| Quest'anno da Lettura | 15 libri, come il totale di Lettura | `emu-D7-piuletti-anno` |
+| Finiti nel 2026 senza libri finiti | icona, «Nessun libro finito nel 2026» e come si segna un libro finito | `emu-D7-finiti-vuoto` |
+| Finiti con il registro di prova (3 voci scritte in `librimela_finished.lua` del profilo isolato) | 2026: Romeo and Juliet (30 novembre), Dune (14 marzo); scelta 2025: Prova-2col; Lettura «2 di 12» | `emu-D7-finiti-2026`, `emu-D7-finiti-2025` |
+| LM-116 | `librimela_stats_aliases.lua` creato con l'alias del capitolo di One Piece presente nella cronologia | — |
+
+Errore trovato nell'emulatore e corretto prima della release: il tocco su una riga riapriva l'elenco invece del libro (metodo `BookList:open` sovrascritto dal costruttore `BookList.open`).
+
+Non provato: tasto Indietro, Tascabile con un capitolo uscito dalla cronologia dopo la 4.8, bianco e nero, notte, Kindle reale.

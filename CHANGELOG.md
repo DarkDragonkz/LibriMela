@@ -2,6 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.8.0 — 07/12/2026
+Nuove schermate «Più letti» e «Finiti nel 2026» nelle statistiche.
+- **Più letti.** Dalla schermata Lettura tocca l'elenco «Più letti · ultimi 7 giorni ›», oppure «Questo mese ›» o «Quest'anno ›» in basso. Si apre l'elenco di tutti i libri letti, dal più letto, con il tempo e le pagine. In alto scegli il periodo: 7 giorni · Questo mese · Quest'anno · Sempre. I numeri sono quelli dei totali di Lettura.
+- **Finiti nel 2026.** «Finiti nel 2026 ›» apre i libri finiti nell'anno, dall'ultimo, con la data («Finito il 30 novembre»). Se ci sono libri finiti negli anni passati, in alto puoi scegliere l'anno. L'obiettivo annuale si cambia sempre da «Obiettivi», in alto a destra.
+- **Tocca un libro per aprirlo.** Chiudendolo torni all'elenco, allo stesso punto. Per una serie di Tascabile si apre l'ultimo capitolo letto. Tieni premuto per le informazioni sul libro. Gli elenchi hanno più pagine, con le frecce o scorrendo.
+- **Capitoli di Tascabile sotto la loro serie.** LibriMela ricorda a quale serie appartiene ogni capitolo letto, anche dopo che esce dalla cronologia. I capitoli usciti dalla cronologia prima di questa versione restano «Senza titolo». Il database delle statistiche di KOReader non viene modificato.
+- Un tempo sotto i 30 secondi si legge «meno di 1 min» invece di «0 min».
+
 ## 4.7.1 — 07/12/2026
 Correzioni dall'audit visivo.
 - **Personalizza tema.** I cursori di spaziatura dei caratteri, delle parole e dei margini hanno una tacca sullo zero e si riempiono dallo zero al valore: a 0 % non c'è riempimento. Prima il pallino a 0 % stava a un terzo della barra e sembrava un valore sbagliato.
