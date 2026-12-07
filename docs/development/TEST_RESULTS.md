@@ -1193,3 +1193,5 @@ Le 77 stringhe tradotte sono state scelte confrontando le stringhe `_("…")` de
 | Libreria › ⋯ › Stato… › In lettura su un libro terminato | tolto subito dal registro; «Finiti nel 2026» mostra solo Dune | `emu-D7-terminati-stato-lettura` |
 
 Kindle: non provato.
+
+Aggiornamento in-app 4.10.4 → 4.10.5 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.10.5 · Aggiornato» (`emu-D7-aggiorna-4105-1`…`3`).
