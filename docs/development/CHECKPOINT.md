@@ -135,8 +135,7 @@ elenco moduli), `settings.lua` (4 chiavi), `updater.lua` (semver prerelease),
 
 ## Prossimo task preciso
 
-Milestone E — stabilizzazione (approvata dall'utente il 06/12/2026, senza ampliare lo
-scope): prove dell'utente sul Kindle Colorsoft con la alpha.12, correzioni di quanto
-emerge, prestazioni con librerie grandi sul dispositivo, migrazione facoltativa da
-SimpleUI. Vedi `NEXT_TASKS.md`. In alternativa C3 (serve
-la rete) o E. Nessuna prerelease o tag senza nuova autorizzazione. Vedi `NEXT_TASKS.md`.
+Richiesta del 07/12/2026 (punti 1–8) completata con le release 4.10.2–4.10.5. Prossimo passo:
+la prova dell'utente sul Kindle Colorsoft dall'updater integrato e la correzione di quanto
+emerge, con release intermedie pubblicate dopo test ed emulatore (autorizzate dall'utente). Elenco
+completo e ordinato in `NEXT_TASKS.md`.

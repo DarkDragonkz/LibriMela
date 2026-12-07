@@ -10,7 +10,7 @@ Legenda della colonna **Verifica**:
 - **E** = emulatore (profilo isolato `lm-audit`, display :79);
 - **K** = Kindle fisico.
 
-«—» vuol dire non eseguita. Le foto dell'emulatore sono in [`ui-audit/d61/`](ui-audit/d61/). Nessuna voce è verificata sul Kindle finché l'utente non installa
+«—» vuol dire non eseguita. Le foto dell'emulatore sono in [`ui-audit/d61/`](ui-audit/d61/) e, dalla fase D7, in [`ui-audit/d7/`](ui-audit/d7/). Nessuna voce è verificata sul Kindle finché l'utente non installa
 la versione dall'updater integrato.
 
 ## Fase D6.1 — correzioni funzionali prioritarie (4.2.0)
@@ -30,7 +30,7 @@ la versione dall'updater integrato.
 | LM-038b | Riga Tascabile: controlla davvero (se Tascabile lo offre) o apre Tascabile con una nota | fatto (ripiego), contratto per Tascabile | 4.2.0 | T, E | idem |
 | LM-036 | Foglio alimentazione sopra la barra, nessun tocco «attraversa» | fatto | 4.2.0 | T, E | `emu-D61-alimentazione*` |
 
-## Fase D6.2 — Libreria unificata e Content API (prossima)
+## Fase D6.2 — Libreria unificata e Content API (4.3.0–4.4.0)
 
 | ID | Requisito | Stato |
 |---|---|---|
@@ -55,7 +55,7 @@ la versione dall'updater integrato.
 | LM-008 / 027 / 118 | Notte: l'arancio resta arancio | fatto (4.4.0): `UI.paintHex`, colori cromatici pre-invertiti di notte; T, E (Home, Libreria, Lettura: `emu-D7-*-notte`) |
 | LM-111 | Colore spento: ridisegno immediato delle copertine | fatto (4.8.1): `LibriMela:onColorRenderingUpdate` (evento del menu «Resa dei colori» di KOReader) → `Glue.refreshCurrent`; copertine RGB convertite in grigio 8 bit con il colore spento (`Data.grayCover`, anche nella tendina del libro, cache per stato del colore). Emulatore: sì, spento e riacceso (foto `ui-audit/d7/emu-D7-colore-*`); Kindle: no |
 | LM-114 / 115 | Schermate «Più letti» e «Finiti quest'anno», scorrevoli e toccabili | fatto (4.8.0): `standalone/booklist.lua` + `booklist_model.lua`; da Lettura (elenco 7 giorni, Questo mese, Quest'anno, Finiti nel); periodi 7 giorni · Questo mese · Quest'anno · Sempre, anni dei finiti, pagine, tocco = apre il libro e si torna all'elenco. Emulatore: sì (foto `ui-audit/d7/emu-D7-piuletti-*`, `emu-D7-finiti-*`); Kindle: no |
-| LM-116 / 110 | Capitoli di Tascabile associati alla serie nelle statistiche (senza modificare `statistics.sqlite3`) | fatto in parte (4.8.0): gli alias md5 → serie trovati nella cronologia sono salvati in `settings/librimela_stats_aliases.lua` e restano dopo che i capitoli escono dalla cronologia (provato nell'emulatore: alias di One Piece salvato). Limite: i capitoli usciti dalla cronologia prima della 4.8 non si possono ricostruire e restano «Senza titolo» |
+| LM-116 / 110 | Capitoli di Tascabile associati alla serie nelle statistiche (senza modificare `statistics.sqlite3`) | fatto (4.8.0 statistiche, 4.10.2 Cronologia; vedi R-2 sotto): gli alias md5 → serie trovati nella cronologia sono salvati in `settings/librimela_stats_aliases.lua` e restano dopo che i capitoli escono dalla cronologia (provato nell'emulatore: alias di One Piece salvato). Limite: i capitoli usciti dalla cronologia prima della 4.8 non si possono ricostruire e restano «Senza titolo» |
 | LM-113 | Anello dell'obiettivo aggiornato | analizzato (4.7.1): Home e Statistiche rileggono `statistics.sqlite3` a ogni apertura, senza cache; KOReader vi scrive il tempo di lettura alla chiusura del libro e in sospensione, con i suoi limiti per pagina. Nessun difetto riproducibile: da riprovare sul Kindle |
 | LM-026 | Libreria vuota senza percorso grezzo | fatto (4.7.1): stato vuoto con icona, titolo e testo (`Data.emptyLibraryText`): «La Libreria è vuota» con il solo nome della cartella, ricerca e filtri con parole loro; T, E per la ricerca senza risultati (`emu-D7-libreria-nessun-risultato`); Libreria davvero vuota: solo test automatici |
 | LM-007a | Primo avvio: testo che cita la Home | fatto (4.7.1): benvenuto riscritto per la 4.x (`LibriMela.welcomeText`): dove accendere la Home di LibriMela, menu in basso e tendina, configurazione consigliata; T; primo avvio con un profilo nuovo non provato nell'emulatore |
@@ -69,6 +69,19 @@ la versione dall'updater integrato.
 | E-1 | Indice incrementale persistente (`Data.SCAN_MAX_FILES`, `SCAN_MAX_DEPTH`, `scanBooks`, `scanCached`, `extLookup`) | parziale (4.9.0): le misure (E-2) mostrano che la lettura della cartella non è il collo di bottiglia, l'ordinamento sì. Fatto: chiavi del titolo calcolate una volta (`Data.titleKeys`), limite da 3000 a 10000 file, elenco della Libreria riusato al cambio pagina e all'arrivo delle copertine, tempi nel log da 500 titoli. Ordine per autore: autori ricordati per apertura della Libreria (`Data.authorsMemo`, 4.9.2). Indice persistente su disco rinviato (D73) finché i tempi del Kindle non lo chiedono. Emulatore: sì (`ui-audit/d7/emu-E-libreria-10000-*`); Kindle: no |
 | E-2 | Misure con 100 / 1000 / 3000 / 10000 documenti | fatto su PC ed emulatore (4.9.0, tabelle in `TEST_RESULTS.md` «4.9.0»); Kindle: no, i tempi si leggeranno dal `crash.log` |
 | E-3 | Nessuna perdita di libri, avanzamento, note, segnalibri, statistiche | regola permanente, verificata a ogni release (aggiornamento in-app in emulatore) |
+
+## Richiesta del 07/12/2026, dopo la verifica indipendente della 4.10.1 (4.10.2–4.10.5)
+
+| ID | Requisito | Stato | Versione | Verifica | Prova |
+|---|---|---|---|---|---|
+| R-1 | Altro non va sotto la barra inferiore, anche nel ripiego | fatto: righe più basse quando serve (`More.LAYOUTS`), poi scorrimento (`ScrollableContainer`) se non basta | 4.10.2 | T, E (lo scorrimento: solo T) | `emu-D7-altro-fit` |
+| R-2 | Capitoli di Tascabile nella Cronologia con il nome, non con l'identificativo | fatto: alias persistenti con file e capitolo (`Data.providerName`, `History:info`), anche con Tascabile spento | 4.10.2 | T, E | `emu-D7-cronologia-tascabile`, `-alias` |
+| R-3 | Troncamento di titoli e autori nella Home | fatto: titolo su due righe nella scheda, «e altri» con più autori, taglio a parola intera (`W.fitWords`, `W.fitParts`) | 4.10.2 | T, E | `emu-D7-home-troncamento` |
+| R-4 | Ricerca in Indice e annotazioni | fatto: lente, ricerca per titolo, testo, nota e capitolo, «Mostra tutto ›», «Cerca nel libro» | 4.10.3 | T, E | `emu-D7-annotazioni-lente`, `-cerca-1…4` |
+| R-5 | Parità funzionale della Libreria unificata | verificata: tabella in `LIBRARY_PARITY.md`; aggiunto «Stato…» come nel file manager | 4.10.3 | T, E | `emu-D7-libreria-parita`, `-stato-1…4` |
+| R-6 | Libri terminati riconosciuti dopo rinomina o spostamento | fatto: impronta `partial_md5_checksum` nel registro, voce spostata con la data originale, doppioni uniti; dalla 4.10.5 anche «Stato…» della Libreria aggiorna il registro | 4.10.4, 4.10.5 | T, E (rinomina dal file manager; lo spostamento solo T) | `emu-D7-terminati-rinomina-1…4`, `emu-D7-terminati-stato-lettura` |
+| R-7 | Revisione delle interfacce native residue | fatto: `TextViewer`, «Scorri» (`SkimToWidget`), «Stato di lettura del libro» (`BookStatusWidget`); ricerca della Libreria verificata; 77 stringhe tradotte; eccezioni in `NATIVE_MENUS.md` | 4.10.5 | T, E | `emu-D7-nativo-*` |
+| R-8 | `REQUIREMENTS_MATRIX.md` e `NEXT_TASKS.md` senza indicazioni obsolete | fatto: `NEXT_TASKS.md` riscritto con i soli aperti; questa sezione; «Prossimo task» del CHECKPOINT aggiornato | dopo 4.10.5 | — | — |
 
 ## Eccezioni e limiti noti
 
