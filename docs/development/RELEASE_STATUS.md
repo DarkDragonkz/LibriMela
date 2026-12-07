@@ -1,6 +1,23 @@
 # Stato delle release
 
-## Corrente: v4.4.0 (07/12/2026)
+## Corrente: v4.5.0 (07/12/2026)
+
+D7 M-4 — tendina inferiore di lettura secondo il mockup. Workflow run `47842828077`: success.
+Tag `v4.5.0` sul commit `b05c489`, release normale (non bozza, non prerelease), **Latest**.
+URL: https://github.com/DarkDragonkz/LibriMela/releases/tag/v4.5.0
+
+| Asset | Byte | SHA-256 |
+|---|---|---|
+| `LibriMela-v4.5.0.zip` | 5 428 519 | `66331e1448ad6aefd7c3f538cfd9d28e28982b62df7d2e7e90abc044357c3f75` |
+| `librimela-update-v4.5.0.zip` | 249 644 | `8dd4c6ca30d45d216ecc97aa6a434badff66b1e58202aed82cfeb43f18fd9aac` (uguale al `.sha256`, scaricato e verificato) |
+| `librimela-update-v4.5.0.zip.sha256` | 94 | — |
+
+Updater 4.4.0 → 4.5.0: **provato nell'emulatore** (profilo isolato): offerta con le note,
+SHA-256 verificato, riavvio, «Installata 4.5.0 · Aggiornato», nessun errore nel log
+(`ui-audit/d7/emu-D7-aggiorna-450-3…5`). Kindle: non provato. `main` alla 4.5.0: PR #9 unita il
+07/12/2026 (merge `acbae97`).
+
+## Precedente: v4.4.0 (07/12/2026)
 
 D7a — Libreria e accento arancio secondo il mockup, notte con l'arancio. Workflow run
 `47837619535`: success. Tag `v4.4.0` sul commit `ef65973`, release normale (non bozza, non
