@@ -95,7 +95,7 @@ Azione dichiarata: `{ id, text?, icon?, enabled?, destructive?, confirm? }`.
 | `collections` | Raccolte… | collections | |
 | `library_add` | Aggiungi alla libreria | library | |
 | `library_remove` | Togli dalla libreria | library | distruttiva: chiede conferma, sempre in fondo |
-| `download` / `offline` | Scarica… / Rendi disponibile offline | update | |
+| `download` / `offline` | Scarica… / Rendi disponibile offline | download | |
 | `metadata` / `info` | Modifica i dati… / Informazioni | text / more | |
 
 Ordine nel menu: quello della tabella; gli id propri vengono dopo, le azioni distruttive in
@@ -118,8 +118,8 @@ fondo. Le righe 1.0 di `actions()` seguono quelle dichiarate.
 |---|---|---|
 | `status` | `"unread"`, `"reading"`, `"finished"`, `"abandoned"` | stato di lettura: Da leggere, In lettura, Terminato, In pausa (righe e filtro «Stato»). Vince su `unread` |
 | `progress` | numero 0..1 | barra e percentuale nelle righe e nella scheda di Continua a leggere. **Lo decide il fornitore**: LibriMela non calcola mai una percentuale per una voce |
-| `storage` | `"saved"`, `"downloaded"`, `"cache"`, `"imported"`, `"online"` | provenienza: In libreria, Scaricato, In cache, Importato, Solo online. Vince su `offline`; per «Solo offline» conta tutto tranne `online` |
-| `favorite` | bool | in `bookInfo` (`favorite`), per i prossimi filtri |
+| `storage` | `"saved"`, `"downloaded"`, `"cache"`, `"imported"`, `"online"` | provenienza: In libreria, Scaricato, In cache, Importato, Solo online. Vince su `offline`. Dalla 4.10.6: «Solo offline» conta `downloaded`, `imported` e `cache` (non `saved`, che è una serie in libreria **senza** file, né `online`); il filtro «Scaricati» conta solo `downloaded` e `imported`, cioè le serie del Download Manager del fornitore |
+| `favorite` | bool | in `bookInfo` (`favorite`); dalla 4.10.6 la voce compare nel filtro «Preferiti» della Libreria insieme ai Preferiti di KOReader |
 
 ID stabile tra fornitori: `reg.uid(p, key)` → `"<id>:<key>"`. Il `key` resta l'identità
 dentro il fornitore e non deve cambiare tra un avvio e l'altro.

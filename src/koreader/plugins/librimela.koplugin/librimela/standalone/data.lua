@@ -587,25 +587,36 @@ end
 --- Secondary filters (the "Filtri" sheet). opts = { format = "any"|"epub"|"pdf"|"other",
 -- collection = name|nil, in_collection = fn(file, name) -> bool, offline_only = bool,
 -- source = nil | "local" (files on the device) | a source name (Data.sourceOf),
--- new_only = bool (provider items whose provider reports new_count > 0) }
--- Provider items have no format and no collection: a format or a collection hides
--- them; "offline only" hides those whose provider said offline = false.
+-- new_only = bool (provider items whose provider reports new_count > 0),
+-- device_only = bool (books on the device and series with chapters downloaded or imported) }
+-- Provider items have no format and no KOReader collection: a format or a collection
+-- hides them, except "Preferiti", which also shows the series the provider marks as
+-- favourite (4.10.6); "offline only" hides those not readable without network.
 function Data.refine(items, opts)
     opts = opts or {}
     local fmt = Data.FORMAT_LABELS[opts.format] and opts.format or "any"
     local coll = opts.collection
     local src = type(opts.source) == "string" and opts.source ~= "" and opts.source or nil
-    if fmt == "any" and not coll and not opts.offline_only and not src and not opts.new_only then return items end
+    if fmt == "any" and not coll and not opts.offline_only and not src and not opts.new_only
+        and not opts.device_only then return items end
+    local R = req("librimela/content/registry")
     local out = {}
     for _, it in ipairs(items) do
         local ok = true
         if fmt ~= "any" then ok = Data.format(it.file) == fmt end
-        if ok and coll then ok = not it.ext and opts.in_collection ~= nil and opts.in_collection(it.file, coll) == true end
+        if ok and coll then
+            if it.ext then ok = coll == "favorites" and it.ext.item.favorite == true
+            else ok = opts.in_collection ~= nil and opts.in_collection(it.file, coll) == true end
+        end
         if ok and opts.offline_only and it.ext then
-            local R = req("librimela/content/registry")
             local off = R and R.isOffline and R.isOffline(it.ext.item)
             if off == nil then off = it.ext.item.offline ~= false end
             ok = off
+        end
+        if ok and opts.device_only and it.ext then
+            local dev = R and R.onDevice and R.onDevice(it.ext.item)
+            if dev == nil then dev = it.ext.item.offline == true end
+            ok = dev
         end
         if ok and src then
             if src == "local" then ok = not it.ext else ok = Data.sourceOf(it) == src end

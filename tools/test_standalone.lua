@@ -2644,6 +2644,8 @@ do
     check("prefs: bad values dropped", v.source == nil and v.group == nil and v.new_only == nil)
     local text = Lib.summary({ source = "local", new_only = true })
     check("summary: source and new", text == "Sul dispositivo · Con capitoli nuovi", text)
+    check("prefs: Scaricati kept, summary (4.10.6)", Lib.validPrefs({ device = true }).device == true
+        and Lib.validPrefs({ device = "yes" }).device == nil and Lib.summary({ device = true }) == "Scaricati")
     check("status: In pausa listed", Data.STATUS_LABELS.abandoned == "In pausa")
 end
 
@@ -2998,6 +3000,27 @@ do
     local lib = { { file = p1, ext = { provider = new, item = items[1] } },
         { file = Data.extPath("new", "s3"), ext = { provider = new, item = { key = "s3", title = "On", storage = "online" } } } }
     check("Solo offline: storage decides (cache counts, online not)", #Data.refine(lib, { offline_only = true }) == 1)
+    -- 4.10.6 (LM-055/LM-014): "saved" = in the provider's library without files
+    check("saved is not offline", R.isOffline({ storage = "saved" }) == false
+        and R.isOffline({ storage = "imported" }) == true and R.isOffline({ storage = "cache" }) == true)
+    check("onDevice: downloaded and imported only", R.onDevice({ storage = "downloaded" }) == true
+        and R.onDevice({ storage = "imported" }) == true and R.onDevice({ storage = "cache" }) == false
+        and R.onDevice({ storage = "saved" }) == false and R.onDevice({ offline = true }) == true and R.onDevice({}) == nil)
+    local lib2 = {
+        { file = "/b/dune.epub" },
+        { file = Data.extPath("new", "d"), ext = { provider = new, item = { key = "d", title = "D", storage = "downloaded" } } },
+        { file = Data.extPath("new", "i"), ext = { provider = new, item = { key = "i", title = "I", storage = "imported", favorite = true } } },
+        { file = Data.extPath("new", "c"), ext = { provider = new, item = { key = "c", title = "C", storage = "cache" } } },
+        { file = Data.extPath("new", "s"), ext = { provider = new, item = { key = "s", title = "S", storage = "saved", favorite = true } } },
+        { file = Data.extPath("new", "o"), ext = { provider = new, item = { key = "o", title = "O", storage = "online" } } } }
+    local function keys(t) local o = {} for _, e in ipairs(t) do table.insert(o, e.ext and e.ext.item.key or "book") end return table.concat(o, ",") end
+    check("Scaricati: books on the device + downloaded/imported series", keys(Data.refine(lib2, { device_only = true })) == "book,d,i",
+        keys(Data.refine(lib2, { device_only = true })))
+    check("Solo offline: saved and online hidden, cache kept", keys(Data.refine(lib2, { offline_only = true })) == "book,d,i,c")
+    local in_fav = function(f, c) return f == "/b/dune.epub" and c == "favorites" end
+    check("Preferiti: KOReader favourites + provider favourites", keys(Data.refine(lib2, { collection = "favorites",
+        in_collection = in_fav })) == "book,i,s")
+    check("other collection: provider series hidden", keys(Data.refine(lib2, { collection = "x", in_collection = in_fav })) == "")
     -- feedback
     check("feedback: error with reason", Nav.actionFeedback({ text = "Scarica…" }, { ok = false, error = "rete" })
         == "Scarica non riuscita: rete")

@@ -249,11 +249,20 @@ function R.storage(it)
     if it.offline == true then return "downloaded" end
     if it.offline == false then return "online" end
 end
---- Readable on the device without network?
+--- Readable on the device without network? 4.10.6: "saved" is a series in the
+--- provider's library *without* chapters on the device, so it is not offline.
 function R.isOffline(it)
     local s = R.storage(it)
     if s == nil then return nil end
-    return s ~= "online"
+    return s ~= "online" and s ~= "saved"
+end
+
+--- Chapters downloaded or imported on the device (not only cached): the series the
+--- provider's own download manager counts. nil when the provider says nothing.
+function R.onDevice(it)
+    local s = R.storage(it)
+    if s == nil then return nil end
+    return s == "downloaded" or s == "imported"
 end
 
 --- The provider's progress (0..1) or nil: LibriMela shows it, never computes it.

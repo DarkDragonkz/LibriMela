@@ -69,7 +69,7 @@ end
 -- Saved choices (D4.3): kept across restarts, validated on load
 --------------------------------------------------------------------------
 Library.PREF_KEYS = { "filter", "sort", "view", "cols", "status", "format", "collection", "offline",
-    "source", "group", "new_only" }
+    "source", "group", "new_only", "device" }
 
 --- Only known values of a saved table are kept (an old "pdf" filter becomes the PDF format).
 function Library.validPrefs(t)
@@ -87,6 +87,7 @@ function Library.validPrefs(t)
     if type(t.source) == "string" and t.source ~= "" then out.source = t.source end
     if Data.GROUP_LABELS[t.group] and t.group ~= "none" then out.group = t.group end
     if t.new_only == true then out.new_only = true end
+    if t.device == true then out.device = true end
     return out
 end
 
@@ -118,6 +119,7 @@ function Library.summary(st, coll_label)
     if st.format and st.format ~= "any" then table.insert(parts, Data.FORMAT_LABELS[st.format]) end
     if st.collection then table.insert(parts, coll_label or st.collection) end
     if st.offline then table.insert(parts, "Solo offline") end
+    if st.device then table.insert(parts, "Scaricati") end
     if st.source then table.insert(parts, st.source == "local" and "Sul dispositivo" or st.source) end
     if st.new_only then table.insert(parts, "Con capitoli nuovi") end
     return #parts > 0 and table.concat(parts, " · ") or nil, #parts
@@ -137,7 +139,8 @@ function Library:arrangeItems(st)
     local t0 = Data.now()
     local selected = Data.select(self.all, { status = st.status, query = st.query })
     selected = Data.refine(selected, { format = st.format, collection = st.collection,
-        in_collection = Data.inCollection, offline_only = st.offline, source = st.source, new_only = st.new_only })
+        in_collection = Data.inCollection, offline_only = st.offline, source = st.source, new_only = st.new_only,
+        device_only = st.device })
     self.homonyms = Data.homonyms(self.all)
     self._authors = self._authors or {}
     self.items = Data.arrange(selected, st.filter, st.sort, self.last_read,
@@ -636,13 +639,17 @@ function Library:showFilters()
         if require("librimela/content/registry").hasProviders() then
             sec("Disponibilità", {
                 -- one choice at a time (the row looks like a radio button)
-                { text = "Tutto", size = 15, selected = not st.offline and not st.new_only, name = "offline:no",
-                  callback = apply(function() st.offline, st.new_only = nil, nil end) },
+                -- 4.10.6: "Scaricati" = chapters downloaded or imported, the count of
+                -- the provider's download manager; "Solo offline" also takes the cache
+                { text = "Tutto", size = 15, selected = not st.offline and not st.new_only and not st.device,
+                  name = "offline:no", callback = apply(function() st.offline, st.new_only, st.device = nil, nil, nil end) },
                 { text = "Solo offline", size = 15, selected = st.offline == true, name = "offline:yes",
-                  callback = apply(function() st.offline, st.new_only = true, nil end) },
+                  callback = apply(function() st.offline, st.new_only, st.device = true, nil, nil end) },
+                { text = "Scaricati", size = 15, selected = st.device == true, name = "device:yes",
+                  callback = apply(function() st.offline, st.new_only, st.device = nil, nil, true end) },
                 { text = "Con capitoli nuovi", size = 15, selected = st.new_only == true, name = "new:yes",
-                  callback = apply(function() st.offline, st.new_only = nil, true end) },
-            })
+                  callback = apply(function() st.offline, st.new_only, st.device = nil, true, nil end) },
+            }, 2)
             items = { { text = "Tutte", size = 15, selected = st.source == nil, name = "source:any",
                 callback = apply(function() st.source = nil end) },
                 { text = "Sul dispositivo", size = 15, selected = st.source == "local", name = "source:local",
@@ -670,7 +677,7 @@ end
 function Library:resetFilters()
     local st = self:state()
     st.status, st.format, st.collection, st.offline, st.query, st.page = "any", "any", nil, nil, nil, 1
-    st.source, st.new_only = nil, nil
+    st.source, st.new_only, st.device = nil, nil, nil
     self:savePrefs()
     self:refresh()
 end
