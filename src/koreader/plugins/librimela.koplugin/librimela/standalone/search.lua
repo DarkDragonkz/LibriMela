@@ -108,7 +108,8 @@ function Search:elsewhere()
         end } }
     local ok, R = pcall(require, "librimela/content/registry")
     if ok and R and R.onlineSearches then
-        for i, o in ipairs(R.onlineSearches(nil)) do
+        -- 4.10.6: with a query the row names it ("Cerca «dune» nelle fonti di Tascabile")
+        for i, o in ipairs(R.onlineSearches(q)) do
             table.insert(rows, { icon = "explore", label = o.label, name = "search:online:" .. i,
                 callback = function()
                     local function go(text) pcall(o.provider.search_online, text) end
