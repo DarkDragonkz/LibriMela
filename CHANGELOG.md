@@ -2,6 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.3.0 — 07/12/2026
+Libreria unificata, seconda parte del lavoro D6: i plugin di contenuti (come Tascabile) possono dichiarare cosa si può fare con ogni voce.
+- **Azioni delle serie nel menu ⋯.** Un plugin di contenuti può offrire Riprendi, Segna come letto o da leggere, Metti in pausa, Preferiti, Raccolte, Aggiungi o togli dalla libreria, Scarica, Rendi disponibile offline, Informazioni. Le azioni compaiono con le icone di LibriMela e sempre nello stesso ordine. «Togli dalla libreria» è sempre in fondo e chiede conferma.
+- **Esito visibile.** Se un'azione non riesce compare un messaggio con il motivo, senza nomi di file o righe di codice. Le azioni lunghe, come uno scaricamento, avvisano quando hanno finito.
+- **La Libreria si aggiorna da sola** quando un plugin di contenuti cambia qualcosa: una serie tolta, scaricata o segnata come letta compare subito com'è. Prima restava com'era fino all'uscita dalla Libreria.
+- **Avanzamento, stato e provenienza delle serie.** Barra e percentuale ora compaiono anche per le serie, quando è il plugin a indicarle. Lo stato può essere Terminato o In pausa. La provenienza dice se la serie è in libreria, scaricata, in cache, importata o solo online, e il filtro «Solo offline» ne tiene conto.
+- **Stato al singolare nelle righe**: «Terminato», non più «Terminati».
+- Tascabile 0.13.0 continua a funzionare come prima: le novità si attivano solo con una versione di Tascabile che le usa.
+
 ## 4.2.0 — 07/12/2026
 Correzioni dall'audit visivo (prima parte del lavoro D6).
 - **Tendina dall'alto anche dentro Tascabile.** Lo scorrimento verso il basso dal bordo superiore apre la tendina di LibriMela anche su Esplora, sulle fonti e sui cataloghi di Tascabile. Chiudendola con un tocco fuori si torna alla schermata di prima, e il tocco non apre più la riga sotto il dito.
