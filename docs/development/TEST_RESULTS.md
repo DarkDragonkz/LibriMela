@@ -863,5 +863,7 @@ Non provato: «Togli dalla cronologia» e «Togli i libri che non ci sono più»
 
 Trovati e corretti durante la prova: il riquadro di testo di KOReader dipingeva il proprio fondo bianco sopra il colore dell'evidenziazione (ora il testo si disegna come maschera); i gestori del plugin di esportazione sono tabelle richiamabili, non funzioni (ora `Nav.callable`).
 
+Aggiornamento in-app 4.6.0 → 4.7.0 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.7.0 · Aggiornato», nessun errore nel log (`emu-D7-aggiorna-470-1`…`3`).
+
 Non provato: «Ordina ›» (serve più di un'annotazione: solo test automatici), «Elimina», esportazione con un formato scelto, PDF e fumetti, bianco e nero, Kindle reale. Il segnalibro e la nota di prova non sono rimasti dopo l'arresto forzato dell'emulatore (KOReader non aveva salvato).
 
