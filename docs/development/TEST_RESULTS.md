@@ -960,3 +960,40 @@ Non provato: tendina del libro col colore spento, Paperwhite (schermo in grigio,
 Aggiornamento in-app 4.8.1 → 4.8.2 dalla release pubblicata: offerta con le note, SHA-256 verificato, riavvio, «Installata 4.8.2 · Aggiornato» (`emu-D7-aggiorna-482-1`…`3`).
 
 Non provato: altre liste di KOReader con titoli lunghi, Kindle reale.
+
+## 4.9.0 — Fase E, librerie grandi (07/12/2026)
+
+### Misure su PC (WSL, LuaJIT di KOReader, cache del file system calda)
+
+Libreria finta di file `.epub` vuoti in cartelle Autore/Serie (`~/koreader-dev/lm-bench/lib100…lib10000`), `Data.scanBooks` e `Data.arrange` chiamati da uno script fuori da KOReader con logger e impostazioni finti; mediana di 3 prove, in millisecondi.
+
+| Documenti | Scansione | Titolo prima | Titolo dopo | Aggiunti dopo | Recenti dopo |
+|---|---|---|---|---|---|
+| 100 | 0,7 | 8 | 0,7 | — | — |
+| 1000 | 6,7 | 129 | 7,5 | — | — |
+| 3000 | 20 | 462 | 22 | — | — |
+| 10000 | 72 | 1925 | 85 | 82 | 86 |
+
+Prima della correzione anche «Aggiunti» e «Recenti» richiedevano circa 1,3 s a 10000 libri: il titolo si ricalcolava a ogni confronto. Il filtro «Libri» su 10000: 99,5 ms.
+
+### Emulatore (profilo isolato, :79)
+
+Cartella Home del profilo puntata per la prova a una cartella con un collegamento alla libreria finta da 10000 file, poi rimessa com'era (collegamento tolto).
+
+| Prova | Esito (dal log) | Foto (`ui-audit/d7/`) |
+|---|---|---|
+| Apertura della Libreria | 10006 titoli (10000 file + 6 voci del fornitore di prova), 1668 pagine; scansione 89-113 ms, filtri e ordine 112-137 ms | `emu-E-libreria-10000-1` |
+| Pagina 2, poi 3 | nessun nuovo ordinamento nel log | `emu-E-libreria-10000-2` |
+| Copertine indicizzate dopo l'apertura | nessun nuovo ordinamento (ordine per titolo) | — |
+| Ordine per autore | 493-581 ms (una lettura dei metadati per libro) | — |
+| Ordine per titolo, filtro «Libri» | 116-133 ms | — |
+
+### Automatici
+
+| Suite | Risultato |
+|---|---|
+| 3.x (`test_librimela.lua`) | 307/307 |
+| 4.0 (`test_standalone.lua`) | 926/926 (nuovi: chiavi del titolo, ordine per titolo e per data invariato, scaffale della Home invariato, limite 10000, tempi senza orologio, elenco riusato al cambio pagina e alle copertine) |
+| sintassi | 47 file, 0 errori |
+
+Non provato: Kindle reale (i tempi si leggeranno dalle righe «LibriMela: Libreria» del `crash.log`), librerie oltre 10000 file, scheda SD o file system diversi da ext4 di WSL.

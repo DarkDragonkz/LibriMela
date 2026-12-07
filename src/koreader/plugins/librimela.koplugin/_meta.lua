@@ -5,5 +5,5 @@ return {
     name = "librimela",
     fullname = "LibriMela",
     description = [[Temi di lettura, tipografia, pannello "Aa" (anche per fumetti e manga), barra di stato e menu di selezione ispirati ad Apple Books, ottimizzati per Kindle Colorsoft. Ogni funzione si attiva separatamente ed è reversibile.]],
-    version = "4.8.2",
+    version = "4.9.0",
 }
