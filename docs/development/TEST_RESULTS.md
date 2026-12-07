@@ -1090,3 +1090,5 @@ proporzionati, distinta da `lm-update`. Non vista nell'emulatore dentro Tascabil
 Tascabile 0.20.0 o successiva, che il mio profilo non ha.
 
 Aggiornamento in-app 4.10.0 → 4.10.1 dalla release pubblicata: «4.10.1 è disponibile (hai la 4.10.0)» con le note, SHA-256 verificato, riavvio, «Installata 4.10.1 · Aggiornato»; `lm-download.svg` presente nell'installazione (`emu-D7-aggiorna-4101-1`…`3`). Kindle: non provato.
+
+Prova della sessione di Tascabile (non mia), Tascabile 0.20.1 pubblicata con LibriMela 4.10.1 nell'emulatore, 07/12/2026: con `iconFile("download")` il pulsante Download di Esplora e della Libreria di Tascabile è il `roundButton` di LibriMela con `count` e `badge_outside`; le righe e «Scarica» usano lo stesso `lm-download.svg`; senza `iconFile` resta l'icona di Tascabile. Entrambi gli ordini di aggiornamento provati con dati identici. Ho guardato il suo screenshot (`out/tascabile-iso/z00.png` nel WSL, 18:15): Esplora con l'icona download nel pulsante tondo e il disco «99+» fuori dall'icona. Kindle: non provato.
