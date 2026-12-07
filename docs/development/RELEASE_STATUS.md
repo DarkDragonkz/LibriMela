@@ -15,7 +15,7 @@ prerelease), **Latest**. URL: https://github.com/DarkDragonkz/LibriMela/releases
 
 Updater 4.2.0 → 4.3.0: **provato nell'emulatore** (profilo isolato): offerta, SHA-256
 verificato, riavvio, «Aggiornato», dati intatti (`ui-audit/d62/emu-D62-offerta-430`,
-`-aggiornato-430`). Kindle: non provato.
+`-aggiornato-430`). Kindle: non provato. `main` alla 4.3.0: PR #7 unita il 07/12/2026 (merge `aeef6ea`).
 
 ## Precedente: v4.2.0 (07/12/2026)
 
