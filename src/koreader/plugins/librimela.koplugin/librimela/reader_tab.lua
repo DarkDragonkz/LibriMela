@@ -506,11 +506,17 @@ function RT.buildPanel(menu, plugin)
             RightContainer:new{ dimen = Geom:new{ w = text_w, h = row_h },
                 UI.text(p.percent, 13, { bold = true }) } })
         local bar_h = px(4)
-        local done = math.max(1, math.floor(text_w * d.percent))
-        local track = HorizontalGroup:new{
-            LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = done, h = bar_h } } }
-        if text_w - done > 0 then
-            table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = text_w - done, h = bar_h } })
+        local track
+        if UI.Track then
+            -- D7: the done part in the accent (orange with colours on, black otherwise)
+            track = UI.Track:new{ width = text_w, height = bar_h, value = d.percent }
+        else
+            local done = math.max(1, math.floor(text_w * d.percent))
+            track = HorizontalGroup:new{
+                LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = done, h = bar_h } } }
+            if text_w - done > 0 then
+                table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = text_w - done, h = bar_h } })
+            end
         end
         table.insert(info, VerticalSpan:new{ width = px(4) })
         table.insert(info, track)
