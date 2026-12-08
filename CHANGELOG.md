@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.13 — 08/12/2026
+Stabilità: statistiche in sola lettura, stato degli hook nella Diagnostica, KOReader supportato dalla v2026.03.
+- **Statistiche.** LibriMela apre il database delle statistiche di KOReader in sola lettura: non può modificarlo nemmeno per errore.
+- **Diagnostica.** «Diagnostica schermo e colori» dice se le modifiche a menu, finestre, tendina, menu in basso e Indice sono attive.
+- **Versioni di KOReader.** Supportate le versioni stabili degli ultimi 12 mesi, dalla v2026.03 in poi; a ogni modifica un controllo automatico verifica che le parti di KOReader usate da LibriMela ci siano ancora.
+
 ## 4.10.12 — 08/12/2026
 Copertine nitide anche quando Cover Browser ne aveva salvate di piccole.
 - **Copertine più nitide.** Se Cover Browser aveva già salvato una miniatura più piccola del posto in cui compare (per esempio dalla sua vista a elenco), LibriMela la ingrandiva e la copertina risultava sfocata. Ora LibriMela la fa estrarre di nuovo alla misura giusta, in sottofondo, come fa la griglia di Cover Browser.

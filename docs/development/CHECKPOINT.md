@@ -1,7 +1,8 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 08/12/2026. Ultima release: **4.10.12** (tag `v4.10.12` su `main`): copertine nitide (miniature di Cover Browser
-estratte di nuovo alla misura della cella); la 4.10.11 ha corretto «Esci da KOReader». Elenco delle release: `gh release list`; novità: `CHANGELOG.md`.
+Aggiornato: 08/12/2026. Ultima release: **4.10.13** (tag `v4.10.13` su `main`): statistiche in sola lettura, stato degli
+hook nella Diagnostica, helper unico degli hook, controllo in CI dei metodi di KOReader agganciati
+(stabili degli ultimi 12 mesi, minimo v2026.03). Elenco delle release: `gh release list`; novità: `CHANGELOG.md`.
 
 ## Prove sul Kindle
 
@@ -16,11 +17,11 @@ Una riga per ogni prova che l'utente comunica in chat («provata la X, ok» oppu
 
 ## Test
 
-| Suite | Risultato alla 4.10.12 |
+| Suite | Risultato alla 4.10.13 |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 399/399 |
-| 4.x (`tools/test_standalone.lua`) | 1082/1082 |
-| Sintassi e globali (`tools/luacheck_syntax.py`) | 49 file, 0 errori |
+| 3.x (`tools/test_librimela.lua`) | 415/415 |
+| 4.x (`tools/test_standalone.lua`) | 1083/1083 |
+| Sintassi e globali (`tools/luacheck_syntax.py`) | 50 file, 0 errori |
 | luacheck (`src`, `tools`) | 0 avvisi |
 
 La CI (`ci.yml`, `release.yml`) esegue tutto a ogni push. Livelli di prova (test, emulatore,
