@@ -170,10 +170,11 @@ download di `librimela-update-vX.Y.Z.zip` e `.sha256` (host consentiti, `verify 
 25 MB, timeout 15/120 s) → SHA-256 → `isZip` e `checkEntries` (solo file e cartelle, percorsi
 sicuri, 2000 voci, 64 MB) → estrazione in una cartella temporanea e controllo della dimensione →
 plugin attuale in `librimela.koplugin.old`, nuovo al suo posto, stili in `styletweaks/` → in caso
-di errore la versione precedente torna al suo posto. Sicurezza: `SECURITY.md` e
-`SECURITY_REVIEW.md`.
+di errore la versione precedente torna al suo posto. Sicurezza: `SECURITY.md`; limiti accettati in
+`KNOWN_LIMITATIONS.md` §3; revisione del 07/12/2026 in `docs/archivio/SECURITY_REVIEW.md`.
 
 ## Prestazioni
 
 Scansione della Libreria limitata a 10 000 file e 8 livelli (riga di avviso oltre il limite), cache
-di 5 minuti per la Home, nessun indice persistente: `PERFORMANCE_REPORT.md`.
+di 5 minuti per la Home (`Data.SCAN_TTL`), nessun indice persistente (D73, `KNOWN_LIMITATIONS.md` L-02 e
+K-07). Misure su PC del 07/12/2026: `docs/archivio/PERFORMANCE_REPORT.md`.

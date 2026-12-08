@@ -2,7 +2,7 @@
 
 Per chi lavora su Tascabile E-Ink (ramo `main`). LibriMela **non**
 modifica il repository di Tascabile: questo documento dice cosa offre LibriMela e cosa
-conviene cambiare dall'altra parte. Riferimento completo: [`UI_API.md`](UI_API.md).
+conviene cambiare dall'altra parte. Riferimento completo: [`UI_API.md`](../development/UI_API.md).
 
 ## In breve
 
@@ -20,7 +20,7 @@ conviene cambiare dall'altra parte. Riferimento completo: [`UI_API.md`](UI_API.m
   (titolo grande, didascalia, campo a capsula, gruppi di righe, segmenti, pulsante
   tondo) e le icone nelle voci del foglio d'azioni.
 - **Cosa cambiare in Tascabile:** la schermata Esplora (foto
-  [`ui-audit/before/emu-B003-esplora.png`](ui-audit/before/emu-B003-esplora.png)) è
+  [`ui-audit/before/emu-B003-esplora.png`](../development/ui-audit/before/emu-B003-esplora.png)) è
   l'unica schermata raggiungibile dalla barra di LibriMela con un aspetto diverso.
   Elenco preciso più sotto.
 
@@ -251,7 +251,7 @@ LibriMela non legge i file né i database di Tascabile.
 
 ## Content API 1.1 (LibriMela 4.3.0): azioni e provenienza delle serie
 
-Contratto completo in [`CONTENT_API.md`](CONTENT_API.md), sezione «Versione 1.1». Tutto è
+Contratto completo in [`CONTENT_API.md`](../development/CONTENT_API.md), sezione «Versione 1.1». Tutto è
 facoltativo: Tascabile 0.13.0 (righe `actions()` 1.0) continua a funzionare uguale, come
 verificato nell'emulatore (`ui-audit/d62/`).
 

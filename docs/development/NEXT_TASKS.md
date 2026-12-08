@@ -19,9 +19,9 @@ Aggiornato all'08/12/2026, dopo la riconciliazione finale con Tascabile E-Ink 0.
 2. **Correzioni da quanto emerge sul Kindle**, con release intermedie come finora.
 3. **Lato Tascabile:** nessuna voce aperta. T-01…T-07 e LM-020 sono chiuse con Tascabile 0.28.0
    (`KNOWN_LIMITATIONS.md` §5); T-03 ha un caso limite chiuso per scelta di Tascabile. I contratti
-   sono in `TASCABILE_INTEGRATION_HANDOFF.md`, «Riconciliazione finale».
-4. **E-1, indice persistente su disco**: non introdotto (decisione motivata in
-   `PERFORMANCE_REPORT.md`); si riapre se i tempi del Kindle, letti dal log, superano circa 1 s.
+   sono in `CONTENT_API.md` e `UI_API.md`.
+4. **E-1, indice persistente su disco**: non introdotto (D73, `KNOWN_LIMITATIONS.md` L-02); si
+   riapre se i tempi del Kindle, letti dal log (K-07), superano circa 1 s.
 
 ## Eccezioni accettate e limiti noti
 

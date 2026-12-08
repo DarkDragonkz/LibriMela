@@ -95,7 +95,7 @@ versione per versione. Dettagli: [docs/08-matrice-compatibilita.md](docs/08-matr
 | [Disinstallazione e ripristino](docs/07-disinstallazione-e-ripristino.md) | [Stato del lavoro](docs/development/CHECKPOINT.md) |
 | [Compatibilità](docs/08-matrice-compatibilita.md) | [Limiti noti](docs/development/KNOWN_LIMITATIONS.md) |
 | [Design e palette E-Ink](docs/03-design-system.md) | [API per altri plugin](docs/development/UI_API.md), [contenuti](docs/development/CONTENT_API.md) |
-| [Tipografia](docs/04-tipografia.md) | [Risultati dei test](docs/development/TEST_RESULTS.md), [prestazioni](docs/development/PERFORMANCE_REPORT.md) |
+| [Tipografia](docs/04-tipografia.md) | [Risultati dei test](docs/development/TEST_RESULTS.md), [prestazioni](docs/archivio/PERFORMANCE_REPORT.md) |
 | [Novità di ogni versione](CHANGELOG.md) | [Come contribuire](CONTRIBUTING.md) |
 
 I documenti della 3.x (piano iniziale, analisi, guida a Bookshelf) sono in

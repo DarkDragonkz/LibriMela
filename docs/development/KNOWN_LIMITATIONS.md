@@ -28,15 +28,15 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | EX-15 | Nel menu ⋯ della Libreria non ci sono azioni che cancellano file (Elimina, Svuota cache) | regola «mai perdere libri»: si usano dal file manager di KOReader o da Tascabile, che chiedono conferma | l'utente lo chiede, con una conferma a due passi |
 | EX-16 | Capitoli di Tascabile usciti dalla cronologia prima della 4.8.0 restano «Senza titolo» nelle statistiche | l'associazione capitolo → serie non era salvata; il database delle statistiche non si modifica | mai: il dato non esiste |
 | EX-18 | ~~Cronologia nativa~~ | obsoleta dalla 4.6.0 (Cronologia di LibriMela) | — |
-| L-01 | La Libreria legge al massimo 10 000 file e 8 livelli di cartelle | tempo e memoria su E-Ink; oltre il limite lo dice in una riga (dal G3) | i tempi del Kindle lo permettono (`PERFORMANCE_REPORT.md`) |
-| L-02 | Nessun indice persistente della Libreria | non giustificato dalle misure su PC; rischio di elenchi vecchi | i tempi sul Kindle superano circa 1 s |
+| L-01 | La Libreria legge al massimo 10 000 file e 8 livelli di cartelle | tempo e memoria su E-Ink; oltre il limite lo dice in una riga (dal G3) | i tempi del Kindle lo permettono (K-07) |
+| L-02 | Nessun indice persistente della Libreria | non giustificato dalle misure su PC (D73); non eviterebbe la lettura delle cartelle, perché i libri arrivano anche via USB o Calibre con KOReader chiuso; un indice guasto o indietro nasconderebbe libri | i tempi sul Kindle (K-07) superano circa 1 s |
 | L-03 | Interfaccia solo in italiano | progetto personale in italiano | richiesta di un'altra lingua |
 
 ## 3. Sicurezza degli aggiornamenti
 
 | ID | Limite | Perché | Mitigazione |
 |---|---|---|---|
-| S-02 | Pacchetto senza firma crittografica; il `.sha256` viene dalla stessa release | una firma Ed25519 richiede una chiave privata custodita fuori dal repository e una verifica in Lua sul dispositivo (non c'è una libreria di firma nelle API di KOReader verificate) | HTTPS con certificato verificato, host consentiti, SHA-256, controllo dell'archivio, `.old` |
+| S-02 | Pacchetto senza firma crittografica; il `.sha256` viene dalla stessa release | una firma Ed25519 richiede una chiave privata custodita fuori dal repository e una verifica in Lua sul dispositivo (non c'è una libreria di firma nelle API di KOReader verificate) | HTTPS con certificato verificato, host consentiti, SHA-256, controllo dell'archivio, `.old`. Si riapre se KOReader offre una verifica di firma o se il proprietario decide di custodire una chiave |
 | S-16 | Il nome host del certificato non è verificato dalle LuaSec di KOReader fino a 2026.07 | limite di KOReader | catena verificata, host consentiti |
 | S-17 | Hash dei pacchetti pip della CI non fissati (solo `lupa==2.8`) | `lupa` serve solo ai test, non entra nel pacchetto | action fissate per commit, token in sola lettura per la build |
 
@@ -50,7 +50,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | K-04 | Aggiornamento OTA di KOReader nella riga di *Altro › Aggiornamenti* | non c'è OTA nell'emulatore | utente |
 | K-05 | Schermo in bianco e nero del Paperwhite | provata solo la risoluzione | utente con Paperwhite |
 | K-06 | Altre lingue di KOReader, altri dispositivi (Kobo, PocketBook, Android) | fuori dal dispositivo di riferimento | — |
-| K-07 | Tempi della Libreria sul Kindle; scansione «a freddo» vera | misure solo su PC, senza permessi di root per svuotare la cache | utente, dalle righe del log (`PERFORMANCE_REPORT.md`) |
+| K-07 | Tempi della Libreria sul Kindle; scansione «a freddo» vera | misure solo su PC, senza permessi di root per svuotare la cache | utente: aprire la Libreria due volte (la prima dopo un riavvio) e copiare da `koreader/crash.log` le righe «LibriMela: Libreria, scansione di N titoli in X ms» e «…filtri e ordine … in Y ms» (scritte da `Data.LOG_MIN_ITEMS` titoli in su) |
 | K-08 | Dizionario (LM-101) | nessun dizionario nel profilo di prova | utente |
 | K-09 | Anello dell'obiettivo (LM-113) e Home dopo il riavvio (X-15) | segnalati sul Kindle, non riprodotti nell'emulatore | utente |
 | K-10 | Timeout totale del download con un server lento | serve un server lento; provato solo nei test automatici | — |
@@ -61,8 +61,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 
 LibriMela non modifica il repository di Tascabile. Riconciliazione finale dell'08/12/2026 tra
 LibriMela 4.10.10 e Tascabile 0.28.0, controllata sul codice di entrambi (Tascabile letto da un
-clone in sola lettura) e nell'emulatore. Contratti in `TASCABILE_INTEGRATION_HANDOFF.md`,
-«Riconciliazione finale». **Nessuna attività implementabile resta attribuita a uno dei due
+clone in sola lettura) e nell'emulatore. Contratti in `CONTENT_API.md` e `UI_API.md`. **Nessuna attività implementabile resta attribuita a uno dei due
 progetti senza responsabile.**
 
 | ID | Voce | Esito | Dove | Responsabile |

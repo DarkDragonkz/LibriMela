@@ -57,4 +57,4 @@ Non invia dati personali, statistiche o elenchi di libri. Le integrazioni con al
 - **Plugin di terze parti.** LibriMela gira con gli stessi permessi di ogni altro plugin di
   KOReader: non può proteggersi da un plugin malevolo installato sullo stesso dispositivo.
 
-Revisione completa: `docs/development/SECURITY_REVIEW.md`.
+Revisione completa del 07/12/2026: `docs/archivio/SECURITY_REVIEW.md`.

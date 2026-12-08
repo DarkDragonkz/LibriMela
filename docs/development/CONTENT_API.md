@@ -1,4 +1,4 @@
-# Content Provider API di LibriMela (versione 1.1)
+# Content Provider API di LibriMela (versione 1, MINOR 2)
 
 Permette a un altro plugin (oggi Tascabile) di mostrare i suoi contenuti nella Home,
 nella Libreria e in Cerca di LibriMela, **una voce per contenuto** (per esempio una
@@ -171,8 +171,13 @@ download (D14). Appena c'è un fornitore `tascabile`, decide solo il suo `owns`.
 
 ## Tascabile
 
-Ramo locale `feature/librimela-content` del repository Tascabile (non pubblicato):
-`tascabile/ui/simpleui_library.lua` si registra presso ogni ospite che parla l'API 1
-(SimpleUI e/o LibriMela) con lo stesso fornitore; `owns` riconosce anche i file
-temporanei della lettura online (`cache/online`). Da D4.10 dà anche `source` (nome della
-fonte da `Sources.definition`) e `new_count` (capitoli nuovi della serie).
+Ramo `main` di Tascabile, `tascabile/ui/simpleui_library.lua`: si registra presso ogni ospite
+che parla l'API 1 (SimpleUI e/o LibriMela) con lo stesso fornitore. `owns` riconosce anche i file
+temporanei della lettura online (`cache/online`). Dalla 0.28.0 esporta `updated_time`
+(`entry.updated_at`), le azioni `mark_read`, `mark_unread` e `x_delete` (con conferma), `source`
+(«File locali» per i file importati) e `describe(path)` con gli stessi file di
+`owns(path, { device = true })`.
+
+Compatibilità: LibriMela 4.10.10 funziona con un Tascabile che non esporta `updated_time`
+(ordina per data di aggiunta) o che non dichiara le azioni 1.1 (resta «Apri»). Un Tascabile
+recente funziona con LibriMela più vecchie: i campi in più vengono ignorati.

@@ -1,7 +1,8 @@
 # Archivio
 
-Documenti delle versioni 2.x, 3.x e delle alpha della 4.0, conservati per la storia del progetto.
-Non descrivono più LibriMela 4: per l'uso attuale vedi il [README](../../README.md).
+Documenti conservati per la storia del progetto: versioni 2.x e 3.x, alpha della 4.0 e report
+della 4.x fino alla 4.10.10 (08/12/2026). Descrivono lo stato di allora, non il codice di oggi:
+per l'uso attuale vedi il [README](../../README.md), per lo sviluppo `docs/development/`.
 
 | Documento | Contenuto |
 |---|---|
@@ -13,3 +14,6 @@ Non descrivono più LibriMela 4: per l'uso attuale vedi il [README](../../README
 | `13-nightly-colorsoft.md` | passaggio a KOReader nightly (2026) |
 | `LIBRIMELA-PIANO.md`, `mockup/` | piano e mockup della 3.x |
 | `ALPHA-INSTALLAZIONE.md` | installazione delle alpha della 4.0 |
+| `TASCABILE_INTEGRATION_HANDOFF.md` | consegna a Tascabile delle API (UI 1.0–1.5, Content 1.1) e riconciliazione con Tascabile 0.28.0; contratti attuali in `docs/development/UI_API.md` e `CONTENT_API.md` |
+| `PERFORMANCE_REPORT.md` | misure su PC della Libreria (G3, 4.10.7) |
+| `SECURITY_REVIEW.md` | revisione di sicurezza e persistenza (G4, G6; 4.10.7–4.10.9) |

@@ -175,8 +175,8 @@ testo», mostrato come avviso iOS (titolo in grassetto, messaggio centrato) |
 
 I wrapper usano i widget di KOReader: senza LibriMela attivo (o con la 1.2) l'ospite può
 chiamare direttamente `ConfirmBox`, `InfoMessage` e `InputDialog`, che con LibriMela attivo
-sono comunque ridisegnati da `dialogs.lua`. Il visore di testo (`TextViewer`) resta nativo:
-vedi [`TASCABILE_INTEGRATION_HANDOFF.md`](TASCABILE_INTEGRATION_HANDOFF.md).
+sono comunque ridisegnati da `dialogs.lua`. Il visore di testo (`TextViewer`) resta nativo, per
+scelta: scorrimento, ricerca e selezione andrebbero rifatti in un foglio di LibriMela.
 
 ## Aggiunte della MINOR 4 (LibriMela 4.2.0)
 
@@ -231,6 +231,36 @@ Richieste 10–12 di Tascabile (`LIBRIMELA_API_REQUESTS.md` del suo repository).
 Dalla 4.10.1 c'è anche l'icona `download` (`lm-download.svg`: freccia in giù su un vassoio), chiesta
 da Tascabile per il pulsante Download. Non cambia la MINOR: l'ospite la cerca con
 `iconFile("download")`, che con LibriMela più vecchia risponde `nil`.
+
+## Ciclo di vita e ripiego
+
+- La finestra, i mattoni e le callback sono dell'ospite. I mattoni diventano figli di `root` e
+  vanno ricostruiti a ogni ridisegno, non tenuti in cache: dopo `on_refresh` il tema può essere
+  cambiato. LibriMela chiama le callback dell'ospite senza `pcall`: un errore lì resta
+  dell'ospite.
+- Toccando un'altra scheda LibriMela chiama `o.close()`, poi mostra la sua schermata: l'ospite
+  salva lì il suo stato.
+- Ripiego: con LibriMela assente o spento, `active() == false` (modo nativo, SimpleUI) o
+  `API_VERSION ~= 1`, l'ospite resta com'è. Un mattone che restituisce `nil`, o una funzione
+  assente per la sua `MINOR`, si sostituisce con il widget equivalente dell'ospite.
+
+## Agganci sull'istanza di Tascabile (fuori dall'API)
+
+LibriMela cerca questi metodi facoltativi sull'istanza del plugin (`FileManager.instance.tascabile`
+o `ReaderUI.tascabile`). Possono essere funzioni o tabelle richiamabili (KOReader avvolge gli
+`on…` dei plugin, `Nav.callable`). Ogni chiamata è in `pcall`: un errore diventa «Controllo non
+riuscito» nella riga, mai un crash. LibriMela non legge file né database di Tascabile.
+
+| Aggancio | Firma | Dove lo usa LibriMela |
+|---|---|---|
+| `librimelaUpdateStatus()` | `self → { installed, latest, state, checked, error, note }`; `state` ∈ `"current"`, `"available"`, `"error"`, `"unknown"`, `"offline"`, `"incompatible"`; `checked` = `os.time()` dell'ultimo controllo | riga di Tascabile in *Altro › Aggiornamenti* (`standalone/update_center.lua`) |
+| `onTascabileCheckUpdates(done)` | `self, done facoltativa → nil` | azione «Controlla»/«Aggiorna» della riga. Il controllo di Tascabile è asincrono: la schermata rilegge `librimelaUpdateStatus()` ogni secondo per `Updates.WATCH_SECS` (120 s) e si ridisegna quando cambia; chiamare `done` ridisegna subito |
+| `package.loaded["tascabile/core/context"].VERSION` | stringa | versione installata quando manca `librimelaUpdateStatus` (Tascabile 0.13.0) |
+| `onTascabileOpen()` | `self → nil` | ripiego senza i due metodi sopra («Apri Tascabile», nota «Questa versione si aggiorna da Tascabile › Altro»); voce «Tascabile E-Ink» in Altro |
+| `onTascabileOpenSettings()` | `self → nil` | voce «Tascabile E-Ink» in Altro, se c'è: apre direttamente le impostazioni (`standalone/nav.lua`) |
+| `tracking()` su `ReaderUI.tascabile` | `self → bool` | il libro aperto è un capitolo di Tascabile (`comics.lua`, `C.tascabile`) |
+| eventi `TascabilePrevChapter` / `TascabileNextChapter` | `ui:handleEvent(Event:new(…))`, azioni del Dispatcher registrate da Tascabile | capitolo precedente e successivo dal menu dei fumetti (`comics.lua`, `C.chapter`) |
+| `_shared.ctx:download_dir()` su `FileManager.instance.tascabile` | `→ string` | solo per un Tascabile che non si registra come fornitore: esclude dagli scaffali i file della sua cartella di download (D14, `Data.externalFiles`) |
 
 ## Tascabile
 
