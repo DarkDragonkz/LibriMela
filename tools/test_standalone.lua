@@ -188,13 +188,19 @@ do -- 4.10.6: the statistics connection is closed even when a query fails
     -- 4.10.7: a working database gives real numbers (an error inside withStats would be
     -- swallowed by its pcall and leave the Home without statistics)
     local today = os.date("%Y-%m-%d")
-    package.loaded["lua-ljsqlite3/init"] = { open = function()
+    local modes = {}
+    package.loaded["lua-ljsqlite3/init"] = { open = function(_, mode)
+        table.insert(modes, tostring(mode))
         return { close = function() closes = closes + 1 end,
                  rowexec = function() return 1500 end, exec = function() return { { today } } end }
     end }
     local rs = Data.readingStats()
     check("readingStats with a database: today's seconds and streak", rs and rs.today_secs == 1500 and rs.streak == 1 and closes == 4,
         rs and (rs.today_secs .. "/" .. rs.streak))
+    Data.topBooks(0)
+    local all_ro = #modes >= 2
+    for _, m in ipairs(modes) do if m ~= "ro" then all_ro = false end end
+    check("statistics database opened read only (\"ro\") every time", all_ro, table.concat(modes, ","))
     package.loaded["datastorage"], package.loaded["libs/libkoreader-lfs"], package.loaded["lua-ljsqlite3/init"] = saved.ds, saved.lfs, saved.sq
 end
 

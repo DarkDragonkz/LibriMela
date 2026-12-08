@@ -1132,9 +1132,11 @@ local function dayBefore(d)
 end
 Data._dayBefore = dayBefore
 
---- 4.10.6: runs fn(conn) on statistics.sqlite3 (opened as KOReader's statistics
---- plugin does) and closes the connection even when a query fails. Returns fn's
---- result, or nil when the database is missing or unreadable.
+--- 4.10.6: runs fn(conn) on statistics.sqlite3 and closes the connection even when a
+--- query fails. Returns fn's result, or nil when the database is missing or unreadable.
+--- 4.10.13: opened read only ("ro", SQLITE_OPEN_READONLY of lua-ljsqlite3, as KOReader's
+--- kindle/device.lua does for appreg.db): a write is refused by SQLite itself. Tried with
+--- KOReader's ljsqlite3 on a WAL database, with and without the -wal/-shm files.
 local function withStats(fn)
     local DataStorage = req("datastorage")
     if not DataStorage then return nil end
@@ -1144,7 +1146,7 @@ local function withStats(fn)
     if not SQ3 then return nil end
     local conn
     local ok, res = pcall(function()
-        conn = SQ3.open(db)
+        conn = SQ3.open(db, "ro")
         return fn(conn)
     end)
     if conn then pcall(conn.close, conn) end
