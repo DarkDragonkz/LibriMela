@@ -13,6 +13,8 @@ stato di allora, non il codice di oggi.
 I documenti di `docs/development/` e questo file sono scritti per gli assistenti: si modificano
 con la skill `writing-for-agents` (un fatto in un posto solo, niente copie di ciò che dicono codice
 e configurazione).
+Regole condivise con Tascabile (stili e palette, dispositivi, refresh e-ink, hook, contratti):
+skill `koreader-eink-mela` (`.claude/skills/`), uguale byte per byte alla copia di Tascabile.
 
 ## Regole permanenti
 
