@@ -1,7 +1,8 @@
 --[[
 Unit tests for LibriMela 4 standalone logic (router, streak, house-icon hook,
 updater prerelease order), on LuaJIT with minimal stubs.
-Widgets are verified in the emulator (docs/development/TEST_RESULTS.md).
+Widgets are verified in the emulator (docs/08-matrice-compatibilita.md; diaries up to 4.10.10
+in docs/archivio/TEST_RESULTS.md).
 Usage: python -I tools/run_tests.py <lupa dir> <plugin_dir> test_standalone.lua
 --]]
 local PLUGIN = assert(arg and arg[1] or PLUGIN_DIR, "plugin dir required")
