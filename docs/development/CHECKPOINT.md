@@ -11,6 +11,7 @@ Una riga per ogni prova che l'utente comunica in chat («provata la X, ok» oppu
 |---|---|---|
 | 4.0.0-alpha.13 | 07/12/2026 | installata via MTP; le correzioni 4.0.1 e 4.1.1 vengono dalle prove dell'utente su questa |
 | release 4.x successive (versioni esatte non registrate) | fino all'08/12/2026 | ok: l'utente riferisce di averle provate senza problemi da segnalare |
+| non indicata | 08/12/2026 | problema: Altro › «Spegni, riavvia, sospendi» › «Esci da KOReader» non fa nulla. Riprodotto nell'emulatore; corretto su `main` (`Controls.finishExit`), non ancora pubblicato né riprovato sul Kindle |
 
 ## Test
 

@@ -126,6 +126,7 @@ function UIManager:sendEvent(ev) rec("sendEvent", ev.name) end
 function UIManager:askForRestart() rec("askForRestart") end
 function UIManager:askForPowerOff() rec("askForPowerOff") end
 function UIManager:suspend() rec("suspend") end
+function UIManager:quit() rec("quit") end
 function UIManager:setRefreshRate(d, n)
     rec("setRefreshRate", tostring(d), tostring(n))
     G_reader_settings:saveSetting("full_refresh_count", d)
@@ -1653,6 +1654,15 @@ do
     find(ctl, "exit").callback()
     runTicks()
     check("Esci -> Exit broadcast", called("broadcast Exit"))
+    runTicks(); runTicks()
+    check("Esci: KOReader's windows gone -> quit (LibriMela's windows kept it open)", called("quit"))
+    do
+        local um = { quit = function() rec("quit") end }
+        calls = {}
+        check("Esci: FileManager still open -> no quit", C.finishExit(um, { instance = {} }, {}) == false and not called("quit"))
+        check("Esci: reader still open -> no quit", C.finishExit(um, {}, { instance = {} }) == false and not called("quit"))
+        check("Esci: neither open -> quit", C.finishExit(um, {}, {}) == true and called("quit"))
+    end
     ctl:setMode("chrome")
     calls = {}
     find(ctl, "close").callback()
@@ -1693,6 +1703,8 @@ do
     find(sheet, "exit").callback()
     runTicks()
     check("library: Esci da KOReader -> Exit broadcast", called("broadcast Exit"))
+    runTicks(); runTicks()
+    check("library: Esci da KOReader -> KOReader quits", called("quit"))
 end
 
 print("== Home LibriMela in SimpleUI (fake SimpleUI 3.1.1)")

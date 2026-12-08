@@ -232,6 +232,24 @@ function Controls:buttonRow(w)
     return row
 end
 
+--- End of «Esci da KOReader». KOReader's Exit closes its FileManager (or the reader)
+-- and quits only when no window is left; the Home and the screens of LibriMela sit
+-- above the FileManager, so KOReader stayed open with nothing happening. Once
+-- KOReader's own windows are gone, quit as KOReader would (exit code 0). Returns
+-- true when it quit. FM and RUI default to KOReader's modules (passed in by tests).
+function Controls.finishExit(ui_manager, FM, RUI)
+    local function instance(mod, given)
+        if given ~= nil then return given.instance end
+        local ok, m = pcall(require, mod)
+        return ok and type(m) == "table" and m.instance or nil
+    end
+    if instance("apps/filemanager/filemanager", FM) or instance("apps/reader/readerui", RUI) then
+        return false
+    end
+    ui_manager:quit()
+    return true
+end
+
 --- Sospendi / Riavvia / Esci / Spegni, only those the device can do.
 -- Same calls as KOReader's own Exit menu (ui/elements/common_exit_menu_table.lua):
 -- UIManager:suspend() / askForPowerOff() directly, Restart / Exit broadcast to every
@@ -246,12 +264,17 @@ function Controls.powerActions(before)
         end
     end
     local function broadcast(ev) return run(function() UIManager:broadcastEvent(Event:new(ev)) end) end
+    local function exit()
+        UIManager:broadcastEvent(Event:new("Exit"))
+        -- two ticks: the reader closes itself on its own next tick (ReaderMenu:exitOrRestart)
+        UIManager:nextTick(function() UIManager:nextTick(function() Controls.finishExit(UIManager) end) end)
+    end
     local list = {}
     if has("canSuspend") then table.insert(list, { icon = "sleep", label = "Sospendi", name = "suspend",
         callback = run(function() UIManager:suspend() end) }) end
     if has("canRestart") then table.insert(list, { icon = "restart", label = "Riavvia KOReader", name = "restart",
         callback = broadcast("Restart") }) end
-    table.insert(list, { icon = "exit", label = "Esci da KOReader", name = "exit", callback = broadcast("Exit") })
+    table.insert(list, { icon = "exit", label = "Esci da KOReader", name = "exit", callback = run(exit) })
     if has("canPowerOff") then table.insert(list, { icon = "power", label = "Spegni", name = "poweroff", bold = true,
         callback = run(function() UIManager:askForPowerOff() end) }) end
     return list

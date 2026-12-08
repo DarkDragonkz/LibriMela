@@ -2,6 +2,9 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non pubblicato
+- **Esci da KOReader.** Da Altro › «Spegni, riavvia, sospendi» la voce non faceva nulla: KOReader chiudeva il suo file manager, ma la Home di LibriMela restava aperta sopra. Ora KOReader si chiude davvero.
+
 ## 4.10.10 — 07/12/2026
 Libreria in orizzontale sistemata, nuovo ordinamento «Aggiornati».
 - **Libreria in orizzontale.** Con la griglia a 3, 4 o 5 colonne le copertine si rimpiccioliscono quanto serve: i titoli non finiscono più sotto «Pagina 1 di N».
