@@ -2,7 +2,7 @@
 LibriMela - class hooks on KOReader's widgets: one helper for dialogs, touch_menu and
 annotations (reader_tab keeps its own table by class, with the same rules).
 
-Rules (skill koreader-eink-mela, «Hook su classi di KOReader»): a missing class or method
+Rules (skill koreader-development, «Hook su metodi di KOReader»): a missing class or method
 installs nothing; every hook is recorded with its original; uninstalling puts the
 original back only where the slot still holds our wrapper, so a plugin that wrapped on
 top of us is not broken.
