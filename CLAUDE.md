@@ -13,8 +13,12 @@ stato di allora, non il codice di oggi.
 I documenti di `docs/development/` e questo file sono scritti per gli assistenti: si modificano
 con la skill `writing-for-agents` (un fatto in un posto solo, niente copie di ciò che dicono codice
 e configurazione).
-Regole condivise con Tascabile (stili e palette, dispositivi, refresh e-ink, hook, contratti):
-skill `koreader-eink-mela` (`.claude/skills/`), uguale byte per byte alla copia di Tascabile.
+Regole condivise con Tascabile, una skill per tema in `.claude/skills/`, ognuna uguale byte per
+byte alla copia di Tascabile: `koreader-development` (basi, hook, versioni di KOReader, git),
+`eink-ui-engineering` (stili, palette, refresh, bianco e nero), `luajit-performance` (memoria e
+prestazioni), `koreader-plugin-integration` (contratti tra i due plugin), `koreader-data-integrity`
+(dati dell'utente, statistiche, salvataggi), `koreader-emulator-testing` (emulatore, test, CI),
+`koreader-release-engineering` (versioni, tag, updater).
 
 ## Regole permanenti
 
