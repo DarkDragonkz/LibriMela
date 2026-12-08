@@ -91,3 +91,18 @@
 | D82 | Dispositivi: tutti i Paperwhite (PW3, PW4, PW5, PW 2024) e i Colorsoft | serve una matrice unica (`NEXT_TASKS.md`) |
 | D83 | KOReader supportato: versioni stabili degli ultimi 12 mesi, con un controllo in CI | gli hook dipendono da metodi privati di KOReader |
 | D84 | «Segna tutto come letto» senza conferma, in tutti e due i plugin | l'azione è reversibile (la conferma da togliere è in Tascabile) |
+| D85 | Palette dello stile «Kindle»: B «Kindle morbido» (tabella sotto), sulla scala a 16 livelli di grigio dell'e-ink. Sul Colorsoft le copertine restano a colori; solo l'interfaccia è in grigio | scelta dell'utente sul confronto di tre palette nell'emulatore (Colorsoft e Paperwhite): B è più morbida dell'essenziale A, più nitida dei grigi Mela arrotondati C. Le schermate del confronto non sono nel repository |
+
+Palette B «Kindle morbido» (D85):
+
+| Ruolo | Valore |
+|---|---|
+| Sfondo | `#FFFFFF` |
+| Superfici (schede, fondi dei campi) | `#EEEEEE` |
+| Separatori e bordi | `#AAAAAA` |
+| Binario (barre, interruttori spenti) | `#DDDDDD` |
+| Testo | `#000000` |
+| Testo secondario | `#666666` |
+| Testo terziario, segnaposto | `#999999` |
+| Selezione | `#333333`, testo bianco |
+| Avanzamento | `#333333` su `#DDDDDD` |

@@ -22,12 +22,15 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
    (1236×1648), PW 2024 e Colorsoft. Incoerenza da chiudere: Colorsoft 1272×1696 in LibriMela
    (`tools/emulatore.sh`, dal `crash.log` del Kindle, e `docs/08-matrice-compatibilita.md`) contro
    1264×1680 in Tascabile (`AGENTS.md`, `emulatore.sh`).
-5. **Palette unica** (token di colori, spazi e raggi in un modulo, da cui derivare `API.COLORS`):
-   oggi ci sono `UI.COLOR`, `W.C`, `TMR.COLOR` e `API.COLORS`. Accento da scegliere (punto aperto in
-   `docs/03-design-system.md`), solo sul Colorsoft; grigi dell'interfaccia Amazon da fissare
-   nell'emulatore o con una foto del Kindle.
-6. **Stile «Kindle»** in LibriMela e Tascabile, definito una volta nella UI API. Da confermare
-   prima: sul Colorsoft le copertine restano a colori e solo l'interfaccia è in grigio?
+5. **Modulo unico di colori e misure** (token di colori, spazi e raggi, da cui derivare
+   `API.COLORS`): oggi le palette sono sparse in `UI.COLOR`, `W.C`, `TMR.COLOR` e `API.COLORS`.
+   Accento dello stile Mela da scegliere (punto aperto in `docs/03-design-system.md`), solo sul
+   Colorsoft (D81).
+6. **Stile «Kindle»** (D80) in LibriMela e Tascabile, definito una volta nella UI API, con la
+   palette B decisa in D85 e le copertine a colori sul Colorsoft. Da fare dopo il punto 5.
+   L'08/12/2026 l'utente ha mandato una foto della Libreria sul Colorsoft («tutto un po' sfocato
+   con una patina»): con lo stile Mela le righe a `#D6D6D6`/`#E2E2E2` sono quasi invisibili sul
+   bianco (1,3–1,5:1) e le schede a `#F2F2F2` velano lo sfondo; la palette B alza questi valori.
 7. **Versioni di KOReader supportate:** stabili degli ultimi 12 mesi, con un job di CI che controlla
    i metodi privati agganciati dagli hook; aggiornare `main.lua:4` («v2025.08 o successive»).
 8. **E-1, indice persistente su disco**: non introdotto (D73, L-02); si riapre se i tempi del
