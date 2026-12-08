@@ -1,6 +1,6 @@
 # Prossimi task
 
-Aggiornato all'08/12/2026 (4.10.10). Priorità dell'utente: stabilità sul Kindle, estetica e
+Aggiornato al 09/12/2026 (4.10.13; in «Non rilasciato» solo un test e documenti). Priorità dell'utente: stabilità sul Kindle, estetica e
 rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumulano correzioni
 (decisioni dell'08/12/2026 in `DECISIONS.md`). Limiti accettati: `KNOWN_LIMITATIONS.md`.
 
@@ -13,19 +13,27 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
    - anello dell'obiettivo e minuti di oggi dopo una lettura (K-09);
    - sospensione con la Home aperta, rete assente o lenta (K-03);
    - «Ripristina la Home di prima» con SimpleUI vero (K-11).
+   Correzioni delle release 4.10.11–4.10.13, provate solo nei test e nell'emulatore:
+   - «Esci da KOReader» in Altro › Spegni, riavvia, sospendi (4.10.11);
+   - copertine nitide nella Libreria (4.10.12);
+   - minuti di oggi nella Home con le statistiche aperte in sola lettura, anche con il WAL del
+     Colorsoft (4.10.13);
+   - riga «Hook di classe» in Altro › Diagnostica: tutti «sì» (4.10.13).
 2. **Correzioni da quanto emerge sul Kindle.**
-3. **Ambiente dell'emulatore da ricreare.** `~/koreader-dev` (profili di prova, istanza `lm-inst`,
-   `env.sh`, librerie finte) è stato cancellato l'08/12/2026 su richiesta dell'utente; resta
-   `~/koreader` (sorgente e build dell'emulatore). `tools/emulatore.sh` legge ancora
-   `~/koreader-dev/env.sh`.
+3. **Ambiente dell'emulatore: ricreato il 09/12/2026.** `~/koreader-dev/env.sh` (`KODEV`,
+   `KOREADER=~/koreader`, `PLUGINS_DIR=~/koplugins`) e `link-plugins.sh`; `tools/emulatore.sh
+   start` sul Colorsoft parte senza errori (profilo nuovo `ko_home_librimela`). Da ricreare quando
+   servono: libri di prova (`books_librimela` è vuota), copia del Kindle (`emulatore.sh kindle
+   DIR`), SimpleUI e Tascabile in `~/koplugins` per le prove d'integrazione. `stop` usa `pkill -f`
+   su «luajit…reader»: lanciarlo da solo, mai con un emulatore di Tascabile acceso.
 4. **Matrice dei dispositivi unica**, condivisa con Tascabile: PW3 e PW4 (1072×1448), PW5
    (1236×1648), PW 2024 e Colorsoft. Incoerenza da chiudere: Colorsoft 1272×1696 in LibriMela
    (`tools/emulatore.sh`, dal `crash.log` del Kindle, e `docs/08-matrice-compatibilita.md`) contro
    1264×1680 in Tascabile (`AGENTS.md`, `emulatore.sh`).
 5. **Modulo unico di colori e misure** (token di colori, spazi e raggi, da cui derivare
    `API.COLORS`): oggi le palette sono sparse in `UI.COLOR`, `W.C`, `TMR.COLOR` e `API.COLORS`.
-   Accento dello stile Mela da scegliere (punto aperto in `docs/03-design-system.md`), solo sul
-   Colorsoft (D81).
+   Arancio dell'accento dello stile Mela da scegliere (punto aperto in `docs/03-design-system.md`),
+   solo sul Colorsoft; sul Paperwhite l'accento è inchiostro nero (D81, scelta dell'08/12/2026).
 6. **Stile «Kindle»** (D80) in LibriMela e Tascabile, definito una volta nella UI API, con la
    palette B decisa in D85 e le copertine a colori sul Colorsoft. Da fare dopo il punto 5.
    L'08/12/2026 l'utente ha mandato una foto della Libreria sul Colorsoft («tutto un po' sfocato
@@ -37,7 +45,10 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
 8. **E-1, indice persistente su disco**: non introdotto (D73, L-02); si riapre se i tempi del
    Kindle (K-07) superano circa 1 s.
 
-Tascabile: nessuna voce aperta da questo lato (`KNOWN_LIMITATIONS.md` §5).
+Tascabile, da correggere nel suo repository (nessuna modifica in LibriMela): dopo «Segna tutto come
+letto» la didascalia di una serie resta «Da leggere» (`simpleui_library.lua`, `M.caption` guarda
+solo l'ultimo capitolo aperto). Diagnosi e proposta mandate a Tascabile il 08/12/2026; LibriMela
+rilegge già le voci (test in `tools/test_standalone.lua`). Limiti accettati: `KNOWN_LIMITATIONS.md` §5.
 
 ## Idee non prioritarie
 

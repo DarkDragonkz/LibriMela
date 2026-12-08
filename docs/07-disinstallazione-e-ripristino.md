@@ -1,8 +1,13 @@
 # Disinstallazione e ripristino (LibriMela 4)
 
-Libri, avanzamento, evidenziazioni, note, segnalibri (cartelle `.sdr`) e statistiche
-(`statistics.sqlite3`) **non vengono mai modificati** da LibriMela: restano intatti in ogni caso
-descritto qui sotto.
+Libri, avanzamento, evidenziazioni, note e segnalibri restano intatti in ogni caso descritto qui
+sotto. Le statistiche (`statistics.sqlite3`) LibriMela le apre solo in lettura.
+
+Nelle cartelle `.sdr` LibriMela scrive solo due cose, e solo quando lo chiedi tu:
+- lo **stato del libro** (In lettura, In pausa, Terminato) scelto dalle azioni del libro: cambia solo
+  `summary.status`, come fa il menu «Stato del libro» di KOReader; nota, voto e data restano;
+- con **«Testo grassetto»** di un tema, il grassetto aggiunto: `abx_weight_added` ricorda quanto è
+  stato aggiunto al peso del carattere di quel libro, e si toglie insieme al grassetto.
 
 ## Livello 1 — Tornare all'aspetto di KOReader
 

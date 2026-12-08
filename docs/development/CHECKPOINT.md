@@ -25,10 +25,11 @@ Una riga per ogni prova che l'utente comunica in chat («provata la X, ok» oppu
 | luacheck (`src`, `tools`) | 0 avvisi |
 | Emulatore, aggiornamento in-app 4.10.12 → 4.10.13 (E-3) | ok: trovata la 4.10.13, SHA-256 verificato, riavvio (codice 85); dopo il riavvio statistiche (righe e somma delle durate), `history.lua`, file `.sdr` e altre impostazioni identici; in `librimela.lua` cambiano solo ultimo avvio e stato del controllo aggiornamenti. Installazione temporanea, non `~/koreader-dev` |
 
-La CI (`ci.yml`, `release.yml`) esegue tutto a ogni push. Livelli di prova (test, emulatore,
+A ogni push la CI (`ci.yml`) esegue luacheck, sintassi, i due test, il pacchetto e il controllo
+dei metodi di KOReader agganciati; `release.yml` gira solo sui tag `v*.*.*`. Livelli di prova (test, emulatore,
 Kindle) e dove sono stati fatti finora: `docs/08-matrice-compatibilita.md`; diari delle prove
 fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`).
 
 ## Dove riprendere
 
-`NEXT_TASKS.md`. L'ambiente dell'emulatore va ricreato prima della prossima prova visiva (punto 3).
+`NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).

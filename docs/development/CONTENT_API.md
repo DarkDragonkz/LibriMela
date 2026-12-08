@@ -65,6 +65,11 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `source` | stringa | (D4.10, facoltativo) nome della fonte: filtro «Fonte», gruppo per serie e didascalia quando due voci hanno lo stesso titolo; senza, la voce non ha fonte |
 | `new_count` | numero | (D4.10, facoltativo) capitoli nuovi: «N nuovi» nella riga e nella card, filtro «Con capitoli nuovi»; 0 o assente = nessuna indicazione |
 
+Nota storica: `describe` (D30, alpha.10), `source` e `new_count` (D66, D4.10) sono entrati quando
+`MINOR` non esisteva ancora, senza alzare la versione. Un fornitore non può quindi riconoscerli da
+`MINOR`: sono facoltativi, e un LibriMela che non li conosce li ignora. La versione resta quella
+indicata qui.
+
 ## Versione 1.1 (LibriMela 4.3.0)
 
 Solo aggiunte: un fornitore 1.0 funziona identico. Un fornitore 1.1 funziona anche con
@@ -175,7 +180,8 @@ download (D14). Appena c'è un fornitore `tascabile`, decide solo il suo `owns`.
 Ramo `main` di Tascabile, `tascabile/ui/simpleui_library.lua`: si registra presso ogni ospite
 che parla l'API 1 (SimpleUI e/o LibriMela) con lo stesso fornitore. `owns` riconosce anche i file
 temporanei della lettura online (`cache/online`). Dalla 0.28.0 esporta `updated_time`
-(`entry.updated_at`), le azioni `mark_read`, `mark_unread` e `x_delete` (con conferma), `source`
+(`entry.updated_at`), le azioni `mark_read`, `mark_unread` e `x_delete` (dal commit 69c9d5b di Tascabile solo
+`x_delete` chiede conferma), `source`
 («File locali» per i file importati) e `describe(path)` con gli stessi file di
 `owns(path, { device = true })`.
 

@@ -11,8 +11,10 @@ Two safety nets:
     koreader/settings/librimela.lua and can be restored from the
     menu "Ripristina tutto".
 
-Book data (progress, highlights, notes, bookmarks: the *.sdr folders) and
-statistics (statistics.sqlite3) are NEVER modified by this plugin.
+Progress, highlights, notes and bookmarks are never modified by this plugin, and
+statistics.sqlite3 is opened read-only. In the *.sdr folders it writes only, on the
+user's request: summary.status (Data.setBookStatus, as KOReader's «Book status») and
+abx_weight_added (themes.lua, the bold weight a theme added to that book).
 --]]
 local DataStorage = require("datastorage")
 local ffiutil = require("ffi/util")

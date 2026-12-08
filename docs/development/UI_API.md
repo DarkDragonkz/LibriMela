@@ -39,8 +39,10 @@ Negli altri casi l'ospite resta com'è.
   una funzione aggiunta dopo, controllare che esista.
 - Un cambiamento che rompe gli ospiti fa salire `API_VERSION`. Un ospite che conosce
   solo la 1 la ignora e resta com'è.
-- Ogni funzione è protetta. Un errore restituisce `nil`/`false` e scrive nel registro di
-  KOReader: non blocca mai l'ospite.
+- Quasi tutte le funzioni sono protette: un errore restituisce `nil`/`false` e scrive nel
+  registro di KOReader, senza bloccare l'ospite. Non hanno un `pcall` interno `tokens`, `area`,
+  `iconFile`, `active` ed `enableTopDrawer`: in pratica non falliscono, ma un ospite prudente le
+  chiama dentro il suo `pcall`.
 
 ## Funzioni
 
@@ -204,8 +206,8 @@ l'ospite è aperto: si apre sempre la schermata Altro di LibriMela, uguale da og
 `on_tab` dell'ospite che restituisce `true` vince comunque (`"guest"`).
 
 ```lua
-local ok, api = pcall(require, "librimela/integration/ui")
-if ok and type(api) == "table" and api.API_VERSION == 1 and (api.MINOR or 0) >= 4
+local api = package.loaded["librimela/integration/ui"]
+if type(api) == "table" and api.API_VERSION == 1 and (api.MINOR or 0) >= 4
         and type(api.enableTopDrawer) == "function" then
     api.enableTopDrawer(my_settings_window)   -- tendina globale anche qui
     local tab = api.currentTab and api.currentTab() or nil
@@ -218,7 +220,8 @@ installata (le proprie schermate e la finestra passata ad `attach`).
 
 ## Aggiunte della MINOR 5 (LibriMela 4.10.0)
 
-Richieste 10–12 di Tascabile (`LIBRIMELA_API_REQUESTS.md` del suo repository). Solo aggiunte:
+Richieste 10–12 di Tascabile (oggi in `docs/archivio/LIBRIMELA_API_REQUESTS.md` del suo
+repository). Solo aggiunte:
 `(api.MINOR or 0) >= 5`.
 
 | Dove | Aggiunta |
@@ -236,8 +239,10 @@ da Tascabile per il pulsante Download. Non cambia la MINOR: l'ospite la cerca co
 
 - La finestra, i mattoni e le callback sono dell'ospite. I mattoni diventano figli di `root` e
   vanno ricostruiti a ogni ridisegno, non tenuti in cache: dopo `on_refresh` il tema può essere
-  cambiato. LibriMela chiama le callback dell'ospite senza `pcall`: un errore lì resta
-  dell'ospite.
+  cambiato. Le callback dell'ospite passate ad `attach` (`on_tab`, `on_reselect`, `close`,
+  `on_refresh`) LibriMela le chiama dentro `pcall`. Le callback dei mattoni (`callback`,
+  `on_toggle`, `on_select`, `on_tap`…) passano invece direttamente ai widget, senza `pcall`: un
+  errore lì resta dell'ospite.
 - Toccando un'altra scheda LibriMela chiama `o.close()`, poi mostra la sua schermata: l'ospite
   salva lì il suo stato.
 - Ripiego: con LibriMela assente o spento, `active() == false` (modo nativo, SimpleUI) o
