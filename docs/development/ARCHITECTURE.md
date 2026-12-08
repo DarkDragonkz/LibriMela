@@ -79,7 +79,9 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   `touch_menu._hooks`; `uninstall()` rimette solo quelli ancora nostri. Attivo solo in
   standalone con `menu_restyle` acceso (D51–D55, D70). Da D4.11 `install()` di
   `touch_menu`, `dialogs` e `reader_tab` è tutto o niente: un errore a metà chiama
-  `uninstall()` e lascia i metodi di KOReader (D71).
+  `uninstall()` e lascia i metodi di KOReader (D71). `touch_menu`, `dialogs` e
+  `annotations` usano lo stesso helper, `librimela/hooks.lua` (`hook`, `unhook`);
+  `reader_tab` tiene i suoi originali per classe (`_orig`, `_mine`) con le stesse regole.
 - Finestre di KOReader (`librimela/dialogs.lua`, D4.8): hook **di classe** installati
   una volta da `LibriMela:init`, dopo il metodo di KOReader che costruisce la cornice:
   `init` di ButtonDialog, ConfirmBox, MultiConfirmBox, InfoMessage, InputDialog; `update`

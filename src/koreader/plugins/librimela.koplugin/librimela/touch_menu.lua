@@ -432,14 +432,7 @@ end
 TMR._hooks = nil -- { { Class, name, original, ours }, ... } while installed
 TMR._list = nil  -- "toc" | "bookmarks" | "collection" | "collections" while that list is being created
 
-local function hook(Class, name, make)
-    if not (Class and type(Class[name]) == "function") then return false end
-    local original = Class[name]
-    local mine = make(original)
-    Class[name] = mine
-    table.insert(TMR._hooks, { Class, name, original, mine })
-    return true
-end
+local function hook(Class, name, make) return require("librimela/hooks").hook(TMR._hooks, Class, name, make) end
 
 --- Width the clock can use without covering anything: a third of the footer minus
 -- the span after it (touchmenu.lua: footer_width * 0.33, HorizontalSpan
@@ -571,10 +564,7 @@ end
 --- Restore KOReader's methods (each only if nobody wrapped on top of ours).
 function TMR.uninstall()
     if not TMR._hooks then return end
-    for i = #TMR._hooks, 1, -1 do
-        local h = TMR._hooks[i]
-        if h[1][h[2]] == h[4] then h[1][h[2]] = h[3] end
-    end
+    require("librimela/hooks").unhook(TMR._hooks)
     TMR._hooks, TMR._list = nil, nil
 end
 

@@ -722,23 +722,15 @@ function AN.install(classes)
     end
     AN._hooks = {}
     for _, h in ipairs({ { classes.Toc, "onShowToc", "toc" }, { classes.Bookmark, "onShowBookmark", "bookmarks" } }) do
-        local C, name, tab = h[1], h[2], h[3]
-        if C and type(C[name]) == "function" then
-            local orig = C[name]
-            local mine = AN.wrap(orig, tab)
-            C[name] = mine
-            table.insert(AN._hooks, { C, name, orig, mine })
-        end
+        local tab = h[3]
+        require("librimela/hooks").hook(AN._hooks, h[1], h[2], function(orig) return AN.wrap(orig, tab) end)
     end
     return #AN._hooks > 0
 end
 
 function AN.uninstall()
     if not AN._hooks then return end
-    for i = #AN._hooks, 1, -1 do
-        local h = AN._hooks[i]
-        if h[1][h[2]] == h[4] then h[1][h[2]] = h[3] end
-    end
+    require("librimela/hooks").unhook(AN._hooks)
     AN._hooks = nil
 end
 

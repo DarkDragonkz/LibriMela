@@ -2064,5 +2064,35 @@ do
     FL.fontinfo = saved
 end
 
+print("== Un solo helper per gli hook di classe (librimela/hooks)")
+do
+    local H = require("librimela/hooks")
+    local list = {}
+    local C = { a = function() return "orig" end }
+    check("hooks: missing class -> false", H.hook(list, nil, "a", function(o) return o end) == false and #list == 0)
+    check("hooks: missing method -> false", H.hook(list, C, "zz", function(o) return o end) == false and #list == 0)
+    local orig = C.a
+    check("hooks: wrap recorded with its original",
+        H.hook(list, C, "a", function(o) return function() return "mine:" .. o() end end) and C.a() == "mine:orig" and list[1][3] == orig)
+    local theirs = function() return "theirs" end
+    C.a = theirs -- another plugin wrapped on top of ours
+    H.unhook(list)
+    check("hooks: unhook leaves a wrapper of others in place", C.a == theirs)
+    local list2, D = {}, { b = function() end }
+    local origB = D.b
+    H.hook(list2, D, "b", function(o) return function() return o() end end)
+    H.unhook(list2)
+    check("hooks: unhook puts the original back", D.b == origB)
+    local function read(f)
+        local fh = io.open(PLUGIN .. "/librimela/" .. f, "r"); local s = fh and fh:read("*a") or ""; if fh then fh:close() end; return s
+    end
+    local copies = 0
+    for _, f in ipairs({ "dialogs.lua", "touch_menu.lua", "annotations.lua" }) do
+        local s = read(f)
+        if s:find("table.insert(%u+%._hooks, {") or s:find("h%[1%]%[h%[2%]%] = h%[3%]") then copies = copies + 1 end
+    end
+    check("hooks: dialogs, touch_menu and annotations use the shared helper (no copies)", copies == 0, copies)
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

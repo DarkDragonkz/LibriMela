@@ -507,14 +507,7 @@ end
 --------------------------------------------------------------------------
 DL._hooks = nil
 
-local function hook(Class, name, make)
-    if not (type(Class) == "table" and type(Class[name]) == "function") then return false end
-    local original = Class[name]
-    local mine = make(original)
-    Class[name] = mine
-    table.insert(DL._hooks, { Class, name, original, mine })
-    return true
-end
+local function hook(Class, name, make) return require("librimela/hooks").hook(DL._hooks, Class, name, make) end
 
 local installAll
 
@@ -617,10 +610,7 @@ end
 
 function DL.uninstall()
     if not DL._hooks then return end
-    for i = #DL._hooks, 1, -1 do
-        local h = DL._hooks[i]
-        if h[1][h[2]] == h[4] then h[1][h[2]] = h[3] end
-    end
+    require("librimela/hooks").unhook(DL._hooks)
     DL._hooks = nil
 end
 
