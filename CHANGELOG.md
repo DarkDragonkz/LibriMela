@@ -2,7 +2,8 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non pubblicato
+## 4.10.11 — 08/12/2026
+Correzione: «Esci da KOReader» chiude KOReader.
 - **Esci da KOReader.** Da Altro › «Spegni, riavvia, sospendi» la voce non faceva nulla: KOReader chiudeva il suo file manager, ma la Home di LibriMela restava aperta sopra. Ora KOReader si chiude davvero.
 
 ## 4.10.10 — 07/12/2026
