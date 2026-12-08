@@ -153,7 +153,7 @@ Modelli puri, senza widget, testati da soli: `booklist_model`, `history_model`,
 
 | File (`koreader/settings/`) | Contenuto | Scrittura |
 |---|---|---|
-| `librimela.lua` | impostazioni, stato delle schermate, istantanee SimpleUI e Cover Browser (`v = 2`) | `Settings.openStore` → `LuaSettings`; migrazione dalla 2.x solo se il file non esiste |
+| `librimela.lua` | impostazioni, stato delle schermate, istantanee SimpleUI (ogni chiave `simpleui_hs_*` cambiata; «Ripristina la Home di prima» rimette solo le chiavi ancora uguali al valore applicato) e Cover Browser (`v = 2`) | `Settings.openStore` → `LuaSettings`; migrazione dalla 2.x solo se il file non esiste |
 | `librimela_finished.lua` | libri terminati (percorso, impronta, titolo, data) | `Settings.openSafe` |
 | `librimela_stats_aliases.lua` | capitoli dei fornitori → serie, per le statistiche | `Settings.openSafe` |
 | `librimela_backup/<data>/` | copie di `settings.reader.lua`, `gestures.lua`, `profiles.lua` | `Backup.copyChecked`: copia valida solo se riuscita e della stessa dimensione |

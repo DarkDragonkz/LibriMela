@@ -68,7 +68,19 @@ separato dal tuo, con libri di prova.
 
 Solo il manutentore pubblica le release: versione in `_meta.lua`, `main.lua` e `tools/build.py`,
 sezione in `CHANGELOG.md`, tag `vX.Y.Z`. Il workflow `release.yml` costruisce i pacchetti, li
-verifica e li pubblica con i file `.sha256`.
+verifica e li pubblica con i file `.sha256`. Un tag con «-» viene pubblicato come prerelease; per
+renderlo «Latest»: `gh release edit vX.Y.Z --prerelease=false --latest`. Una release pubblicata non
+si sovrascrive né si cancella: una correzione è una versione nuova.
+
+Prima di un tag:
+- lo ZIP costruito in locale ha lo stesso SHA-256 di quello della CI (build riproducibile);
+- conservazione dei dati (E-3): aggiornamento dall'app nell'emulatore, poi confronto prima/dopo
+  degli MD5 di `settings/`, `history.lua`, `data/` e delle cartelle `.sdr`, più righe per tabella e
+  somma delle durate di `statistics.sqlite3`;
+- se cambia `updater.lua`: rifare con il `luajit` di KOReader i casi di regressione (ZIP con link
+  simbolico, tar rinominato `.zip`, tar «poliglotta» che inizia con `PK`, URL con userinfo
+  `https://github.com:443@…`, limite di dimensione durante il download, pulizia di una cartella
+  con un link annidato). Gli script usati finora non sono nel repository.
 
 ## Licenza dei contributi
 

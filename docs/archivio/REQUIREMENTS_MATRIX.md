@@ -2,7 +2,7 @@
 
 Fonti: specifica «LIBRIMELA — DEFINITIVE UI/UX OVERHAUL, UNIFIED LIBRARY, INTEGRATION &
 STABILIZATION» (07/12/2026), audit visivo `LibriMela_Visual_Audit` (FINDINGS, INDEX),
-audit di Tascabile, mockup [`mockup/LibriMela_mockup_Colorsoft.png`](mockup/LibriMela_mockup_Colorsoft.png),
+audit di Tascabile, mockup [`mockup/LibriMela_mockup_Colorsoft.png`](../development/mockup/LibriMela_mockup_Colorsoft.png),
 `NEXT_TASKS.md`.
 
 Legenda della colonna **Verifica**:
@@ -10,7 +10,7 @@ Legenda della colonna **Verifica**:
 - **E** = emulatore (profilo isolato `lm-audit`, display :79);
 - **K** = Kindle fisico.
 
-«—» vuol dire non eseguita. Le foto dell'emulatore sono in [`ui-audit/d61/`](ui-audit/d61/) e, dalla fase D7, in [`ui-audit/d7/`](ui-audit/d7/). Nessuna voce è verificata sul Kindle finché l'utente non installa
+«—» vuol dire non eseguita. Le foto dell'emulatore sono in [`ui-audit/d61/`](../development/ui-audit/d61/) e, dalla fase D7, in [`ui-audit/d7/`](../development/ui-audit/d7/). Nessuna voce è verificata sul Kindle finché l'utente non installa
 la versione dall'updater integrato.
 
 ## Fase D6.1 — correzioni funzionali prioritarie (4.2.0)
@@ -85,5 +85,5 @@ la versione dall'updater integrato.
 
 ## Eccezioni e limiti noti
 
-Lista unica in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md) (LM-128 → K-03, LM-101 → K-08,
+Lista unica in [`KNOWN_LIMITATIONS.md`](../development/KNOWN_LIMITATIONS.md) (LM-128 → K-03, LM-101 → K-08,
 riga KOReader degli aggiornamenti → K-04, due «Esplora» → K-12).

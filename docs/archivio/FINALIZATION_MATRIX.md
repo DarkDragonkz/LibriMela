@@ -135,4 +135,4 @@ nell'emulatore. Dettaglio e responsabili in `KNOWN_LIMITATIONS.md` §5, contratt
 
 ## Eccezioni
 
-Lista unica, con motivazioni e condizioni per riaprirle: [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
+Lista unica, con motivazioni e condizioni per riaprirle: [`KNOWN_LIMITATIONS.md`](../development/KNOWN_LIMITATIONS.md).

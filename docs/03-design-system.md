@@ -68,7 +68,9 @@ Griglia base 4 px non scalati (KOReader moltiplica per â‰ˆ 1,875 a 300 dpi): 4 Â
 | Barra di stato | testo unico centrato, nessuna barra di progresso, nessuna icona | aggiornata solo al cambio pagina |
 | Copertine | raggio 6, filo grigio chiaro, nessuna ombra | patch opzionale |
 | Segnalibro | nastro grigio scuro #3A3A3A con coda a V (disegno originale `icons/ribbon.svg`) | neutro: nessun lampo sul Colorsoft |
-| Icone | quelle di KOReader (nessun asset Apple) | |
+| Icone | quelle di KOReader o disegnate per LibriMela, tratto 2 px; nessun asset Apple | |
+
+Le foto di riferimento si fanno nell'emulatore, mai dai mockup HTML.
 
 Mockup: `docs/archivio/mockup/mockup.html` (3.x) e `docs/development/mockup/LibriMela_mockup_Colorsoft.png` (4.x).
 

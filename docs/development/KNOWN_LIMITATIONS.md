@@ -1,8 +1,7 @@
 # Limiti noti ed eccezioni accettate
 
-Lista unica, aggiornata al 07/12/2026 (dopo la 4.10.7). Sostituisce gli elenchi che erano in
-`NEXT_TASKS.md`, `REQUIREMENTS_MATRIX.md`, `NATIVE_MENUS.md` e `FINALIZATION_MATRIX.md`; quei
-documenti ora rimandano qui. Ogni voce dice perché è accettata e cosa la farebbe riaprire.
+Lista unica, aggiornata all'08/12/2026 (4.10.10). Ogni voce dice perché è accettata e cosa la farebbe
+riaprire.
 
 ## 1. Parti di KOReader che restano native
 
@@ -17,7 +16,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | EX-04 | Vista a copertine delle raccolte (Cover Browser) | è il plugin Cover Browser |
 | EX-05 | Caselle di spunta di «Cerca nel libro» | widget `CheckButton` con stato proprio |
 | EX-06 | Icone di zoom dei PDF nel menu inferiore | icone dei comandi di KOReader |
-| EX-07 | Icone per estendere o ridurre la selezione nel menu di un'evidenziazione | sono icone di funzione di KOReader (UI_AUDIT K02) |
+| EX-07 | Icone per estendere o ridurre la selezione nel menu di un'evidenziazione | sono icone di funzione di KOReader (`docs/archivio/UI_AUDIT.md` K02) |
 | EX-08 | Note a piè di pagina (`FootnoteWidget`) e ordinamento (`SortWidget`) | non hanno una cornice da ridisegnare |
 | EX-09 | Schermate di KOReader che altri plugin aprono senza passare da LibriMela | LibriMela non le conosce in anticipo |
 
@@ -25,7 +24,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 
 | ID | Limite | Perché | Si riapre se |
 |---|---|---|---|
-| EX-15 | Nel menu ⋯ della Libreria non ci sono azioni che cancellano file (Elimina, Svuota cache) | regola «mai perdere libri»: si usano dal file manager di KOReader o da Tascabile, che chiedono conferma | l'utente lo chiede, con una conferma a due passi |
+| EX-15 | Nel menu ⋯ della Libreria non ci sono azioni che cancellano o spostano file (Elimina, Svuota cache, rinomina, sposta, azzera le impostazioni del libro): si fanno da «Mostra nella cartella» | regola «mai perdere libri»: si usano dal file manager di KOReader o da Tascabile, che chiedono conferma | l'utente lo chiede, con una conferma a due passi |
 | EX-16 | Capitoli di Tascabile usciti dalla cronologia prima della 4.8.0 restano «Senza titolo» nelle statistiche | l'associazione capitolo → serie non era salvata; il database delle statistiche non si modifica | mai: il dato non esiste |
 | EX-18 | ~~Cronologia nativa~~ | obsoleta dalla 4.6.0 (Cronologia di LibriMela) | — |
 | L-01 | La Libreria legge al massimo 10 000 file e 8 livelli di cartelle | tempo e memoria su E-Ink; oltre il limite lo dice in una riga (dal G3) | i tempi del Kindle lo permettono (K-07) |
@@ -44,7 +43,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 
 | ID | Cosa non è provato | Perché | Chi lo prova |
 |---|---|---|---|
-| K-01 | Le versioni stabili 4.x sul Kindle reale: l'ultima installazione documentata sul dispositivo è la 4.0.0-alpha.13 (07/12/2026); le correzioni 4.0.1 e 4.1.1 vengono dalle prove dell'utente su quella | l'utente installa le nuove versioni dall'updater integrato | utente |
+| K-01 | Quali versioni esatte sono state provate sul Kindle prima dell'08/12/2026 | l'utente le ha provate senza problemi da segnalare, ma le versioni non sono registrate; da ora in `CHECKPOINT.md`, «Prove sul Kindle» | utente |
 | K-02 | Luce, calore e Wi-Fi veri (X-17); slider del calore sul Colorsoft | hardware non emulabile | utente |
 | K-03 | Sospensione e ripresa, batteria, rete assente o lenta (LM-128, X-07 offline) | l'emulatore resta online e non sospende | utente |
 | K-04 | Aggiornamento OTA di KOReader nella riga di *Altro › Aggiornamenti* | non c'è OTA nell'emulatore | utente |
@@ -52,7 +51,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | K-06 | Altre lingue di KOReader, altri dispositivi (Kobo, PocketBook, Android) | fuori dal dispositivo di riferimento | — |
 | K-07 | Tempi della Libreria sul Kindle; scansione «a freddo» vera | misure solo su PC, senza permessi di root per svuotare la cache | utente: aprire la Libreria due volte (la prima dopo un riavvio) e copiare da `koreader/crash.log` le righe «LibriMela: Libreria, scansione di N titoli in X ms» e «…filtri e ordine … in Y ms» (scritte da `Data.LOG_MIN_ITEMS` titoli in su) |
 | K-08 | Dizionario (LM-101) | nessun dizionario nel profilo di prova | utente |
-| K-09 | Anello dell'obiettivo (LM-113) e Home dopo il riavvio (X-15) | segnalati sul Kindle, non riprodotti nell'emulatore | utente |
+| K-09 | Anello dell'obiettivo (LM-113) e Home dopo il riavvio (X-15) | segnalati sul Kindle, non riprodotti nell'emulatore. Home e Statistiche rileggono `statistics.sqlite3` a ogni apertura, senza cache; KOReader vi scrive il tempo di lettura alla chiusura del libro e in sospensione, con i suoi limiti per pagina | utente |
 | K-10 | Timeout totale del download con un server lento | serve un server lento; provato solo nei test automatici | — |
 | K-11 | Ripristino della Home di SimpleUI con SimpleUI vero nella 4.10 | provato con i test automatici | — |
 | K-12 | Due «Esplora» nella barra (INV-060) | visto una volta con Tascabile caricato due volte; impossibile nel codice della 4.x (`Nav.tabs` inserisce «Esplora» una volta sola, test della 4.10.10), non riprodotto né da LibriMela né da Tascabile 0.28.0 | — |
@@ -77,11 +76,11 @@ progetti senza responsabile.**
 | INV-060 | Due «Esplora» | **Non riproducibile**: vedi K-12 | LibriMela `nav.lua` | — |
 | INV-061 | Ritorno alla scheda della serie dopo «Riprendi» | **Chiuso (E)** in entrambi; resta la prova sul Kindle | — | utente (Kindle) |
 | INV-059 | Testo lungo, scelta cartella, QR in LibriMela | **Chiuso per scelta**: LibriMela non offre questi mattoni (Tascabile usa i widget di KOReader) | — | — |
-| I-03 | Filtri per fonte e griglia regolabile solo in Tascabile | **Chiuso**: LibriMela ha il filtro «Fonte» e la griglia 3/4/5 | LibriMela `library.lua` | — |
+| I-03 | Filtri per fonte e griglia regolabile solo in Tascabile; ordini di Tascabile (`last_read`, `title`, `updated`, `added`, `unread`, `source`) | **Chiuso**: LibriMela ha il filtro «Fonte», la griglia 3/4/5 e un ordine equivalente per ognuno, tranne «non letti» e «fonte», coperti dai filtri «Stato» e «Fonte» | LibriMela `library.lua` | — |
 
 ## 6. Codice
 
 | ID | Limite | Perché |
 |---|---|---|
 | A-12 | `data.lua` e `main.lua` restano grandi | spezzarli senza test di caratterizzazione completi è rischioso; si fa a pezzi, quando si tocca quella parte |
-| X-27 | Alcuni test controllano il testo del sorgente invece del comportamento | sostituiti man mano; restano dove il comportamento richiede KOReader vero |
+| X-27 | 41 controlli di `test_standalone.lua` cercano righe nel sorgente invece di provare il comportamento | sostituiti man mano; restano dove il comportamento richiede KOReader vero |

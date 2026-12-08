@@ -1,57 +1,41 @@
 # Prossimi task
 
-Aggiornato all'08/12/2026, dopo la riconciliazione finale con Tascabile E-Ink 0.28.0 (4.10.10, `FINAL_AUDIT.md`). Stato di ogni requisito in
-[`REQUIREMENTS_MATRIX.md`](REQUIREMENTS_MATRIX.md); versioni pubblicate in
-[`RELEASE_STATUS.md`](RELEASE_STATUS.md). Si lavora solo su `main` (vedi `CLAUDE.md`).
+Aggiornato all'08/12/2026 (4.10.10). Priorità dell'utente: stabilità sul Kindle, estetica e
+rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumulano correzioni
+(decisioni dell'08/12/2026 in `DECISIONS.md`). Limiti accettati: `KNOWN_LIMITATIONS.md`.
 
 ## Aperti, in ordine
 
-1. **Prova sul Kindle Colorsoft** dall'updater integrato (utente). Nessuna voce è verificata sul
-   dispositivo. Da guardare per prime:
-   - tendina dall'alto su Tascabile;
-   - Altro › Aggiornamenti, compresa la riga KOReader (nell'emulatore non c'è OTA);
-   - ritorno a LibriMela dopo un libro aperto dal file manager;
-   - Terminati dopo una rinomina (4.10.4);
-   - «Stato di lettura del libro» a fine libro (4.10.5);
-   - tempi della Libreria con la libreria reale (E-1, E-2);
-   - anello dell'obiettivo (LM-113);
-   - «Ripristina la Home di prima» con SimpleUI vero (orologio, data e batteria tornano, 4.10.9).
-2. **Correzioni da quanto emerge sul Kindle**, con release intermedie come finora.
-3. **Lato Tascabile:** nessuna voce aperta. T-01…T-07 e LM-020 sono chiuse con Tascabile 0.28.0
-   (`KNOWN_LIMITATIONS.md` §5); T-03 ha un caso limite chiuso per scelta di Tascabile. I contratti
-   sono in `CONTENT_API.md` e `UI_API.md`.
-4. **E-1, indice persistente su disco**: non introdotto (D73, `KNOWN_LIMITATIONS.md` L-02); si
-   riapre se i tempi del Kindle, letti dal log (K-07), superano circa 1 s.
+1. **Prove sul Kindle.** L'utente le comunica in chat; registrarle nella tabella «Prove sul Kindle»
+   di `CHECKPOINT.md`. Da guardare per prime, perché nell'emulatore non si provano:
+   - Altro › Aggiornamenti, compresa la riga KOReader (K-04);
+   - tempi della Libreria con la libreria reale (K-07);
+   - anello dell'obiettivo e minuti di oggi dopo una lettura (K-09);
+   - sospensione con la Home aperta, rete assente o lenta (K-03);
+   - «Ripristina la Home di prima» con SimpleUI vero (K-11).
+2. **Correzioni da quanto emerge sul Kindle.**
+3. **Ambiente dell'emulatore da ricreare.** `~/koreader-dev` (profili di prova, istanza `lm-inst`,
+   `env.sh`, librerie finte) è stato cancellato l'08/12/2026 su richiesta dell'utente; resta
+   `~/koreader` (sorgente e build dell'emulatore). `tools/emulatore.sh` legge ancora
+   `~/koreader-dev/env.sh`.
+4. **Matrice dei dispositivi unica**, condivisa con Tascabile: PW3 e PW4 (1072×1448), PW5
+   (1236×1648), PW 2024 e Colorsoft. Incoerenza da chiudere: Colorsoft 1272×1696 in LibriMela
+   (`tools/emulatore.sh`, dal `crash.log` del Kindle, e `docs/08-matrice-compatibilita.md`) contro
+   1264×1680 in Tascabile (`AGENTS.md`, `emulatore.sh`).
+5. **Palette unica** (token di colori, spazi e raggi in un modulo, da cui derivare `API.COLORS`):
+   oggi ci sono `UI.COLOR`, `W.C`, `TMR.COLOR` e `API.COLORS`. Accento da scegliere (punto aperto in
+   `docs/03-design-system.md`), solo sul Colorsoft; grigi dell'interfaccia Amazon da fissare
+   nell'emulatore o con una foto del Kindle.
+6. **Stile «Kindle»** in LibriMela e Tascabile, definito una volta nella UI API. Da confermare
+   prima: sul Colorsoft le copertine restano a colori e solo l'interfaccia è in grigio?
+7. **Versioni di KOReader supportate:** stabili degli ultimi 12 mesi, con un job di CI che controlla
+   i metodi privati agganciati dagli hook; aggiornare `main.lua:4` («v2025.08 o successive»).
+8. **E-1, indice persistente su disco**: non introdotto (D73, L-02); si riapre se i tempi del
+   Kindle (K-07) superano circa 1 s.
 
-## Eccezioni accettate e limiti noti
+Tascabile: nessuna voce aperta da questo lato (`KNOWN_LIMITATIONS.md` §5).
 
-Lista unica in [`KNOWN_LIMITATIONS.md`](KNOWN_LIMITATIONS.md).
+## Idee non prioritarie
 
-## Chiusi di recente
-
-| Richiesta | Versione |
-|---|---|
-| Altro: l'ultima scheda non va più sotto la barra (con scorrimento di riserva) | 4.10.2 |
-| Capitoli di Tascabile con il nome della serie nella Cronologia (alias persistenti) | 4.10.2 |
-| Titoli e autori nella Home accorciati a parola intera | 4.10.2 |
-| Ricerca in Indice e annotazioni | 4.10.3 |
-| Parità funzionale della Libreria (`LIBRARY_PARITY.md`) e «Stato…» | 4.10.3 |
-| Terminati riconosciuti dopo rinomina o spostamento | 4.10.4 |
-| Revisione delle finestre native residue e 77 stringhe tradotte | 4.10.5 |
-| Interfaccia nativa senza hook, impostazioni protette, limiti dell'updater | 4.10.7 |
-| Limiti della Libreria dichiarati, documentazione della 4.x | 4.10.8 |
-| Correzioni della revisione indipendente (sicurezza e correttezza) | 4.10.9 |
-| Segnalazione 14: Libreria in orizzontale senza titoli sotto la paginazione | 4.10.10 |
-| «Ordina e filtra» scorrevole quando non entra nello schermo | 4.10.10 |
-| Ordine «Aggiornati» (`updated_time`, Content API MINOR 2) | 4.10.10 |
-| Riconciliazione con Tascabile 0.28.0 (T-01…T-07, aggiornamenti nei due ordini) | 4.10.10 |
-
-Le fasi precedenti sono tutte chiuse:
-- D1–D4.11 (alpha.7–alpha.12);
-- D5, audit UI/UX (alpha.13);
-- D6.1, D6.2, D7 ed E (4.2.0–4.9.2);
-- richieste 7–12 di Tascabile (4.10.0).
-
-Il dettaglio è in `CHANGELOG.md`, `REQUIREMENTS_MATRIX.md` e `ROADMAP_4.0.md`.
-
-Comandi utili: vedi `CLAUDE.md` (test, emulatore, build).
+Tiny Critter, citazioni, wallpaper, pacchetti di icone, animazioni delle copertine, editor della
+Home a griglia libera, schermate multiple.

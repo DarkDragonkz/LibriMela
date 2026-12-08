@@ -18,12 +18,12 @@ Ogni immagine affianca la foto dell'emulatore prima (alpha.12) e dopo (alpha.13)
 
 | Confronto | Cosa cambia |
 |---|---|
-| [`C004-cerca`](ui-audit/comparisons/C004-cerca.png) | da finestra di KOReader sopra la Libreria a schermata «Cerca» con capsula e risultati |
-| [`C005-altro`](ui-audit/comparisons/C005-altro.png) | da foglio a schermata con gruppi, icone e versioni |
-| [`C051-statistiche`](ui-audit/comparisons/C051-statistiche.png) | scheda Altro accesa; «Senza titolo» al posto del codice |
-| [`C020-tendina`](ui-audit/comparisons/C020-tendina.png) | cornice grigia come le altre schede |
-| [`C060-libreria-azioni`](ui-audit/comparisons/C060-libreria-azioni.png) | icone nel ⋯ dei libri |
-| [`C053-raccolte`](ui-audit/comparisons/C053-raccolte.png) | icone nel foglio delle Raccolte |
+| [`C004-cerca`](../development/ui-audit/comparisons/C004-cerca.png) | da finestra di KOReader sopra la Libreria a schermata «Cerca» con capsula e risultati |
+| [`C005-altro`](../development/ui-audit/comparisons/C005-altro.png) | da foglio a schermata con gruppi, icone e versioni |
+| [`C051-statistiche`](../development/ui-audit/comparisons/C051-statistiche.png) | scheda Altro accesa; «Senza titolo» al posto del codice |
+| [`C020-tendina`](../development/ui-audit/comparisons/C020-tendina.png) | cornice grigia come le altre schede |
+| [`C060-libreria-azioni`](../development/ui-audit/comparisons/C060-libreria-azioni.png) | icone nel ⋯ dei libri |
+| [`C053-raccolte`](../development/ui-audit/comparisons/C053-raccolte.png) | icone nel foglio delle Raccolte |
 
 Regole seguite: grigi neutri, nessuna sfocatura né animazione, nessuna risorsa di Apple
 (le icone sono di LibriMela, tratto 2 px), foto solo dall'emulatore e mai mockup HTML.

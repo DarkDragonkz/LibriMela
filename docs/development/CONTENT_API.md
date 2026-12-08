@@ -123,7 +123,8 @@ fondo. Le righe 1.0 di `actions()` seguono quelle dichiarate.
 | `favorite` | bool | in `bookInfo` (`favorite`); dalla 4.10.6 la voce compare nel filtro «Preferiti» della Libreria insieme ai Preferiti di KOReader |
 
 ID stabile tra fornitori: `reg.uid(p, key)` → `"<id>:<key>"`. Il `key` resta l'identità
-dentro il fornitore e non deve cambiare tra un avvio e l'altro.
+dentro il fornitore e non deve cambiare tra un avvio e l'altro. La stessa serie da due fonti
+sono due voci (in Tascabile il `key` è `provider:source:id`): LibriMela non le fonde (D68).
 
 Compatibilità: `unread = true` vale `status = "unread"`; `offline = true/false` vale
 `storage = "downloaded"/"online"`.
