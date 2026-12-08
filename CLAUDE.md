@@ -1,30 +1,33 @@
 # LibriMela — regole per gli assistenti
 
-Lingua di lavoro: italiano. Plugin KOReader (Lua/LuaJIT), dispositivo di riferimento
-Kindle Colorsoft (1272×1696, 300 dpi).
+Lingua di lavoro: italiano. Plugin KOReader (Lua/LuaJIT). Dispositivo di riferimento: Kindle
+Colorsoft; obiettivo: tutti i Paperwhite e i Colorsoft (`docs/08-matrice-compatibilita.md`).
 
 ## Ripresa del lavoro
 
-Leggere **prima**: `docs/development/CHECKPOINT.md`, `docs/development/NEXT_TASKS.md`,
-poi `git diff` / `git log -5`. Non ripartire dall'analisi completa dei repository.
-Architettura 4.0: `docs/development/ARCHITECTURE.md`; decisioni: `DECISIONS.md`.
+Leggere prima `docs/development/CHECKPOINT.md` e `NEXT_TASKS.md`, poi `git log -5`. Riferimenti, da
+aprire quando servono: `ARCHITECTURE.md`, `DECISIONS.md`, `KNOWN_LIMITATIONS.md`, `NATIVE_MENUS.md`,
+`UI_API.md` e `CONTENT_API.md` (contratti con Tascabile). `docs/archivio/` è storia: descrive lo
+stato di allora, non il codice di oggi.
+
+I documenti di `docs/development/` e questo file sono scritti per gli assistenti: si modificano
+con la skill `writing-for-agents` (un fatto in un posto solo, niente copie di ciò che dicono codice
+e configurazione).
 
 ## Regole permanenti
 
-- Nessuna modifica a firmware, jailbreak o core di KOReader; hook solo reversibili e
-  idempotenti (oggi: `fm.onHome` sull'istanza e la tendina `reader_tab.lua` su ReaderMenu/TouchMenu/ConfigDialog, con il menu inferiore
-  di `config_panel.lua`, `touch_menu.lua` su TouchMenu/Menu/ReaderToc/ReaderBookmark e
-  `dialogs.lua` su IconWidget e sulle finestre di KOReader (ButtonDialog, ConfirmBox…),
-  vedi ARCHITECTURE.md e `docs/development/NATIVE_MENUS.md`).
-- Mai perdere libri, avanzamento, note, segnalibri, statistiche, libreria di Tascabile.
-- Solo API KOReader verificate nel sorgente; niente dati inventati nella UI.
-- SimpleUI = riferimento, non dipendenza. Tascabile resta un repository indipendente.
-- Widget nativi di KOReader; regole E-Ink (grigi neutri, niente blur/animazioni).
-- **Git (dal 07/12/2026, dopo la PR #19):** si lavora solo su `main`. Il ramo
-  `feature/librimela-4-standalone` è stato unito e cancellato su richiesta dell'utente (come
-  `feature/librimela-content` di Tascabile). Commit piccoli su `main` e push automatico, senza
-  chiedere. Niente force push né riscrittura della cronologia.
-- Distinguere test automatici, emulatore e dispositivo reale; non dichiarare test mai eseguiti.
+- Firmware, jailbreak e core di KOReader restano intatti; gli hook sono reversibili e idempotenti
+  (elenco in `ARCHITECTURE.md` e `NATIVE_MENUS.md`).
+- Libri, avanzamento, note, segnalibri, statistiche e libreria di Tascabile si conservano sempre.
+- Solo API di KOReader verificate nel sorgente; la UI mostra solo dati reali.
+- SimpleUI è un riferimento, non una dipendenza. Tascabile è un repository indipendente: da qui si
+  legge soltanto.
+- Widget nativi di KOReader; regole E-Ink: grigi neutri, nessun blur né animazione.
+- Git: solo `main`, commit piccoli e push automatico senza chiedere; la cronologia pubblicata resta
+  com'è (push normali). Meno release, che accumulano correzioni; il lavoro solo sui documenti non
+  ha tag. Procedura di release: `CONTRIBUTING.md`.
+- Ogni prova dice dove è stata fatta: test automatici, emulatore o Kindle. Le prove sul Kindle le
+  fa l'utente e le comunica in chat: registrarle in `CHECKPOINT.md`, «Prove sul Kindle».
 - Aggiornare `CHECKPOINT.md` dopo ogni incremento.
 
 ## Comandi
@@ -32,11 +35,12 @@ Architettura 4.0: `docs/development/ARCHITECTURE.md`; decisioni: `DECISIONS.md`.
 ```bash
 LUPA=$(python -c "import lupa,os;print(os.path.dirname(os.path.dirname(lupa.__file__)))")
 python -I tools/run_tests.py "$LUPA" src/koreader/plugins/librimela.koplugin                     # 3.x
-python -I tools/run_tests.py "$LUPA" src/koreader/plugins/librimela.koplugin test_standalone.lua # 4.0
-python -I tools/luacheck_syntax.py "$LUPA" src/koreader/plugins/librimela.koplugin
+python -I tools/run_tests.py "$LUPA" src/koreader/plugins/librimela.koplugin test_standalone.lua # 4.x
+python -I tools/luacheck_syntax.py "$LUPA" src
 python -I tools/build.py                       # dist/LibriMela-v<ver>.zip
 ```
 
-Emulatore (WSL `Ubuntu-24.04`, `~/koreader-dev`): `tools/emulatore.sh` (start, tap X Y,
-shot NOME, errors, stop). Profilo di prova 4.0: `KINDLE=1 KINDLE_US=~/koreader-dev/kindle_us_lm4a
-OUT=~/koreader-dev/out/lm4`. Attenzione: `stop` usa `pkill -f`, lanciarlo da solo.
+Emulatore (WSL `Ubuntu-24.04`): `tools/emulatore.sh`, comandi nell'intestazione dello script.
+L'ambiente `~/koreader-dev` che lo script richiede va ricreato (`NEXT_TASKS.md`). `stop` usa
+`pkill -f`: lanciarlo da solo. Copiando un profilo di prova, controllare `home_dir` in
+`settings.reader.lua`: deve puntare ai libri di quel profilo.

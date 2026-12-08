@@ -12,7 +12,7 @@
 | D8 | 06/12/2026 | Obiettivo giornaliero predefinito 0 (solo minuti di oggi) | nessun valore inventato; l'utente lo sceglie |
 | D9 | 06/12/2026 | Versione `4.0.0-alpha.1`; updater con ordine semver dei prerelease | l'alpha non viene «aggiornata» alla 3.4.x; la 4.0.0 stabile sarà proposta |
 | D10 | 06/12/2026 | Nessun codice SimpleUI copiato | le API native bastano; attribuzioni non necessarie |
-| D11 | 06/12/2026 | Skill esterne (Superpowers, Karpathy, Pocock, Caveman, UI/UX Pro Max) non installate | non presenti nell'ambiente; principi applicati a mano (TDD sui moduli puri, verifica prima della consegna, modifiche chirurgiche); installarle richiede la revisione degli script remoti |
+| D11 | 06/12/2026 | Skill esterne (Superpowers, Karpathy, Pocock, Caveman, UI/UX Pro Max) non installate (**superata in parte** da D79) | non presenti nell'ambiente; principi applicati a mano (TDD sui moduli puri, verifica prima della consegna, modifiche chirurgiche); installarle richiede la revisione degli script remoti |
 | D12 | 06/12/2026 | Home: un solo scaffale con tre viste (Recenti · Da leggere · Aggiunti) invece di più scaffali impilati | a 1272×1696, sotto «Continua a leggere» c'è posto per una sola riga di copertine leggibili; niente scorrimento su E-Ink |
 | D13 | 06/12/2026 | «Da leggere» = mai aperto (status `new` e assente dalla cronologia), i più recenti per data del file | dato reale di KOReader; nessuna lista TBR inventata |
 | D14 | 06/12/2026 | Provvisorio: i capitoli di Tascabile sono riconosciuti dalla sua cartella di download (`fm.tascabile._shared.ctx:download_dir()`, in sola lettura, protetto da pcall) | evita che i CBZ dei capitoli riempiano gli scaffali; sarà sostituito da `owns` della Content Provider API (C1/C2) |
@@ -77,3 +77,17 @@
 | D73 | 07/12/2026 | Fase E: nessun indice persistente su disco per ora; si tolgono i ricalcoli (chiavi del titolo una volta per libro, elenco riusato tra le pagine) e si alza il limite a 10000 file | misurati su PC 71 ms di scansione e 85 ms di ordinamento per 10000 libri (prima 1,3-1,9 s di ordinamento); un indice basato sulla data delle cartelle rischia di nascondere libri nuovi se il file system non la aggiorna, e sul Kindle non è stato misurato. I tempi nel `crash.log` diranno se serve (procedura in `KNOWN_LIMITATIONS.md` K-07, soglia in L-02) |
 | D74 | 07/12/2026 | Stringhe di KOReader senza traduzione italiana: completate a runtime in `GetText.translation`, con un elenco chiuso, solo se la voce manca | nessun file di KOReader toccato; una traduzione futura di KOReader prevale; KOReader costruisce i menu alla prima apertura, dopo i plugin |
 | D75 | 07/12/2026 | Richieste 7–12 di Tascabile nella UI API 1.5 come sole aggiunte: disco del contatore fuori dall'icona solo con `badge_outside` (opzione), stato di Tascabile riletto dalla schermata Aggiornamenti invece di attendere una richiamata | un ospite della MINOR 3 non deve vedere cambiare le misure dei suoi pulsanti; il controllo di Tascabile è asincrono e non chiama `done` |
+| D76 | 07/12/2026 | «Stato…» della Libreria scrive solo `summary.status`, come il file manager di KOReader | nessun altro campo del sidecar cambia |
+
+## Decisioni dell'utente dell'08/12/2026
+
+| # | Decisione | Motivo |
+|---|---|---|
+| D77 | Meno release, che accumulano correzioni; il controllo automatico degli aggiornamenti resta acceso | 34 tag `v4.*` in due giorni: le versioni provate non si distinguevano dalle altre |
+| D78 | Le prove sul Kindle l'utente le comunica in chat; l'assistente le registra in `CHECKPOINT.md`, «Prove sul Kindle» (versione, data, esito). Le release fino all'08/12 l'utente le ha provate senza problemi da segnalare; le versioni esatte non sono registrate | nessuna segnalazione voleva dire nessun problema: mancava solo la registrazione |
+| D79 | I documenti di `docs/development/` e `CLAUDE.md` sono per gli assistenti e si scrivono con la skill `writing-for-agents` (MIT, `.claude/skills/`); report e diari della finalizzazione vanno in `docs/archivio/` | erano copie superate di fatti che codice e git già dicono |
+| D80 | Stile «Kindle» accanto a «Mela», in LibriMela e in Tascabile, definito una volta nella UI API: interfaccia di sistema Amazon (bianco, nero, pochi grigi, nessun accento). In Tascabile restano anche gli altri stili | colori che il Kindle usa già e che aiutano la lettura |
+| D81 | Accento arancio dello stile Mela solo sul Colorsoft; sul Paperwhite diventa grigio scuro | una regola «accento se lo schermo ha i colori», legata al riconoscimento del bianco e nero |
+| D82 | Dispositivi: tutti i Paperwhite (PW3, PW4, PW5, PW 2024) e i Colorsoft | serve una matrice unica (`NEXT_TASKS.md`) |
+| D83 | KOReader supportato: versioni stabili degli ultimi 12 mesi, con un controllo in CI | gli hook dipendono da metodi privati di KOReader |
+| D84 | «Segna tutto come letto» senza conferma, in tutti e due i plugin | l'azione è reversibile (la conferma da togliere è in Tascabile) |
