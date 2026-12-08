@@ -2094,5 +2094,46 @@ do
     check("hooks: dialogs, touch_menu and annotations use the shared helper (no copies)", copies == 0, copies)
 end
 
+print("== Diagnostica: stato degli hook di classe")
+do
+    package.loaded["main"] = nil
+    local AB = dofile(PLUGIN .. "/main.lua")
+    local mods = { dialogs = "installed", reader_tab = "installed", touch_menu = "installed", annotations = "installed" }
+    local saved = {}
+    local state = { dialogs = true, reader_tab = true, touch_menu = false, annotations = true, config = false }
+    for m, fn in pairs(mods) do
+        local M = require("librimela/" .. m)
+        saved[m] = M[fn]
+        M[fn] = function() return state[m] end
+    end
+    local RT = require("librimela/reader_tab")
+    local savedC = RT.configInstalled
+    RT.configInstalled = function() return state.config end
+    local lines = AB.hookStatusLines()
+    local text = table.concat(lines, "\n")
+    check("diagnostica: one entry per hook module, installed or not",
+        text:find("dialogs sì", 1, true) and text:find("reader_tab sì", 1, true) and text:find("touch_menu no", 1, true)
+            and text:find("config_panel no", 1, true) and text:find("annotations sì", 1, true), text)
+    RT.configInstalled = function() error("boom") end
+    check("diagnostica: an error in a check reads «no», never breaks the window",
+        table.concat(AB.hookStatusLines(), "\n"):find("config_panel no", 1, true) ~= nil)
+    for m, fn in pairs(mods) do require("librimela/" .. m)[fn] = saved[m] end
+    RT.configInstalled = savedC
+    -- real reader_tab: the ConfigDialog hook is reported with the drawer
+    local CD = { update = function() end }
+    local RM = { setUpdateItemTable = function() end, onShowMenu = function() end, _getTabIndexFromLocation = function() return 1 end }
+    local TM = { updateItems = function() end }
+    local was = RT.installed()
+    if not was then
+        RT.install({ path = PLUGIN }, RM, TM, CD)
+        check("diagnostica: config_panel installed with reader_tab's ConfigDialog hook", RT.configInstalled() == true)
+        RT.uninstall()
+        check("diagnostica: config_panel off after uninstall", RT.configInstalled() == false)
+    end
+    local p = newPlugin({ menu = { registerToMainMenu = function() end } })
+    local ok, err = pcall(p.showDiagnostics, p)
+    check("diagnostica: the window opens with the hook lines", ok, err)
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

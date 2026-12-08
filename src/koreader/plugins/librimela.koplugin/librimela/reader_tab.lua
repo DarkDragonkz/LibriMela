@@ -734,6 +734,7 @@ installAll = function(_plugin, RM, TM, CD)
         CD = okCD and type(ConfigDialog) == "table" and ConfigDialog or nil
     end
     RT._orig = {}
+    RT._cd = CD
 
     -- 4.10.6: this installation's originals, kept in the closure (never cleared by an
     -- uninstall): a wrapper still called through another patch's chain after the
@@ -885,7 +886,7 @@ function RT.uninstall()
             if Class[name] == RT._mine[Class][name] then Class[name] = fn end
         end
     end
-    RT._orig, RT._mine, RT.plugin = nil, nil, nil
+    RT._orig, RT._mine, RT.plugin, RT._cd = nil, nil, nil, nil
     RT._fm_installed, RT.fm_plugin = nil, nil
 end
 
@@ -985,5 +986,11 @@ function RT.installFM(plugin, FMM, RM, TM, CD)
 end
 
 function RT.installed() return RT._orig ~= nil end
+
+--- The bottom menu of the reader (config_panel) drawn by LibriMela: its hook on
+-- ConfigDialog.update is installed together with the drawer.
+function RT.configInstalled()
+    return RT._orig ~= nil and RT._cd ~= nil and RT._orig[RT._cd] ~= nil and RT._orig[RT._cd].update ~= nil
+end
 
 return RT

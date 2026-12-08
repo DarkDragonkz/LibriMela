@@ -1314,6 +1314,30 @@ end
 
 --- What the device really does with refresh and colours (to read photos and
 -- device reports correctly).
+--- Diagnostica: the class hooks of the standalone interface, each installed or not
+-- (none in the native interface: 4.10.7).
+LibriMela.HOOK_MODULES = { "dialogs", "reader_tab", "touch_menu", "config_panel", "annotations" }
+function LibriMela.hookStatusLines()
+    local parts = {}
+    for _, m in ipairs(LibriMela.HOOK_MODULES) do
+        local on = false
+        local name = m == "config_panel" and "reader_tab" or m
+        local ok, M = pcall(require, "librimela/" .. name)
+        if ok and type(M) == "table" then
+            local fn = m == "config_panel" and M.configInstalled or M.installed
+            if type(fn) == "function" then
+                local okI, r = pcall(fn)
+                on = okI and r and true or false
+            end
+        end
+        table.insert(parts, m .. " " .. (on and "sì" or "no"))
+    end
+    return {
+        "Hook di classe (" .. (LibriMela.standaloneOn() and "Home di LibriMela" or "interfaccia nativa: nessuno previsto") .. "):",
+        "  " .. table.concat(parts, " · "),
+    }
+end
+
 function LibriMela:showDiagnostics()
     local Screen = Device.screen
     local doc = self.ui.document
@@ -1339,6 +1363,9 @@ function LibriMela:showDiagnostics()
             local okR, Router = pcall(require, "librimela/standalone/router")
             return okR and Router.startText(Settings.read("last_start")) or "?"
         end)(),
+    }
+    for _, l in ipairs(LibriMela.hookStatusLines()) do table.insert(lines, l) end
+    for _, l in ipairs({
         "",
         "Profilo schermo: " .. (profile or "personalizzato")
             .. " (refresh ogni " .. tostring(G_reader_settings:readSetting("full_refresh_count") or "?")
@@ -1348,7 +1375,7 @@ function LibriMela:showDiagnostics()
         "Fumetti con colori pieni: refresh completo: " .. yn(Settings.isOn("comic_color_refresh")),
         "Colori delle evidenziazioni: " .. (HL.mode() == "native" and "nativi di KOReader (modificabili da KOReader)" or "in memoria (KOReader stabile)"),
         "",
-    }
+    }) do table.insert(lines, l) end
     if doc and Comics.isPaging(self.ui) then
         table.insert(lines, "Documento a pagine (fumetto/PDF):")
         table.insert(lines, "  colori pieni (dithering): " .. yn(Comics.isFullColor(self.ui))
