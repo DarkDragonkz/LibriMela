@@ -38,7 +38,7 @@ di calibrazione (`opzionali/Calibrazione Apple Books.epub`). Per i problemi di s
 
 ## Ambiente di sviluppo
 
-Servono Python 3.12 (come la CI) e `lupa` (Lua 5.4 per i test):
+Servono Python 3.12 (come la CI) e `lupa` (LuaJIT 2.1, la VM di KOReader, per i test):
 
 ```bash
 pip install lupa==2.8

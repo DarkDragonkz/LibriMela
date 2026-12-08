@@ -45,7 +45,9 @@ In alto, centrato: **titolo del libro · capitolo** (Inter 14, #333), nascosto s
 Arancione, oliva, ciano e grigio restano quelli di KOReader. La sottolineatura Apple corrisponde allo stile nativo "Sottolineato".
 
 ## 3. Colori dell'interfaccia (accenti)
-Accento Apple Books: arancio **#FF9500** (notte #FF9F0A), usato *solo* per avanzamento e segnalibri nel theme pack Bookshelf. Testo primario #1C1C1C, secondario #8E8E93 (in E-Ink: grigio scuro KOReader), separatori #D1D1D6/#E5E5EA, superfici #F2F2F7.
+Accento Apple Books: arancio **#FF9500** (notte #FF9F0A), usato *solo* per avanzamento e segnalibri nel theme pack Bookshelf.
+
+**Punto aperto (08/12/2026):** il codice della 4.x usa un altro arancio, `UI.ACCENT = "#E8590C"` (`librimela/ui.lua`), che è anche `tokens().colors.highlight` della UI API e il colore dei grafici (`W.CHART_COLOR`). Quale valore adottare non è deciso: si sceglie con la palette unica (vedi `docs/development/DECISIONS.md`, decisioni dell'08/12/2026: accento solo sul Colorsoft). Testo primario #1C1C1C, secondario #8E8E93 (in E-Ink: grigio scuro KOReader), separatori #D1D1D6/#E5E5EA, superfici #F2F2F7.
 
 ## 4. Tipografia di sistema
 - Testo libro: Literata 22 (profilo Classico), interlinea 115 %, rientro 1,2 em, paragrafi senza spazio, giustificato e sillabato.
@@ -60,7 +62,7 @@ Griglia base 4 px non scalati (KOReader moltiplica per ≈ 1,875 a 300 dpi): 4 �
 ## 6. Componenti
 | Componente | Implementazione | Note E-Ink |
 |---|---|---|
-| Pannello "Aa" (scheda inferiore) | `abx/panel.lua`: `BottomContainer` + `FrameContainer` arrotondato | refresh `ui` all'apertura |
+| Pannello "Aa" (scheda inferiore) | `librimela/panel.lua`: `BottomContainer` + `FrameContainer` arrotondato | refresh `ui` all'apertura |
 | Campione tema | rettangolo arrotondato con "Aa" nei colori del tema, nome sotto, bordo spesso se attivo | colori pre-invertiti in modalità notte |
 | Righe di pulsanti | `ButtonTable` nativa | stile coerente con KOReader |
 | Barra di stato | testo unico centrato, nessuna barra di progresso, nessuna icona | aggiornata solo al cambio pagina |
@@ -68,7 +70,7 @@ Griglia base 4 px non scalati (KOReader moltiplica per ≈ 1,875 a 300 dpi): 4 �
 | Segnalibro | nastro grigio scuro #3A3A3A con coda a V (disegno originale `icons/ribbon.svg`) | neutro: nessun lampo sul Colorsoft |
 | Icone | quelle di KOReader (nessun asset Apple) | |
 
-Mockup: `docs/mockup/mockup.html`.
+Mockup: `docs/archivio/mockup/mockup.html` (3.x) e `docs/development/mockup/LibriMela_mockup_Colorsoft.png` (4.x).
 
 ## 7. LibriMela 4 — componenti condivisi (D4.2)
 

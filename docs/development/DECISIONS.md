@@ -4,7 +4,7 @@
 |---|---|---|---|
 | D1 | 06/12/2026 | La Home è una finestra sopra il FileManager nativo, non un suo sostituto | FileManager sempre raggiungibile, niente patch del core, ritorno dal lettore con il flusso nativo (`ReaderUI:onHome`) |
 | D2 | 06/12/2026 | Modalità predefinita `native` | aggiornando dalla 3.x non cambia nulla finché l'utente non sceglie la Home |
-| D3 | 06/12/2026 | Unico hook: `onHome` sull'istanza del FileManager | reversibile, idempotente, muore con l'istanza; classi KOReader intatte |
+| D3 | 06/12/2026 | ~~Unico hook: `onHome` sull'istanza del FileManager~~ **Superata** da D27 e seguenti: oggi ci sono anche hook di classe reversibili, solo nel modo autonomo (elenco in `ARCHITECTURE.md`) | reversibile, idempotente, muore con l'istanza; classi KOReader intatte |
 | D4 | 06/12/2026 | Con SimpleUI caricato la Home autonoma non parte | nessun hook concorrente; avviso una volta |
 | D5 | 06/12/2026 | Nessun database proprio: ReadHistory, BookInfoManager, DocSettings/BookList, statistics.sqlite3 in sola lettura | fonte autorevole = KOReader |
 | D6 | 06/12/2026 | Copertine solo dalla cache del Cover Browser; mancanti → `extractInBackground` (sottoprocesso) | `extractBookInfo` nel processo principale altererebbe la cache di crengine |

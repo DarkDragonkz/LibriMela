@@ -2,7 +2,7 @@
 
 Aggiornata al 07/12/2026. Ogni riga dice **dove** è stata fatta la prova:
 
-- **T**: test automatici (Lua 5.4 con `lupa`, KOReader simulato), a ogni commit e nella CI;
+- **T**: test automatici (LuaJIT 2.1 con `lupa`, KOReader simulato), a ogni commit e nella CI;
 - **E**: emulatore di KOReader su PC (WSL, profilo di prova isolato);
 - **K**: Kindle reale, prove dell'utente;
 - **—**: non provato.
