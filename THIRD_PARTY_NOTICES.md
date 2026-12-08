@@ -41,6 +41,12 @@ disegnati per LibriMela e distribuiti con la sua licenza. Non contengono materia
 | [luacheck](https://github.com/lunarmodules/luacheck) | analisi statica nella CI | MIT |
 | GitHub Actions `checkout`, `setup-python`, `upload-artifact`, `download-artifact` | CI e release | MIT |
 
+## Istruzioni per gli assistenti AI (non incluse nel pacchetto)
+
+| Componente | Uso | Licenza |
+|---|---|---|
+| Skill `writing-for-agents` di Matt Pocock, copiata da [mattpocock/skills@3216582](https://github.com/mattpocock/skills/tree/321658273cb1d20b76026717d027d505790106d4/skills/productivity/writing-for-agents) in `.claude/skills/writing-for-agents/` (solo `SKILL.md` e `SKILL-MECHANICS.md`) | regole per scrivere i documenti letti dagli assistenti | MIT, Copyright (c) 2026 Matt Pocock; testo in `.claude/skills/writing-for-agents/LICENSE` |
+
 ## Marchi
 
 Apple, Apple Books e iOS sono marchi di Apple Inc. LibriMela è un progetto indipendente, non
