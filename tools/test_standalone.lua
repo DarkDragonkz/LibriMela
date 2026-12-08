@@ -3077,6 +3077,20 @@ do
     R.run(new, "s1", acts[4], "library", function(r) n = n + 1; res = r end)
     check("done is called once (first result wins)", n == 1 and res.ok == false and res.error == "occupato")
     check("ctx.origin passed to run", runs[1] == "s1:favorite@library" and runs[3] == "s1:resume@home")
+    -- 4.10.14 (T-04 «Segna tutto come letto»): after an action with changed = true the
+    -- Libreria reads the provider's new caption and status, not the cached ones
+    local fp1 = Data.extPath("new", "s1")
+    R.items("new")
+    local was = items[1]
+    items[1] = { key = "s1", title = "Serie", kind = "manga", status = "finished", progress = 1, storage = "cache",
+        favorite = true, caption = "Cap. 12 · letto" }
+    check("provider caption cached until changed", Data.bookInfo(fp1).caption == was.caption)
+    R.run(new, "s1", acts[2], "library", function(r) res = r end)
+    local bi = Data.bookInfo(fp1)
+    check("after the action: the provider's new caption and status", bi.caption == "Cap. 12 · letto"
+        and bi.percent == 1, tostring(bi.caption))
+    items[1] = was
+    R.changed("new")
     off()
     -- status / storage / progress
     check("status: provider word, else unread", R.itemStatus(items[1]) == "finished" and R.itemStatus(items[2]) == "unread")

@@ -2,6 +2,9 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+- **Serie di Tascabile nella Libreria.** Dopo «Segna tutto come letto» la scritta sotto la copertina resta «Da leggere». La causa è in Tascabile, che scrive quella didascalia, e la correzione arriverà con Tascabile; LibriMela rilegge già le voci dopo l'azione, e ora un test lo verifica.
+
 ## 4.10.13 — 08/12/2026
 Stabilità: statistiche in sola lettura, stato degli hook nella Diagnostica, KOReader supportato dalla v2026.03.
 - **Statistiche.** LibriMela apre il database delle statistiche di KOReader in sola lettura: non può modificarlo nemmeno per errore.
