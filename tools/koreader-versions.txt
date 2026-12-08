@@ -1,0 +1,7 @@
+# Stable KOReader versions LibriMela supports (D83: stable releases of the last 12 months).
+# The CI job koreader-hooks checks the hooked methods (tools/koreader-hooks.txt) on each.
+# Updated by hand: add every new stable tag, drop those older than 12 months (CONTRIBUTING).
+v2026.03
+v2026.07
+v2026.07.1
+v2026.07.2

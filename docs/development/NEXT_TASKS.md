@@ -31,8 +31,9 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
    L'08/12/2026 l'utente ha mandato una foto della Libreria sul Colorsoft («tutto un po' sfocato
    con una patina»): con lo stile Mela le righe a `#D6D6D6`/`#E2E2E2` sono quasi invisibili sul
    bianco (1,3–1,5:1) e le schede a `#F2F2F2` velano lo sfondo; la palette B alza questi valori.
-7. **Versioni di KOReader supportate:** stabili degli ultimi 12 mesi, con un job di CI che controlla
-   i metodi privati agganciati dagli hook; aggiornare `main.lua:4` («v2025.08 o successive»).
+7. **Controllo degli aggiornamenti sincrono:** `LibriMela:autoCheckUpdates` (`main.lua:364`) chiama
+   `Updater.check` sul thread dell'interfaccia, con timeout di 15 s per blocco e 120 s in tutto
+   (`updater.lua:42-43`): con una rete lenta l'interfaccia aspetta.
 8. **E-1, indice persistente su disco**: non introdotto (D73, L-02); si riapre se i tempi del
    Kindle (K-07) superano circa 1 s.
 

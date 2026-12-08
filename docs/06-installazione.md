@@ -5,7 +5,7 @@ KOReader.
 
 ## Requisiti
 
-- KOReader **v2025.08 o successivo**. Verifica: menu in alto › ☰ › *Aiuto* › *Versione*.
+- KOReader **v2026.03 o successivo** (le versioni stabili degli ultimi 12 mesi). Verifica: menu in alto › ☰ › *Aiuto* › *Versione*.
 - I plugin di KOReader *Statistiche* e *Cover Browser* attivi (lo sono di serie): le statistiche
   servono alla schermata Lettura, Cover Browser alle copertine.
 - Per i colori: *Impostazioni (ingranaggio) › Schermo › Rendering a colori* attivo.

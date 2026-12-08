@@ -1,9 +1,11 @@
 # Matrice di compatibilità (LibriMela 4.10)
 
-Aggiornata al 07/12/2026. Ogni riga dice **dove** è stata fatta la prova:
+Aggiornata all'08/12/2026. Ogni riga dice **dove** è stata fatta la prova:
 
 - **T**: test automatici (LuaJIT 2.1 con `lupa`, KOReader simulato), a ogni commit e nella CI;
 - **E**: emulatore di KOReader su PC (WSL, profilo di prova isolato);
+- **H**: controllo dei metodi di KOReader agganciati dagli hook (`tools/koreader-hooks.txt`) sul
+  sorgente di ogni versione: job `koreader-hooks` della CI (`tools/check_koreader_hooks.py`);
 - **K**: Kindle reale, prove dell'utente;
 - **—**: non provato.
 
@@ -13,10 +15,11 @@ Nessuna riga «E» vale come prova sul Kindle.
 
 | Versione | Stato | Dove | Note |
 |---|---|---|---|
-| v2026.07.2 (emulatore 2026.07.2-363) | supportata | T, E | tutte le release 4.x sono provate nell'emulatore con questa versione |
-| Versione installata sul Colorsoft dell'utente | in uso | K | ultima versione di LibriMela installata e provata sul dispositivo: 4.0.0-alpha.13; le versioni stabili si installano dall'updater integrato e non sono ancora provate lì |
-| v2025.08 – v2026.06 | minimo dichiarato, non riprovato con la 4.x | — | il codice usa solo API presenti da v2025.08; le parti che modificano menu e finestre sono in `pcall` e, se un'API manca, resta il widget di KOReader |
-| Nightly successive | non provate | — | stessa protezione |
+| v2026.07.2 (emulatore 2026.07.2-363) | supportata | T, E, H | tutte le release 4.x sono provate nell'emulatore con questa versione |
+| v2026.03, v2026.07, v2026.07.1 | supportate: stabili degli ultimi 12 mesi (D83), minimo v2026.03 | H | elenco in `tools/koreader-versions.txt`; non provate nell'emulatore |
+| Versione installata sul Colorsoft dell'utente | in uso | K | versioni di LibriMela provate: `docs/development/CHECKPOINT.md`, «Prove sul Kindle» |
+| v2025.08, v2025.10 | non più dichiarate (più di 12 mesi) | H, una volta l'08/12/2026 | i metodi agganciati c'erano ancora; non controllate dalla CI |
+| Nightly successive | non provate | — | le parti che modificano menu e finestre sono in `pcall` e, se un'API manca, resta il widget di KOReader |
 
 LuaSec di KOReader fino a 2026.07 non controlla il nome host del certificato: vedi
 [SECURITY.md](../SECURITY.md).

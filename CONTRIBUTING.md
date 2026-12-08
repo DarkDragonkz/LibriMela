@@ -79,6 +79,12 @@ Prima di un tag:
 - conservazione dei dati (E-3): aggiornamento dall'app nell'emulatore, poi confronto prima/dopo
   degli MD5 di `settings/`, `history.lua`, `data/` e delle cartelle `.sdr`, più righe per tabella e
   somma delle durate di `statistics.sqlite3`;
+- versioni di KOReader (D83, stabili degli ultimi 12 mesi): aggiungere a
+  `tools/koreader-versions.txt` ogni nuova stabile e togliere quelle oltre i 12 mesi, poi
+  aggiornare il minimo in `main.lua`, `README.md`, `docs/06-installazione.md` e
+  `docs/08-matrice-compatibilita.md`. Il job `koreader-hooks` della CI controlla su quelle
+  versioni i metodi agganciati (`tools/koreader-hooks.txt`, rigenerato dai test con
+  `LM_WRITE_HOOKS=1`);
 - se cambia `updater.lua`: rifare con il `luajit` di KOReader i casi di regressione (ZIP con link
   simbolico, tar rinominato `.zip`, tar «poliglotta» che inizia con `PK`, URL con userinfo
   `https://github.com:443@…`, limite di dimensione durante il download, pulizia di una cartella

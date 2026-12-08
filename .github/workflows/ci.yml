@@ -38,3 +38,30 @@ jobs:
         with:
           name: LibriMela
           path: dist/*.zip
+
+  # D83: the KOReader methods wrapped by the class hooks (tools/koreader-hooks.txt, generated
+  # from the hook modules by the integration tests) must exist in every supported stable
+  # KOReader (tools/koreader-versions.txt), private ones included.
+  koreader-hooks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: "3.12"
+      - name: Hooked methods on every supported KOReader tag
+        run: |
+          set -eu
+          status=0
+          for tag in $(grep -v '^#' tools/koreader-versions.txt); do
+            case "$tag" in v[0-9]*) ;; *) echo "bad tag: $tag"; exit 1 ;; esac
+            dir="$RUNNER_TEMP/koreader-$tag"
+            git clone -q --depth 1 --branch "$tag" --filter=blob:none --sparse \
+              https://github.com/koreader/koreader.git "$dir"
+            git -C "$dir" sparse-checkout set frontend plugins
+            echo "== KOReader $tag"
+            python -I tools/check_koreader_hooks.py "$dir" || status=1
+          done
+          exit $status

@@ -1,7 +1,7 @@
 # LibriMela per KOReader
 
 Un'interfaccia di lettura ispirata ad Apple Books per **KOReader**, pensata per il **Kindle
-Colorsoft** e utilizzabile su ogni dispositivo con KOReader v2025.08 o successivo. Aggiunge una
+Colorsoft** e utilizzabile su ogni dispositivo con KOReader v2026.03 o successivo. Aggiunge una
 Home, una Libreria, statistiche di lettura e un aspetto curato per i menu, senza togliere nessuna
 funzione di KOReader.
 
