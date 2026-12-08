@@ -23,6 +23,7 @@ Una riga per ogni prova che l'utente comunica in chat («provata la X, ok» oppu
 | 4.x (`tools/test_standalone.lua`) | 1083/1083 |
 | Sintassi e globali (`tools/luacheck_syntax.py`) | 50 file, 0 errori |
 | luacheck (`src`, `tools`) | 0 avvisi |
+| Emulatore, aggiornamento in-app 4.10.12 → 4.10.13 (E-3) | ok: trovata la 4.10.13, SHA-256 verificato, riavvio (codice 85); dopo il riavvio statistiche (righe e somma delle durate), `history.lua`, file `.sdr` e altre impostazioni identici; in `librimela.lua` cambiano solo ultimo avvio e stato del controllo aggiornamenti. Installazione temporanea, non `~/koreader-dev` |
 
 La CI (`ci.yml`, `release.yml`) esegue tutto a ogni push. Livelli di prova (test, emulatore,
 Kindle) e dove sono stati fatti finora: `docs/08-matrice-compatibilita.md`; diari delle prove
