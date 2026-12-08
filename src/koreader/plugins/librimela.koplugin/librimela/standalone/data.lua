@@ -210,10 +210,30 @@ function Data.grayCover(bb, color_on, Blitbuffer)
     return g
 end
 
---- Cover blitbuffer scaled to fit w x h (caller owns it), or nil.
--- Only the Cover Browser cache is used: no document is opened here.
+--- Cover blitbuffer scaled to fit w x h (caller owns it), or nil; second value: true
+-- when the cached thumbnail is smaller than w x h and the book should be indexed again
+-- (Data.coverStale). Only the Cover Browser cache is used: no document is opened here.
 function Data.cover(fp, w, h)
-    return Data.grayCover(Data.colorCover(fp, w, h), Data.colorOn())
+    local bb, stale = Data.colorCover(fp, w, h)
+    return Data.grayCover(bb, Data.colorOn()), stale
+end
+
+-- 4.10.12: a thumbnail cached for a smaller place (Cover Browser's list view keeps
+-- squares as tall as a row) was enlarged to the cell, and looked blurred. As the
+-- mosaic of Cover Browser does, such a book is extracted again at the size needed,
+-- once per session and size (no loop when the new thumbnail is not bigger).
+Data._cover_want = {}  -- fp -> { w, h } to ask for at the next indexInBackground
+Data._cover_tried = {} -- fp -> widest thumbnail already asked for in this session
+
+function Data.coverStale(BIM, bi, fp, w, h)
+    if not (bi.has_cover and not bi.ignore_cover and type(BIM.isCachedCoverInvalid) == "function") then return false end
+    local tried = Data._cover_tried[fp]
+    if tried and tried >= w then return false end
+    local ok, bad = pcall(BIM.isCachedCoverInvalid, bi, { max_cover_w = w, max_cover_h = h })
+    if not (ok and bad) then return false end
+    local want = Data._cover_want[fp]
+    if not want or want.w < w then Data._cover_want[fp] = { w = w, h = h } end
+    return true
 end
 
 function Data.colorCover(fp, w, h)
@@ -226,15 +246,16 @@ function Data.colorCover(fp, w, h)
     local ok, bi = pcall(BIM.getBookInfo, BIM, fp, true)
     if not (ok and type(bi) == "table" and bi.cover_bb) then return nil end
     local bb = bi.cover_bb
+    local stale = Data.coverStale(BIM, bi, fp, w, h)
     local RenderImage = req("ui/renderimage")
     local bw, bh = bb:getWidth(), bb:getHeight()
     if RenderImage and bw > 0 and bh > 0 then
         local s = math.min(w / bw, h / bh)
         local nw, nh = math.max(1, math.floor(bw * s)), math.max(1, math.floor(bh * s))
         local ok2, scaled = pcall(RenderImage.scaleBlitBuffer, RenderImage, bb, nw, nh, true)
-        if ok2 and scaled then return scaled end
+        if ok2 and scaled then return scaled, stale end
     end
-    return bb
+    return bb, stale
 end
 
 --- Image file (provider covers) scaled to fit w×h, or nil. Local files only.
@@ -252,18 +273,31 @@ function Data.imageFile(path, w, h)
     return ok2 and scaled or bb
 end
 
---- Ask the Cover Browser to index files not in its cache yet (background
--- subprocess, as the mosaic view does). Returns true if a job started.
+--- Ask the Cover Browser to index files not in its cache yet, or with a thumbnail too
+-- small (background subprocess, as the mosaic view does). Returns true if a job started.
 function Data.indexInBackground(files, cover_w, cover_h)
     local BIM = bim()
     if not (BIM and type(BIM.extractInBackground) == "function") or #files == 0 then return false end
-    local list = {}
+    local list, bigger = {}, {}
     for _, fp in ipairs(files) do
-        table.insert(list, { filepath = fp, cover_specs = { max_cover_w = cover_w, max_cover_h = cover_h } })
+        local cw, ch = cover_w, cover_h
+        local want = Data._cover_want[fp]
+        if want then -- thumbnail too small for its cell (Data.coverStale)
+            cw, ch = math.max(cw, want.w), math.max(ch, want.h)
+            bigger[fp] = want.w
+        end
+        table.insert(list, { filepath = fp, cover_specs = { max_cover_w = cw, max_cover_h = ch } })
     end
     local ok, launched = pcall(BIM.extractInBackground, BIM, list)
     if not ok then logger.warn("LibriMela: background indexing failed", launched) end
-    return ok and launched and true or false
+    launched = ok and launched and true or false
+    if launched then -- asked once: kept for a later try when no job started
+        for fp, w in pairs(bigger) do
+            Data._cover_want[fp] = nil
+            Data._cover_tried[fp] = math.max(Data._cover_tried[fp] or 0, w)
+        end
+    end
+    return launched
 end
 
 function Data.isIndexing()

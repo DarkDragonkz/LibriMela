@@ -73,7 +73,9 @@ renderlo «Latest»: `gh release edit vX.Y.Z --prerelease=false --latest`. Una r
 si sovrascrive né si cancella: una correzione è una versione nuova.
 
 Prima di un tag:
-- lo ZIP costruito in locale ha lo stesso SHA-256 di quello della CI (build riproducibile);
+- lo ZIP costruito in locale ha lo stesso SHA-256 di quello della CI (build riproducibile). Va
+  costruito da un clone con fine riga LF (per esempio in WSL): una copia di lavoro Windows con
+  `core.autocrlf=true` dà un altro SHA-256;
 - conservazione dei dati (E-3): aggiornamento dall'app nell'emulatore, poi confronto prima/dopo
   degli MD5 di `settings/`, `history.lua`, `data/` e delle cartelle `.sdr`, più righe per tabella e
   somma delle durate di `statistics.sqlite3`;

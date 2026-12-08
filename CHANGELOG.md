@@ -2,6 +2,10 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.12 — 08/12/2026
+Copertine nitide anche quando Cover Browser ne aveva salvate di piccole.
+- **Copertine più nitide.** Se Cover Browser aveva già salvato una miniatura più piccola del posto in cui compare (per esempio dalla sua vista a elenco), LibriMela la ingrandiva e la copertina risultava sfocata. Ora LibriMela la fa estrarre di nuovo alla misura giusta, in sottofondo, come fa la griglia di Cover Browser.
+
 ## 4.10.11 — 08/12/2026
 Correzione: «Esci da KOReader» chiude KOReader.
 - **Esci da KOReader.** Da Altro › «Spegni, riavvia, sospendi» la voce non faceva nulla: KOReader chiudeva il suo file manager, ma la Home di LibriMela restava aperta sopra. Ora KOReader si chiude davvero.

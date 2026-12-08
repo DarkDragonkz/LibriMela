@@ -95,9 +95,10 @@ end
 
 function BookList:coverFn(fp, title, authors, indexed)
     return function(cw, ch)
-        local bb = fp and Data._fileExists(fp) and Data.cover(fp, cw - W.px(2), ch - W.px(2)) or nil
+        local bb, stale
+        if fp and Data._fileExists(fp) then bb, stale = Data.cover(fp, cw - W.px(2), ch - W.px(2)) end
         if bb then self.has_images = true end
-        if fp and not bb and not indexed and Data._fileExists(fp) then table.insert(self.missing, fp) end
+        if fp and ((not bb and not indexed) or stale) and Data._fileExists(fp) then table.insert(self.missing, fp) end
         return W.cover(bb, title, authors, cw, ch)
     end
 end

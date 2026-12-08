@@ -3812,5 +3812,60 @@ do
     check("INV-060: the tab bar has exactly one «Esplora»", n == 1, n)
 end
 
+print("== Copertine: miniatura troppo piccola estratta di nuovo (4.10.12)")
+do
+    local Data = require("librimela/standalone/data")
+    local saved = package.loaded["bookinfomanager"]
+    local function bb(w, h)
+        return { getWidth = function() return w end, getHeight = function() return h end, getType = function() return "bb8" end }
+    end
+    local cache = {
+        ["/b/small.epub"] = { has_cover = true, cover_w = 120, cover_h = 180, orig_w = 1000 },
+        ["/b/big.epub"] = { has_cover = true, cover_w = 400, cover_h = 600, orig_w = 1000 },
+        ["/b/tiny.epub"] = { has_cover = true, cover_w = 100, cover_h = 150, orig_w = 100 },
+    }
+    local jobs = {}
+    local BIM = {}
+    function BIM:getBookInfo(fp)
+        local c = cache[fp]
+        if not c then return nil end
+        return { has_cover = c.has_cover, cover_w = c.cover_w, cover_h = c.cover_h, orig_w = c.orig_w, cover_bb = bb(c.cover_w, c.cover_h) }
+    end
+    function BIM.isCachedCoverInvalid(bi, specs) -- as Cover Browser: bigger thumbnail possible and needed
+        return bi.orig_w > bi.cover_w and bi.cover_w < specs.max_cover_w
+    end
+    function BIM:extractInBackground(list) table.insert(jobs, list); return true end
+    package.loaded["bookinfomanager"] = BIM
+    Data._cover_want, Data._cover_tried = {}, {}
+    local _, stale = Data.cover("/b/small.epub", 300, 450)
+    check("thumbnail smaller than the cell -> to index again", stale == true)
+    local _, stale2 = Data.cover("/b/big.epub", 300, 450)
+    check("thumbnail big enough -> not again", not stale2)
+    local _, stale3 = Data.cover("/b/tiny.epub", 300, 450)
+    check("original image already small -> not again", not stale3)
+    check("index: the job asks at least the size of the cell",
+        Data.indexInBackground({ "/b/small.epub" }, 200, 300) and jobs[1][1].cover_specs.max_cover_w == 300
+            and jobs[1][1].cover_specs.max_cover_h == 450, jobs[1] and jobs[1][1].cover_specs.max_cover_w)
+    local _, again = Data.cover("/b/small.epub", 300, 450)
+    check("same size asked once per session (no loop if the new one is not bigger)", not again)
+    local _, wider = Data.cover("/b/small.epub", 360, 540)
+    check("a wider cell asks again", wider == true)
+    Data.indexInBackground({ "/b/other.epub" }, 200, 300)
+    check("index: other books keep the given size", jobs[2][1].cover_specs.max_cover_w == 200)
+    function BIM:extractInBackground() return false end -- e.g. another job running
+    Data._cover_want, Data._cover_tried = {}, {}
+    Data.cover("/b/small.epub", 300, 450)
+    Data.indexInBackground({ "/b/small.epub" }, 200, 300)
+    local _, retry = Data.cover("/b/small.epub", 300, 450)
+    check("no job started -> asked again later", retry == true and Data._cover_want["/b/small.epub"] ~= nil)
+    package.loaded["bookinfomanager"] = saved
+    Data._cover_want, Data._cover_tried = {}, {}
+    for _, f in ipairs({ "library", "home", "history", "booklist" }) do
+        local fh = io.open(PLUGIN_DIR .. "/librimela/standalone/" .. f .. ".lua", "r")
+        local src = fh and fh:read("*a") or ""; if fh then fh:close() end
+        check(f .. ": a stale thumbnail goes to the books to index", src:find("indexed) or stale", 1, true) ~= nil)
+    end
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

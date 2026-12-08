@@ -307,9 +307,9 @@ end
 
 function Home:coverFn(fp, info)
     return function(cw, ch)
-        local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))
+        local bb, stale = Data.cover(fp, cw - W.px(2), ch - W.px(2))
         if bb then self.has_images = true end
-        if not bb and not info.indexed then table.insert(self.missing, fp) end
+        if (not bb and not info.indexed) or stale then table.insert(self.missing, fp) end
         return W.cover(bb, info.title, info.authors, cw, ch)
     end
 end
