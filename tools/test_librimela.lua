@@ -1776,6 +1776,13 @@ do
     local zip, err = U.download(env, U.check(env, "3.0.0"))
     check("wrong SHA-256: nothing installed", zip == nil and tostring(err):find("SHA-256", 1, true) and env.fs["/k/plugins/librimela.koplugin/main.lua"] == "old main")
 end
+do -- review LM-core B5 (4.10.18): a download that fails half way leaves no partial ZIP
+    local env = fakeEnv()
+    function env.download(_, path) env.fs[path] = "ZIPD"; return nil, "Scrittura non riuscita: disco pieno" end
+    local zip, err = U.download(env, U.check(env, "3.0.0"))
+    check("B5: failed download -> message, the partial ZIP removed", zip == nil and tostring(err):find("non scaricato", 1, true)
+        and env.exists("/k/cache/librimela-update") == nil, err)
+end
 do
     local env = fakeEnv({ zip = { ["koreader/plugins/librimela.koplugin/main.lua"] = "new main", ["koreader/plugins/librimela.koplugin/_meta.lua"] = 'version = "3.0.1"' } })
     local r = U.check(env, "3.0.0")

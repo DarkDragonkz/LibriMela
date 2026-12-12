@@ -461,7 +461,10 @@ function Updater.download(env, rel)
     env.mkdirs(dir)
     local zip = dir .. "/" .. rel.zip_name
     local ok, derr = env.download(rel.zip_url, zip)
-    if not ok then return nil, "Pacchetto non scaricato: " .. tostring(derr) end
+    if not ok then
+        env.purge(dir) -- 4.10.18 (review LM-core B5): no partial ZIP left in the cache
+        return nil, "Pacchetto non scaricato: " .. tostring(derr)
+    end
     local actual = env.sha256File(zip)
     if actual ~= expected then
         env.purge(dir)
