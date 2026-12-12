@@ -317,38 +317,77 @@ function Themes.syncWeight(ui)
 end
 
 -- 4.10.15 (LM-core M3): Personalizza's layout options are KOReader's own per-book
--- options. The book's values are kept (once) before the first change and sent back
--- when the theme has no layout any more («Ripristina tema», Personalizza switched off).
+-- options. Before LibriMela changes one, the book's value is kept in
+-- abx_layout_before; the value LibriMela set goes in abx_layout_applied. When the
+-- theme has no layout any more («Ripristina tema», Personalizza switched off, the book
+-- reopened after that) a key goes back only if it still holds LibriMela's value: a
+-- value the user changed by hand afterwards wins (review of 4.10.15, M2), and it is
+-- also the one kept if the theme is applied again.
 local LAYOUT_KEYS = { "line_spacing", "h_page_margins", "word_spacing", "visible_pages" }
 
-local function rememberLayout(ui)
+local function copyValue(v)
+    if type(v) == "table" then return { v[1], v[2] } end
+    return v
+end
+
+local function sameValue(a, b)
+    if type(a) == "table" and type(b) == "table" then return a[1] == b[1] and a[2] == b[2] end
+    return a == b
+end
+
+--- Before LibriMela sets `keys`: keep the book's (or the user's latest) value of each.
+local function rememberLayout(ui, keys)
     local ds = ui.doc_settings
-    if not ds or ds:readSetting("abx_layout_before") ~= nil then return end
+    if not ds then return end
     local cfg = ui.document.configurable or {}
-    local before = {}
-    for _, k in ipairs(LAYOUT_KEYS) do
-        local v = cfg[k]
-        if type(v) == "table" then v = { v[1], v[2] } end
-        before[k] = v
+    local before = ds:readSetting("abx_layout_before")
+    local applied = ds:readSetting("abx_layout_applied")
+    if type(before) ~= "table" then before, applied = {}, {} end
+    if type(applied) ~= "table" then applied = {} end
+    for _, k in ipairs(keys) do
+        local cur = cfg[k]
+        if applied[k] == nil or not sameValue(cur, applied[k]) then
+            before[k] = copyValue(cur)      -- never set by LibriMela, or changed by hand since
+        end
     end
     ds:saveSetting("abx_layout_before", before)
+end
+
+--- After LibriMela set `keys`: what it set, to tell later if the user changed it.
+local function markApplied(ui, keys)
+    local ds = ui.doc_settings
+    if not ds then return end
+    local cfg = ui.document.configurable or {}
+    local applied = ds:readSetting("abx_layout_applied")
+    if type(applied) ~= "table" then applied = {} end
+    for _, k in ipairs(keys) do applied[k] = copyValue(cfg[k]) end
+    ds:saveSetting("abx_layout_applied", applied)
 end
 
 local function restoreLayout(ui)
     local ds = ui.doc_settings
     local b = ds and ds:readSetting("abx_layout_before")
     if type(b) ~= "table" then return end
-    if tonumber(b.line_spacing) then ui:handleEvent(Event:new("SetLineSpace", b.line_spacing)) end
-    if type(b.h_page_margins) == "table" and tonumber(b.h_page_margins[1]) and tonumber(b.h_page_margins[2]) then
+    local applied = ds:readSetting("abx_layout_applied")
+    if type(applied) ~= "table" then applied = {} end
+    local cfg = ui.document and ui.document.configurable or {}
+    local function untouched(k) return applied[k] ~= nil and sameValue(cfg[k], applied[k]) end
+    if untouched("line_spacing") and tonumber(b.line_spacing) then
+        ui:handleEvent(Event:new("SetLineSpace", b.line_spacing))
+    end
+    if untouched("h_page_margins") and type(b.h_page_margins) == "table"
+            and tonumber(b.h_page_margins[1]) and tonumber(b.h_page_margins[2]) then
         require("librimela/typography").setMargins(ui, { b.h_page_margins[1], b.h_page_margins[2] })
     end
-    if type(b.word_spacing) == "table" and tonumber(b.word_spacing[1]) and tonumber(b.word_spacing[2]) then
+    if untouched("word_spacing") and type(b.word_spacing) == "table"
+            and tonumber(b.word_spacing[1]) and tonumber(b.word_spacing[2]) then
         ui:handleEvent(Event:new("SetWordSpacing", { b.word_spacing[1], b.word_spacing[2] }))
     end
-    if b.visible_pages == 1 or b.visible_pages == 2 then
+    if untouched("visible_pages") and (b.visible_pages == 1 or b.visible_pages == 2) then
         ui:handleEvent(Event:new("SetVisiblePages", b.visible_pages))
     end
     ds:delSetting("abx_layout_before")
+    ds:delSetting("abx_layout_applied")
 end
 Themes.restoreLayout = restoreLayout
 
@@ -368,7 +407,12 @@ function Themes.applyTypography(ui, t)
     local l = t.layout
     if not l then restoreLayout(ui) end
     if l then
-        rememberLayout(ui)
+        local keys = {}
+        if tonumber(l.line) then keys[#keys + 1] = "line_spacing" end
+        if tonumber(l.margins) then keys[#keys + 1] = "h_page_margins" end
+        if tonumber(l.words) then keys[#keys + 1] = "word_spacing" end
+        if l.columns == 1 or l.columns == 2 then keys[#keys + 1] = "visible_pages" end
+        rememberLayout(ui, keys)
         if tonumber(l.line) then ui:handleEvent(Event:new("SetLineSpace", l.line)) end
         if tonumber(l.margins) then
             local m = math.floor(40 * (1 + l.margins / 100) + 0.5)
@@ -382,6 +426,7 @@ function Themes.applyTypography(ui, t)
         if l.columns == 1 or l.columns == 2 then
             ui:handleEvent(Event:new("SetVisiblePages", l.columns))
         end
+        markApplied(ui, keys)
     end
 end
 

@@ -824,6 +824,44 @@ do
         string.format("%s %s %s %s", tostring(cfgp.line_spacing), tostring(cfgp.h_page_margins[1]),
             tostring(cfgp.word_spacing[1]), tostring(cfgp.visible_pages)))
     check("Ripristina tema: nothing left to restore in the book", ui.doc_settings:readSetting("abx_layout_before") == nil)
+    -- 4.10.15 review (M2): a value the user changes by hand after the theme wins; only
+    -- the values still as LibriMela set them go back
+    local L = { layout = { line = 120, margins = 10, words = 10, columns = 1 } }
+    local ds = ui.doc_settings
+    Themes.applyTypography(ui, L)
+    check("layout kept once: the book's own values", ds:readSetting("abx_layout_before").line_spacing == 115)
+    Themes.applyTypography(ui, L)
+    check("B1: a second ✓ leaves the book's own values as they were",
+        ds:readSetting("abx_layout_before").line_spacing == 115 and ds:readSetting("abx_layout_before").h_page_margins[1] == 30)
+    cfgp.line_spacing = 130; cfgp.h_page_margins = { 60, 60 }      -- the user, from KOReader's bottom menu
+    Themes.applyTypography(ui, {})
+    check("M2: Ripristina tema keeps line spacing and margins changed by hand after the theme",
+        cfgp.line_spacing == 130 and cfgp.h_page_margins[1] == 60,
+        tostring(cfgp.line_spacing) .. " " .. tostring(cfgp.h_page_margins[1]))
+    check("M2: ...and puts back the values still as the theme set them",
+        cfgp.word_spacing[1] == 100 and cfgp.visible_pages == 2)
+    check("M2: nothing left in the book", ds:readSetting("abx_layout_before") == nil and ds:readSetting("abx_layout_applied") == nil)
+    Themes.applyTypography(ui, L)
+    cfgp.line_spacing = 140
+    Themes.applyTypography(ui, L)
+    Themes.applyTypography(ui, {})
+    check("M2: changed by hand, then the theme again: Ripristina goes back to the hand value",
+        cfgp.line_spacing == 140, tostring(cfgp.line_spacing))
+    check("M2: columns left on Automatico are not kept nor sent back", (function()
+        Themes.applyTypography(ui, { layout = { line = 120 } })
+        local b = ds:readSetting("abx_layout_before")
+        cfgp.visible_pages = 1
+        Themes.applyTypography(ui, {})
+        return b.visible_pages == nil and cfgp.visible_pages == 1
+    end)())
+    cfgp.visible_pages = 2
+    -- B1: Ripristina tema done in another book: this book gets its layout back when it opens
+    Themes.applyTypography(ui, L)
+    Themes.setCustom("rilassante", nil)
+    Themes.syncWeight(ui)
+    check("B1: book reopened after Ripristina in another book: its own layout back",
+        cfgp.line_spacing == 140 and cfgp.visible_pages == 2 and ds:readSetting("abx_layout_before") == nil,
+        tostring(cfgp.line_spacing) .. " " .. tostring(cfgp.visible_pages))
     Themes.setCustom("rilassante", nil)
 end
 

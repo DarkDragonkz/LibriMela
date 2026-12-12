@@ -9,8 +9,10 @@ Nelle cartelle `.sdr` LibriMela scrive solo tre cose, e solo quando lo chiedi tu
 - con **«Testo grassetto»** di un tema, il grassetto aggiunto: `abx_weight_added` ricorda quanto è
   stato aggiunto al peso del carattere di quel libro, e si toglie insieme al grassetto;
 - con l'**impaginazione di Personalizza** (interlinea, margini, spaziatura parole, colonne), i valori
-  che il libro aveva prima: `abx_layout_before` (dalla 4.10.15). «Ripristina tema» o Personalizza
-  spento li rimettono e cancellano la chiave; un libro aperto dopo li riprende all'apertura.
+  che il libro aveva prima (`abx_layout_before`) e quelli messi da LibriMela (`abx_layout_applied`),
+  dalla 4.10.15. «Ripristina tema» o Personalizza spento rimettono i valori di prima, ma solo dove
+  c'è ancora il valore di LibriMela: un valore che hai cambiato a mano dopo il tema resta il tuo.
+  Poi le due chiavi si cancellano; un libro aperto dopo fa lo stesso all'apertura.
 
 ## Livello 1 — Tornare all'aspetto di KOReader
 
