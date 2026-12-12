@@ -147,7 +147,26 @@ M.fs = {
         end
         return dest
     end,
+    -- 4.10.20 (review of block A, problem 1): when the copy cannot be written (full
+    -- disk), the broken file is moved aside instead: a rename needs no free space
+    moveCorrupt = function(path)
+        local dest = path .. ".corrupt-" .. os.date("%Y%m%d-%H%M%S")
+        local ok = os.rename(path, dest)
+        return ok and dest or nil
+    end,
 }
+
+--- Tell the user, once per file and session, what happened to a broken file.
+M._told = {}
+local function tellUser(path, text)
+    if M._told[path] then return end
+    M._told[path] = true
+    local okU, UIManager = pcall(require, "ui/uimanager")
+    local okI, InfoMessage = pcall(require, "ui/widget/infomessage")
+    if okU and okI and UIManager and InfoMessage then
+        pcall(function() UIManager:show(InfoMessage:new{ text = text }) end)
+    end
+end
 
 --- Open librimela.lua. 4.10.7 (S-12): the 2.x settings are imported only when the file
 --- does not exist yet. A file that exists but cannot be read (KOReader's LuaSettings
@@ -168,12 +187,29 @@ function M.openSafe(path, fs)
         and not fs.readable(path) then
         local ok, dest = pcall(fs.keepCorrupt, path)
         local okL, logger = pcall(require, "logger")
+        local name = path:match("([^/]+)$") or path
         if ok and dest then
             M._kept[path] = true
             if okL then logger.warn("LibriMela: file unreadable, copy kept in", dest) end
-        elseif okL then
-            -- not marked: the next open tries again
-            logger.warn("LibriMela: file unreadable, copy NOT kept:", path, ok and "" or dest)
+        else
+            if okL then logger.warn("LibriMela: file unreadable, copy NOT kept:", path, ok and "" or dest) end
+            -- 4.10.20 (review of block A, problem 1): librimela.lua is opened once per
+            -- session, so the first flush would write over the broken file. Move it aside;
+            -- if even that fails, this store never writes and the values stay in memory.
+            local okm, moved = false, nil
+            if type(fs.moveCorrupt) == "function" then okm, moved = pcall(fs.moveCorrupt, path) end
+            if okm and moved then
+                M._kept[path] = true
+                if okL then logger.warn("LibriMela: unreadable file moved to", moved) end
+                tellUser(path, "Il file " .. name .. " non si leggeva: è stato messo da parte come "
+                    .. (moved:match("([^/]+)$") or moved) .. ". LibriMela riparte dalle impostazioni predefinite.")
+            else
+                if okL then logger.warn("LibriMela: unreadable file neither copied nor moved, kept in memory only:", path) end
+                s.flush = function() return false end -- this store never writes over the broken file
+                s.close = function() return false end
+                tellUser(path, "Il file " .. name .. " non si legge e non si è potuto mettere da parte (memoria piena?). "
+                    .. "LibriMela non lo riscrive: fino al riavvio le modifiche restano in memoria.")
+            end
         end
     end
     return s, existed

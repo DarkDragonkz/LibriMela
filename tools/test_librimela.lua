@@ -1597,6 +1597,45 @@ do
         S.openSafe("./settings/full-librimela.lua", failing)
         S.openSafe("./settings/full-librimela.lua", failing)
         check("M10: copy failed -> tried again at the next open", #kept == 2)
+        -- review of block A, problem 1 (4.10.20): librimela.lua is opened once per session,
+        -- so a failed copy must not leave the broken file to the first flush
+        S._kept = {}
+        local moved = {}
+        local n_shown = #shown
+        local movable = { exists = function() return true end, readable = function() return false end,
+            keepCorrupt = function() return nil end,
+            moveCorrupt = function(p) moved[#moved + 1] = p; return p .. ".corrupt-20261212-1200" end }
+        local sm = S.openSafe("./settings/moved-librimela.lua", movable)
+        local before = sm.flushed
+        sm:flush()
+        local msg = shown[#shown]
+        check("M10 (4.10.20): copy failed -> the broken file is moved aside (rename needs no space), the user is told where",
+            #moved == 1 and sm.flushed == before + 1 and #shown == n_shown + 1 and msg and type(msg.text) == "string"
+            and msg.text:find("moved-librimela.lua.corrupt-20261212-1200", 1, true) ~= nil, msg and msg.text)
+        S._kept = {}
+        n_shown = #shown
+        local stuck = { exists = function() return true end, readable = function() return false end,
+            keepCorrupt = function() return nil end, moveCorrupt = function() return nil end }
+        local ss = S.openSafe("./settings/stuck-librimela.lua", stuck)
+        S.openSafe("./settings/stuck-librimela.lua", stuck) -- opened again (the aliases file is): told once
+        local fb = ss.flushed
+        ss:saveSetting("x", 1)
+        ss:flush(); ss:flush()
+        msg = shown[#shown]
+        check("M10 (4.10.20): neither copy nor move -> never written over, values kept in memory, the user is told",
+            ss.flushed == fb and ss:readSetting("x") == 1 and #shown == n_shown + 1 and msg
+            and type(msg.text) == "string" and msg.text:find("in memoria", 1, true) ~= nil, msg and msg.text)
+        -- the real move, on a real file
+        local tmpm = os.tmpname()
+        local fm = io.open(tmpm, "w"); fm:write("return {"); fm:close()
+        local dm = S.fs.moveCorrupt and S.fs.moveCorrupt(tmpm)
+        local gone = io.open(tmpm, "r")
+        local md = dm and io.open(dm, "r")
+        local mt = md and md:read("*a"); if md then md:close() end
+        check("M10 (4.10.20): real move keeps the bytes under .corrupt-<date>", dm ~= nil and gone == nil
+            and mt == "return {" and dm:find(".corrupt-", 1, true) ~= nil)
+        if gone then gone:close() end
+        os.remove(tmpm); if dm then os.remove(dm) end
     end
     old.data = {}
     check("nothing to migrate: false", S.migrate(LuaSettings:open("./settings/empty.lua")) == false)
