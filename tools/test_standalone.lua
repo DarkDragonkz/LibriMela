@@ -4317,7 +4317,8 @@ do
         check("R4: the Home keeps its scroll position on refresh", home:find("UI.restoreScroll(", 1, true) ~= nil)
     end
     -- review LM-ui B4 (4.10.18): Cerca, Cronologia and Altro say so when they fail to open
-    for _, s in ipairs({ { "search", "Cerca" }, { "history", "Cronologia" }, { "more", "Altro" } }) do
+    for _, s in ipairs({ { "search", "Cerca" }, { "history", "Cronologia" }, { "more", "Altro" },
+        { "updates", "Aggiornamenti" } }) do -- 4.10.20: Aggiornamenti too (review of block A, problem 4)
         local M, lerr = loadUi("/librimela/standalone/" .. s[1] .. ".lua")
         if M then
             M.new = function() error("boom") end

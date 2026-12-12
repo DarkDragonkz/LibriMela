@@ -153,6 +153,10 @@ function Updates.open(plugin)
     local ok, scr = pcall(Updates.new, Updates, { plugin = plugin })
     if not ok then
         logger.warn("LibriMela: Aggiornamenti failed", scr)
+        -- 4.10.20 (review of block A, problem 4): «Altro» is already closed; say so,
+        -- as Cerca, Cronologia and Altro do
+        UIManager:show(require("ui/widget/infomessage"):new{
+            text = "La schermata «Aggiornamenti» di LibriMela non si è aperta: resta la libreria di KOReader." })
         return nil
     end
     scr._shown = true
