@@ -427,6 +427,14 @@ do
     Themes.setCustom("stampato", nil)
     Settings.save("theme", nil)
     check("customisation removed", not Themes.isCustomized("stampato") and not Themes.css():find("letter-spacing", 1, true))
+    -- 4.10.15 (LM-core A1): Nitido with «Testo grassetto» switched off in Personalizza
+    Themes.setCustom("nitido", { bold = false })
+    check("Nitido, bold switched off in Personalizza -> not bold", Themes.resolve(Themes.byId("nitido"), false).bold == false)
+    Themes.setCustom("nitido", nil)
+    check("Nitido without customisation -> bold", Themes.resolve(Themes.byId("nitido"), false).bold == true)
+    Themes.setCustom("originale", { bold = true })
+    check("another theme, bold switched on -> bold", Themes.resolve(Themes.byId("originale"), false).bold == true)
+    Themes.setCustom("originale", nil)
 end
 
 print("== Reader (EPUB) init")

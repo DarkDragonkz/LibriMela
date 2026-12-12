@@ -139,9 +139,15 @@ function Themes.resolve(t, night)
         bg = look.bg, fg = look.fg,
         warm = t.warm and true or false,
         font = c.font or t.font,
-        bold = (c.bold ~= nil) and c.bold or (t.bold and true or false),
         tile = t.tile,
     }
+    -- 4.10.15 (LM-core A1): not `a and b or c`, which with c.bold == false gave the
+    -- theme's own bold back (Nitido stayed bold with «Testo grassetto» switched off)
+    if c.bold ~= nil then
+        r.bold = c.bold and true or false
+    else
+        r.bold = t.bold and true or false
+    end
     if c.custom then
         r.layout = {
             line = c.line, chars = c.chars, words = c.words, margins = c.margins,

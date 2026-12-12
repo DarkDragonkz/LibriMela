@@ -3,6 +3,7 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Tema Nitido.** Spegnere «Testo grassetto» in Personalizza ora toglie davvero il grassetto dal libro, non solo dall'anteprima.
 
 ## 4.10.14 — 12/12/2026
 Release di prova: fumetti a colori sul Colorsoft, Tascabile aperto da un libro, barra in basso sopra Esplora.
