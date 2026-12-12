@@ -237,10 +237,4 @@ function M.feature(name)
     return M.isOn("enabled") and M.isOn("feature_" .. name)
 end
 
-function M.resetAll()
-    M.get():reset({})
-    M.dirty = true
-    M.flush()
-end
-
 return M

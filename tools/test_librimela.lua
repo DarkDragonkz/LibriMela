@@ -401,6 +401,8 @@ check("default theme is Rilassante (2.x Seppia, warm light)", require("librimela
 check("feature themes on by default", Settings.feature("themes"))
 
 print("== Themes (the six of iOS 26, day and night)")
+-- review LM-core B7 (4.10.18): no function that would wipe the snapshots «Ripristina tutto» needs
+check("B7: Settings.resetAll is gone", rawget(Settings, "resetAll") == nil)
 local Themes = require("librimela/themes")
 check("six themes in panel order", #Themes.PANEL_ORDER == 6 and Themes.PANEL_ORDER[1] == "originale" and Themes.PANEL_ORDER[6] == "focalizzato")
 Screen.night_mode = false
