@@ -4,6 +4,27 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.18 — 12/12/2026
+Dati, salvataggi ed errori: quando qualcosa non riesce, LibriMela lo dice e lo scrive nel log, e non annuncia più una riuscita che non c'è stata.
+
+Da provare sul Kindle:
+- Spegni LibriMela (LibriMela › Avanzate › Funzioni attive › «LibriMela attivo») e usa un gesto «LibriMela: tema successivo»: compare «LibriMela è disattivato.» e carattere, grassetto e luce restano come sono. Riaccendi LibriMela.
+- In un libro con evidenziazioni: menu › LibriMela › Accortezze › «Esporta evidenziazioni»: compare un solo messaggio, quello di KOReader, con il file vero.
+- Avanzate › Backup e ripristino › «Ripristina tutto e disattiva il plugin…» › Ripristina: una sola finestra, «Ripristino completato». Poi riattiva il plugin.
+
+- **Ripristina tutto.** Una sola finestra: il messaggio della griglia non compare più sotto la conferma.
+- **Benvenuto.** Dice «copia salvata» solo se la copia delle impostazioni c'è davvero; altrimenti indica dove rifarla.
+- **Cerca, Cronologia e Altro.** Se una di queste schermate non si apre, compare un messaggio invece del file manager senza spiegazione.
+- **Esporta evidenziazioni.** LibriMela non annuncia più la riuscita: l'esito, con la cartella vera (anche quella del libro), lo mostra KOReader. Se l'esportazione non è pronta o fallisce, lo dice.
+- **Home di SimpleUI.** Se SimpleUI rifiuta la Home a metà, le sue impostazioni tornano com'erano.
+- **Ricerca nelle fonti (Tascabile).** Se non riesce, compare un messaggio e l'errore va nel log.
+- **Statistiche.** Il file degli alias dei capitoli toglie quelli dei libri usciti dalle statistiche, invece di crescere per sempre.
+- **Temi con LibriMela spento.** Gesti e menu dei temi non cambiano più carattere, grassetto, spaziature e luce del libro.
+- **Avvio.** librimela.lua si scrive una volta sola a ogni avvio, non tre; nel modo nativo l'avvio non lo scrive.
+- **Aggiornamenti.** Se il download si interrompe, lo ZIP parziale non resta in memoria.
+- **File illeggibili.** Se la copia di un file danneggiato non si scrive (memoria piena), il log lo dice e al prossimo avvio si riprova.
+- **Documentazione.** La testata di `backup.lua` e la guida alla disinstallazione dicono esattamente cosa LibriMela scrive nei file dei libri.
+
 ## 4.10.17 — 12/12/2026
 **Nella 4.10.16 «Da leggere» (Libreria › ⋯ › Stato…) cancellava avanzamento, segnalibri, evidenziazioni e note del libro, se si confermava il dialogo «Reimposta» di KOReader. Dalla 4.10.17 cambia solo lo stato: non cancella nulla e non chiede conferma.** Release correttiva: se hai la 4.10.16, aggiorna prima di usare «Da leggere».
 
