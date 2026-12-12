@@ -698,16 +698,58 @@ function AN.enabled()
     return okT and TMR.enabled() or false
 end
 
+-- 4.10.15 (LM-core A2): KOReader's own list, once open, reopens itself from inside:
+-- a filter, «All (reset filters)», a search (readerbookmark.lua:918-930, :1557),
+-- «Show full ToC» and the ToC search (readertoc.lua:1198-1256) close the list and call
+-- onShowBookmark()/onShowToc() again in the same callback. Those calls must reach
+-- KOReader's list, not LibriMela's screen (which left the filter in memory). So the
+-- native list stays "sticky" until it closes and is not reopened before the next tick.
+AN._sticky = {}
+AN._gen = 0
+
+--- A filter or search set on KOReader's module: the request is for its filtered list.
+function AN.filtered(mod, tab)
+    if type(mod) ~= "table" then return false end
+    if tab == "bookmarks" then
+        return (mod.match_table or mod.show_edited_only or mod.show_drawer_only or mod.show_color_only) and true or false
+    end
+    return mod.search_string ~= nil and mod.search_string ~= "*"
+end
+
+--- Watch the close of the native list just shown (once per menu).
+function AN.watchNative(mod, tab)
+    local menu = tab == "bookmarks" and type(mod.bookmark_menu) == "table" and mod.bookmark_menu[1] or mod.toc_menu
+    if type(menu) ~= "table" or menu._lm_watched then return end
+    menu._lm_watched = true
+    local orig_close = menu.close_callback
+    menu.close_callback = function(...)
+        local gen = AN._gen
+        UIManager:nextTick(function()
+            -- not reopened from inside since: the list is really closed
+            if AN._gen == gen then AN._sticky[tab] = nil end
+        end)
+        if orig_close then return orig_close(...) end
+    end
+end
+
 --- The wrapper of one of KOReader's list methods: LibriMela's screen when on,
 -- KOReader's list otherwise or when the screen cannot be built.
 function AN.wrap(orig, tab)
     return function(self, ...)
-        if not AN._native and AN.enabled() then
+        if not AN.enabled() then return orig(self, ...) end
+        if not (AN._native or AN._sticky[tab] or AN.filtered(self, tab)) then
             local ok, scr = pcall(AN.open, self.ui, tab)
             if ok and scr then return true end
             if not ok then logger.warn("LibriMela: Indice e annotazioni, KOReader's list kept:", scr) end
+            return orig(self, ...)
         end
-        return orig(self, ...)
+        -- KOReader's list (from ⋯, a filter, a reopen from inside): it stays KOReader's
+        -- until really closed
+        AN._sticky[tab] = true
+        AN._gen = AN._gen + 1
+        local r = orig(self, ...)
+        pcall(AN.watchNative, self, tab)
+        return r
     end
 end
 

@@ -3,6 +3,7 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Liste di KOReader da «Indice e annotazioni».** Aperti i segnalibri o l'indice di KOReader dal menu ⋯, un filtro, «All (reset filters)» o una ricerca restano nella lista di KOReader, invece di aprire la schermata di LibriMela lasciando il filtro attivo per la volta dopo.
 - **Ripristina tutto.** Gli angoli assegnati da «Configurazione consigliata» (Temi e impostazioni, Indice) tornano all'azione che avevano prima, se nel frattempo non li hai cambiati tu. Vale per gli angoli assegnati da questa versione in poi.
 - **Ripristina tema.** «Ripristina tema» e Personalizza spento rimettono tutte le opzioni del libro: oltre a spaziatura caratteri e allineamento, ora anche interlinea, margini, spaziatura parole e colonne. Funziona per le modifiche fatte da questa versione in poi.
 - **Luce calda di Rilassante.** Spegnendo «Rilassante regola la luce calda» torna subito il calore che avevi prima; prima non tornava più, nemmeno cambiando tema.

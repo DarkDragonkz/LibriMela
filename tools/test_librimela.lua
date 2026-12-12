@@ -827,6 +827,66 @@ do
     Themes.setCustom("rilassante", nil)
 end
 
+print("== Indice e annotazioni: KOReader's lists reopened from inside (4.10.15, LM-core A2)")
+do
+    local AN = require("librimela/annotations")
+    local UIM = require("ui/uimanager")
+    local saved_tick, saved_enabled, saved_open = UIM.nextTick, AN.enabled, AN.open
+    local ticks = {}
+    UIM.nextTick = function(_, f) ticks[#ticks + 1] = f end
+    local function runTicks() local t = ticks; ticks = {}; for _, fn in ipairs(t) do fn() end end
+    local opened, native = 0, 0
+    AN.enabled = function() return true end
+    AN.open = function() opened = opened + 1 return {} end
+    -- KOReader's ReaderBookmark (v2026.07.2): the list's close_callback clears the filters
+    -- (readerbookmark.lua:1059-1066); filter, «All» and search close it and call
+    -- onShowBookmark() again (:918-920, :929-930, :1557)
+    local BM = {}
+    function BM:onShowBookmark()
+        native = native + 1
+        local bm_menu = {}
+        bm_menu.close_callback = function() self.bookmark_menu = nil; self.match_table = nil end
+        self.bookmark_menu = { bm_menu }
+        return true
+    end
+    local wrapped = AN.wrap(BM.onShowBookmark, "bookmarks")
+    local bm = setmetatable({ ui = {} }, { __index = BM })
+    wrapped(bm)
+    check("A2: Segnalibri -> LibriMela's screen", opened == 1 and native == 0)
+    AN.native(nil, function() wrapped(bm) end)
+    check("A2: ⋯ › Segnalibri di KOReader -> KOReader's list", native == 1 and opened == 1)
+    bm.bookmark_menu[1].close_callback(); bm.match_table = { highlight = true }; wrapped(bm); runTicks()
+    check("A2: a filter in KOReader's list reopens KOReader's list, filtered", native == 2 and opened == 1)
+    bm.bookmark_menu[1].close_callback(); wrapped(bm); runTicks()
+    check("A2: «All (reset filters)» reopens KOReader's list", native == 3 and opened == 1)
+    bm.bookmark_menu[1].close_callback(); runTicks()
+    wrapped(bm)
+    check("A2: list closed, Segnalibri again -> LibriMela's screen, no filter left", opened == 2 and native == 3
+        and bm.match_table == nil)
+    bm.match_table = { search_str = "mare", highlight = true }
+    wrapped(bm)
+    check("A2: a search from KOReader's menu (filter set) -> KOReader's filtered list", native == 4 and opened == 2)
+    bm.bookmark_menu[1].close_callback(); runTicks()
+    -- ReaderToc: the search and «Show full ToC» (readertoc.lua:1198-1256)
+    local TC = {}
+    function TC:onShowToc()
+        native = native + 1
+        self.toc_menu = { close_callback = function() end }
+        return true
+    end
+    local wtoc = AN.wrap(TC.onShowToc, "toc")
+    local toc = setmetatable({ ui = {} }, { __index = TC })
+    AN.native(nil, function() wtoc(toc) end)
+    toc.toc_menu.close_callback(); toc.search_string = "cap"; wtoc(toc); runTicks()
+    check("A2: ToC search inside KOReader's list -> KOReader's list", native == 6 and opened == 2)
+    toc.toc_menu.close_callback(); toc.search_string = nil; wtoc(toc); runTicks()
+    check("A2: «Show full ToC» -> KOReader's list", native == 7 and opened == 2)
+    toc.toc_menu.close_callback(); runTicks()
+    wtoc(toc)
+    check("A2: ToC closed, Indice again -> LibriMela's screen", opened == 3 and native == 7)
+    UIM.nextTick, AN.enabled, AN.open = saved_tick, saved_enabled, saved_open
+end
+
 print("== Menus")
 ok, perr = pcall(function()
     local items = {}
