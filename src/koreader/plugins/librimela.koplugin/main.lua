@@ -963,14 +963,28 @@ function LibriMela:restoreEverything()
             if self.ui.view and self.ui.view.footer then Footer.restorePreset(self) end
             -- palette first: it reads the highlights snapshot that restoreAll() then consumes
             HL.restorePalette()
-            pcall(Themes.applyWarmth, {}) -- give back the warmth saved by Rilassante
-            pcall(self.restoreGestures, self) -- the corners of «Configurazione consigliata»
+            -- 4.10.20 (review of block A, problem 2): each part that does not come back is
+            -- logged and named in the window, which then says nothing of «completato»
+            local failed = {}
+            local function try(label, fn, ...)
+                local ok, err = pcall(fn, ...)
+                if not ok then
+                    logger.warn("LibriMela: «Ripristina tutto»:", label, "not restored:", err)
+                    table.insert(failed, label)
+                end
+            end
+            try("luce calda", Themes.applyWarmth, {}) -- give back the warmth saved by Rilassante
+            try("angoli dei gesti", self.restoreGestures, self) -- the corners of «Configurazione consigliata»
             local groups = Backup.restoreAll()
-            pcall(Library.restoreCoverGrid, self, true) -- quiet: the window below says it all
+            try("griglia della libreria", Library.restoreCoverGrid, self, true) -- quiet: the window below says it all
             Settings.save("enabled", false)
             Settings.flush()
+            local head = #failed == 0
+                and ("Ripristino completato (" .. #groups .. " gruppi di impostazioni).")
+                or ("Ripristino non completo, non tornati: " .. table.concat(failed, ", ")
+                    .. ". Il resto è tornato (" .. #groups .. " gruppi di impostazioni).")
             UIManager:show(ConfirmBox:new{
-                text = "Ripristino completato (" .. #groups .. " gruppi di impostazioni).\nIl plugin è ora disattivato. Riavviare KOReader?",
+                text = head .. "\nIl plugin è ora disattivato. Riavviare KOReader?",
                 ok_text = "Riavvia",
                 cancel_text = "Più tardi",
                 ok_callback = function() UIManager:askForRestart() end,

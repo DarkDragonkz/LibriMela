@@ -1193,6 +1193,25 @@ do
             or w.text:find("Cover Browser", 1, true)) then infos[#infos + 1] = w.text end
     end
     check("B3: 'Ripristina tutto' shows no second message about the grid", #infos == 0, table.concat(infos, " | "))
+    local done = shown[#shown]
+    check("'Ripristina tutto': all back -> «Ripristino completato»", done and type(done.text) == "string"
+        and done.text:find("Ripristino completato", 1, true) ~= nil, done and done.text)
+    -- review of block A, problem 2 (4.10.20): a part that fails is named, logged, and no
+    -- «completato» is announced
+    Settings.save("enabled", true)
+    local LibM = require("librimela/library")
+    local saved_rcg = LibM.restoreCoverGrid
+    LibM.restoreCoverGrid = function() error("database is locked") end
+    calls = {}
+    plugin:restoreEverything()
+    box = shown[#shown]; shown = {}; box.ok_callback()
+    LibM.restoreCoverGrid = saved_rcg
+    local res = shown[#shown]
+    check("Ripristina tutto (4.10.20): the grid fails -> named in the window, no «completato», logged",
+        res and type(res.text) == "string" and res.text:find("griglia", 1, true) ~= nil
+        and not res.text:find("Ripristino completato", 1, true) and called("warn LibriMela: «Ripristina tutto»"),
+        res and res.text)
+    check("Ripristina tutto (4.10.20): the plugin is off all the same", Settings.read("enabled") == false)
     Settings.save("enabled", true)
 end
 print("== Gesture corners: the user's latest choice wins (review of 4.10.15: B1, B2)")
