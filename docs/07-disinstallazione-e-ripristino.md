@@ -3,11 +3,19 @@
 Libri, avanzamento, evidenziazioni, note e segnalibri restano intatti in ogni caso descritto qui
 sotto. Le statistiche (`statistics.sqlite3`) LibriMela le apre solo in lettura.
 
-Nelle cartelle `.sdr` LibriMela scrive solo tre cose, e solo quando lo chiedi tu:
-- lo **stato del libro** (In lettura, In pausa, Terminato) scelto dalle azioni del libro: cambia solo
-  `summary.status`, come fa il menu «Stato del libro» di KOReader; nota, voto e data restano;
+Evidenziazioni, note e segnalibri cambiano solo quando lo chiedi tu: il menu delle annotazioni
+modifica una nota o toglie un elemento, dopo una conferma, sempre con le funzioni di KOReader.
+«Elimina…» nella Libreria cancella il file del libro con il dialogo di KOReader, che chiede conferma.
+
+Nelle cartelle `.sdr` LibriMela scrive solo queste cose:
+- lo **stato del libro** (Da leggere, In lettura, In pausa, Terminato) scelto dalle azioni del libro:
+  cambia solo `summary.status`, come fa il menu «Stato del libro» di KOReader; nota, voto e data
+  restano. Un libro «Da leggere» torna «In lettura» quando lo apri;
 - con **«Testo grassetto»** di un tema, il grassetto aggiunto: `abx_weight_added` ricorda quanto è
-  stato aggiunto al peso del carattere di quel libro, e si toglie insieme al grassetto;
+  stato aggiunto al peso del carattere di quel libro, e si toglie insieme al grassetto. Si scrive da
+  solo quando apri un libro con un tema in grassetto;
+- i **valori tipografici** che un tema manda (carattere, peso, spaziature): li salva KOReader nel
+  file del libro, come quando li cambi a mano;
 - con l'**impaginazione di Personalizza** (interlinea, margini, spaziatura parole, colonne), i valori
   che il libro aveva prima (`abx_layout_before`) e quelli messi da LibriMela (`abx_layout_applied`),
   dalla 4.10.15. «Ripristina tema» o Personalizza spento rimettono i valori di prima, ma solo dove

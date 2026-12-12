@@ -2515,5 +2515,17 @@ do
     end
 end
 
+print("== Header of backup.lua says what the plugin touches (review LM-core M11, 4.10.18)")
+do
+    local f = io.open(PLUGIN .. "/librimela/backup.lua", "r")
+    local src = f and f:read("*a") or ""; if f then f:close() end
+    local head = src:match("^%-%-%[%[(.-)%]%]") or ""
+    check("M11: the copy of profiles.lua is listed", head:find("profiles.lua", 1, true) ~= nil)
+    check("M11: no 'never modified' for highlights and notes", not head:find("never modified", 1, true))
+    for _, k in ipairs({ "KOReader's own API", "abx_weight_added", "abx_layout_before", "summary.status" }) do
+        check("M11: the header names " .. k, head:find(k, 1, true) ~= nil)
+    end
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

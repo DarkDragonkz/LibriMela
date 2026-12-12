@@ -5,16 +5,26 @@ Two safety nets:
  1. File copies, made the first time the plugin runs (and on demand):
       koreader/settings/librimela_backup/<date>/settings.reader.lua
       koreader/settings/librimela_backup/<date>/gestures.lua (if present)
+      koreader/settings/librimela_backup/<date>/profiles.lua (if present)
     These are plain copies: restoring = copying them back with KOReader closed.
  2. Key snapshots: before the plugin writes any KOReader setting (profile as
     default, highlight palette, status bar), the previous values are stored in
     koreader/settings/librimela.lua and can be restored from the
     menu "Ripristina tutto".
 
-Progress, highlights, notes and bookmarks are never modified by this plugin, and
-statistics.sqlite3 is opened read-only. In the *.sdr folders it writes only, on the
-user's request: summary.status (Data.setBookStatus, as KOReader's «Book status») and
-abx_weight_added (themes.lua, the bold weight a theme added to that book).
+statistics.sqlite3 is opened read-only. Progress, highlights, notes and bookmarks
+change only when the user asks (the annotations menu edits a note or removes an item,
+after a confirmation), and only through KOReader's own API. In the *.sdr folders
+(4.10.18, review LM-core M11):
+ - summary.status, on the user's request (Data.setBookStatus, as KOReader's «Book
+   status»; «Da leggere» = "new", set back to "reading" when the book is opened);
+ - abx_weight_added, written automatically when a book opens with a bold theme
+   (Themes.syncWeight): the weight a theme added to that book, removed with the bold;
+ - abx_layout_before / abx_layout_applied (Personalizza's line spacing, margins, word
+   spacing and columns);
+ - the typography events a theme sends (font, weight, spacing): KOReader itself saves
+   them in the sidecar, as when the user changes them by hand.
+«Elimina…» in the Libreria deletes a book file with KOReader's own dialog, which asks.
 --]]
 local DataStorage = require("datastorage")
 local ffiutil = require("ffi/util")
