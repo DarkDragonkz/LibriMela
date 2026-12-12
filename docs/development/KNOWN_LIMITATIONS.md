@@ -24,7 +24,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 
 | ID | Limite | Perché | Si riapre se |
 |---|---|---|---|
-| EX-15 | Nel menu ⋯ della Libreria non ci sono azioni che cancellano o spostano file (Elimina, Svuota cache, rinomina, sposta, azzera le impostazioni del libro): si fanno da «Mostra nella cartella» | regola «mai perdere libri»: si usano dal file manager di KOReader o da Tascabile, che chiedono conferma | l'utente lo chiede, con una conferma a due passi |
+| EX-15 | Nel menu ⋯ della Libreria non ci sono azioni che spostano file o azzerano le impostazioni del libro (rinomina, sposta, Svuota cache, Reset): si fanno da «Mostra nella cartella». «Elimina…» c'è dalla 4.10.16 (D87), con la conferma di KOReader; «Da leggere» è solo uno stato | regola «mai perdere libri»: si usano dal file manager di KOReader o da Tascabile, che chiedono conferma | l'utente lo chiede, con una conferma a due passi |
 | EX-16 | Capitoli di Tascabile usciti dalla cronologia prima della 4.8.0 restano «Senza titolo» nelle statistiche | l'associazione capitolo → serie non era salvata; il database delle statistiche non si modifica | mai: il dato non esiste |
 | EX-18 | ~~Cronologia nativa~~ | obsoleta dalla 4.6.0 (Cronologia di LibriMela) | — |
 | L-01 | La Libreria legge al massimo 10 000 file e 8 livelli di cartelle | tempo e memoria su E-Ink; oltre il limite lo dice in una riga (dal G3) | i tempi del Kindle lo permettono (K-07) |
