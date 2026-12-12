@@ -624,6 +624,20 @@ calls = {}
 plugin:onABXCycleTheme()
 check("cycle theme moves to the next panel theme", Themes.currentId() == "scuro", Themes.currentId())
 check("Scuro by day: dark neutral page without night mode", not Screen.night_mode and called("setBackgroundColor 3A3A3A"))
+-- review LM-core M1 (4.10.18): with LibriMela off a theme gesture or menu changes nothing
+do
+    Settings.save("enabled", false)
+    local before, warmth = Themes.currentId(), fake_powerd and fake_powerd.warmth
+    calls = {}
+    plugin:onABXSetTheme("nitido")
+    plugin:onABXCycleTheme()
+    Themes.select(plugin, "rilassante")
+    check("M1: LibriMela off -> no theme, font, weight or warmth change", Themes.currentId() == before
+        and not called("event Set") and not called("setBackgroundColor")
+        and (fake_powerd == nil or fake_powerd.warmth == warmth), table.concat(calls, ", "))
+    check("M1: LibriMela off -> the gesture says so", called("LibriMela è disattivato"), table.concat(calls, ", "))
+    Settings.save("enabled", true)
+end
 -- Rilassante = warm front light + Literata; the user's warmth is saved and given back
 fake_powerd.warmth = 20
 Settings.save("warmth_before_sepia", nil)

@@ -737,11 +737,20 @@ function LibriMela:onABXShowPanel()
 end
 
 function LibriMela:onABXSetTheme(id)
+    -- 4.10.18 (review LM-core M1): the gestures are registered even when LibriMela is off
+    if not Settings.isOn("enabled") then
+        notify("LibriMela è disattivato.")
+        return true
+    end
     Themes.select(self, id)
     return true
 end
 
 function LibriMela:onABXCycleTheme()
+    if not Settings.isOn("enabled") then
+        notify("LibriMela è disattivato.")
+        return true
+    end
     local cur = Themes.current()
     local order = Themes.PANEL_ORDER
     local idx = 1
@@ -1340,7 +1349,7 @@ function LibriMela:buildMenu()
     end
     add({ text = "Home e interfaccia", separator = true,
           sub_item_table_func = function() return require("librimela/standalone/glue").menu(self) end })
-    add({ text = "Tema di lettura", sub_item_table_func = function() return self:themeMenu() end })
+    add({ text = "Tema di lettura", enabled_func = enabled, sub_item_table_func = function() return self:themeMenu() end })
     if is_cre then
         add({ text = "Tipografia", sub_item_table_func = function() return self:typographyMenu() end })
         add({ text = "Barra di stato e intestazione", sub_item_table_func = function() return self:barsMenu() end })

@@ -444,6 +444,8 @@ end
 
 --- User picked a theme (panel, menu or gesture). v2 ids are accepted.
 function Themes.select(plugin, id)
+    -- 4.10.18 (review LM-core M1): LibriMela off = no font, weight, spacing or light change
+    if not Settings.isOn("enabled") then return false end
     local ui = plugin.ui
     if Themes.LEGACY_NIGHT[id] then
         return Themes.setAppearance(plugin, true)
