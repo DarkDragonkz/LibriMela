@@ -13,8 +13,11 @@ Discovery without dependencies (LibriMela loads this module with its plugin):
     if type(api) == "table" and api.API_VERSION == 1 and api.active() then ... end
 
 Version rules: additions keep API_VERSION = 1 (check a function exists before
-calling it); a change that breaks a guest raises API_VERSION. Every entry point
-is protected: a failure returns nil/false and the guest keeps its own look.
+calling it); a change that breaks a guest raises API_VERSION. Almost every entry
+point is protected: a failure returns nil/false, goes to the log, and the guest keeps
+its own look. No internal pcall in `tokens`, `area`, `iconFile`, `active`, `available`
+and `enableTopDrawer`: they practically never fail, but a careful guest calls them
+inside its own pcall (UI_API.md, review LM-core B9).
 ]]
 
 local API = {

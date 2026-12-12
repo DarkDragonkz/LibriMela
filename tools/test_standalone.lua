@@ -4527,5 +4527,26 @@ do
     package.loaded["docsettings"], package.loaded["libs/libkoreader-lfs"] = saved.ds, saved.lfs
 end
 
+print("== UI API: the module header and the contract name the same unprotected functions (review LM-core B9, 4.10.21)")
+do
+    local function read(p) local h = io.open(p, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
+    local src = read(PLUGIN_DIR .. "/librimela/integration/ui.lua")
+    local doc = read(PLUGIN_DIR .. "/../../../../docs/development/UI_API.md")
+    local header = src:match("^%-%-%[%[%-%-(.-)%]%]") or ""
+    local function names(text)
+        local set, list = {}, {}
+        for n in text:gmatch("`([%a]+)`") do
+            if not set[n] then set[n] = true; list[#list + 1] = n end
+        end
+        table.sort(list)
+        return table.concat(list, ",")
+    end
+    local in_doc = names(doc:match("Non hanno un `pcall` interno(.-)chiama dentro") or "")
+    local in_header = names(header:match("No internal pcall in(.-)%.") or "")
+    check("B9: the contract lists the unprotected functions", in_doc ~= "", in_doc)
+    check("B9: the header names the same ones (no promise of protection everywhere)", in_header == in_doc
+        and not header:find("Every entry point", 1, true), in_header)
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
