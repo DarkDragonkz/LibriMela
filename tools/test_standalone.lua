@@ -669,6 +669,26 @@ check("open with origin", opened == "rco:batman@library")
 check("online search label before typing", R.onlineSearches(nil)[1].label == "Cerca nelle fonti di Tascabile",
     R.onlineSearches(nil)[1].label)
 check("online search label with %", R.onlineSearches("50% off")[1].label == "Cerca «50% off» nelle fonti di Tascabile")
+-- review LM-ui M5 (4.10.18): a failing online search is logged and the user is told
+do
+    check("M5: R.searchOnline exists", type(rawget(R, "searchOnline")) == "function")
+    if type(rawget(R, "searchOnline")) == "function" then
+        shown = {}
+        local got
+        local okp = R.searchOnline({ provider = { id = "t", label = "Tascabile", search_online = function(q) got = q end } }, "dune")
+        check("M5: a working search runs, nothing shown", okp == true and got == "dune" and #shown == 0)
+        local bad = R.searchOnline({ provider = { id = "t", label = "Tascabile", search_online = function() error("rete assente") end } }, "dune")
+        local msg = shown[#shown]
+        check("M5: a failing search -> false and a short message", bad == false and msg and msg.kind == "info"
+            and type(msg.text) == "string" and msg.text:find("non è riuscita", 1, true), msg and msg.text)
+    end
+    for _, f in ipairs({ "library.lua", "search.lua" }) do
+        local fh = io.open(PLUGIN_DIR .. "/librimela/standalone/" .. f)
+        local src = fh and fh:read("*a") or ""; if fh then fh:close() end
+        check("M5: " .. f .. " goes through R.searchOnline", not src:find("pcall(o.provider.search_online", 1, true)
+            and src:find("searchOnline(", 1, true) ~= nil)
+    end
+end
 local bad = { id = "rotto", items = function() error("boom") end, open = function() error("boom") end,
     owns = function() error("boom") end }
 R.register(bad)
@@ -4148,6 +4168,20 @@ do
         end
         local home = io.open(PLUGIN .. "/librimela/standalone/home.lua"):read("*a")
         check("R4: the Home keeps its scroll position on refresh", home:find("UI.restoreScroll(", 1, true) ~= nil)
+    end
+    -- review LM-ui B4 (4.10.18): Cerca, Cronologia and Altro say so when they fail to open
+    for _, s in ipairs({ { "search", "Cerca" }, { "history", "Cronologia" }, { "more", "Altro" } }) do
+        local M, lerr = loadUi("/librimela/standalone/" .. s[1] .. ".lua")
+        if M then
+            M.new = function() error("boom") end
+            shown = {}
+            local r = M.open({})
+            local msg = shown[#shown]
+            check("B4: " .. s[2] .. " that fails to open says so", r == nil and msg ~= nil and msg.kind == "info"
+                and type(msg.text) == "string" and msg.text:find(s[2], 1, true) ~= nil, msg and msg.text)
+        else
+            check("B4: " .. s[1] .. ".lua loads", false, lerr)
+        end
     end
     -- group 4, item 1: «Lettura» and the Home scroll above the tab bar when taller
     for _, f in ipairs({ "insights", "home", "updates" }) do

@@ -175,6 +175,10 @@ function More.open(plugin)
     local ok, scr = pcall(More.new, More, { plugin = plugin })
     if not ok then
         logger.warn("LibriMela: Altro failed", scr)
+        -- 4.10.18 (review LM-ui B4): the screen before is already closed; say so, as the
+        -- Home and the Libreria do
+        UIManager:show(require("ui/widget/infomessage"):new{
+            text = "La schermata «Altro» di LibriMela non si è aperta: resta la libreria di KOReader." })
         return nil
     end
     scr._shown = true

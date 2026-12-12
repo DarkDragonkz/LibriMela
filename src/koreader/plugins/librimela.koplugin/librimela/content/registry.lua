@@ -406,6 +406,24 @@ function R.onlineSearches(query)
     return out
 end
 
+--- 4.10.18 (review LM-ui M5): run one online search ({ provider, label } of
+-- onlineSearches). A failure goes to the log and the user reads a short message.
+-- Returns true, or false when the provider failed.
+function R.searchOnline(o, text)
+    local p = type(o) == "table" and o.provider
+    if type(p) ~= "table" or type(p.search_online) ~= "function" then return false end
+    local ok, err = pcall(p.search_online, text)
+    if ok then return true end
+    logger.warn("LibriMela: provider", p.id, "online search failed:", err)
+    local okU, UIManager = pcall(require, "ui/uimanager")
+    local okI, InfoMessage = pcall(require, "ui/widget/infomessage")
+    if okU and okI then
+        UIManager:show(InfoMessage:new{ text = "La ricerca nelle fonti di " .. tostring(p.label or p.id)
+            .. " non è riuscita.", timeout = 3 })
+    end
+    return false
+end
+
 --- Test helper.
 function R._reset()
     providers, cache, listeners = {}, {}, {}

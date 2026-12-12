@@ -486,7 +486,7 @@ function Library:showSearch()
         table.insert(buttons, { { text = o.label, callback = function()
             local q = dialog:getInputText()
             UIManager:close(dialog)
-            if q ~= "" then pcall(o.provider.search_online, q) end
+            if q ~= "" then require("librimela/content/registry").searchOnline(o, q) end
         end } })
     end
     dialog = InputDialog:new{

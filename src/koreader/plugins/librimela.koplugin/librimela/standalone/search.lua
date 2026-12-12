@@ -112,7 +112,7 @@ function Search:elsewhere()
         for i, o in ipairs(R.onlineSearches(q)) do
             table.insert(rows, { icon = "explore", label = o.label, name = "search:online:" .. i,
                 callback = function()
-                    local function go(text) pcall(o.provider.search_online, text) end
+                    local function go(text) R.searchOnline(o, text) end
                     if q then go(q) else self:ask(go) end
                 end })
         end
@@ -269,6 +269,10 @@ function Search.open(plugin)
     local ok, scr = pcall(Search.new, Search, { plugin = plugin })
     if not ok then
         logger.warn("LibriMela: Cerca failed", scr)
+        -- 4.10.18 (review LM-ui B4): the screen before is already closed; say so, as the
+        -- Home and the Libreria do
+        UIManager:show(require("ui/widget/infomessage"):new{
+            text = "La schermata «Cerca» di LibriMela non si è aperta: resta la libreria di KOReader." })
         return nil
     end
     scr._shown = true
