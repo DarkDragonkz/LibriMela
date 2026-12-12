@@ -179,17 +179,28 @@ M._kept = {}
 --- read (once per session). Also used for librimela_finished.lua and the aliases file
 --- (standalone/data.lua), which cannot be rebuilt. Returns the store and whether the
 --- file existed.
+-- 4.10.22 (review of 4.10.19-21, problem 2): the stores kept in memory only, by path.
+-- librimela_finished.lua and the aliases file are opened again at every use: they get
+-- this same store back, so the changes really stay in memory. Each open tries the copy
+-- (or the move) again; once it works the store writes again, with what it holds.
+M._memory = {}
+
 function M.openSafe(path, fs)
     fs = fs or M.fs
-    local existed = fs.exists(path)
-    local s = LuaSettings:open(path)
-    if existed and type(s.data) == "table" and next(s.data) == nil and not M._kept[path]
-        and not fs.readable(path) then
+    local mem = M._memory[path]
+    local existed = mem ~= nil or fs.exists(path)
+    local s = mem or LuaSettings:open(path)
+    if mem or (existed and type(s.data) == "table" and next(s.data) == nil and not M._kept[path]
+        and not fs.readable(path)) then
         local ok, dest = pcall(fs.keepCorrupt, path)
         local okL, logger = pcall(require, "logger")
         local name = path:match("([^/]+)$") or path
+        local function writable() -- a store kept in memory may write again: the file is safe
+            if mem then s.flush, s.close, M._memory[path] = nil, nil, nil end
+        end
         if ok and dest then
             M._kept[path] = true
+            writable()
             if okL then logger.warn("LibriMela: file unreadable, copy kept in", dest) end
         else
             if okL then logger.warn("LibriMela: file unreadable, copy NOT kept:", path, ok and "" or dest) end
@@ -200,13 +211,18 @@ function M.openSafe(path, fs)
             if type(fs.moveCorrupt) == "function" then okm, moved = pcall(fs.moveCorrupt, path) end
             if okm and moved then
                 M._kept[path] = true
+                writable()
+                M._told[path] = nil -- the user was told «in memoria»: now where the file went
                 if okL then logger.warn("LibriMela: unreadable file moved to", moved) end
                 tellUser(path, "Il file " .. name .. " non si leggeva: è stato messo da parte come "
-                    .. (moved:match("([^/]+)$") or moved) .. ". LibriMela riparte dalle impostazioni predefinite.")
+                    .. (moved:match("([^/]+)$") or moved) .. (mem
+                        and ". Le modifiche fatte nel frattempo vengono salvate."
+                        or ". LibriMela riparte dalle impostazioni predefinite."))
             else
                 if okL then logger.warn("LibriMela: unreadable file neither copied nor moved, kept in memory only:", path) end
                 s.flush = function() return false end -- this store never writes over the broken file
                 s.close = function() return false end
+                M._memory[path] = s
                 tellUser(path, "Il file " .. name .. " non si legge e non si è potuto mettere da parte (memoria piena?). "
                     .. "LibriMela non lo riscrive: fino al riavvio le modifiche restano in memoria.")
             end

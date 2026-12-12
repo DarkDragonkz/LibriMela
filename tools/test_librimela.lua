@@ -1751,6 +1751,34 @@ do
         check("M10 (4.10.20): neither copy nor move -> never written over, values kept in memory, the user is told",
             ss.flushed == fb and ss:readSetting("x") == 1 and #shown == n_shown + 1 and msg
             and type(msg.text) == "string" and msg.text:find("in memoria", 1, true) ~= nil, msg and msg.text)
+        -- review of 4.10.19-21, problem 2 (4.10.22): librimela_finished.lua and the aliases
+        -- file are opened again at every use; the values kept in memory must be there next time
+        S._kept = {}
+        local LS = require("luasettings")
+        local saved_open = LS.open
+        LS.open = function(cls, path) -- as KOReader's: an unreadable file gives a new, empty store each time
+            return setmetatable({ data = {}, file = path, flushed = 0 }, cls)
+        end
+        local st1 = S.openSafe("./settings/stuck-finished.lua", stuck)
+        st1:saveSetting("book", "complete")
+        st1:flush()
+        local st2 = S.openSafe("./settings/stuck-finished.lua", stuck)
+        LS.open = saved_open
+        check("4.10.22: neither copy nor move -> the next open gives the same values kept in memory",
+            st2:readSetting("book") == "complete" and st2.flush ~= nil and st2:flush() == false)
+        -- …and when the move works later (space freed), the same store writes again, values kept
+        local n_s = #shown
+        local later = { exists = function() return true end, readable = function() return false end,
+            keepCorrupt = function() return nil end, moveCorrupt = function(p) return p .. ".corrupt-x" end }
+        local st3 = S.openSafe("./settings/stuck-finished.lua", later)
+        local f0 = st3.flushed
+        st3:flush()
+        local m3 = shown[#shown]
+        check("4.10.22: moved aside later -> same store, now written, the user is told where and that nothing is lost",
+            st3 == st2 and st3:readSetting("book") == "complete" and st3.flushed == f0 + 1 and #shown == n_s + 1
+            and m3 and m3.text:find("corrupt-x", 1, true) ~= nil and m3.text:find("vengono salvate", 1, true) ~= nil,
+            m3 and m3.text)
+        S._memory["./settings/stuck-librimela.lua"] = nil
         -- the real move, on a real file
         local tmpm = os.tmpname()
         local fm = io.open(tmpm, "w"); fm:write("return {"); fm:close()
