@@ -4096,6 +4096,41 @@ do
         Nav.setParent("insights", nil)
         check("G4-2: no origin known -> the Home", Ins.backTab() == "home")
     end
+    -- review of group 4, problems 3-4 (4.10.17): a ScrollableContainer about to be
+    -- replaced frees its canvas (its free() does not), and the Home keeps its place
+    do
+        local UIm = loadUi("/librimela/ui.lua") or {}
+        check("R3: UI.releaseScroller and UI.restoreScroll exist",
+            type(rawget(UIm, "releaseScroller")) == "function" and type(rawget(UIm, "restoreScroll")) == "function")
+        if type(rawget(UIm, "releaseScroller")) == "function" and type(rawget(UIm, "restoreScroll")) == "function" then
+            local freed = 0
+            local function fakeSc(content_h, box_h, y)
+                return { _bb = { free = function() freed = freed + 1 end }, dimen = { h = box_h },
+                    _scroll_offset_x = 0, _scroll_offset_y = y or 0,
+                    { getSize = function() return { w = 10, h = content_h } end },
+                    onCloseWidget = function(self) if self._bb then self._bb.free(); self._bb = nil end end,
+                    getScrolledOffset = function(self) return { x = self._scroll_offset_x, y = self._scroll_offset_y } end,
+                    setScrolledOffset = function(self, p) self._scroll_offset_x, self._scroll_offset_y = p.x, p.y end }
+            end
+            local old = fakeSc(2000, 800, 600)
+            local off = UIm.releaseScroller(old)
+            check("R3: the old scroller's canvas is freed, its offset returned",
+                freed == 1 and old._bb == nil and off ~= nil and off.y == 600)
+            check("R3: nothing to free -> no error", UIm.releaseScroller(nil) == nil)
+            local new = fakeSc(2000, 800)
+            UIm.restoreScroll(new, off)
+            check("R4: the new scroller starts where the old one was", new._scroll_offset_y == 600)
+            local short = fakeSc(1000, 800)
+            UIm.restoreScroll(short, off)
+            check("R4: never past the end of a shorter content", short._scroll_offset_y == 200)
+        end
+        for _, f in ipairs({ "standalone/home.lua", "standalone/insights.lua", "standalone/updates.lua", "config_panel.lua" }) do
+            local src = io.open(PLUGIN .. "/librimela/" .. f):read("*a")
+            check("R3: " .. f .. " frees the scroller it replaces", src:find("UI.releaseScroller(", 1, true) ~= nil)
+        end
+        local home = io.open(PLUGIN .. "/librimela/standalone/home.lua"):read("*a")
+        check("R4: the Home keeps its scroll position on refresh", home:find("UI.restoreScroll(", 1, true) ~= nil)
+    end
     -- group 4, item 1: «Lettura» and the Home scroll above the tab bar when taller
     for _, f in ipairs({ "insights", "home", "updates" }) do
         local src = io.open(PLUGIN .. "/librimela/standalone/" .. f .. ".lua"):read("*a")

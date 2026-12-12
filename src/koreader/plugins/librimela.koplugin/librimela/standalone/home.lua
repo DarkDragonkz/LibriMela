@@ -365,8 +365,12 @@ function Home:onTab(id) require("librimela/standalone/nav").go(self.plugin, id, 
 -- Life cycle
 --------------------------------------------------------------------------
 function Home:refresh()
+    -- 4.10.17: the old scroller's canvas is freed and its place kept
+    local off = UI.releaseScroller(self.cropping_widget)
+    self.cropping_widget = nil
     self:free()
     self:build()
+    UI.restoreScroll(self.cropping_widget, off)
     UIManager:setDirty(self, function() return "ui", self.dimen, self.has_images or W.colorOn() end)
 end
 

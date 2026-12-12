@@ -113,8 +113,11 @@ function Updates:watchStatus()
 end
 
 function Updates:refresh()
+    local off = UI.releaseScroller(self.cropping_widget) -- 4.10.17: canvas freed, place kept
+    self.cropping_widget = nil
     self:free()
     self:build()
+    UI.restoreScroll(self.cropping_widget, off)
     UIManager:setDirty(self, "ui", self.dimen)
 end
 

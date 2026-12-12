@@ -661,11 +661,11 @@ function CP.restyle(dialog, plugin, action_row)
     -- landscape): the options scroll in `room`, the card no longer covers the page
     local SC = total > room and room >= UI.px(80) and req("ui/widget/container/scrollablecontainer")
     -- a choice redraws the menu: the same tab keeps the place it was scrolled to
-    local prev_sc, offset = dialog._lm_scroller, nil
-    if prev_sc and dialog._lm_scroller_tab == (dialog.panel_index or 1) and prev_sc.getScrolledOffset then
-        local okp, off = pcall(prev_sc.getScrolledOffset, prev_sc)
-        offset = okp and off or nil
-    end
+    -- 4.10.17: the scroller being replaced frees its canvas (UI.releaseScroller)
+    local prev_sc = dialog._lm_scroller
+    local same_tab = dialog._lm_scroller_tab == (dialog.panel_index or 1)
+    local offset = UI.releaseScroller(prev_sc)
+    if not same_tab then offset = nil end
     dialog.cropping_widget, dialog._lm_scroller = nil, nil
     if SC then
         local sbw = SC:getScrollbarWidth()
@@ -679,7 +679,7 @@ function CP.restyle(dialog, plugin, action_row)
         local scroller = SC:new{ dimen = Geom:new{ w = inner, h = room }, show_parent = dialog, list }
         dialog.cropping_widget = scroller -- tap feedback stays inside the scrolled area
         dialog._lm_scroller, dialog._lm_scroller_tab = scroller, dialog.panel_index or 1
-        if offset and scroller.setScrolledOffset then pcall(scroller.setScrolledOffset, scroller, offset) end
+        UI.restoreScroll(scroller, offset)
         add(scroller)
     else
         for _, it in ipairs(rows) do

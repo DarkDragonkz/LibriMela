@@ -781,4 +781,30 @@ function UI.backButton(o)
         LeftContainer:new{ dimen = Geom:new{ w = size.w + UI.px(12), h = h }, hg } }
 end
 
+--- 4.10.17 (review of group 4, problem 3): a ScrollableContainer about to be replaced
+-- frees its canvas (a screen-sized blitbuffer, ~8.6 MB in RGB32 on the Colorsoft): its
+-- free() does not, only onCloseWidget / reset do. Returns its scroll offset (or nil).
+function UI.releaseScroller(sc)
+    if type(sc) ~= "table" then return nil end
+    local off
+    if type(sc.getScrolledOffset) == "function" then
+        local ok, o = pcall(sc.getScrolledOffset, sc)
+        if ok and type(o) == "table" then off = { x = o.x or 0, y = o.y or 0 } end
+    end
+    if type(sc.onCloseWidget) == "function" then pcall(sc.onCloseWidget, sc) end
+    return off
+end
+
+--- The new scroller starts where the old one was (problem 4), never past the end of
+-- its content.
+function UI.restoreScroll(sc, off)
+    if type(sc) ~= "table" or type(off) ~= "table" or type(sc.setScrolledOffset) ~= "function" then return end
+    local max_y = off.y or 0
+    local ok, size = pcall(function() return sc[1]:getSize() end)
+    if ok and type(size) == "table" and sc.dimen and sc.dimen.h then
+        max_y = math.max(0, math.min(max_y, size.h - sc.dimen.h))
+    end
+    pcall(sc.setScrolledOffset, sc, { x = off.x or 0, y = max_y })
+end
+
 return UI
