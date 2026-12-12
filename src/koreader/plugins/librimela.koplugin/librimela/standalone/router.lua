@@ -103,6 +103,11 @@ Router.GUARD_LIMIT = 2
 
 --- Crash guard around the first Home of a session: counts the starts that did not
 -- reach the Home (true from LibriMela <= 4.1.0 counts as 1).
+-- 4.10.18 (review LM-core B6): this is the one write of librimela.lua at a start; it
+-- must be on disk before the Home is built. bootDone and noteStart only change the
+-- memory, written with the next flush (KOReader's FlushSettings on suspend or exit).
+-- A crash after the Home appeared and before that flush counts as one start that did
+-- not reach the Home: the guard needs GUARD_LIMIT of them in a row.
 function Router.bootBegin()
     local v = Settings.read("home_boot_pending")
     Settings.save("home_boot_pending", (tonumber(v) or (v and 1 or 0)) + 1)
@@ -112,7 +117,6 @@ end
 function Router.bootDone()
     if Settings.read("home_boot_pending") then
         Settings.save("home_boot_pending", nil)
-        Settings.flush()
     end
 end
 
@@ -120,7 +124,6 @@ end
 function Router.noteStart(show, reason)
     Settings.save("last_start", { home = show and true or false, reason = tostring(reason), mode = Router.mode(),
         time = os.time() })
-    Settings.flush()
 end
 
 Router.START_REASONS = {

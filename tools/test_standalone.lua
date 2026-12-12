@@ -136,6 +136,20 @@ show, why = Router.decideOnFileManager(false)
 check("next start: Home again", show and why == "start", why)
 Router.bootBegin(); Router.bootDone()
 check("bootDone clears the flag", Settings.read("home_boot_pending") == nil)
+do -- review LM-core B6 (4.10.18): librimela.lua is written once per start, not three times
+    local real_flush, n = Settings.flush, 0
+    Settings.flush = function(...) n = n + 1; return real_flush(...) end
+    Router.noteStart(true, "start"); Router.bootBegin(); Router.bootDone()
+    local standalone = n
+    n = 0
+    Router.noteStart(false, "mode")
+    local native = n
+    Settings.flush = real_flush
+    check("B6: Home start -> one write (the crash guard's), not three", standalone == 1, standalone)
+    check("B6: native start -> no write just for the start note", native == 0, native)
+    check("B6: the note is still there for the diagnostics", Settings.read("last_start").reason == "mode")
+    Settings.save("home_boot_pending", nil)
+end
 Settings.save("home_at_start", false)
 Router._reset()
 show, why = Router.decideOnFileManager(false)
