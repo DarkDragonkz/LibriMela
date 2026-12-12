@@ -198,7 +198,11 @@ function Nav.openCollection(plugin, current, id)
     -- read the saved preferences first, so the restore does not overwrite this choice
     local okL, Library = pcall(require, "librimela/standalone/library")
     if okL and Library.state then pcall(Library.state, Library) end
-    st.filter, st.collection, st.page = "all", id, 1
+    -- 4.10.16 (group 4, item 3): every book of the collection, not only those passing
+    -- the saved status and format
+    Router.clearLibraryFilters(st)
+    st.filter, st.collection = "all", id
+    if okL and Library.savePrefs then pcall(Library.savePrefs, Library) end
     Nav.go(plugin, "library", current, current and current._lm_screen)
 end
 

@@ -3903,6 +3903,37 @@ do
         check("G4-4: portrait with no room: no shelf (as before)", none == 0)
         check("G4-4: th is the tile height of tw", th == tileHeight(tw))
     end
+    -- group 4, item 3 (LM-ui A3): «Mostra tutti nella Libreria» and a collection kept the
+    -- saved secondary filters (Cerca counted 9 books, the Libreria showed 1)
+    do
+        local Router = require("librimela/standalone/router")
+        local Nav = require("librimela/standalone/nav")
+        local saved_go, saved_lib = Nav.go, Router.state.library
+        Nav.go = function() end
+        local function filtered()
+            return { _restored = true, page = 3, filter = "books", sort = "title", view = "list", status = "reading",
+                format = "pdf", collection = "favorites", offline = true, source = "x", new_only = true, device = true }
+        end
+        Router.state.library = filtered()
+        Nav.openCollection(nil, nil, "c1")
+        local st = Router.state.library
+        check("G4-3: a collection opens on every book of it (status, format, offline, source… cleared)",
+            st.collection == "c1" and st.filter == "all" and st.status == "any" and st.format == "any"
+            and not st.offline and not st.source and not st.new_only and not st.device and st.page == 1)
+        check("G4-3: order and view stay", st.sort == "title" and st.view == "list")
+        check("G4-3: Router.clearLibraryFilters exists (one helper for Cerca and the collections)",
+            type(Router.clearLibraryFilters) == "function")
+        if type(Router.clearLibraryFilters) == "function" then
+            st = filtered()
+            Router.clearLibraryFilters(st)
+            check("G4-3: clearLibraryFilters clears query and collection too", st.query == nil and st.collection == nil
+                and st.status == "any" and st.sort == "title")
+        end
+        local src = io.open(PLUGIN .. "/librimela/standalone/search.lua"):read("*a")
+        check("G4-3: «Mostra tutti nella Libreria» clears the saved filters first",
+            src:find("Router.clearLibraryFilters(st)", 1, true) ~= nil)
+        Nav.go, Router.state.library = saved_go, saved_lib
+    end
     -- group 4, item 2 (LM-ui A4): «‹ Lettura» and Back go back to the tab Lettura was
     -- opened from (Altro), not always to the Home
     local Ins, ierr = loadUi("/librimela/standalone/insights.lua")

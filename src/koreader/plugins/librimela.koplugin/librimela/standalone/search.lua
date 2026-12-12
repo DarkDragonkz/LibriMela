@@ -222,7 +222,13 @@ function Search:showInLibrary()
     local st = Router.state.library
     local okL, Library = pcall(require, "librimela/standalone/library")
     if okL and Library.state then pcall(Library.state, Library) end
-    if type(st) == "table" then st.filter, st.query, st.page = "all", self.query, 1 end
+    -- 4.10.16 (group 4, item 3): the saved filters went on applying (Cerca counted 9
+    -- books, the Libreria showed 1): cleared, as «Azzera i filtri», and saved
+    if type(st) == "table" then
+        Router.clearLibraryFilters(st)
+        st.filter, st.query = "all", self.query
+        if okL and Library.savePrefs then pcall(Library.savePrefs, Library) end
+    end
     require("librimela/standalone/nav").go(self.plugin, "library", self, "search")
 end
 

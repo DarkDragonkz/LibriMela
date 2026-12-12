@@ -152,6 +152,16 @@ function Router.back()
     return st.tab
 end
 
+--- 4.10.16 (group 4, item 3, LM-ui A3): the Libreria's secondary filters (status,
+-- format, collection, offline, source, «nuovi», «sul dispositivo») and the query,
+-- cleared as «Azzera i filtri» does; order and view stay. Used before showing the
+-- Libreria for «Mostra tutti nella Libreria» and for a collection.
+function Router.clearLibraryFilters(st)
+    if type(st) ~= "table" then return end
+    st.status, st.format, st.collection, st.offline, st.query, st.page = "any", "any", nil, nil, nil, 1
+    st.source, st.new_only, st.device = nil, nil, nil
+end
+
 --- Test helper: forget the session state.
 function Router._reset()
     Router.state = { started = false, return_to = nil, tab = "home", history = {},

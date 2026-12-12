@@ -702,9 +702,7 @@ end
 
 --- Secondary filters and search back to "everything" (order and view stay).
 function Library:resetFilters()
-    local st = self:state()
-    st.status, st.format, st.collection, st.offline, st.query, st.page = "any", "any", nil, nil, nil, 1
-    st.source, st.new_only, st.device = nil, nil, nil
+    Router.clearLibraryFilters(self:state())
     self:savePrefs()
     self:refresh()
 end
