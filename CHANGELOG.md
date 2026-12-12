@@ -4,6 +4,20 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.21 — 12/12/2026
+Ultimi ritocchi della revisione: l'orologio segue l'impostazione a 12 ore, la barra di stato dice «del libro» quando conta le pagine del libro e l'intestazione segue un cambio di carattere o di titolo.
+
+Da provare sul Kindle:
+- Impostazioni di KOReader › Ora e data › «Orologio a 12 ore» acceso: l'ora in alto nella Home di LibriMela, nel pannello rapido e nella tendina del libro appare come «3:07 PM». Spegnilo per tornare a «15:07».
+- In un libro, con menu › LibriMela › «Barra di stato e intestazione» › «Intestazione in alto (come Apple Books)» acceso e «Solo capitolo», cambia la dimensione del carattere: il titolo del capitolo in alto deve essere quello della pagina che vedi, anche se il numero di pagina resta uguale.
+
+- **Orologio a 12 ore.** L'ora di LibriMela (schermate, pannello rapido, piè del menu in alto, tendina) segue «Orologio a 12 ore» di KOReader, come gli orologi di KOReader.
+- **Barra di stato.** In un libro senza indice dice «N pagine alla fine del libro» e «Ultima pagina del libro», non «del capitolo». Barra di stato e controlli di lettura contano le pagine con la stessa funzione.
+- **Intestazione.** Dopo un cambio di carattere o di margini, o di titolo nelle informazioni del libro, il testo in alto si aggiorna subito, non alla pagina dopo.
+- **Aggiornamento.** Se LibriMela non riesce a leggere i propri file, l'aggiornamento si ferma prima di scaricare e lo dice, invece di caricare un elenco di moduli rimasto indietro.
+- **Diagnostica.** «annotations» dice «no» quando nessun hook è stato messo, e un tentativo successivo riprova davvero.
+- **Pulizia.** Un solo filtro per i libri finiti nell'anno (numero delle Statistiche ed elenco «Finiti» sempre uguali), una sola tabella dei mesi; la testata della UI API dice quali funzioni non hanno `pcall`, come `UI_API.md`.
+
 ## 4.10.20 — 12/12/2026
 Ritocchi dopo la revisione della 4.10.18: un file d'impostazioni illeggibile non viene più riscritto se non si è potuto metterlo da parte, «Ripristina tutto» dice cosa non è tornato e i nomi dei capitoli di Tascabile restano anche con Tascabile spento.
 
