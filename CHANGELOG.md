@@ -3,6 +3,17 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+
+## 4.10.15 — 12/12/2026
+Release di prova: temi e ripristino. Il grassetto di Nitido si spegne davvero, «Ripristina tema» rimette tutta l'impaginazione del libro, la luce calda di Rilassante torna com'era, «Ripristina tutto» rimette gli angoli dei gesti, le liste di KOReader filtrate restano di KOReader.
+
+Da provare sul Kindle:
+- Tema Nitido › Personalizza › spegni «Testo grassetto» › ✓: il testo del libro torna al peso normale.
+- Un libro EPUB › Personalizza acceso › interlinea e margini più larghi › ✓ › poi «Ripristina tema»: la pagina torna com'era. Ripeti cambiando a mano i margini dal menu in basso di KOReader prima di «Ripristina tema»: i margini restano i tuoi.
+- Rilassante con «Rilassante regola la luce calda» acceso, poi spegnilo dal menu: torna subito il calore che avevi prima.
+- «Configurazione consigliata» › assegna gli angoli › «Ripristina tutto»: gli angoli tornano all'azione di prima (da fare solo se vuoi davvero disattivare il plugin; poi riattivalo da Gestione plugin).
+- Menu ⋯ › Segnalibri di KOReader › filtro (per esempio solo evidenziazioni) e «All (reset filters)»: resta la lista di KOReader. Chiudila e tocca l'angolo dell'indice o «Segnalibri»: si apre la schermata di LibriMela. Lo stesso con una ricerca nell'indice di KOReader.
+
 - **Disinstallazione.** La guida dice cosa resta nei libri dopo il ripristino completo (grassetto e impaginazione di Personalizza) e come riportarli com'erano: tema Originale e una riapertura di ogni libro.
 - **Liste di KOReader da «Indice e annotazioni».** Aperti i segnalibri o l'indice di KOReader dal menu ⋯, un filtro, «All (reset filters)» o una ricerca restano nella lista di KOReader, invece di aprire la schermata di LibriMela lasciando il filtro attivo per la volta dopo. Chiusa la lista, anche dopo una ricerca nell'indice, «Indice» riapre la schermata di LibriMela.
 - **Ripristina tutto.** Gli angoli assegnati da «Configurazione consigliata» (Temi e impostazioni, Indice) tornano all'ultima azione che avevi scelto tu prima di LibriMela, se nel frattempo non li hai cambiati di nuovo. Vale per gli angoli assegnati da questa versione in poi.
