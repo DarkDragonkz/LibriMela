@@ -222,6 +222,25 @@ local function onTab(window, id)
     end
 end
 
+--- 4.10.14 (group 1, §1.2): nothing clips the guest's content, so a guest taller than
+-- area().h paints its last rows under the bottom bar and, getting the events first
+-- (WidgetContainer:propagateEvent goes in order), took the taps meant for the bar
+-- (Tascabile's Esplora: «Home» opened BatCave). `group` asks `bars` first, then its
+-- other children in order.
+function API._barsFirst(group, bars)
+    local is_bar = {}
+    for _, b in ipairs(bars) do is_bar[b] = true end
+    group.propagateEvent = function(self, event)
+        for _, b in ipairs(bars) do
+            if b:handleEvent(event) then return true end
+        end
+        for _, wd in ipairs(self) do
+            if not is_bar[wd] and wd:handleEvent(event) then return true end
+        end
+        return false
+    end
+end
+
 local function build(window)
     local o = window._lm_ui
     local Blitbuffer = require("ffi/blitbuffer")
@@ -239,15 +258,19 @@ local function build(window)
     local status = FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
         VerticalGroup:new{ align = "left", VerticalSpan:new{ width = area.y - W.px(30) },
             W.screenStatusBar(sw - 2 * m, API._plugin) } }
-    local nav = W.navBar(sw, Nav.tabs(), o.tab, function(id) onTab(window, id) end)
+    -- painted last and opaque: it covers whatever the guest painted below area()
+    local nav = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
+        W.navBar(sw, Nav.tabs(), o.tab, function(id) onTab(window, id) end) }
+    local group = VerticalGroup:new{ align = "left",
+        status,
+        TopContainer:new{ dimen = Geom:new{ w = area.w, h = area.h }, o.root },
+        nav,
+    }
+    API._barsFirst(group, { nav, status })
     window[1] = FrameContainer:new{
         padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
         width = sw, height = sh,
-        VerticalGroup:new{ align = "left",
-            status,
-            TopContainer:new{ dimen = Geom:new{ w = area.w, h = area.h }, o.root },
-            nav,
-        },
+        group,
     }
 end
 

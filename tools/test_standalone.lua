@@ -1663,6 +1663,22 @@ do
     check("UI API: attach needs root and close", API.attach({}, { root = {} }) == nil
         and API.attach({}, { close = f }) == nil and API.attach(nil, { root = {}, close = f }) == nil)
     check("UI API: update/setTab on a window never attached", API.update({}) == false and API.setTab({}, "home") == false)
+    -- 4.10.14 (group 1, §1.2): a guest taller than area().h (Tascabile's Esplora with
+    -- five sources) painted its last row under the bar, and a tap on «Home» opened it.
+    -- LibriMela's bars get the events first.
+    do
+        local order = {}
+        local function w(name, eats) return { handleEvent = function() order[#order + 1] = name return eats end } end
+        local status, guest, navw = w("status", false), w("guest", true), w("nav", true)
+        local grp = { status, guest, navw }
+        local ok = type(API._barsFirst) == "function" and pcall(API._barsFirst, grp, { navw })
+        check("bars first: a tap on the bar reaches the bar, not the guest's row under it",
+            ok and grp:propagateEvent({}) == true and table.concat(order, ",") == "nav")
+        order = {}
+        navw.handleEvent = function() order[#order + 1] = "nav" return false end
+        check("bars first: elsewhere the guest still gets it, the bar asked once",
+            ok and grp:propagateEvent({}) == true and table.concat(order, ",") == "nav,status,guest")
+    end
     local o = { tab = "explore" }
     check("UI API tab: handled by the guest", API.tabAction(o, "home", true) == "guest")
     check("D6.1 P-004: Altro from a guest = the Altro screen (leave), never a sheet over the bar",
