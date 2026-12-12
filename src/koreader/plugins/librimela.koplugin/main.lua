@@ -64,13 +64,6 @@ local Updater = lazy("librimela/updater")
 
 local VERSION = "4.10.20"
 
--- Every module, loaded before an update swaps the plugin folder so that this
--- session keeps running the version it started with until the restart.
-local MODULES = { "backup", "comics", "controls", "extras", "footer", "header", "highlights", "library",
-                  "actions", "panel", "personalize", "reader_tab", "config_panel", "touch_menu", "dialogs", "ribbon", "sheet", "simpleui", "sleepscreen", "themes", "typography", "ui", "updater",
-                  "content/registry", "integration/ui", "standalone/data", "standalone/glue", "standalone/home", "standalone/insights", "standalone/library", "standalone/nav", "standalone/quick",
-                  "standalone/router", "standalone/widgets", "standalone/more", "standalone/search", "standalone/updates", "standalone/update_center" }
-
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
     is_doc_only = false,
@@ -102,11 +95,8 @@ local function placeInMenuOrder()
     insertOnce("ui/elements/filemanager_menu_order", "setting")
 end
 
---- v2.1 and older paused night mode while a comic was open; a flag left
--- behind (KOReader closed on a comic) gives night mode back once.
-
 --- Every module under `root` ("standalone/home", ...), read from disk: 4.10.6, the
---- fixed MODULES list had fallen behind (history, booklist, annotations...).
+--- fixed list it replaced had fallen behind (history, booklist, annotations...).
 function LibriMela.moduleNames(root, lfs)
     local out = {}
     local function walk(dir, prefix)
@@ -125,6 +115,9 @@ function LibriMela.moduleNames(root, lfs)
     table.sort(out)
     return out
 end
+
+--- v2.1 and older paused night mode while a comic was open; a flag left
+-- behind (KOReader closed on a comic) gives night mode back once.
 function LibriMela:resumeLegacyNight()
     if not Settings.read("night_suspended") then return end
     Settings.save("night_suspended", nil)
@@ -460,9 +453,18 @@ function LibriMela:installUpdate(rel)
     local msg = InfoMessage:new{ text = "Download di LibriMela " .. rel.version .. "…" }
     UIManager:show(msg)
     if UIManager.forceRePaint then UIManager:forceRePaint() end
+    -- every module is loaded before the folder is swapped, so that this session keeps
+    -- running the version it started with until the restart. 4.10.21 (review LM-core B8):
+    -- no fixed list to fall back on (it had fallen behind): if the plugin's own files
+    -- cannot be listed, the update stops here, before downloading
     local okl, lfs = pcall(require, "libs/libkoreader-lfs")
-    local names = okl and lfs and LibriMela.moduleNames(self.path .. "/librimela", lfs) or {}
-    if #names == 0 then names = MODULES end
+    local names = okl and type(lfs) == "table" and lfs.dir and LibriMela.moduleNames(self.path .. "/librimela", lfs) or {}
+    if #names == 0 then
+        UIManager:close(msg)
+        logger.warn("LibriMela: update stopped, the plugin's files could not be listed in", self.path)
+        UIManager:show(InfoMessage:new{ text = "Aggiornamento non installato.\nLibriMela non riesce a leggere i propri file: riavvia KOReader e riprova." })
+        return false
+    end
     for _, m in ipairs(names) do pcall(require, "librimela/" .. m) end
     local env = self:updaterEnv()
     local ok, err, note
@@ -1402,8 +1404,6 @@ function LibriMela:repaint()
     if self.ui.view then UIManager:setDirty(self.ui.view.dialog or "all", "ui") end
 end
 
---- What the device really does with refresh and colours (to read photos and
--- device reports correctly).
 --- Diagnostica: the class hooks of the standalone interface, each installed or not
 -- (none in the native interface: 4.10.7).
 LibriMela.HOOK_MODULES = { "dialogs", "reader_tab", "touch_menu", "config_panel", "annotations" }
@@ -1428,6 +1428,8 @@ function LibriMela.hookStatusLines()
     }
 end
 
+--- What the device really does with refresh and colours (to read photos and
+-- device reports correctly).
 function LibriMela:showDiagnostics()
     local Screen = Device.screen
     local doc = self.ui.document

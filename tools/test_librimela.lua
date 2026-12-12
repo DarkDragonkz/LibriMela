@@ -2062,8 +2062,29 @@ do
     calls = {}
     pu:checkUpdatesNow()
     check("'Controlla ora' asks KOReader to go online, then offers the update", called("runWhenOnline") and shown[#shown].ok_text == "Aggiorna")
+    -- review LM-core B8 (4.10.21): no fixed module list to fall back on; when the plugin's
+    -- own files cannot be listed the update stops with a message, before downloading
+    local lfsStub = require("libs/libkoreader-lfs")
+    shown = {}
+    local nreq0 = #pu._updater_env.requests
+    local refused = pu:installUpdate(U.check(pu._updater_env, "3.0.0"))
+    local nreq1 = #pu._updater_env.requests
+    local rtext = shown[#shown] and shown[#shown].text or ""
+    check("B8: plugin files not listable -> not installed, message, nothing downloaded", refused == false
+        and rtext:find("Aggiornamento non installato", 1, true) ~= nil and nreq1 == nreq0 + 1, rtext)
+    lfsStub.dir = function(dir)
+        local list = dir == "/k/plugins/librimela.koplugin/librimela" and { "ui.lua" } or {}
+        local i = 0
+        return function() i = i + 1; return list[i] end
+    end
+    local saved_attr = lfsStub.attributes
+    lfsStub.attributes = function(p, what)
+        if what == "mode" and p == "/k/plugins/librimela.koplugin/librimela/ui.lua" then return "file" end
+        return saved_attr(p, what)
+    end
     shown = {}
     local inst = pu:installUpdate(U.check(pu._updater_env, "3.0.0"))
+    lfsStub.dir, lfsStub.attributes = nil, saved_attr
     local last_text = shown[#shown] and shown[#shown].text or ""
     check("install from the menu", inst == true and shown[#shown].ok_text == "Riavvia"
         and pu._updater_env.fs["/k/plugins/librimela.koplugin/main.lua"] == "new main", (last_text:gsub("%c", " | ")))
