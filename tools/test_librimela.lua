@@ -1033,6 +1033,36 @@ check("profile sends font + sizes", called("event SetFont Literata") and called(
 check("profile margins: one top+bottom event, configurable updated", called("event SetPageTopAndBottomMargin") and ui.document.configurable.t_page_margin == 45 and ui.document.configurable.b_page_margin == 20)
 check("profile as default writes copt_* and Italian fallback", G_reader_settings:readSetting("copt_font_size") == 22 and G_reader_settings:readSetting("text_lang_fallback") == "it")
 check("defaults snapshot taken before writing", Settings.read("backup_profile_default") ~= nil)
+do -- review LM-core M6 (4.10.19): a profile re-lays the book out once
+    -- ReaderRolling (koreader master, readerrolling.lua:970-1012): every layout event
+    -- re-lays the book out, unless it comes between BatchedUpdate and
+    -- BatchedUpdateDone; the last BatchedUpdateDone lays it out once.
+    -- Before 4.10.19 the classic profile cost 6 layouts.
+    local LAYOUT = { SetFont = true, SetFontSize = true, SetLineSpace = true, SetPageHorizMargins = true,
+        SetPageTopAndBottomMargin = true, SetWordSpacing = true }
+    local depth, layouts = 0, 0
+    for _, c in ipairs(calls) do
+        local name = c:match("^event (%S+)")
+        if name == "BatchedUpdate" then depth = depth + 1
+        elseif name == "BatchedUpdateDone" then
+            depth = depth - 1
+            if depth == 0 then layouts = layouts + 1 end
+        elseif name and LAYOUT[name] and depth == 0 then layouts = layouts + 1 end
+    end
+    check("M6: the classic profile lays the book out once (was 6)", layouts == 1 and depth == 0, "layouts=" .. layouts)
+    -- a value that fails: the batch is closed all the same, the user is told, no success message
+    local saved_he = ui.handleEvent
+    ui.handleEvent = function(self, ev)
+        if ev.name == "SetLineSpace" then error("boom") end
+        return saved_he(self, ev)
+    end
+    calls = {}
+    Typo.applyProfile(plugin, Typo.profileById("classic"))
+    ui.handleEvent = saved_he
+    check("M6: a failing value -> batch closed, «non applicato», no «applicato.»",
+        called("event BatchedUpdateDone") and called("show Profilo «Classico (predefinito)» non applicato.")
+        and not called("show Profilo «Classico (predefinito)» applicato."))
+end
 local Footer = require("librimela/footer")
 Footer.applyPreset(plugin)
 local presets = G_reader_settings:readSetting("footer_presets")

@@ -191,14 +191,29 @@ function Typo.applyProfile(plugin, profile, as_default)
         return
     end
     local missing_font = profile.font and not Typo.fontAvailable(profile.font)
-    if profile.font and not missing_font then
-        ui:handleEvent(Event:new("SetFont", profile.font))
-    end
-    ui:handleEvent(Event:new("SetFontSize", profile.font_size))
-    ui:handleEvent(Event:new("SetLineSpace", profile.line_spacing))
-    Typo.setMargins(ui, profile.h_margins, profile.t_margin, profile.b_margin)
-    if profile.word_spacing then
-        ui:handleEvent(Event:new("SetWordSpacing", profile.word_spacing))
+    -- 4.10.19 (review LM-core M6): the settings go in one batch, as KOReader's
+    -- Dispatcher does: ReaderRolling lays the book out once, at the end, instead
+    -- of once per value, and KOReader's own per-value notifications stay quiet
+    ui:handleEvent(Event:new("BatchedUpdate"))
+    local silent = type(UIManager.setSilentMode) == "function"
+    if silent then UIManager:setSilentMode(true) end
+    local ok, err = pcall(function()
+        if profile.font and not missing_font then
+            ui:handleEvent(Event:new("SetFont", profile.font))
+        end
+        ui:handleEvent(Event:new("SetFontSize", profile.font_size))
+        ui:handleEvent(Event:new("SetLineSpace", profile.line_spacing))
+        Typo.setMargins(ui, profile.h_margins, profile.t_margin, profile.b_margin)
+        if profile.word_spacing then
+            ui:handleEvent(Event:new("SetWordSpacing", profile.word_spacing))
+        end
+    end)
+    if silent then UIManager:setSilentMode(false) end
+    ui:handleEvent(Event:new("BatchedUpdateDone"))
+    if not ok then
+        logger.warn("LibriMela: profile not applied:", err)
+        UIManager:show(Notification:new{ text = "Profilo «" .. profile.name .. "» non applicato." })
+        return
     end
     if as_default then
         require("librimela/backup").snapshotGlobal("profile_default")
