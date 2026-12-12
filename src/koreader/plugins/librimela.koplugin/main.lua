@@ -814,18 +814,20 @@ function LibriMela:assignGestures(keys, confirmed)
             return
         end
         local done = {}
-        -- 4.10.15 (LM-core M5): what each corner did before (false = nothing), once,
-        -- so «Ripristina tutto» can give it back
+        -- 4.10.15 (LM-core M5): what each corner did before (false = nothing), so
+        -- «Ripristina tutto» can give it back. A corner already holding LibriMela's
+        -- action keeps the value saved then; any other action is the user's latest
+        -- choice and becomes the one to give back (review of 4.10.15, B2)
         local before = Settings.read("gestures_before")
         if type(before) ~= "table" then before = {} end
         for _, p in ipairs(list) do
-            if before[p.zone] == nil then
-                local cur = g.data.gesture_reader[p.zone]
-                if type(cur) == "table" and next(cur) ~= nil and not cur[p.action] then
+            local cur = g.data.gesture_reader[p.zone]
+            if not (type(cur) == "table" and cur[p.action]) then
+                if type(cur) == "table" and next(cur) ~= nil then
                     local copy = {}
                     for k, v in pairs(cur) do copy[k] = v end
                     before[p.zone] = copy
-                elseif not (type(cur) == "table" and cur[p.action]) then
+                else
                     before[p.zone] = false
                 end
             end

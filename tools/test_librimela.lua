@@ -1060,6 +1060,38 @@ do
     check("'Ripristina tutto': nothing left to restore", Settings.read("gestures_before") == nil)
     Settings.save("enabled", true)
 end
+print("== Gesture corners: the user's latest choice wins (review of 4.10.15: B1, B2)")
+do
+    local gr = ui.gestures.data.gesture_reader
+    -- B1: a corner the user changed by hand after LibriMela is left as it is
+    gr.tap_top_left_corner = { toggle_page_flipping = true }
+    gr.tap_right_bottom_corner = nil
+    plugin:assignGestures({ "toc" }, true)
+    gr.tap_top_left_corner = { toggle_bookmark = true }          -- the user, from KOReader's menu
+    plugin:restoreGestures()
+    check("B1: corner changed by hand -> 'Ripristina tutto' leaves the user's action",
+        gr.tap_top_left_corner.toggle_bookmark == true and gr.tap_top_left_corner.toggle_page_flipping == nil)
+    -- B2: LibriMela, then the user's own action, then LibriMela again ("Sostituisci"):
+    -- 'Ripristina tutto' gives back the user's latest action, not the one abandoned
+    gr.tap_top_left_corner = { toggle_page_flipping = true }
+    plugin:assignGestures({ "toc" }, true)
+    gr.tap_top_left_corner = { toggle_bookmark = true }
+    plugin:assignGestures({ "toc" }, true)
+    check("B2: assigned again over the user's action", gr.tap_top_left_corner.toc == true)
+    plugin:restoreGestures()
+    check("B2: 'Ripristina tutto' -> the action the corner had before the last replacement",
+        gr.tap_top_left_corner.toggle_bookmark == true and gr.tap_top_left_corner.toggle_page_flipping == nil,
+        "flipping=" .. tostring(gr.tap_top_left_corner.toggle_page_flipping) .. " bookmark="
+        .. tostring(gr.tap_top_left_corner.toggle_bookmark))
+    check("B2: assigned twice with no change in between: the first 'before' stays", (function()
+        gr.tap_top_left_corner = { toggle_page_flipping = true }
+        plugin:assignGestures({ "toc" }, true)
+        plugin:assignGestures({ "toc" }, true)
+        plugin:restoreGestures()
+        return gr.tap_top_left_corner.toggle_page_flipping == true and gr.tap_top_left_corner.toc == nil
+    end)())
+    check("nothing left to restore", Settings.read("gestures_before") == nil)
+end
 print("== Disable themes now")
 calls = {}
 Settings.save("feature_themes", false)
