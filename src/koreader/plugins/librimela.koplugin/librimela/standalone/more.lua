@@ -143,11 +143,11 @@ function More:refresh()
     self:free()
     self:build()
     UI.restoreScroll(self.cropping_widget, off)
-    UIManager:setDirty(self, "ui", self.dimen)
+    UI.refresh(self, "ui")
 end
 
 function More:onShow()
-    UIManager:setDirty(self, "flashui", self.dimen)
+    UI.refresh(self, "flashui")
     return true
 end
 

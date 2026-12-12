@@ -49,6 +49,7 @@ function Home:init()
 end
 
 function Home:build()
+    self.has_images = false -- 4.10.19 (review LM-ui M2): only the covers of this build count
     local BottomContainer = require("ui/widget/container/bottomcontainer")
     local FrameContainer = require("ui/widget/container/framecontainer")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -371,12 +372,12 @@ function Home:refresh()
     self:free()
     self:build()
     UI.restoreScroll(self.cropping_widget, off)
-    UIManager:setDirty(self, function() return "ui", self.dimen, self.has_images or W.colorOn() end)
+    UI.refresh(self, "ui")
 end
 
 function Home:onShow()
     Router.bootDone()
-    UIManager:setDirty(self, function() return "flashui", self.dimen, self.has_images or W.colorOn() end)
+    UI.refresh(self, "flashui")
     self:indexMissing()
     return true
 end

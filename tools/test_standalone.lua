@@ -4179,6 +4179,41 @@ do
         Nav.setParent("insights", nil)
         check("G4-2: no origin known -> the Home", Ins.backTab() == "home")
     end
+    -- review LM-ui M2 (4.10.19): one dithering rule, UI.dither, asked by every screen
+    -- through UI.refresh; has_images starts again from false at every build
+    do
+        local UIm = loadUi("/librimela/ui.lua") or {}
+        check("M2: UI.dither and UI.refresh exist",
+            type(rawget(UIm, "dither")) == "function" and type(rawget(UIm, "refresh")) == "function")
+        if type(rawget(UIm, "dither")) == "function" then
+            local saved_c = UIm.colorOn
+            UIm.colorOn = function() return false end
+            check("M2: grey screen, no images -> no dithering", UIm.dither({}) == false and UIm.dither(nil) == false)
+            check("M2: images -> dithering", UIm.dither({ has_images = true }) == true)
+            UIm.colorOn = function() return true end
+            check("M2: colour rendering -> dithering (the accent is coloured)", UIm.dither({}) == true)
+            UIm.colorOn = saved_c
+        end
+        local function read(f)
+            local fh = io.open(PLUGIN .. "/librimela/" .. f)
+            local s = fh and fh:read("*a") or ""; if fh then fh:close() end
+            return s
+        end
+        for _, f in ipairs({ "search", "more", "library", "history", "booklist", "home", "insights", "updates" }) do
+            local s = read("standalone/" .. f .. ".lua")
+            check("M2: " .. f .. ".lua refreshes through UI.refresh",
+                s:find('UI.refresh(self, "ui")', 1, true) ~= nil and s:find('UI.refresh(self, "flashui")', 1, true) ~= nil
+                and not s:find('setDirty(self, "ui"', 1, true) and not s:find('setDirty(self, "flashui"', 1, true)
+                and not s:find('return "ui", self.dimen', 1, true) and not s:find('return "flashui", self.dimen', 1, true))
+        end
+        for _, f in ipairs({ "search", "library", "history", "booklist", "home" }) do
+            local s = read("standalone/" .. f .. ".lua")
+            check("M2: " .. f .. ".lua notes its covers and forgets them at every build",
+                s:find("self.has_images = true", 1, true) ~= nil and s:find("self.has_images = false", 1, true) ~= nil)
+        end
+        check("M2: the drawer asks UI.dither for its refresh (it shows the cover)",
+            read("reader_tab.lua"):find('require("librimela/ui").dither({ has_images', 1, true) ~= nil)
+    end
     -- review of group 4, problems 3-4 (4.10.17): a ScrollableContainer about to be
     -- replaced frees its canvas (its free() does not), and the Home keeps its place
     do

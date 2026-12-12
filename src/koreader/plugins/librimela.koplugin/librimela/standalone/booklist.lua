@@ -167,6 +167,7 @@ function BookList:emptyState(w, h)
 end
 
 function BookList:build()
+    self.has_images = false -- 4.10.19 (review LM-ui M2): only the covers of this build count
     local BottomContainer = require("ui/widget/container/bottomcontainer")
     local CenterContainer = require("ui/widget/container/centercontainer")
     local FrameContainer = require("ui/widget/container/framecontainer")
@@ -307,12 +308,12 @@ function BookList:refresh(reload)
     if reload then self:loadData() end
     self:free()
     self:build()
-    UIManager:setDirty(self, function() return "ui", self.dimen, self.has_images end)
+    UI.refresh(self, "ui")
     self:indexMissing()
 end
 
 function BookList:onShow()
-    UIManager:setDirty(self, function() return "flashui", self.dimen, self.has_images end)
+    UI.refresh(self, "flashui")
     self:indexMissing()
     return true
 end

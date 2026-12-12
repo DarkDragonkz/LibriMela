@@ -121,6 +121,7 @@ function Search:elsewhere()
 end
 
 function Search:build()
+    self.has_images = false -- 4.10.19 (review LM-ui M2): only the covers of this build count
     local BottomContainer = require("ui/widget/container/bottomcontainer")
     local FrameContainer = require("ui/widget/container/framecontainer")
     local OverlapGroup = require("ui/widget/overlapgroup")
@@ -171,7 +172,9 @@ function Search:build()
                 ext = info.ext, source = info.source, offline = info.offline, new_count = info.new_count,
                 width = w,
                 cover = function(cw, ch)
-                    return W.cover(Data.cover(fp, cw - W.px(2), ch - W.px(2)), info.title, info.authors, cw, ch)
+                    local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))
+                    if bb then self.has_images = true end
+                    return W.cover(bb, info.title, info.authors, cw, ch)
                 end,
                 callback = function() Nav.openBook(fp, self, "search") end,
             }, row_h)
@@ -235,11 +238,11 @@ end
 function Search:refresh()
     self:free()
     self:build()
-    UIManager:setDirty(self, "ui", self.dimen)
+    UI.refresh(self, "ui")
 end
 
 function Search:onShow()
-    UIManager:setDirty(self, "flashui", self.dimen)
+    UI.refresh(self, "flashui")
     return true
 end
 

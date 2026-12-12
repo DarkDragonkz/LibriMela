@@ -710,7 +710,9 @@ local function renderPanel(self, plugin)
             refresh_type = "flashui"
             self.is_fresh = false
         end
-        return refresh_type, refresh_dimen
+        -- 4.10.19 (review LM-ui M2): the panel shows the book's cover
+        local c = self._lm_rt_cover
+        return refresh_type, refresh_dimen, require("librimela/ui").dither({ has_images = c ~= nil and c.bb ~= nil })
     end)
 end
 

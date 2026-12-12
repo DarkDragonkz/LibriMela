@@ -98,6 +98,20 @@ end
 function UI.colorOn()
     return (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
 end
+--- 4.10.19 (review LM-ui M2): the one dithering rule of LibriMela's screens:
+-- dither when the screen shows covers (w.has_images) or renders in colour (the
+-- accent of the tab bar and the charts are coloured).
+function UI.dither(w)
+    if w and w.has_images then return true end
+    return UI.colorOn() and true or false
+end
+
+--- Refresh a whole screen ("ui" or "flashui") with UI.dither. The function form
+-- is read after the paint, so covers drawn while painting count.
+function UI.refresh(w, mode)
+    require("ui/uimanager"):setDirty(w, function() return mode, w.dimen, UI.dither(w) end)
+end
+
 function UI.nightMode()
     local ok, on = pcall(function() return G_reader_settings:isTrue("night_mode") end) -- luacheck: ignore
     return ok and on and true or false

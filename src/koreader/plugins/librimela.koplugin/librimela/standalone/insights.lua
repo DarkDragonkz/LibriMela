@@ -334,11 +334,11 @@ function Insights:refresh()
     self:free()
     self:build()
     UI.restoreScroll(self.cropping_widget, off)
-    UIManager:setDirty(self, "ui", self.dimen, W.colorOn())
+    UI.refresh(self, "ui")
 end
 
 function Insights:onShow()
-    UIManager:setDirty(self, "flashui", self.dimen, W.colorOn())
+    UI.refresh(self, "flashui")
     return true
 end
 
