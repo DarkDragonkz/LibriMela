@@ -699,21 +699,22 @@ function AN.enabled()
 end
 
 -- 4.10.15 (LM-core A2): KOReader's own list, once open, reopens itself from inside:
--- a filter, «All (reset filters)», a search (readerbookmark.lua:918-930, :1557),
--- «Show full ToC» and the ToC search (readertoc.lua:1198-1256) close the list and call
--- onShowBookmark()/onShowToc() again in the same callback. Those calls must reach
+-- a filter and «All (reset filters)» (readerbookmark.lua:931-946 in v2026.07.2),
+-- «Show full ToC» and the ToC search (ReaderToc:searchToc, readertoc.lua:1048-1100)
+-- close the list and call onShowBookmark()/onShowToc() again in the same callback. Those calls must reach
 -- KOReader's list, not LibriMela's screen (which left the filter in memory). So the
 -- native list stays "sticky" until it closes and is not reopened before the next tick.
 AN._sticky = {}
 AN._gen = 0
 
---- A filter or search set on KOReader's module: the request is for its filtered list.
+--- A filter or search set on KOReader's bookmarks: the request is for its filtered list
+-- (the search from the main menu, readerbookmark.lua:1544-1562). The list's
+-- close_callback clears these (:1075-1082), so they are never left over.
+-- Not for the ToC: KOReader keeps search_string after the list closes (review of
+-- 4.10.15, M1); its search runs from inside the list, which the sticky rule covers.
 function AN.filtered(mod, tab)
-    if type(mod) ~= "table" then return false end
-    if tab == "bookmarks" then
-        return (mod.match_table or mod.show_edited_only or mod.show_drawer_only or mod.show_color_only) and true or false
-    end
-    return mod.search_string ~= nil and mod.search_string ~= "*"
+    if type(mod) ~= "table" or tab ~= "bookmarks" then return false end
+    return (mod.match_table or mod.show_edited_only or mod.show_drawer_only or mod.show_color_only) and true or false
 end
 
 --- Watch the close of the native list just shown (once per menu).

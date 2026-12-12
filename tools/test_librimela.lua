@@ -877,8 +877,8 @@ do
     AN.enabled = function() return true end
     AN.open = function() opened = opened + 1 return {} end
     -- KOReader's ReaderBookmark (v2026.07.2): the list's close_callback clears the filters
-    -- (readerbookmark.lua:1059-1066); filter, «All» and search close it and call
-    -- onShowBookmark() again (:918-920, :929-930, :1557)
+    -- (readerbookmark.lua:1075-1082); filter and «All» close it and call onShowBookmark()
+    -- again (:931-946); the search from the main menu sets match_table first (:1544-1562)
     local BM = {}
     function BM:onShowBookmark()
         native = native + 1
@@ -905,7 +905,7 @@ do
     wrapped(bm)
     check("A2: a search from KOReader's menu (filter set) -> KOReader's filtered list", native == 4 and opened == 2)
     bm.bookmark_menu[1].close_callback(); runTicks()
-    -- ReaderToc: the search and «Show full ToC» (readertoc.lua:1198-1256)
+    -- ReaderToc: the search and «Show full ToC» (ReaderToc:searchToc, readertoc.lua:1048-1100)
     local TC = {}
     function TC:onShowToc()
         native = native + 1
@@ -922,6 +922,15 @@ do
     toc.toc_menu.close_callback(); runTicks()
     wtoc(toc)
     check("A2: ToC closed, Indice again -> LibriMela's screen", opened == 3 and native == 7)
+    -- review M1: KOReader keeps search_string after the list closes (only «Show full ToC»
+    -- and a new search change it, ReaderToc:searchToc): a search, a chapter tapped, then
+    -- «Indice» must still open LibriMela's screen
+    AN.native(nil, function() wtoc(toc) end)
+    toc.toc_menu.close_callback(); toc.search_string = "cap"; wtoc(toc); runTicks()
+    toc.toc_menu.close_callback(); runTicks()          -- a chapter tapped: search_string stays "cap"
+    wtoc(toc)
+    check("M1: after a search in KOReader's ToC, Indice -> LibriMela's screen", opened == 4 and native == 9,
+        "opened=" .. opened .. " native=" .. native)
     UIM.nextTick, AN.enabled, AN.open = saved_tick, saved_enabled, saved_open
 end
 
