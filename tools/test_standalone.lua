@@ -3322,6 +3322,24 @@ do
     check("aliases: the same again -> unchanged (no write)", ch3 == false)
     local m4 = Data.mergeAliases({ bad = "x", ok = { key = "k", title = "T" } }, nil)
     check("aliases: malformed stored entries dropped", m4.bad == nil and m4.ok ~= nil)
+    -- review LM-core M9 (4.10.18): an alias whose book left the statistics goes away
+    do
+        local st = { gone = { key = "t\nX\nM", title = "X" }, kept = { key = "t\nY\nM", title = "Y" },
+            hist = { key = "t\nZ\nM", title = "Z" } }
+        local m, ch = Data.mergeAliases(st, { hist = { key = "t\nZ\nM", title = "Z" } }, { kept = true })
+        check("M9: an md5 no longer in the statistics is dropped (and the file rewritten)",
+            ch == true and m.gone == nil and m.kept ~= nil and m.hist ~= nil)
+        local m2, ch2 = Data.mergeAliases(st, {}, nil)
+        check("M9: statistics not readable -> nothing dropped", ch2 == false and m2.gone ~= nil)
+        local _, ch3 = Data.mergeAliases({ kept = st.kept }, {}, { kept = true })
+        check("M9: nothing to drop -> unchanged (no write)", ch3 == false)
+        local src = io.open(PLUGIN_DIR .. "/librimela/standalone/data.lua"):read("*a")
+        local n = 0
+        for a in src:gmatch("Data%.statsAliases%((%w+), conn%)") do
+            if a == "nil" or a == "true" then n = n + 1 end -- calls, not the definition
+        end
+        check("M9: the three statistics readers pass their connection", n == 3, n)
+    end
     -- sources: Lettura opens the lists, the screen is routed and comes back after a book
     local function read(p) local f = io.open(PLUGIN_DIR .. "/" .. p, "r"); local s = f and f:read("*a") or ""; if f then f:close() end; return s end
     local ins = read("librimela/standalone/insights.lua")

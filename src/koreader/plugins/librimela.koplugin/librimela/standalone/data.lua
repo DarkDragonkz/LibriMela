@@ -1252,11 +1252,20 @@ end
 Data.ALIASES_FILE = "librimela_stats_aliases.lua"
 
 --- Pure: stored aliases plus the ones found now (a found one wins). Returns the
--- merged table and whether it differs from `stored`.
-function Data.mergeAliases(stored, found)
+-- merged table and whether it differs from `stored`. 4.10.18 (review LM-core M9):
+-- with `known` ({ [md5] = true }, the books of statistics.sqlite3), a stored alias
+-- whose book is neither in the statistics nor in the history is dropped, so the file
+-- does not grow for ever; without it (statistics not readable) nothing is dropped.
+function Data.mergeAliases(stored, found, known)
     local out, changed = {}, false
     for md5, a in pairs(stored or {}) do
-        if type(a) == "table" and type(a.key) == "string" then out[md5] = a end
+        if type(a) == "table" and type(a.key) == "string" then
+            if type(known) == "table" and not known[md5] and not (found and found[md5]) then
+                changed = true
+            else
+                out[md5] = a
+            end
+        end
     end
     for md5, a in pairs(found or {}) do
         local s = out[md5]
@@ -1285,13 +1294,25 @@ local function aliasStore()
 end
 
 --- Aliases of the history plus the stored ones (saved when new ones appear);
--- second result: the files of the history by md5 (with want_files).
-function Data.statsAliases(want_files)
+-- second result: the files of the history by md5 (with want_files). With `conn` (an
+-- open statistics.sqlite3), aliases of books no longer there are dropped (M9).
+local function statsMd5s(conn)
+    if not conn then return nil end
+    local ok, r = pcall(conn.exec, conn, "SELECT md5 FROM book;")
+    if not ok then return nil end
+    local known = {}
+    if r and r[1] then
+        for i = 1, #r[1] do if r[1][i] then known[tostring(r[1][i])] = true end end
+    end
+    return known
+end
+
+function Data.statsAliases(want_files, conn)
     local found, files = Data.scanHistory(want_files)
     local ok, err = pcall(function()
         local store = aliasStore()
         if not store then return end
-        local merged, changed = Data.mergeAliases(store:readSetting("aliases"), found)
+        local merged, changed = Data.mergeAliases(store:readSetting("aliases"), found, statsMd5s(conn))
         if changed then
             store:saveSetting("aliases", merged)
             store:flush()
@@ -1481,7 +1502,7 @@ function Data.readingInsights()
     local res = withStats(function(conn)
         local today = os.date("%Y-%m-%d")
         local t = os.date("*t")
-        local aliases = Data.statsAliases()
+        local aliases = Data.statsAliases(nil, conn)
         -- books read since a time, merged (a series of chapters counts once)
         local function books(since, with_time)
             local r = conn:exec(string.format([[
@@ -1536,7 +1557,7 @@ function Data.topBooks(since)
                     secs = tonumber(r[5][i]) or 0, pages = tonumber(r[6][i]) or 0 })
             end
         end
-        local aliases, files = Data.statsAliases(true)
+        local aliases, files = Data.statsAliases(true, conn)
         local list = Data.mergeBooks(rows, aliases)
         for _, e in ipairs(list) do e.file = Data.entryFile(e, files) end
         return list
@@ -1774,7 +1795,7 @@ function Data.dayDetail(day)
                     title = tostring(r[3][i] or ""), secs = tonumber(r[4][i]) or 0, pages = tonumber(r[5][i]) or 0 })
             end
         end
-        for _, e in ipairs(Data.mergeBooks(rows, Data.statsAliases())) do
+        for _, e in ipairs(Data.mergeBooks(rows, Data.statsAliases(nil, conn))) do
             out.secs = out.secs + e.secs
             out.pages = out.pages + e.pages
             table.insert(out.books, { title = e.title, secs = e.secs })
