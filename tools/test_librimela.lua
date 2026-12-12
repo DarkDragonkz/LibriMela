@@ -487,6 +487,29 @@ hdr:paintTo(fakebb, 0, 0)
 check("header painted in top margin (84 px > 24 px)", painted)
 painted = false; ui.view.view_mode = "scroll"; hdr:paintTo(fakebb, 0, 0); ui.view.view_mode = "page"
 check("header not painted in scroll mode", not painted)
+do -- review LM-ui B2 (4.10.21): same page number after a new layout or a new title -> new text
+    local saved_toc, saved_hash = ui.toc.getTocTitleByPage, ui.document.getDocumentRenderingHash
+    local chapter, hash = "Capitolo uno", 1
+    ui.toc.getTocTitleByPage = function() return chapter end
+    ui.document.getDocumentRenderingHash = function() return hash end
+    Settings.save("header_mode", "chapter")
+    hdr:paintTo(fakebb, 0, 0)
+    local t1 = hdr._key_text
+    chapter, hash = "Capitolo due", 2 -- bigger font: the same page number falls in the next chapter
+    hdr:paintTo(fakebb, 0, 0)
+    check("B2: new layout, same page number -> the header follows", t1 == "Capitolo uno" and hdr._key_text == "Capitolo due",
+        tostring(hdr._key_text))
+    Settings.save("header_mode", "book")
+    local props = ui.doc_props
+    local old_title = props.display_title
+    hdr:paintTo(fakebb, 0, 0)
+    props.display_title = "Titolo nuovo" -- changed in the book information
+    hdr:paintTo(fakebb, 0, 0)
+    check("B2: new book title -> the header follows", hdr._key_text == "Titolo nuovo", tostring(hdr._key_text))
+    props.display_title = old_title
+    Settings.save("header_mode", nil)
+    ui.toc.getTocTitleByPage, ui.document.getDocumentRenderingHash = saved_toc, saved_hash
+end
 
 print("== Footer colours")
 Settings.save("day_theme", "quiet")

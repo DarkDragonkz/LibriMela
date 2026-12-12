@@ -68,8 +68,13 @@ function Header.install(plugin)
                 and ui.toc:isChapterStart(page) then
             return -- chapter opener: the big title is already on the page
         end
-        -- the TOC lookup runs once per page/mode, not on every repaint
-        local key = tostring(page) .. "|" .. tostring(Settings.read("header_mode"))
+        -- the TOC lookup runs once per page/mode, not on every repaint. 4.10.21 (review
+        -- LM-ui B2): also per layout (crengine's rendering hash changes with font or
+        -- margins, when the same page number may fall in another chapter) and per title
+        local okh, hash = pcall(function() return ui.document:getDocumentRenderingHash() end)
+        local props = ui.doc_props
+        local key = tostring(page) .. "|" .. tostring(Settings.read("header_mode")) .. "|" .. tostring(okh and hash)
+            .. "|" .. tostring(props and (props.display_title or props.title))
         if key ~= self._key then
             self._key = key
             self._key_text = Header.text(ui)
