@@ -308,8 +308,49 @@ Themes.applyWeight = applyWeight
 
 --- At book open: this book's weight follows the current theme.
 function Themes.syncWeight(ui)
-    if Settings.feature("themes") then applyWeight(ui, Themes.current().bold) end
+    if not Settings.feature("themes") then return end
+    local t = Themes.current()
+    applyWeight(ui, t.bold)
+    -- a book customised before «Ripristina tema» (done in another book) gets its own
+    -- layout back when it opens again
+    if isCre(ui) and not t.layout then Themes.restoreLayout(ui) end
 end
+
+-- 4.10.15 (LM-core M3): Personalizza's layout options are KOReader's own per-book
+-- options. The book's values are kept (once) before the first change and sent back
+-- when the theme has no layout any more («Ripristina tema», Personalizza switched off).
+local LAYOUT_KEYS = { "line_spacing", "h_page_margins", "word_spacing", "visible_pages" }
+
+local function rememberLayout(ui)
+    local ds = ui.doc_settings
+    if not ds or ds:readSetting("abx_layout_before") ~= nil then return end
+    local cfg = ui.document.configurable or {}
+    local before = {}
+    for _, k in ipairs(LAYOUT_KEYS) do
+        local v = cfg[k]
+        if type(v) == "table" then v = { v[1], v[2] } end
+        before[k] = v
+    end
+    ds:saveSetting("abx_layout_before", before)
+end
+
+local function restoreLayout(ui)
+    local ds = ui.doc_settings
+    local b = ds and ds:readSetting("abx_layout_before")
+    if type(b) ~= "table" then return end
+    if tonumber(b.line_spacing) then ui:handleEvent(Event:new("SetLineSpace", b.line_spacing)) end
+    if type(b.h_page_margins) == "table" and tonumber(b.h_page_margins[1]) and tonumber(b.h_page_margins[2]) then
+        require("librimela/typography").setMargins(ui, { b.h_page_margins[1], b.h_page_margins[2] })
+    end
+    if type(b.word_spacing) == "table" and tonumber(b.word_spacing[1]) and tonumber(b.word_spacing[2]) then
+        ui:handleEvent(Event:new("SetWordSpacing", { b.word_spacing[1], b.word_spacing[2] }))
+    end
+    if b.visible_pages == 1 or b.visible_pages == 2 then
+        ui:handleEvent(Event:new("SetVisiblePages", b.visible_pages))
+    end
+    ds:delSetting("abx_layout_before")
+end
+Themes.restoreLayout = restoreLayout
 
 --- Font + layout of a resolved theme, sent to the open book.
 function Themes.applyTypography(ui, t)
@@ -325,7 +366,9 @@ function Themes.applyTypography(ui, t)
     end
     applyWeight(ui, t.bold)
     local l = t.layout
+    if not l then restoreLayout(ui) end
     if l then
+        rememberLayout(ui)
         if tonumber(l.line) then ui:handleEvent(Event:new("SetLineSpace", l.line)) end
         if tonumber(l.margins) then
             local m = math.floor(40 * (1 + l.margins / 100) + 0.5)

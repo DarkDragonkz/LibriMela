@@ -3,6 +3,7 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Ripristina tema.** «Ripristina tema» e Personalizza spento rimettono tutte le opzioni del libro: oltre a spaziatura caratteri e allineamento, ora anche interlinea, margini, spaziatura parole e colonne. Funziona per le modifiche fatte da questa versione in poi.
 - **Luce calda di Rilassante.** Spegnendo «Rilassante regola la luce calda» torna subito il calore che avevi prima; prima non tornava più, nemmeno cambiando tema.
 - **Tema Nitido.** Spegnere «Testo grassetto» in Personalizza ora toglie davvero il grassetto dal libro, non solo dall'anteprima.
 

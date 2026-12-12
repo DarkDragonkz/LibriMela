@@ -3,11 +3,14 @@
 Libri, avanzamento, evidenziazioni, note e segnalibri restano intatti in ogni caso descritto qui
 sotto. Le statistiche (`statistics.sqlite3`) LibriMela le apre solo in lettura.
 
-Nelle cartelle `.sdr` LibriMela scrive solo due cose, e solo quando lo chiedi tu:
+Nelle cartelle `.sdr` LibriMela scrive solo tre cose, e solo quando lo chiedi tu:
 - lo **stato del libro** (In lettura, In pausa, Terminato) scelto dalle azioni del libro: cambia solo
   `summary.status`, come fa il menu «Stato del libro» di KOReader; nota, voto e data restano;
 - con **«Testo grassetto»** di un tema, il grassetto aggiunto: `abx_weight_added` ricorda quanto è
-  stato aggiunto al peso del carattere di quel libro, e si toglie insieme al grassetto.
+  stato aggiunto al peso del carattere di quel libro, e si toglie insieme al grassetto;
+- con l'**impaginazione di Personalizza** (interlinea, margini, spaziatura parole, colonne), i valori
+  che il libro aveva prima: `abx_layout_before` (dalla 4.10.15). «Ripristina tema» o Personalizza
+  spento li rimettono e cancellano la chiave; un libro aperto dopo li riprende all'apertura.
 
 ## Livello 1 — Tornare all'aspetto di KOReader
 

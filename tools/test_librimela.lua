@@ -250,7 +250,8 @@ local function makeReader(file, provider)
     local ui
     local doc = {
         file = file, provider = provider,
-        configurable = { line_spacing = 115, h_page_margins = { 30, 30 }, font_base_weight = 0 },
+        configurable = { line_spacing = 115, h_page_margins = { 30, 30 }, font_base_weight = 0,
+            word_spacing = { 100, 90 }, visible_pages = 2 },
         setBackgroundColor = function(_, v) rec("setBackgroundColor", string.format("%06X", v)) end,
         resetCallCache = function() rec("resetCallCache") end,
         getPageCount = function() return 312 end,
@@ -334,6 +335,12 @@ local function makeReader(file, provider)
             -- core modules, as in koreader master
             elseif ev.name == "ConfigChange" then          -- ReaderKoptListener
                 self.document.configurable[ev.args[1]] = ev.args[2]
+            elseif ev.name == "SetLineSpace" then          -- ReaderFont:onSetLineSpace
+                self.document.configurable.line_spacing = ev.args[1]
+            elseif ev.name == "SetWordSpacing" then        -- ReaderFont:onSetWordSpacing
+                self.document.configurable.word_spacing = ev.args[1]
+            elseif ev.name == "SetVisiblePages" then       -- ReaderRolling:onSetVisiblePages
+                self.document.configurable.visible_pages = ev.args[1]
             elseif ev.name == "ToggleReadingOrder" then    -- ReaderView
                 self.view.inverse_reading_order = ev.args[1]
             elseif ev.name == "SetZoomMode" then           -- ReaderZooming
@@ -803,8 +810,20 @@ do
     shown = {}
     plugin:onABXShowPanel()
     findTap(shown[#shown], "personalize").callback()
+    local cfgp = ui.document.configurable
+    check("before Ripristina: the customised layout is in the book", cfgp.line_spacing == 120 and cfgp.h_page_margins[1] == 44
+        and cfgp.visible_pages == 1 and cfgp.word_spacing[1] == 110)
+    calls = {}
     findTap(shown[#shown], "reset").callback()
     check("Ripristina tema clears the customisation", not Themes.isCustomized("rilassante"))
+    -- 4.10.15 (LM-core M3): every option goes back to the book's own value, not only
+    -- the CSS ones (letter spacing, alignment)
+    check("Ripristina tema: line spacing, margins, word spacing and columns back to the book's own",
+        cfgp.line_spacing == 115 and cfgp.h_page_margins[1] == 30 and cfgp.h_page_margins[2] == 30
+        and cfgp.word_spacing[1] == 100 and cfgp.word_spacing[2] == 90 and cfgp.visible_pages == 2,
+        string.format("%s %s %s %s", tostring(cfgp.line_spacing), tostring(cfgp.h_page_margins[1]),
+            tostring(cfgp.word_spacing[1]), tostring(cfgp.visible_pages)))
+    check("Ripristina tema: nothing left to restore in the book", ui.doc_settings:readSetting("abx_layout_before") == nil)
     Themes.setCustom("rilassante", nil)
 end
 
