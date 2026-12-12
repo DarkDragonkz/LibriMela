@@ -89,12 +89,17 @@ function C.installRefresh(plugin)
     if not (Device.hasKaleidoWfm and Device:hasKaleidoWfm()) then return end
     local cls_paint = view.paintTo
     view.paintTo = function(this, bb, x, y)
-        local first = this.state ~= nil and this.state.drawn == false
+        -- 4.10.14 (LM-core A3): in paged documents KOReader never sets state.drawn to
+        -- true (only the CRe branch of ReaderView:paintTo does), so "drawn == false" is
+        -- true on every repaint of the same page. The page last refreshed is remembered.
+        local st = this.state
+        local first = st ~= nil and st.drawn == false and this._abx_full_page ~= st.page
         cls_paint(this, bb, x, y)
         if first and Settings.isOn("comic_color_refresh")
                 and not G_reader_settings:nilOrTrue("refresh_on_pages_with_images") -- core already does it
                 and ui.document and ui.document.hw_dithering and not this.page_scroll
                 and Screen.isColorEnabled and Screen:isColorEnabled() then
+            this._abx_full_page = st.page
             UIManager:setDirty(nil, "full")
         end
     end

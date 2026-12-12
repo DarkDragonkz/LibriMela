@@ -296,7 +296,9 @@ local function makeReader(file, provider)
             zoom_mode = "page", inverse_reading_order = false, page_scroll = false,
             state = { page = 45, drawn = false },
             dialog = {},
-            paintTo = function(self) self.state.drawn = true; rec("core paintTo") end,
+            -- as KOReader v2026.07.2 for paged documents (readerview.lua:267-290): state.drawn
+            -- becomes true only in the CRe branch, so it stays false here (LM-core A3)
+            paintTo = function(self) rec("core paintTo") end,
             view_modules = {},
             registerViewModule = function(self, name, w) w.view = self; self.view_modules[name] = w end,
             dogear = (function()
@@ -985,6 +987,14 @@ do
     calls = {}
     v:paintTo({}, 0, 0)
     check("same page repainted: no extra flash", not called("setDirty full"))
+    calls = {}
+    v:paintTo({}, 0, 0); v:paintTo({}, 0, 0)
+    check("same page repainted again (state.drawn still false): no extra flash", not called("setDirty full"))
+    calls = {}
+    v.state.page = v.state.page + 1
+    v:paintTo({}, 0, 0)
+    check("next page: one full refresh again", called("setDirty full"))
+    v.state.page = v.state.page - 1
     G_reader_settings:delSetting("refresh_on_pages_with_images")
     calls = {}
     v.state.drawn = false
