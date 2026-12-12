@@ -400,11 +400,11 @@ end
 function SUI.apply()
     if not SUI.available() then return nil, "SimpleUI non è installato o non è aggiornato." end
     local store, registry = SUI.store(), SUI.registry()
-    local was
+    local was, prev
     local ok, err = pcall(function()
         SUI.register()
         if type(registry.invalidate) == "function" then registry.invalidate() end
-        local prev = Settings.read("backup_simpleui")
+        prev = Settings.read("backup_simpleui")
         was = homeKeys(store, registry)
         store:setNoFlush("simpleui_layout", util.tableDeepCopy(SUI.LAYOUT))
         local active, order = {}, {}
@@ -461,9 +461,41 @@ function SUI.apply()
                     if was[k] == nil then store:delNoFlush(k) end
                 end
                 for k, v in pairs(was) do store:setNoFlush(k, util.tableDeepCopy(v)) end
-                store:flush()
             end)
-            if not okr then logger.warn("LibriMela: SimpleUI Home not put back:", errr) end
+            -- 4.10.20: the keys back in memory are enough: SimpleUI writes them at its own
+            -- flush, so a flush that fails here is only logged
+            if okr then
+                local okf, errf = pcall(store.flush, store)
+                if not okf then logger.warn("LibriMela: SimpleUI Home put back, not written yet:", errf) end
+            end
+            if not okr then
+                logger.warn("LibriMela: SimpleUI Home not put back:", errr)
+                -- 4.10.20 (review of block A): the user's Home is kept in a snapshot (unless
+                -- an earlier apply already holds it), so switching the option off brings it back
+                local oks = type(prev) == "table"
+                if not oks then
+                    oks = pcall(function()
+                        local snap, keys = { v = 2, keys = {} }, {}
+                        for k in pairs(was) do keys[k] = true end
+                        for _, k in ipairs(touchedKeys(registry)) do keys[k] = true end
+                        local okh, now = pcall(homeKeys, store, registry)
+                        if okh then for k in pairs(now) do keys[k] = true end end
+                        for k in pairs(keys) do
+                            local e = was[k] == nil and { absent = true } or { value = util.tableDeepCopy(was[k]) }
+                            e.applied = util.tableDeepCopy(store:get(k))
+                            snap.keys[k] = e
+                        end
+                        Settings.save("backup_simpleui", snap)
+                        Settings.flush()
+                    end)
+                end
+                if oks then
+                    return nil, "SimpleUI ha rifiutato la modifica e la Home non è tornata da sola: "
+                        .. "spegni «Home in stile Apple Books (SimpleUI)» per rimetterla."
+                end
+                logger.warn("LibriMela: SimpleUI Home snapshot not saved either")
+                return nil, "SimpleUI ha rifiutato la modifica e la Home di SimpleUI non è tornata com'era."
+            end
         end
         return nil, "SimpleUI ha rifiutato la modifica."
     end

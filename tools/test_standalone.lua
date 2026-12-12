@@ -153,7 +153,7 @@ do -- review LM-core B6 (4.10.18): librimela.lua is written once per start, not 
     Settings.flush = real_flush
     check("B6: Home start -> one write (the crash guard's), not three", standalone == 1, standalone)
     check("B6: native start -> no write just for the start note", native == 0, native)
-    check("B6: the note is still there for the diagnostics", Settings.read("last_start").reason == "mode")
+    check("guard: B6: the note is still there for the diagnostics", Settings.read("last_start").reason == "mode")
     Settings.save("home_boot_pending", nil)
 end
 Settings.save("home_at_start", false)
@@ -3396,9 +3396,9 @@ do
         check("M9: an md5 no longer in the statistics is dropped (and the file rewritten)",
             ch == true and m.gone == nil and m.kept ~= nil and m.hist ~= nil)
         local m2, ch2 = Data.mergeAliases(st, {}, nil, loaded_t)
-        check("M9: statistics not readable -> nothing dropped", ch2 == false and m2.gone ~= nil)
+        check("guard: M9: statistics not readable -> nothing dropped", ch2 == false and m2.gone ~= nil)
         local _, ch3 = Data.mergeAliases({ kept = st.kept }, {}, { kept = true }, loaded_t)
-        check("M9: nothing to drop -> unchanged (no write)", ch3 == false)
+        check("guard: M9: nothing to drop -> unchanged (no write)", ch3 == false)
         -- review of block A, problem 3 (4.10.20): with Tascabile off nothing is found in
         -- the history, so no alias may go; and never one whose chapter is still in the history
         local st2 = { gone = { key = "t\nX\nM", title = "X", file = "/ch/x.cbz" },

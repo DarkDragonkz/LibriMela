@@ -392,7 +392,7 @@ do
     local wt2 = p0.welcomeText("9.9.9", false)
     check("B4: no copy -> the welcome does not say it was saved, says where to make one",
         not wt2:find("è stata salvata", 1, true) and wt2:find("Backup e ripristino", 1, true) ~= nil, wt2)
-    check("B4: a copy -> the welcome says where it is", p0.welcomeText("9.9.9", true):find("è stata salvata", 1, true) ~= nil)
+    check("guard: B4: a copy -> the welcome says where it is", p0.welcomeText("9.9.9", true):find("è stata salvata", 1, true) ~= nil)
 end
 
 print("== Settings")
@@ -643,7 +643,17 @@ do
         and not called("event Set") and not called("setBackgroundColor")
         and (fake_powerd == nil or fake_powerd.warmth == warmth), table.concat(calls, ", "))
     check("M1: LibriMela off -> the gesture says so", called("LibriMela è disattivato"), table.concat(calls, ", "))
+    -- 4.10.20 (review of block A): the «Tema di lettura» menu is greyed out while off
+    local items = {}
+    plugin:addToMainMenu(items)
+    local theme_item
+    for _, it in ipairs(items.librimela.sub_item_table_func()) do
+        if it.text == "Tema di lettura" then theme_item = it end
+    end
+    check("M1: LibriMela off -> «Tema di lettura» greyed out", theme_item and type(theme_item.enabled_func) == "function"
+        and theme_item.enabled_func() == false)
     Settings.save("enabled", true)
+    check("M1: LibriMela on -> «Tema di lettura» usable", theme_item and theme_item.enabled_func and theme_item.enabled_func() == true)
 end
 -- Rilassante = warm front light + Literata; the user's warmth is saved and given back
 fake_powerd.warmth = 20
@@ -2349,9 +2359,30 @@ do
             local flushed0 = store.flushed
             local okm, errm = S.apply()
             registry.list = list0
-            check("M4: a module failing half way -> message, no snapshot", okm == nil and type(errm) == "string" and not S.isApplied())
-            check("M4: …and SimpleUI's Home keys are as before", S._same(sui_data, before), sui_data.simpleui_layout)
+            -- 4.10.20 (review of block A): one check that fails without the M4 fix (the
+            -- message and the missing snapshot were already there before it)
+            check("M4: a module failing half way -> message, no snapshot, SimpleUI's Home keys as before",
+                okm == nil and type(errm) == "string" and not S.isApplied() and S._same(sui_data, before),
+                sui_data.simpleui_layout)
             check("M4: …written back to disk", store.flushed > flushed0)
+            -- the rollback itself fails (keys cannot be put back): the user's Home is kept in a
+            -- snapshot, so switching the option off still brings it back, and the message says so
+            registry.list = function()
+                local l = list0()
+                table.insert(l, { id = "broken", setEnabled = function(pfx) store:setNoFlush(pfx .. "broken_x", 1); error("third-party module") end })
+                return l
+            end
+            local real_del = store.delNoFlush
+            store.delNoFlush = function() error("store broken") end
+            local okr, errr = S.apply()
+            store.delNoFlush = real_del
+            registry.list = list0
+            check("M4 (4.10.20): rollback failed -> snapshot of the Home from before, the message says how to get it back",
+                okr == nil and S.isApplied() and type(errr) == "string"
+                and errr:find("Home in stile Apple Books", 1, true) ~= nil, errr)
+            local okb = S.restore()
+            check("M4 (4.10.20): …and switching off puts the user's Home back", okb and S._same(sui_data, before)
+                and not S.isApplied(), sui_data.simpleui_layout)
         end
         local real_set = store.setNoFlush
         store.setNoFlush = nil
@@ -2678,9 +2709,16 @@ do
     local head = src:match("^%-%-%[%[(.-)%]%]") or ""
     check("M11: the copy of profiles.lua is listed", head:find("profiles.lua", 1, true) ~= nil)
     check("M11: no 'never modified' for highlights and notes", not head:find("never modified", 1, true))
-    for _, k in ipairs({ "KOReader's own API", "abx_weight_added", "abx_layout_before", "summary.status" }) do
+    for _, k in ipairs({ "KOReader's own API", "abx_layout_before" }) do
         check("M11: the header names " .. k, head:find(k, 1, true) ~= nil)
     end
+    -- 4.10.20 (review of block A): the two keys the old header already named, checked on
+    -- what M11 corrected: abx_weight_added is written by itself (not on request), and
+    -- summary.status covers «Da leggere» and the way back to "reading"
+    check("M11: abx_weight_added is said to be written automatically",
+        head:find("abx_weight_added, written automatically", 1, true) ~= nil)
+    check("M11: summary.status covers «Da leggere» and the way back",
+        head:find('«Da leggere» = "new", set back to "reading"', 1, true) ~= nil)
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))
