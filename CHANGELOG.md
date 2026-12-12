@@ -13,7 +13,7 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 - **Menu del libro, «Home».** Il pulsante dice sempre «Home» e porta alla Home, nel PDF come nell'EPUB; prima, per un libro aperto dalla Libreria, diceva «Libreria» con l'icona della casa.
 - **Libreria da Cerca e dalle raccolte.** «Mostra tutti nella Libreria» e l'apertura di una raccolta azzerano i filtri salvati (stato, formato, sorgente…), come «Azzera i filtri»: la Libreria mostra gli stessi libri contati da Cerca. Ordine e vista restano.
 - **Lettura da Altro.** Aperta da Altro › Statistiche di lettura, con «‹» o Indietro si torna ad Altro, come da Cronologia; aperta dalla Home si torna alla Home.
-- **Schermate in orizzontale.** «Lettura» non passa più sotto la barra in basso: quello che non entra scorre sopra la barra, come in Altro. La Home tiene le file Recenti, Da leggere e Aggiunti (sei copertine per fila) e scorre, invece di mostrare solo «Continua a leggere» con mezzo schermo vuoto.
+- **Schermate in orizzontale.** «Lettura» e «Aggiornamenti» non passano più sotto la barra in basso: quello che non entra scorre sopra la barra, come in Altro. La Home tiene le file Recenti, Da leggere e Aggiunti (sei copertine per fila) e scorre, invece di mostrare solo «Continua a leggere» con mezzo schermo vuoto.
 - **Altro con Tascabile.** La riga con le versioni di LibriMela e KOReader resta in fondo anche con la voce di Tascabile; se non c'è spazio, la pagina scorre.
 
 ## 4.10.15 — 12/12/2026

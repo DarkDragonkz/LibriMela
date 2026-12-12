@@ -4052,7 +4052,7 @@ do
         check("G4-2: no origin known -> the Home", Ins.backTab() == "home")
     end
     -- group 4, item 1: «Lettura» and the Home scroll above the tab bar when taller
-    for _, f in ipairs({ "insights", "home" }) do
+    for _, f in ipairs({ "insights", "home", "updates" }) do
         local src = io.open(PLUGIN .. "/librimela/standalone/" .. f .. ".lua"):read("*a")
         check("G4-1: " .. f .. ".lua: content taller than the space scrolls above the tab bar",
             src:find("W.scrollIfTaller(", 1, true) ~= nil and src:find("self.cropping_widget", 1, true) ~= nil)

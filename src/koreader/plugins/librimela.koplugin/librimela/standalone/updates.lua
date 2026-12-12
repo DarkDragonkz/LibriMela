@@ -74,12 +74,16 @@ function Updates:build()
         text = "Ogni componente usa il proprio aggiornamento: nulla si installa senza conferma. "
             .. "Libri, note, avanzamento e impostazioni non vengono toccati." })
     local bottom = W.navBar(sw, Nav.tabs(), "more", function(id) Nav.go(self.plugin, id, self, "updates") end)
+    -- 4.10.16 (group 4, item 1): taller than the space (landscape, small screens):
+    -- it scrolls above the tab bar instead of going under it
+    local shown
+    shown, self.cropping_widget = W.scrollIfTaller(content, w, sh - W.px(W.NAV_H), self)
     self[1] = FrameContainer:new{
         padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
         OverlapGroup:new{
             dimen = Geom:new{ w = sw, h = sh },
             FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
-                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, content } },
+                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, shown } },
             BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
         },
     }
