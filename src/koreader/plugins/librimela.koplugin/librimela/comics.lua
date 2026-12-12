@@ -31,7 +31,6 @@ local Device = require("device")
 local Event = require("ui/event")
 local UIManager = require("ui/uimanager")
 local Settings = require("librimela/settings")
-local Screen = Device.screen
 
 local C = {}
 
@@ -104,7 +103,7 @@ function C.installRefresh(plugin)
         -- flash paged documents itself, only CRe pages with images
         if first and Settings.isOn("comic_color_refresh")
                 and ui.document and ui.document.hw_dithering and not this.page_scroll
-                and Screen.isColorEnabled and Screen:isColorEnabled() then
+                and require("librimela/ui").colorOn() then
             this._abx_full_frame = key
             UIManager:setDirty(nil, "full")
         end
@@ -140,7 +139,7 @@ function C.setScroll(ui, on)
 end
 
 function C.canFullColor()
-    return Device.canHWDither ~= nil and Device:canHWDither() and Screen.isColorEnabled ~= nil and Screen:isColorEnabled()
+    return Device.canHWDither ~= nil and Device:canHWDither() and require("librimela/ui").colorOn()
 end
 
 function C.isFullColor(ui)

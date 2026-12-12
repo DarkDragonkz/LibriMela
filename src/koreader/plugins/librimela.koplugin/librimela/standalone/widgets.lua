@@ -501,10 +501,8 @@ W.HEAT_COLOR = { "#E6E6E6", "#FFD8A8", "#FFA94D", "#F76707", "#C2410C" }
 W.CHART_COLOR = { today = "#E8590C", day = "#FFA94D", ring = "#E8590C" }
 W.CHART_GREY = { today = "#000000", day = "#9A9A9A", ring = "#1C1C1C" }
 
-function W.colorOn()
-    if UI.colorOn then return UI.colorOn() end
-    return (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
-end
+-- 4.10.19 (review LM-ui B3): one colour check for every screen, UI.colorOn
+function W.colorOn() return UI.colorOn ~= nil and UI.colorOn() or false end
 function W.heatColors() return W.colorOn() and W.HEAT_COLOR or W.HEAT end
 
 --- Filled rectangle, `color` = "#RRGGBB": in colour mode through paintRectRGB32

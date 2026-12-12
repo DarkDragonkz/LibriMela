@@ -38,7 +38,13 @@ package.loaded["ui/widget/infomessage"] = { new = function(_, o) o.kind = "info"
 package.loaded["ui/event"] = { new = function(_, name) return { name = name } end }
 -- a fake Home module: records opens
 local home_opens = 0
-package.loaded["librimela/ui"] = { path = "." }
+package.loaded["librimela/ui"] = { path = ".",
+    -- the same check as ui.lua's UI.colorOn (4.10.19: the one every screen asks)
+    colorOn = function()
+        local ok, Device = pcall(require, "device")
+        local Screen = ok and type(Device) == "table" and Device.screen
+        return (Screen and Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
+    end }
 package.loaded["librimela/standalone/home"] = {
     open = function() home_opens = home_opens + 1; return { _shown = true } end,
 }
@@ -702,6 +708,21 @@ do
         check("M5: " .. f .. " goes through R.searchOnline", not src:find("pcall(o.provider.search_online", 1, true)
             and src:find("searchOnline(", 1, true) ~= nil)
     end
+end
+-- review LM-ui B3 (4.10.19): one colour check, UI.colorOn; no copies that may diverge
+do
+    local function read(f)
+        local fh = io.open(PLUGIN_DIR .. "/librimela/" .. f)
+        local src = fh and fh:read("*a") or ""; if fh then fh:close() end
+        return src
+    end
+    for _, f in ipairs({ "standalone/widgets.lua", "standalone/data.lua", "reader_tab.lua", "comics.lua" }) do
+        check("B3: " .. f .. " asks UI.colorOn, no copy of the screen check", not read(f):find("isColorEnabled", 1, true))
+    end
+    check("B3: ui.lua's UI.colorOn is the check the test stub mirrors",
+        read("ui.lua"):find("return (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false", 1, true) ~= nil)
+    check("B3: the drawer uses UI.colorOn", read("reader_tab.lua"):find("UI.colorOn()", 1, true) ~= nil
+        and not read("reader_tab.lua"):find("Data.colorOn()", 1, true))
 end
 local bad = { id = "rotto", items = function() error("boom") end, open = function() error("boom") end,
     owns = function() error("boom") end }

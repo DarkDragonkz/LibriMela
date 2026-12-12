@@ -490,7 +490,7 @@ function RT.buildPanel(menu, plugin)
     local file = ui.document and ui.document.file
     -- the cover is read once per menu: a light or Wi-Fi change rebuilds the panel
     -- with a copy (the ImageWidget frees its own image when the panel goes)
-    local color = Data.colorOn()
+    local color = UI.colorOn()
     local cache = RT.coverCache(menu, file, cover_w, color, function()
         return d.cover_file and Data.grayCover(Data.imageFile(d.cover_file, cover_w, cover_h), color)
             or (file and Data.cover(file, cover_w, cover_h))

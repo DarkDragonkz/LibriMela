@@ -179,10 +179,10 @@ function Data.bookInfo(fp)
 end
 
 --- True when KOReader renders in colour (its «Color rendering» switch).
+-- 4.10.19 (review LM-ui B3): UI.colorOn is the one colour check
 function Data.colorOn()
-    local Device = req("device")
-    local Screen = Device and Device.screen
-    return (Screen and Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false
+    local UI = req("librimela/ui")
+    return UI ~= nil and type(UI.colorOn) == "function" and UI.colorOn() and true or false
 end
 
 Data.RGB_TYPES = { "TYPE_BBRGB16", "TYPE_BBRGB24", "TYPE_BBRGB32" }
