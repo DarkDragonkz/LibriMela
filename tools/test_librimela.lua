@@ -994,18 +994,38 @@ do
     v.state.page = v.state.page + 1
     v:paintTo({}, 0, 0)
     check("next page: one full refresh again", called("setDirty full"))
+    -- 4.10.14 (review B1): «Larghezza» zoom, a tall page read in two frames. Moving
+    -- to the next frame (ReaderPaging:onGotoPageRel -> PanningUpdate) keeps the page:
+    -- the new frame is new colour content, so it gets its own full refresh
+    v.visible_area = { x = 0, y = 0, w = 1272, h = 1696 }
+    calls = {}
+    v:paintTo({}, 0, 0)
+    check("zoom Larghezza, first frame of the page: one full refresh", called("setDirty full"))
+    calls = {}
+    v:paintTo({}, 0, 0)
+    check("same frame repainted: no extra flash", not called("setDirty full"))
+    calls = {}
+    v.visible_area = { x = 0, y = 1500, w = 1272, h = 1696 }
+    v:paintTo({}, 0, 0)
+    check("next frame of the same page: one full refresh", called("setDirty full"))
+    v.visible_area = nil
     v.state.page = v.state.page - 1
+    -- 4.10.14 (review M1): KOReader v2026.07.2 requests the "full" of pages with
+    -- images only for CRe (readerview.lua:267-290); for paged documents it only sets
+    -- dialog.dithered. So the «Pulito» profile (setting on) needs LibriMela's flash too
     G_reader_settings:delSetting("refresh_on_pages_with_images")
     calls = {}
-    v.state.drawn = false
+    v.state.page = v.state.page + 2
     v:paintTo({}, 0, 0)
-    check("KOReader already refreshes (setting on): no duplicate", not called("setDirty full"))
+    check("refresh_on_pages_with_images on (Pulito): the core does not flash paged documents, LibriMela does",
+        called("setDirty full"))
     G_reader_settings:makeFalse("refresh_on_pages_with_images")
     Settings.save("comic_color_refresh", false)
     calls = {}
-    v.state.drawn = false
+    v.state.page = v.state.page + 1
     v:paintTo({}, 0, 0)
     check("option off: no extra flash", not called("setDirty full"))
+    v.state.page = v.state.page - 3
     Settings.save("comic_color_refresh", nil)
     G_reader_settings:delSetting("refresh_on_pages_with_images")
 end

@@ -1079,7 +1079,7 @@ function LibriMela:comicsMenu()
             end,
         },
         featureToggle("Colori pieni: refresh completo a ogni pagina", "comic_color_refresh", nil,
-            "Solo con «Colori pieni» attivo nel fumetto (dithering hardware) su Kindle Colorsoft: ogni pagina nuova viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, anche se i libri usano un profilo schermo senza lampi sulle immagini. Manga in bianco e nero: lascia «Colori normali» e non lampeggia."),
+            "Solo con «Colori pieni» attivo nel fumetto (dithering hardware) su Kindle Colorsoft: ogni pagina nuova (e ogni riquadro nuovo con lo zoom «Larghezza») viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, con qualsiasi profilo schermo. Manga in bianco e nero: lascia «Colori normali» e non lampeggia."),
     }
 end
 

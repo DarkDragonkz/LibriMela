@@ -12,11 +12,13 @@ the option's own event. Sources verified in koreader master (dec. 2026):
     colours while menus stay dark. No night-mode flip, so no full-screen
     flash and no notification when Tascabile chains chapters with
     ReaderUI:switchDocument() (v2.1 flipped night mode off/on at every file).
-  * Colour refresh: ReaderView:paintTo() requests a "full" refresh (flashing
-    Kaleido colour waveform GCC16) on the first paint of a page of a paged
-    document with hardware dithering on, only if the GLOBAL
-    "refresh_on_pages_with_images" is on. Our book screen profiles switch that
-    off for books, so we request the same refresh for comics ourselves.
+  * Colour refresh: for a paged document with hardware dithering on,
+    ReaderView:paintTo() (v2026.07.2, readerview.lua:267-290) only sets
+    dialog.dithered: the "full" refresh of a new page (flashing Kaleido colour
+    waveform GCC16) is requested in the CRe branch alone, whatever the GLOBAL
+    "refresh_on_pages_with_images" says. So we request it ourselves, once per
+    page and per frame of the page (a tall page read in two frames with the
+    «Larghezza» zoom), with every book screen profile.
   * Reading order: "ToggleReadingOrder" (ReaderView, saved per book).
   * Zoom: "SetZoomMode" (ReaderZooming, Dispatcher "zoom").
   * View mode: config "page_scroll" + "SetScrollMode" (KoptOptions).
@@ -91,15 +93,19 @@ function C.installRefresh(plugin)
     view.paintTo = function(this, bb, x, y)
         -- 4.10.14 (LM-core A3): in paged documents KOReader never sets state.drawn to
         -- true (only the CRe branch of ReaderView:paintTo does), so "drawn == false" is
-        -- true on every repaint of the same page. The page last refreshed is remembered.
+        -- true on every repaint of the same page. The frame last refreshed (page and
+        -- position in the page: moving to the next frame keeps the page) is remembered.
         local st = this.state
-        local first = st ~= nil and st.drawn == false and this._abx_full_page ~= st.page
+        local va = this.visible_area
+        local key = st and (tostring(st.page) .. (va and (":" .. tostring(va.x) .. ":" .. tostring(va.y)) or ""))
+        local first = st ~= nil and st.drawn == false and this._abx_full_frame ~= key
         cls_paint(this, bb, x, y)
+        -- (review M1) whatever "refresh_on_pages_with_images" says: KOReader does not
+        -- flash paged documents itself, only CRe pages with images
         if first and Settings.isOn("comic_color_refresh")
-                and not G_reader_settings:nilOrTrue("refresh_on_pages_with_images") -- core already does it
                 and ui.document and ui.document.hw_dithering and not this.page_scroll
                 and Screen.isColorEnabled and Screen:isColorEnabled() then
-            this._abx_full_page = st.page
+            this._abx_full_frame = key
             UIManager:setDirty(nil, "full")
         end
     end
