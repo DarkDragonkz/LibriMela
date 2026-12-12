@@ -814,6 +814,24 @@ function LibriMela:assignGestures(keys, confirmed)
             return
         end
         local done = {}
+        -- 4.10.15 (LM-core M5): what each corner did before (false = nothing), once,
+        -- so «Ripristina tutto» can give it back
+        local before = Settings.read("gestures_before")
+        if type(before) ~= "table" then before = {} end
+        for _, p in ipairs(list) do
+            if before[p.zone] == nil then
+                local cur = g.data.gesture_reader[p.zone]
+                if type(cur) == "table" and next(cur) ~= nil and not cur[p.action] then
+                    local copy = {}
+                    for k, v in pairs(cur) do copy[k] = v end
+                    before[p.zone] = copy
+                elseif not (type(cur) == "table" and cur[p.action]) then
+                    before[p.zone] = false
+                end
+            end
+        end
+        Settings.save("gestures_before", next(before) and before or nil)
+        Settings.flush()
         for _, p in ipairs(list) do
             g.data.gesture_reader[p.zone] = { [p.action] = true }
             table.insert(done, "angolo " .. p.where .. " = " .. p.what)
@@ -840,6 +858,31 @@ end
 
 function LibriMela:assignGesture()
     self:assignGestures({ "panel" })
+end
+
+--- «Ripristina tutto»: the corners still holding LibriMela's action get back what they
+-- did before (a corner the user changed again afterwards is left alone).
+function LibriMela:restoreGestures()
+    local before = Settings.read("gestures_before")
+    if type(before) ~= "table" then return false end
+    local g = self.ui and self.ui.gestures
+    if not (g and g.data and g.data.gesture_reader) then return false end
+    local ours = {}
+    for _, p in pairs(LibriMela.GESTURES) do ours[p.zone] = p.action end
+    for zone, prev in pairs(before) do
+        local cur = g.data.gesture_reader[zone]
+        local action = ours[zone]
+        local n = 0
+        if type(cur) == "table" then for _ in pairs(cur) do n = n + 1 end end
+        if action and type(cur) == "table" and cur[action] and n == 1 then
+            g.data.gesture_reader[zone] = prev or nil
+        end
+    end
+    g.updated = true
+    if g.settings and g.settings.flush then g.settings:flush() end
+    Settings.save("gestures_before", nil)
+    Settings.flush()
+    return true
 end
 
 --- LM-007a: the first-start text, for the 4.x interface (pure, tested).
@@ -882,7 +925,7 @@ end
 
 function LibriMela:restoreEverything()
     UIManager:show(ConfirmBox:new{
-        text = "Ripristinare le impostazioni originali di KOReader modificate dal plugin (profilo predefinito, evidenziazioni, barra di stato, griglia) e disattivare il plugin?\n\n"
+        text = "Ripristinare le impostazioni originali di KOReader modificate dal plugin (profilo predefinito, evidenziazioni, barra di stato, griglia, angoli dei gesti) e disattivare il plugin?\n\n"
             .. "Libri, avanzamento, note, segnalibri e statistiche non vengono toccati.",
         ok_text = "Ripristina",
         ok_callback = function()
@@ -890,6 +933,7 @@ function LibriMela:restoreEverything()
             -- palette first: it reads the highlights snapshot that restoreAll() then consumes
             HL.restorePalette()
             pcall(Themes.applyWarmth, {}) -- give back the warmth saved by Rilassante
+            pcall(self.restoreGestures, self) -- the corners of «Configurazione consigliata»
             local groups = Backup.restoreAll()
             pcall(Library.restoreCoverGrid, self)
             Settings.save("enabled", false)

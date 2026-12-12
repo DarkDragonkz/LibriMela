@@ -31,7 +31,8 @@ tendina, gli interruttori in *Home e interfaccia*.
 
 Il ripristino rimette i valori originali delle impostazioni di KOReader che LibriMela aveva
 cambiato (profilo predefinito, colori delle evidenziazioni, barra di stato, griglia di Cover
-Browser, calore della luce) e disattiva il plugin.
+Browser, calore della luce, e dalla 4.10.15 gli angoli assegnati da «Configurazione consigliata»,
+se non li hai cambiati di nuovo tu) e disattiva il plugin.
 
 ## Livello 3 — Disattivare il plugin (reversibile)
 

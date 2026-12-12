@@ -944,6 +944,13 @@ do
     local box = shown[#shown]; box.ok_callback()
     local c = G_reader_settings:readSetting("highlight_custom_colors")
     check("user's custom colour survives 'Ripristina tutto'", c.orange and c.orange.code == "#FF6600" and c.yellow == nil)
+    -- 4.10.15 (LM-core M5): the corners LibriMela assigned get their own action back
+    local gr = ui.gestures.data.gesture_reader
+    check("'Ripristina tutto': top-left corner back to the user's action (sfoglia pagine)",
+        type(gr.tap_top_left_corner) == "table" and gr.tap_top_left_corner.toggle_page_flipping == true
+        and gr.tap_top_left_corner.toc == nil)
+    check("'Ripristina tutto': bottom-right corner empty again, as before", gr.tap_right_bottom_corner == nil)
+    check("'Ripristina tutto': nothing left to restore", Settings.read("gestures_before") == nil)
     Settings.save("enabled", true)
 end
 print("== Disable themes now")
