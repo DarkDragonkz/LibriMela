@@ -558,6 +558,23 @@ txt = ui._footer_funcs[1]()
 check("footer: same text without reading statistics", txt == "7 pagine alla fine del capitolo  \u{00B7}  45 di 312", txt)
 ui.toc.getChapterPagesLeft = function() return 0 end
 check("footer: last page of the chapter", ui._footer_funcs[1]():find("Ultima pagina del capitolo", 1, true) == 1)
+do -- review LM-ui B1 (4.10.21): without a ToC the number is the book's, and the line says so
+    local saved_tl = ui.document.getTotalPagesLeft
+    ui.document.getTotalPagesLeft = function() return 30 end
+    ui.toc.getChapterPagesLeft = function() return nil end
+    local t = ui._footer_funcs[1]() or ""
+    check("B1: no ToC -> «30 pagine alla fine del libro»", t:find("30 pagine alla fine del libro", 1, true) == 1, t)
+    ui.toc.getChapterPagesLeft = function() error("toc broken") end
+    t = ui._footer_funcs[1]() or ""
+    check("B1: a ToC that errors -> the book's pages, no error", t:find("30 pagine alla fine del libro", 1, true) == 1, t)
+    ui.document.getTotalPagesLeft = function() return 0 end
+    ui.toc.getChapterPagesLeft = function() return nil end
+    t = ui._footer_funcs[1]() or ""
+    check("B1: no ToC, last page -> «Ultima pagina del libro»", t:find("Ultima pagina del libro", 1, true) == 1, t)
+    ui.document.getTotalPagesLeft = saved_tl
+    local Fo = require("librimela/footer")
+    check("B1: the unused export is gone, one shared count", Fo.chapterPagesLeftText == nil and type(Fo.pagesLeft) == "function")
+end
 ui.toc.getChapterPagesLeft = function() return 7 end
 ui.statistics = { settings = { is_enabled = true }, avg_time = 60 }
 Settings.save("footer_style", "page")

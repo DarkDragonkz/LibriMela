@@ -26,19 +26,33 @@ Footer.BACKUP_PRESET_NAME = "Prima di LibriMela"
 -- v2.1.0: pages to the end of the chapter (the user asked for pages, not
 -- minutes). ReaderToc:getChapterPagesLeft(pageno, true) = screen pages after
 -- the current one in this chapter (readertoc.lua).
-local function chapterPagesLeft(footer)
-    local ui = footer.ui
-    local pageno = footer.pageno
-    if not (ui and ui.toc and pageno) then return nil end
-    local left = ui.toc:getChapterPagesLeft(pageno, true)
-        or (ui.document.getTotalPagesLeft and ui.document:getTotalPagesLeft(pageno))
-    if not left then return nil end
-    if left <= 0 then
-        return "Ultima pagina del capitolo"
-    elseif left == 1 then
-        return "1 pagina alla fine del capitolo"
+--- 4.10.21 (review LM-ui B1): pages left after `pageno` and whether they are the
+-- chapter's (true) or, without a usable ToC, the book's (false). Shared by the status
+-- bar and the reading controls; the ToC is asked inside a pcall.
+function Footer.pagesLeft(ui, pageno)
+    if not (ui and pageno) then return nil end
+    if ui.toc and ui.toc.getChapterPagesLeft then
+        local ok, v = pcall(ui.toc.getChapterPagesLeft, ui.toc, pageno, true)
+        if ok and v then return v, true end
     end
-    return string.format("%d pagine alla fine del capitolo", left)
+    local doc = ui.document
+    if doc and doc.getTotalPagesLeft then
+        local ok, v = pcall(doc.getTotalPagesLeft, doc, pageno)
+        if ok and v then return v, false end
+    end
+    return nil
+end
+
+local function chapterPagesLeft(footer)
+    local left, in_chapter = Footer.pagesLeft(footer.ui, footer.pageno)
+    if not left then return nil end
+    local of = in_chapter and "del capitolo" or "del libro"
+    if left <= 0 then
+        return "Ultima pagina " .. of
+    elseif left == 1 then
+        return "1 pagina alla fine " .. of
+    end
+    return string.format("%d pagine alla fine %s", left, of)
 end
 
 local function pageOfTotal(footer)
@@ -58,7 +72,6 @@ end
 
 -- shared with the reading controls (librimela/controls)
 Footer.pageOfTotal = pageOfTotal
-Footer.chapterPagesLeftText = chapterPagesLeft
 
 --- "page" (iOS: only the page number at rest) or "full" (pages left · X di Y).
 -- Default iOS: the controls (tap in the middle) already show the pages left in

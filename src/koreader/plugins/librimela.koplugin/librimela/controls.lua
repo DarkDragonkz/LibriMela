@@ -56,14 +56,8 @@ function Controls.info(ui)
     local pageno = (ui.getCurrentPage and ui:getCurrentPage())
         or (ui.view and ui.view.footer and ui.view.footer.pageno) or 1
     local total = doc and doc.getPageCount and doc:getPageCount() or pageno
-    local left, in_chapter
-    if ui.toc and ui.toc.getChapterPagesLeft then
-        local ok, v = pcall(ui.toc.getChapterPagesLeft, ui.toc, pageno, true)
-        if ok and v then left, in_chapter = v, true end
-    end
-    if left == nil and doc and doc.getTotalPagesLeft then
-        left = doc:getTotalPagesLeft(pageno)
-    end
+    local Footer = require("librimela/footer")
+    local left, in_chapter = Footer.pagesLeft(ui, pageno) -- 4.10.21: one count with the status bar
     local left_text = ""
     if left then
         if left <= 0 then
@@ -74,7 +68,6 @@ function Controls.info(ui)
             left_text = string.format("%d pagine rimanenti", left) .. (in_chapter and " nel capitolo" or "")
         end
     end
-    local Footer = require("librimela/footer")
     local page_text = Footer.pageOfTotal({ ui = ui, pageno = pageno, pages = total })
         or string.format("%d di %d", pageno, total)
     local pct = total > 0 and math.floor(pageno / total * 100 + 0.5) or 0
