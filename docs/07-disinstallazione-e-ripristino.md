@@ -47,8 +47,8 @@ Il ripristino non apre i libri, quindi nelle cartelle `.sdr` restano:
 
 Lo stesso vale se spegni la funzione Temi (livello 1).
 
-**Per riportare i libri com'erano, prima del livello 2:** scegli il tema *Originale* e apri una
-volta ogni libro in cui hai usato il grassetto o Personalizza. All'apertura il libro perde il
+**Per riportare i libri com'erano, prima del livello 2:** scegli il tema *Originale* (se l'hai
+personalizzato, prima «Ripristina tema») e apri una volta ogni libro in cui hai usato il grassetto o Personalizza. All'apertura il libro perde il
 grassetto aggiunto e riprende la sua impaginazione (tranne i valori che hai cambiato a mano dopo
 il tema, che restano i tuoi); le chiavi `abx_*` si cancellano.
 
