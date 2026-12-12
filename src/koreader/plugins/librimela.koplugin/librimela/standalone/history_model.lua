@@ -10,8 +10,7 @@ page repeats its title at the top.
 local HM = {}
 
 HM.DAYS = { "domenica", "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato" }
-HM.MONTHS = { "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio", "agosto",
-    "settembre", "ottobre", "novembre", "dicembre" }
+HM.MONTHS = require("librimela/standalone/booklist_model").MONTHS -- one table (4.10.21, LM-core B10)
 
 local function noon(t)
     local d = os.date("*t", t)

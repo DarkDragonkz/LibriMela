@@ -875,8 +875,19 @@ local fin, titles = Data.countFinished({
     { status = "complete", title = "D" },
     { status = "complete", modified = "2026-11-30", title = "E" },
 }, 2026)
-check("finished in 2026: only complete with a 2026 date", fin == 2 and titles[1] == "A" and titles[2] == "E")
+check("finished in 2026: only complete with a 2026 date, newest first", fin == 2 and titles[1] == "E" and titles[2] == "A")
 check("finished: empty list", Data.countFinished(nil, 2026) == 0)
+do -- review LM-core B10 (4.10.21): one «finished in the year» filter, one table of month names
+    local BMf = require("librimela/standalone/booklist_model")
+    local HMf = require("librimela/standalone/history_model")
+    local saved = BMf.finishedList
+    BMf.finishedList = function() return { { title = "X" }, { title = "Y" }, { title = "Z" } } end
+    local n3, t3 = Data.countFinished({}, 2026)
+    BMf.finishedList = saved
+    check("B10: the Statistics count is the «Finiti» list's (one filter)", n3 == 3 and t3[3] == "Z", tostring(n3))
+    check("B10: one table of month names", Data.MONTHS == BMf.MONTHS and HMf.MONTHS == BMf.MONTHS
+        and BMf.MONTHS[12] == "dicembre")
+end
 check("goal labels", Data.goalLabel("daily", 30) == "30 minuti al giorno"
     and Data.goalLabel("yearly", 12) == "12 libri all'anno" and Data.goalLabel("yearly", 0):find("Nessun") == 1)
 do

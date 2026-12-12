@@ -1640,8 +1640,8 @@ function Data.goalLabel(kind, v)
     return v == 0 and "Nessun obiettivo (solo i libri finiti)" or (v .. " libri all'anno")
 end
 
-Data.MONTHS = { "gennaio", "febbraio", "marzo", "aprile", "maggio", "giugno", "luglio",
-    "agosto", "settembre", "ottobre", "novembre", "dicembre" }
+-- 4.10.21 (review LM-core B10): one table of month names, booklist_model's
+Data.MONTHS = require("librimela/standalone/booklist_model").MONTHS
 Data.WEEKDAYS = { "lunedì", "martedì", "mercoledì", "giovedì", "venerdì", "sabato", "domenica" }
 
 local function splitDay(day)
@@ -1661,16 +1661,13 @@ end
 
 --- Books finished in `year`: entries = { { status, modified = "YYYY-MM-DD", title } }
 -- (KOReader writes summary.modified when the status changes). Returns count, titles.
+--- Books finished in `year` and their titles, newest first. 4.10.21 (review LM-core
+-- B10): the «Finiti» list's own filter, so the Statistics number and the list agree.
 function Data.countFinished(entries, year)
-    local prefix = tostring(year) .. "-"
-    local n, titles = 0, {}
-    for _, e in ipairs(entries or {}) do
-        if e.status == "complete" and type(e.modified) == "string" and e.modified:sub(1, #prefix) == prefix then
-            n = n + 1
-            table.insert(titles, e.title)
-        end
-    end
-    return n, titles
+    local list = require("librimela/standalone/booklist_model").finishedList(entries, year)
+    local titles = {}
+    for i, e in ipairs(list) do titles[i] = e.title end
+    return #list, titles
 end
 
 Data.FINISHED_MAX = 2000 -- history entries looked at (sidecars are small, but on E-Ink time counts)
