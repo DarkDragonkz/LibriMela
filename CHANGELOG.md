@@ -4,6 +4,20 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.20 — 12/12/2026
+Ritocchi dopo la revisione della 4.10.18: un file d'impostazioni illeggibile non viene più riscritto se non si è potuto metterlo da parte, «Ripristina tutto» dice cosa non è tornato e i nomi dei capitoli di Tascabile restano anche con Tascabile spento.
+
+Da provare sul Kindle:
+- Avanzate › Backup e ripristino › «Ripristina tutto e disattiva il plugin…» › Ripristina: deve comparire «Ripristino completato». Se invece compare «Ripristino non completo», la finestra dice cosa non è tornato: scrivilo in chat. Poi riattiva il plugin.
+- Con Tascabile spento (Plugin di KOReader), apri Altro › Lettura, poi la Cronologia: i capitoli letti di recente mostrano ancora serie e capitolo, non un nome in codice. Riaccendi Tascabile.
+
+- **File d'impostazioni illeggibili.** La 4.10.18 diceva «al prossimo avvio si riprova», ma nella stessa sessione `librimela.lua` veniva riscritto lo stesso. Ora, se la copia non si scrive (memoria piena), il file si sposta da parte come `.corrupt-<data>` e un messaggio dice dove; se non si può nemmeno spostare, LibriMela non lo riscrive e tiene le modifiche in memoria fino al riavvio, e lo dice.
+- **Ripristina tutto.** Se luce calda, angoli dei gesti o griglia della libreria non tornano, la finestra lo dice («Ripristino non completo, non tornati: …») e l'errore va nel log, invece di annunciare «Ripristino completato».
+- **Nomi dei capitoli di Tascabile.** Il file degli alias non toglie più un capitolo ancora in Cronologia, né quelli di un fornitore spento.
+- **Aggiornamenti.** Se la schermata non si apre compare un messaggio, come per Cerca, Cronologia e Altro.
+- **Home di SimpleUI.** Se SimpleUI rifiuta la Home e la Home di prima non si rimette da sola, LibriMela ne tiene una copia: il messaggio dice di spegnere «Home in stile Apple Books (SimpleUI)» per riaverla.
+- **Test.** I controlli della 4.10.18 che passavano anche senza la loro correzione ora la verificano; nuovi test per il menu «Tema di lettura» con LibriMela spento e per la lettura delle statistiche.
+
 ## 4.10.19 — 12/12/2026
 Memoria, dithering e velocità: meno immagini lasciate in memoria, lo stesso dithering in tutte le schermate, un profilo tipografico che impagina il libro una volta sola e Libreria e Home più rapide con molte serie e molti fumetti.
 
