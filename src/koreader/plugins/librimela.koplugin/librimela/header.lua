@@ -71,7 +71,8 @@ function Header.install(plugin)
         -- the TOC lookup runs once per page/mode, not on every repaint. 4.10.21 (review
         -- LM-ui B2): also per layout (crengine's rendering hash changes with font or
         -- margins, when the same page number may fall in another chapter) and per title
-        local okh, hash = pcall(function() return ui.document:getDocumentRenderingHash() end)
+        -- 4.10.22: the extended hash, as ReaderRolling:updatePos uses to tell a new rendering
+        local okh, hash = pcall(function() return ui.document:getDocumentRenderingHash(true) end)
         local props = ui.doc_props
         local key = tostring(page) .. "|" .. tostring(Settings.read("header_mode")) .. "|" .. tostring(okh and hash)
             .. "|" .. tostring(props and (props.display_title or props.title))
