@@ -4,6 +4,17 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.17 — 12/12/2026
+**Nella 4.10.16 «Da leggere» (Libreria › ⋯ › Stato…) cancellava avanzamento, segnalibri, evidenziazioni e note del libro, se si confermava il dialogo «Reimposta» di KOReader. Dalla 4.10.17 cambia solo lo stato: non cancella nulla e non chiede conferma.** Release correttiva: se hai la 4.10.16, aggiorna prima di usare «Da leggere».
+
+Da provare sul Kindle:
+- Un libro con qualche evidenziazione › Libreria › ⋯ › «Stato…» › «Da leggere»: nessuna conferma, avviso «Segnato «Da leggere»». Il libro esce da «Continua a leggere» e compare nello scaffale «Da leggere» della Home. Aprilo: riparte dalla pagina a cui eri e le evidenziazioni ci sono. Chiuso, torna «In lettura».
+- Home in orizzontale: scorri fino agli scaffali e tocca «Aggiunti»: la Home resta nel punto in cui eri.
+
+- **«Da leggere» è uno stato.** Scrive solo lo stato del libro, come «In lettura», «In pausa» e «Terminato». Quando riapri il libro torna «In lettura». Nella Home il libro va nello scaffale «Da leggere» ed esce da «Continua a leggere» e da Recenti; resta nella cronologia di KOReader.
+- **Home in orizzontale.** Resta nel punto in cui l'hai fatta scorrere quando si ridisegna (cambio di scaffale, copertine appena indicizzate), invece di tornare in cima.
+- **Memoria.** Il menu in basso, la Home, Lettura e Aggiornamenti liberano subito l'immagine della parte che scorre quando si ridisegnano, invece di lasciarla in memoria fino al passaggio del garbage collector.
+
 ## 4.10.16 — 12/12/2026
 Release di prova: un'interfaccia più coerente. Le schermate in orizzontale restano sopra la barra, «Ordina e filtra» ha «Azzera i filtri» in cima, la Libreria ha «Da leggere» ed «Elimina…» tra le azioni del libro, il menu in basso di un PDF in orizzontale scorre, «Home» porta sempre alla Home.
 
