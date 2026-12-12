@@ -349,8 +349,10 @@ do
         table.concat(added, ","))
     local unread = Data.shelf(items, { n = 8, unread_only = true, exclude = ext,
         status_of = function(f) return st[f] end, last_read = { ["/b/b.epub"] = 99 } })
-    check("Da leggere: never opened only (status new, not in history)",
-        #unread == 2 and unread[1] == "/b/new.epub" and unread[2] == "/b/old.epub", table.concat(unread, ","))
+    -- 4.10.17 (D87): by status only, a book marked «Da leggere» stays in the history
+    check("Da leggere: status new, also when in the history (marked «Da leggere»)",
+        #unread == 3 and unread[1] == "/b/b.epub" and unread[2] == "/b/new.epub" and unread[3] == "/b/old.epub",
+        table.concat(unread, ","))
     check("shelf: at most n", #Data.shelf(items, { n = 2 }) == 2)
     check("shelf: list not reordered in place", items[1].file == "/b/old.epub")
     check("shelf: nothing to show", #Data.shelf({}, { n = 4, unread_only = true }) == 0)
@@ -854,9 +856,11 @@ end
 do
     local st = { a = "complete", b = "reading", c = "new", d = "reading", e = "complete" }
     local cont, rest = Data.continueSplit({ "a", "b", "c", "d", "e" }, 2, function(fp) return st[fp] end)
-    check("Continua a leggere skips finished books", #cont == 2 and cont[1] == "b" and cont[2] == "c")
-    check("finished and older books stay for Recenti, in order", #rest == 3 and rest[1] == "a"
-        and rest[2] == "d" and rest[3] == "e")
+    -- 4.10.17 (D87): «new» (marked «Da leggere») is left out too
+    check("Continua a leggere skips finished books and books marked «Da leggere»",
+        #cont == 2 and cont[1] == "b" and cont[2] == "d")
+    check("finished and older books stay for Recenti, in order; «Da leggere» is not a Recenti book",
+        #rest == 2 and rest[1] == "a" and rest[2] == "e")
     local c2 = Data.continueSplit({ "a", "e" }, 2, function(fp) return st[fp] end)
     check("all finished: nothing to continue", #c2 == 0)
 end
@@ -2577,8 +2581,8 @@ do
     -- Continua a leggere without set-aside books
     local st = { a = "reading", b = "abandoned", c = "complete", d = "new" }
     local cont, rest = D.continueSplit({ "a", "b", "c", "d" }, 3, function(f) return st[f] end)
-    check("continueSplit: abandoned and finished books stay out", #cont == 2 and cont[1] == "a" and cont[2] == "d"
-        and #rest == 2)
+    check("continueSplit: abandoned, finished and «Da leggere» books stay out", #cont == 1 and cont[1] == "a"
+        and #rest == 2 and rest[1] == "b" and rest[2] == "c")
 end
 
 print("== Altro › Aggiornamenti (4.1.1)")
@@ -3904,31 +3908,72 @@ do
         check("G4-4: portrait with no room: no shelf (as before)", none == 0)
         check("G4-4: th is the tile height of tw", th == tileHeight(tw))
     end
-    -- group 4, item 6 (D87): long press in the Libreria: «Da leggere» (KOReader's Reset,
-    -- with its own confirmation) and «Elimina» (KOReader's delete dialog)
+    -- group 4, item 6 (D87, 4.10.17): «Da leggere» is a STATUS: only summary.status
+    -- changes, progress, bookmarks, highlights and notes stay (4.10.16 called KOReader's
+    -- Reset, which deleted them). «Elimina» is KOReader's delete dialog.
     do
-        local saved_fmu = package.loaded["apps/filemanager/filemanagerutil"]
-        local reset_for, reset_cb, shown = nil, nil, 0
+        local names = { "docsettings", "apps/filemanager/filemanagerutil", "ui/widget/booklist" }
+        local saved = {}
+        for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+        local sidecar = { last_xpointer = "/body/DocFragment[3]/body/p[7]/text().0", percent_finished = 0.42,
+            annotations = { { text = "una evidenziazione", note = "una nota" }, { page = 12 } },
+            summary = { status = "reading", rating = 4, note = "mia" } }
+        local resets, cache = 0, {}
+        package.loaded["docsettings"] = { open = function(_, fp)
+            return { file = fp, readSetting = function(_, k) return sidecar[k] end,
+                saveSetting = function(_, k, v) sidecar[k] = v end, flush = function() end }
+        end }
         package.loaded["apps/filemanager/filemanagerutil"] = {
-            genResetSettingsButton = function(file, cb)
-                reset_for, reset_cb = file, cb
-                return { text = "Reset", callback = function() shown = shown + 1 end }
-            end,
+            saveSummary = function(ds, summary) summary.modified = "2026-12-12"; ds:saveSetting("summary", summary); ds:flush(); return ds end,
+            genResetSettingsButton = function() resets = resets + 1; return { callback = function() end } end,
         }
+        package.loaded["ui/widget/booklist"] = { setBookInfoCacheProperty = function(fp, k, v) cache[fp] = { k, v } end }
         check("G4-6: Data.markUnread exists", type(Data.markUnread) == "function")
         if type(Data.markUnread) == "function" then
-            local done = 0
-            check("G4-6: «Da leggere» on a book read -> KOReader's Reset dialog for that file",
-                Data.markUnread("/b/x.epub", "reading", function() done = done + 1 end) == true
-                and reset_for == "/b/x.epub" and shown == 1)
-            if reset_cb then reset_cb() end
-            check("G4-6: after the reset LibriMela refreshes", done == 1)
-            shown = 0
-            check("G4-6: already «Da leggere» -> nothing to do, nothing asked",
-                Data.markUnread("/b/y.epub", "new") == false and shown == 0)
-            check("G4-6: provider items -> not offered", Data.markUnread(Data.EXT .. "tascabile/x", "reading") == false and shown == 0)
+            check("G4-6: «Da leggere» on a book being read -> summary.status «new», cache updated",
+                Data.markUnread("/b/x.epub", "reading") == true and sidecar.summary.status == "new"
+                and cache["/b/x.epub"] and cache["/b/x.epub"][1] == "status" and cache["/b/x.epub"][2] == "new")
+            check("G4-6: progress, highlights, notes and the rest of the summary are kept",
+                sidecar.last_xpointer == "/body/DocFragment[3]/body/p[7]/text().0" and sidecar.percent_finished == 0.42
+                and #sidecar.annotations == 2 and sidecar.annotations[1].note == "una nota"
+                and sidecar.summary.rating == 4 and sidecar.summary.note == "mia")
+            check("G4-6: KOReader's Reset is never called", resets == 0)
+            check("G4-6: already «Da leggere» -> nothing to do",
+                Data.markUnread("/b/y.epub", "new") == false)
+            check("G4-6: provider items -> not offered", Data.markUnread(Data.EXT .. "tascabile/x", "reading") == false)
         end
-        package.loaded["apps/filemanager/filemanagerutil"] = saved_fmu
+        for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+        -- reopening a book marked «Da leggere»: ReaderUI keeps «new» (a known status),
+        -- LibriMela turns it into «reading», only that value
+        check("G4-6: Data.reopenedStatus exists", type(Data.reopenedStatus) == "function")
+        if type(Data.reopenedStatus) == "function" then
+            local s1, s2, s3 = { status = "new" }, { status = "complete" }, { status = "abandoned" }
+            check("G4-6: reopened «new» -> «reading»; other statuses untouched",
+                Data.reopenedStatus(s1, "2026-12-12") == true and s1.status == "reading" and s1.modified == "2026-12-12"
+                and Data.reopenedStatus(s2) == false and s2.status == "complete"
+                and Data.reopenedStatus(s3) == false and s3.status == "abandoned" and Data.reopenedStatus(nil) == false)
+        end
+        local main = io.open(PLUGIN .. "/main.lua"):read("*a")
+        local rr = main:find("function LibriMela:onReaderReady()", 1, true)
+        local en = rr and main:find('Settings.isOn("enabled")', rr, true)
+        local call = rr and main:find("reopenedStatus(", rr, true)
+        check("G4-6: onReaderReady turns «new» into «reading», even with LibriMela switched off",
+            call ~= nil and en ~= nil and call < en)
+        -- the Home: «new» goes to the «Da leggere» shelf and out of «Continua a leggere»,
+        -- the entry stays in KOReader's history
+        local st = { ["/b/a.epub"] = "reading", ["/b/b.epub"] = "new" }
+        local function status_of(f) return st[f] end
+        local cont, rest = Data.continueSplit({ "/b/b.epub", "/b/a.epub" }, 3, status_of)
+        check("G4-6: «Continua a leggere» and Recenti leave out a book marked «Da leggere»",
+            #cont == 1 and cont[1] == "/b/a.epub" and #rest == 0)
+        local shelf = Data.shelf({ { file = "/b/a.epub", mtime = 2 }, { file = "/b/b.epub", mtime = 1 } },
+            { n = 4, unread_only = true, last_read = { ["/b/a.epub"] = 10, ["/b/b.epub"] = 9 }, status_of = status_of })
+        check("G4-6: the «Da leggere» shelf shows a book marked «Da leggere» even if it is in the history",
+            #shelf == 1 and shelf[1] == "/b/b.epub")
+        local data_src = io.open(PLUGIN .. "/librimela/standalone/data.lua"):read("*a")
+        local lib_src = io.open(PLUGIN .. "/librimela/standalone/library.lua"):read("*a")
+        check("G4-6: no call to KOReader's Reset anywhere in the Libreria",
+            data_src:find("genResetSettingsButton", 1, true) == nil and lib_src:find("genResetSettingsButton", 1, true) == nil)
         local Nav = require("librimela/standalone/nav")
         check("G4-6: Nav.deleteBook exists", type(Nav.deleteBook) == "function")
         if type(Nav.deleteBook) == "function" then

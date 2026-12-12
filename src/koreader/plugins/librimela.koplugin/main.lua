@@ -554,6 +554,20 @@ function LibriMela:onCloseDocument()
 end
 
 function LibriMela:onReaderReady()
+    -- D87 (4.10.17): a book marked «Da leggere» (summary.status "new") is being read
+    -- again: «reading», as KOReader does for a book without status. ReaderUI keeps
+    -- "new" (a status it knows). Done even with LibriMela off: LibriMela wrote "new".
+    pcall(function()
+        local ds = self.ui and self.ui.doc_settings
+        local summary = ds and ds:readSetting("summary")
+        if require("librimela/standalone/data").reopenedStatus(summary) then
+            ds:saveSetting("summary", summary)
+            local okB, BL = pcall(require, "ui/widget/booklist")
+            if okB and BL and type(BL.setBookInfoCacheProperty) == "function" and self.ui.document then
+                pcall(BL.setBookInfoCacheProperty, self.ui.document.file, "status", "reading")
+            end
+        end
+    end)
     if not Settings.isOn("enabled") then return end
     if Themes.isCre(self.ui) then
         if Settings.feature("themes") then

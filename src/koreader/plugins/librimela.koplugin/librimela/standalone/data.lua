@@ -587,13 +587,11 @@ Data.STATUS_ROW = { reading = "In lettura", new = "Da leggere", abandoned = "In 
 -- «Da leggere» is only a book never opened).
 Data.SET_STATUSES = { "reading", "abandoned", "complete" }
 
---- Set the reading status of a local book as KOReader's file manager does
+--- Writes summary.status of a local book as KOReader's file manager does
 -- (filemanagerutil.saveSummary + BookList's cache). Only summary.status changes:
--- the rest of the summary (note, rating, date) is kept. Provider items: false.
-function Data.setBookStatus(fp, status)
-    local ok_status = false
-    for _, s in ipairs(Data.SET_STATUSES) do if s == status then ok_status = true end end
-    if not ok_status or type(fp) ~= "string" or Data.isExt(fp) then return false end
+-- the rest of the summary (note, rating, date) and of the sidecar (progress,
+-- bookmarks, highlights, notes) is kept.
+local function writeStatus(fp, status)
     local DS, FMU = req("docsettings"), req("apps/filemanager/filemanagerutil")
     if not (DS and FMU and type(FMU.saveSummary) == "function") then return false end
     local rec
@@ -621,25 +619,31 @@ function Data.setBookStatus(fp, status)
     return true
 end
 
---- 4.10.16 (group 4, item 6, D87): «Da leggere» for a local book already opened.
--- KOReader has no status «new» to write: a book is «Da leggere» when it has no
--- sidecar. So this is KOReader's own «Reset» (filemanagerutil.genResetSettingsButton),
--- with its confirmation and its choice of what to delete (progress, highlights…).
--- `status` is the current one: already «new» -> nothing to do, nothing asked (false).
--- `on_done` runs after the reset. Provider items: false.
-function Data.markUnread(fp, status, on_done)
+--- Set the reading status of a local book (KOReader's statuses). Provider items: false.
+function Data.setBookStatus(fp, status)
+    local ok_status = false
+    for _, s in ipairs(Data.SET_STATUSES) do if s == status then ok_status = true end end
+    if not ok_status or type(fp) ~= "string" or Data.isExt(fp) then return false end
+    return writeStatus(fp, status)
+end
+
+--- «Da leggere» (D87, 4.10.17): a STATUS, never a deletion. summary.status = "new",
+-- which KOReader knows (BookList.getBookStatus, status_strings); progress, bookmarks,
+-- highlights and notes stay. No confirmation: nothing is deleted. When the book is
+-- opened again, onReaderReady turns «new» into «reading» (Data.reopenedStatus).
+-- 4.10.16 used KOReader's Reset here, which deleted them: never again.
+-- `status` is the current one: already «new» -> nothing to do (false). Provider items: false.
+function Data.markUnread(fp, status)
     if type(fp) ~= "string" or Data.isExt(fp) or status == "new" then return false end
-    local FMU = req("apps/filemanager/filemanagerutil")
-    if not (FMU and type(FMU.genResetSettingsButton) == "function") then return false end
-    local ok, button = pcall(FMU.genResetSettingsButton, fp, function()
-        local BL = req("ui/widget/booklist")
-        if BL and type(BL.setBookInfoCacheProperty) == "function" then
-            pcall(BL.setBookInfoCacheProperty, fp, "status", nil)
-        end
-        if on_done then on_done() end
-    end)
-    if not (ok and type(button) == "table" and type(button.callback) == "function") then return false end
-    button.callback()
+    return writeStatus(fp, "new")
+end
+
+--- Pure: a book marked «Da leggere» is opened again -> «reading» (ReaderUI keeps
+-- «new», a status it knows). Only that value changes. True when changed.
+function Data.reopenedStatus(summary, today)
+    if type(summary) ~= "table" or summary.status ~= "new" then return false end
+    summary.status = "reading"
+    summary.modified = today or os.date("%Y-%m-%d")
     return true
 end
 
@@ -1003,7 +1007,6 @@ end
 function Data.shelf(items, opts)
     opts = opts or {}
     local n = opts.n or 8
-    local last_read = opts.last_read or {}
     local status_of = opts.status_of or Data.status
     local sorted = {}
     for i, it in ipairs(items or {}) do sorted[i] = it end
@@ -1017,7 +1020,9 @@ function Data.shelf(items, opts)
         if #out >= n then break end
         local ok = not (opts.exclude and opts.exclude(it.file))
         if ok and opts.unread_only then
-            ok = not last_read[it.file] and status_of(it.file) == "new"
+            -- 4.10.17 (D87): by status only: a book marked «Da leggere» stays in
+            -- KOReader's history and still belongs here
+            ok = status_of(it.file) == "new"
         end
         if ok then table.insert(out, it.file) end
     end
@@ -1722,15 +1727,20 @@ end
 Data.NOT_CONTINUING = { complete = true, abandoned = true }
 
 --- "Continua a leggere": the first n entries that are neither finished nor set
--- aside; the others keep their order for the Recenti shelf.
+-- aside; the others keep their order for the Recenti shelf. 4.10.17 (D87): a book
+-- marked «Da leggere» (status "new") is in neither: it is on the «Da leggere» shelf
+-- (its entry stays in KOReader's history).
 function Data.continueSplit(entries, n, status_of)
     status_of = status_of or Data.status
     local cont, rest = {}, {}
     for _, fp in ipairs(entries or {}) do
-        if #cont < n and not Data.NOT_CONTINUING[status_of(fp)] then
-            table.insert(cont, fp)
-        else
-            table.insert(rest, fp)
+        local st = status_of(fp)
+        if st ~= "new" then
+            if #cont < n and not Data.NOT_CONTINUING[st] then
+                table.insert(cont, fp)
+            else
+                table.insert(rest, fp)
+            end
         end
     end
     return cont, rest

@@ -547,13 +547,15 @@ function Library.notify(text)
 end
 
 --- «Da leggere · In lettura · In pausa · Terminato», the current one checked.
--- «Da leggere» (4.10.16, D87) is KOReader's Reset, with its own confirmation.
+-- «Da leggere» (D87, 4.10.17) is a status like the others: only summary.status
+-- changes, nothing is deleted, so nothing is asked; a short notice says it is done.
 function Library:showStatus(fp, info)
     local cur = info and info.status
     local items = { { text = Data.STATUS_ROW.new, checked = cur == "new" or nil, callback = function()
-        Data.markUnread(fp, cur, function()
-            if self._shown then self:load(); self:refresh() end
-        end)
+        if Data.markUnread(fp, cur) then
+            self:refresh()
+            Library.notify("Segnato «Da leggere»")
+        end
     end } }
     for _, s in ipairs(Data.SET_STATUSES) do
         table.insert(items, { text = Data.STATUS_ROW[s], checked = cur == s or nil,
