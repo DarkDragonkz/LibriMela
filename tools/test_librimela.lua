@@ -988,6 +988,22 @@ do
         src:find("optionRows(true, inner - sbw)", 1, true) ~= nil)
 end
 
+print("== Annotazioni: installed() tells the truth (review LM-core B1, 4.10.21)")
+do
+    local AN = require("librimela/annotations")
+    local saved = AN._hooks
+    AN._hooks = nil
+    local r = AN.install({}) -- neither ReaderToc nor ReaderBookmark: nothing to hook
+    check("B1: no hook installed -> install false, installed() false", r == false and AN.installed() == false)
+    local native = function() return "native" end
+    local Toc = { onShowToc = native }
+    local r2 = AN.install({ Toc = Toc })
+    check("B1: …a later try still runs and hooks what is there", r2 == true and AN.installed() == true
+        and Toc.onShowToc ~= native)
+    AN.uninstall()
+    AN._hooks = saved
+end
+
 print("== Indice e annotazioni: KOReader's lists reopened from inside (4.10.15, LM-core A2)")
 do
     local AN = require("librimela/annotations")

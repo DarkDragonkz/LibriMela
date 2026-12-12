@@ -768,7 +768,12 @@ function AN.install(classes)
         local tab = h[3]
         require("librimela/hooks").hook(AN._hooks, h[1], h[2], function(orig) return AN.wrap(orig, tab) end)
     end
-    return #AN._hooks > 0
+    -- 4.10.21 (review LM-core B1): nothing hooked -> not installed, a later try runs again
+    if #AN._hooks == 0 then
+        AN._hooks = nil
+        return false
+    end
+    return true
 end
 
 function AN.uninstall()
