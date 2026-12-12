@@ -1635,11 +1635,27 @@ do
     Settings.save("enabled", true)
     API._setPlugin(nil)
     check("UI API: no FileManager -> not active", API.active() == false)
-    API._setPlugin({ ui = {} })
+    -- KOReader's FileManager class: `instance` is the live one, nil once a book closed it
+    local saved_fm = package.loaded["apps/filemanager/filemanager"]
+    local FMclass = { instance = nil }
+    package.loaded["apps/filemanager/filemanager"] = FMclass
+    local fm_ui = {}
+    FMclass.instance = fm_ui
+    API._setPlugin({ ui = fm_ui })
     check("UI API: standalone with a FileManager -> active", API.active() == true)
-    API._setPlugin({ ui = { simpleui = {} } })
+    -- 4.10.14 (LM-core A4): a book open, the FileManager closed -> not active, even
+    -- though the plugin instance of the closed FileManager is still remembered
+    FMclass.instance = nil
+    check("UI API: FileManager closed (book open) -> not active", API.active() == false)
+    FMclass.instance = {}
+    check("UI API: an older FileManager instance -> not active", API.active() == false)
+    FMclass.instance = fm_ui
+    local sui_ui = { simpleui = {} }
+    FMclass.instance = sui_ui
+    API._setPlugin({ ui = sui_ui })
     check("UI API: SimpleUI in charge -> not active", API.active() == false)
-    API._setPlugin({ ui = {} })
+    FMclass.instance = fm_ui
+    API._setPlugin({ ui = fm_ui })
     Router.setMode("native")
     check("UI API: native mode -> not active", API.active() == false)
     check("UI API: attach refused when not active", API.attach({}, { root = {}, close = f }) == nil)
@@ -1679,7 +1695,9 @@ do
         local scr = require("device").screen
         local saved_gh = scr.getHeight
         scr.getHeight = scr.getHeight or function() return 1696 end
-        API._setPlugin({ ui = {} })
+        local drawer_ui = {}
+        FMclass.instance = drawer_ui
+        API._setPlugin({ ui = drawer_ui })
         Router.setMode("standalone")
         check("enableTopDrawer installs on the instance", API.enableTopDrawer(win) and rawget(win, "handleEvent") ~= nil
             and rawget(Win, "_lm_top_drawer") == nil)
@@ -1888,6 +1906,7 @@ do
     Router._reset()
     Router.setMode("standalone")
     API._setPlugin(saved_plugin)
+    package.loaded["apps/filemanager/filemanager"] = saved_fm
 end
 
 print("== Top menu restyle (D4.7)")

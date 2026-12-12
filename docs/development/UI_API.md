@@ -29,9 +29,13 @@ end
 
 `active()` vale `true` solo se tutte queste condizioni sono vere:
 - LibriMela è acceso, in modalità standalone, con un FileManager;
+- quel FileManager è ancora aperto: dentro un libro KOReader lo chiude, quindi `active()` è
+  `false` (4.10.14; prima restava `true` e l'ospite si apriva sopra il libro con la barra di
+  LibriMela senza nessuna scheda accesa);
 - SimpleUI **non** gestisce la schermata.
 
-Negli altri casi l'ospite resta com'è.
+Negli altri casi l'ospite resta com'è. Il contratto non cambia: un ospite aperto da un libro
+usa la sua interfaccia, come con LibriMela spento.
 
 ## Versioni
 

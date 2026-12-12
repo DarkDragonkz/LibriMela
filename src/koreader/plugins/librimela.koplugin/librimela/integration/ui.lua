@@ -45,6 +45,10 @@ function API.active()
     if not (Router and Router.isStandalone()) then return false end
     local p = API._plugin
     if not (p and type(p.ui) == "table") then return false end
+    -- 4.10.14 (LM-core A4): only while that FileManager is the live one. Opening a book
+    -- closes it (FileManager.instance = nil) but API._plugin still holds the old plugin.
+    local FM = package.loaded["apps/filemanager/filemanager"]
+    if not (type(FM) == "table" and FM.instance == p.ui) then return false end
     local Glue = req("librimela/standalone/glue")
     if Glue and Glue.simpleUIActive(p.ui) then return false end
     return true
