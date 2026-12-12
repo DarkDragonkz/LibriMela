@@ -1279,6 +1279,47 @@ do
         res and res.text)
     check("Ripristina tutto (4.10.20): the plugin is off all the same", Settings.read("enabled") == false)
     Settings.save("enabled", true)
+    -- review of 4.10.19-21, problem 1 (4.10.22): a copy that is there but cannot go back
+    -- (Cover Browser or Gestures plugin off) returns false with no error: «non tornato» too
+    local saved_rg = plugin.restoreGestures
+    LibM.restoreCoverGrid = function() return false end
+    plugin.restoreGestures = function() return false end
+    plugin:restoreEverything()
+    box = shown[#shown]; shown = {}; box.ok_callback()
+    res = shown[#shown]
+    check("4.10.22: grid and gestures not back (plugins off) -> both named, no «completato»",
+        res and type(res.text) == "string" and res.text:find("griglia", 1, true) ~= nil
+        and res.text:find("gesti", 1, true) ~= nil and not res.text:find("Ripristino completato", 1, true), res and res.text)
+    Settings.save("enabled", true)
+    LibM.restoreCoverGrid = function() return nil end -- nothing was saved: nothing to give back
+    plugin.restoreGestures = function() return nil end
+    plugin:restoreEverything()
+    box = shown[#shown]; shown = {}; box.ok_callback()
+    res = shown[#shown]
+    check("4.10.22: nothing to restore -> still «Ripristino completato»", res and type(res.text) == "string"
+        and res.text:find("Ripristino completato", 1, true) ~= nil, res and res.text)
+    LibM.restoreCoverGrid, plugin.restoreGestures = saved_rcg, saved_rg
+    Settings.save("enabled", true)
+    -- the two functions themselves: nil = no copy, false = a copy that could not go back
+    Settings.save("backup_coverbrowser", nil)
+    check("4.10.22: restoreCoverGrid with no copy -> nil", LibM.restoreCoverGrid(plugin, true) == nil)
+    local saved_bim = package.loaded["bookinfomanager"]
+    package.loaded["bookinfomanager"] = false
+    Settings.save("backup_coverbrowser", { v = 2, values = { nb_cols_portrait = 4 } })
+    local okb, rb = pcall(LibM.restoreCoverGrid, plugin, true)
+    check("4.10.22: restoreCoverGrid with a copy but no Cover Browser -> false, copy kept",
+        okb and rb == false and Settings.read("backup_coverbrowser") ~= nil, tostring(rb))
+    package.loaded["bookinfomanager"] = saved_bim
+    Settings.save("backup_coverbrowser", nil)
+    Settings.save("gestures_before", nil)
+    check("4.10.22: restoreGestures with no copy -> nil", plugin:restoreGestures() == nil)
+    Settings.save("gestures_before", { tap_top_left_corner = false })
+    local saved_gest = plugin.ui.gestures
+    plugin.ui.gestures = nil
+    check("4.10.22: restoreGestures with a copy but no Gestures plugin -> false, copy kept",
+        plugin:restoreGestures() == false and Settings.read("gestures_before") ~= nil)
+    plugin.ui.gestures = saved_gest
+    Settings.save("gestures_before", nil)
 end
 print("== Gesture corners: the user's latest choice wins (review of 4.10.15: B1, B2)")
 do

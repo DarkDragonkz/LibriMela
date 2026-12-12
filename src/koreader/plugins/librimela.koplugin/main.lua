@@ -890,9 +890,12 @@ end
 
 --- «Ripristina tutto»: the corners still holding LibriMela's action get back what they
 -- did before (a corner the user changed again afterwards is left alone).
+--- true = given back; nil = LibriMela changed no corner (nothing to give back); false =
+-- the copy is there but the Gestures plugin is not, so the corners did not come back
+-- and the copy stays for a later try (4.10.22, review of 4.10.19-21, problem 1).
 function LibriMela:restoreGestures()
     local before = Settings.read("gestures_before")
-    if type(before) ~= "table" then return false end
+    if type(before) ~= "table" then return nil end
     local g = self.ui and self.ui.gestures
     if not (g and g.data and g.data.gesture_reader) then return false end
     local ours = {}
@@ -968,10 +971,12 @@ function LibriMela:restoreEverything()
             -- 4.10.20 (review of block A, problem 2): each part that does not come back is
             -- logged and named in the window, which then says nothing of «completato»
             local failed = {}
+            -- 4.10.22: `false` without an error (the Cover Browser or Gestures plugin is off,
+            -- the copy stays) is «non tornato» as well; nil means there was nothing to restore
             local function try(label, fn, ...)
-                local ok, err = pcall(fn, ...)
-                if not ok then
-                    logger.warn("LibriMela: «Ripristina tutto»:", label, "not restored:", err)
+                local ok, r = pcall(fn, ...)
+                if not ok or r == false then
+                    logger.warn("LibriMela: «Ripristina tutto»:", label, "not restored:", ok and "its plugin is off" or r)
                     table.insert(failed, label)
                 end
             end
