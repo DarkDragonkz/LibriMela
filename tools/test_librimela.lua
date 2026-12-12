@@ -903,6 +903,28 @@ do
     check("G4-7: the «Home» action marks the Home as the screen to show after the book",
         src:find('if id == "home" then', 1, true) ~= nil and src:find('markReturn("home")', 1, true) ~= nil)
     Router.isStandalone, Router.state.return_to = saved_std, saved_ret
+    -- review LM-ui M1 (4.10.19): the drawer's cover cache frees what it replaces and,
+    -- when the menu closes, what it still holds
+    check("M1: RT.coverCache exists", type(rawget(RT, "coverCache")) == "function")
+    if type(rawget(RT, "coverCache")) == "function" then
+        local freed, loads = {}, 0
+        local function bb(name) return { name = name, free = function(b) freed[#freed + 1] = b.name end,
+            copy = function(b) return { name = b.name .. "-copy" } end } end
+        local closed_orig = 0
+        local menu = { onCloseWidget = function() closed_orig = closed_orig + 1 end }
+        local function load() loads = loads + 1; return bb("img" .. loads) end
+        local c1 = RT.coverCache(menu, "/a.epub", 88, false, load)
+        local c2 = RT.coverCache(menu, "/a.epub", 88, false, load)
+        check("M1: same book, size and colour -> read once", c1 == c2 and loads == 1 and #freed == 0)
+        RT.coverCache(menu, "/a.epub", 88, true, load)
+        check("M1: colour changed -> the old image freed", loads == 2 and freed[1] == "img1", table.concat(freed, ","))
+        menu:onCloseWidget()
+        check("M1: menu closed -> the cached image freed, KOReader's own onCloseWidget still runs",
+            freed[2] == "img2" and menu._lm_rt_cover == nil and closed_orig == 1, table.concat(freed, ","))
+        RT.coverCache(menu, "/a.epub", 88, true, load)
+        menu:onCloseWidget()
+        check("M1: hook installed once", closed_orig == 2 and freed[3] == "img3")
+    end
 end
 
 print("== Menu in basso: a tab taller than the room scrolls (4.10.16, group 4, item 10, LM-ui A2)")

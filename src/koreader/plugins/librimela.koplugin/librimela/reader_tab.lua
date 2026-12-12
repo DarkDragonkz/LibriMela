@@ -414,6 +414,29 @@ function RT.actionRow(plugin, width)
     return RT.buttonRow(list, width, 48)
 end
 
+--- 4.10.19 (review LM-ui M1): the cover of the drawer, read once per menu. A cover
+-- replaced (other colour or size) is freed at once; the one still held is freed
+-- when the menu closes (ReaderMenu builds a new TouchMenu at every opening).
+-- load() reads the image; returns the cache { file, w, color, bb }.
+function RT.coverCache(menu, file, w, color, load)
+    local cache = menu._lm_rt_cover
+    if cache and cache.file == file and cache.w == w and cache.color == color then return cache end
+    if cache and cache.bb and cache.bb.free then cache.bb:free() end
+    cache = { file = file, w = w, color = color, bb = load() }
+    menu._lm_rt_cover = cache
+    if not menu._lm_rt_cover_hook then
+        menu._lm_rt_cover_hook = true
+        local orig = menu.onCloseWidget
+        menu.onCloseWidget = function(m, ...)
+            local c = m._lm_rt_cover
+            m._lm_rt_cover = nil
+            if c and c.bb and c.bb.free then c.bb:free() end
+            if orig then return orig(m, ...) end
+        end
+    end
+    return cache
+end
+
 function RT.buildPanel(menu, plugin)
     local Blitbuffer = require("ffi/blitbuffer")
     local Device = require("device")
@@ -467,14 +490,11 @@ function RT.buildPanel(menu, plugin)
     local file = ui.document and ui.document.file
     -- the cover is read once per menu: a light or Wi-Fi change rebuilds the panel
     -- with a copy (the ImageWidget frees its own image when the panel goes)
-    local cache = menu._lm_rt_cover
     local color = Data.colorOn()
-    if not (cache and cache.file == file and cache.w == cover_w and cache.color == color) then
-        local img = d.cover_file and Data.grayCover(Data.imageFile(d.cover_file, cover_w, cover_h), color)
+    local cache = RT.coverCache(menu, file, cover_w, color, function()
+        return d.cover_file and Data.grayCover(Data.imageFile(d.cover_file, cover_w, cover_h), color)
             or (file and Data.cover(file, cover_w, cover_h))
-        cache = { file = file, w = cover_w, bb = img, color = color }
-        menu._lm_rt_cover = cache
-    end
+    end)
     local bb = cache.bb and cache.bb:copy() or nil
     local cover = W.cover(bb, d.title, d.authors, cover_w, cover_h)
     local text_w = inner - cover_w - px(18)
