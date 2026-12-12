@@ -5,7 +5,7 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 ## Non rilasciato
 - **Barra in basso sopra Tascabile.** Quando una schermata di Tascabile è più alta dello spazio disponibile (Esplora con cinque fonti), la barra di LibriMela resta pulita e un tocco su «Home» porta alla Home, invece di aprire la fonte nascosta sotto.
 - **Fumetti a colori sul Colorsoft.** Con «Colori pieni» lo schermo lampeggia una volta sola a ogni pagina nuova, non più a ogni ridisegno della stessa pagina. Con lo zoom «Larghezza» lampeggia anche a ogni riquadro nuovo della pagina. Il lampo arriva anche con il profilo schermo «Pulito», che prima ne restava senza.
-- **Tascabile aperto da un libro.** «Apri Tascabile» dal menu del libro apre Tascabile con la sua interfaccia, non più sotto una barra di LibriMela senza nessuna scheda accesa.
+- **Tascabile aperto da un libro.** «Apri Tascabile» dal menu del libro apre Tascabile con la sua interfaccia, non più sotto una barra di LibriMela senza nessuna scheda accesa. Finché Tascabile non usa la nuova funzione `available()` della UI API (MINOR 6), i suoi fogli dentro il libro, come «Capitolo finito», hanno il suo stile invece di quello di LibriMela.
 - **Serie di Tascabile nella Libreria.** Dopo «Segna tutto come letto» la scritta sotto la copertina resta «Da leggere». La causa è in Tascabile, che scrive quella didascalia, e la correzione arriverà con Tascabile; LibriMela rilegge già le voci dopo l'azione, e ora un test lo verifica.
 
 ## 4.10.13 — 08/12/2026

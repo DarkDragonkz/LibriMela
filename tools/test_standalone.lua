@@ -1679,6 +1679,62 @@ do
         check("bars first: elsewhere the guest still gets it, the bar asked once",
             ok and grp:propagateEvent({}) == true and table.concat(order, ",") == "nav,status,guest")
     end
+    -- review B3: the window built by attach/update really asks the bottom bar first
+    do
+        local paths = { "ffi/blitbuffer", "ui/widget/container/framecontainer", "ui/geometry",
+            "ui/widget/container/topcontainer", "ui/widget/verticalgroup", "ui/widget/verticalspan",
+            "librimela/standalone/widgets", "librimela/standalone/nav" }
+        local saved = {}
+        for _, k in ipairs(paths) do saved[k] = package.loaded[k] end
+        local plain = { new = function(_, o) return o end }
+        package.loaded["ffi/blitbuffer"] = { COLOR_WHITE = "white" }
+        package.loaded["ui/widget/container/framecontainer"] = { new = function(_, o)
+            o.handleEvent = function(self, ev) return self[1] ~= nil and self[1].handleEvent ~= nil and self[1]:handleEvent(ev) end
+            return o end }
+        package.loaded["ui/geometry"] = plain
+        package.loaded["ui/widget/container/topcontainer"] = { new = function(_, o)
+            o.handleEvent = function(self, ev) return self[1]:handleEvent(ev) end
+            return o end }
+        package.loaded["ui/widget/verticalgroup"] = plain
+        package.loaded["ui/widget/verticalspan"] = plain
+        local order = {}
+        package.loaded["librimela/standalone/widgets"] = { px = function(v) return v end,
+            screenStatusBar = function() return { handleEvent = function() order[#order + 1] = "status" return false end } end,
+            navBar = function() return { handleEvent = function() order[#order + 1] = "nav" return true end } end }
+        package.loaded["librimela/standalone/nav"] = { tabs = function() return {} end }
+        local scr = require("device").screen
+        local s_w, s_h, s_s = scr.getWidth, scr.getHeight, scr.scaleBySize
+        scr.getWidth = function() return 1272 end
+        scr.getHeight = function() return 1696 end
+        scr.scaleBySize = function(_, v) return v end
+        local win = { _lm_ui = { tab = "explore", close = f,
+            root = { handleEvent = function() order[#order + 1] = "guest" return true end } } }
+        local built = API.update(win)
+        local group = built and win[1] and win[1][1] or nil
+        check("window built by update: a tap reaches the bottom bar before the guest",
+            group ~= nil and group.propagateEvent ~= nil and group:propagateEvent({}) == true
+            and table.concat(order, ",") == "nav", table.concat(order, ","))
+        scr.getWidth, scr.getHeight, scr.scaleBySize = s_w, s_h, s_s
+        for _, k in ipairs(paths) do package.loaded[k] = saved[k] end
+    end
+    -- review B2: in a book (FileManager closed) the Home is not on screen, but the
+    -- building blocks (menu, tokens, icons) are still LibriMela's: available() (MINOR 6)
+    check("UI API: MINOR 6", API.MINOR == 6)
+    check("UI API: available() with the FileManager open", type(API.available) == "function" and API.available() == true)
+    FMclass.instance = nil
+    check("UI API: in a book: not active, blocks still available",
+        API.active() == false and type(API.available) == "function" and API.available() == true)
+    Router.setMode("native")
+    check("UI API: native mode -> blocks not available", type(API.available) == "function" and API.available() == false)
+    Router.setMode("standalone")
+    Settings.save("enabled", false)
+    check("UI API: LibriMela off -> blocks not available", type(API.available) == "function" and API.available() == false)
+    Settings.save("enabled", true)
+    local sui2 = { simpleui = {} }
+    API._setPlugin({ ui = sui2 })
+    check("UI API: SimpleUI in charge -> blocks not available", type(API.available) == "function" and API.available() == false)
+    FMclass.instance = fm_ui
+    API._setPlugin({ ui = fm_ui })
     local o = { tab = "explore" }
     check("UI API tab: handled by the guest", API.tabAction(o, "home", true) == "guest")
     check("D6.1 P-004: Altro from a guest = the Altro screen (leave), never a sheet over the bar",

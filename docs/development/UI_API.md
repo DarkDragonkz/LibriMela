@@ -34,8 +34,15 @@ end
   LibriMela senza nessuna scheda accesa);
 - SimpleUI **non** gestisce la schermata.
 
-Negli altri casi l'ospite resta com'è. Il contratto non cambia: un ospite aperto da un libro
-usa la sua interfaccia, come con LibriMela spento.
+Negli altri casi l'ospite resta com'è: un ospite aperto da un libro usa la sua
+interfaccia, come con LibriMela spento.
+
+**Dentro un libro, dalla 4.10.14.** Prima `active()` restava `true` se nella sessione si era
+aperto un FileManager. Così i fogli che l'ospite mostra nel lettore (in Tascabile: «Capitolo
+finito») usavano i mattoni di LibriMela. Adesso nel lettore `active()` è `false`. Per tenere
+l'aspetto di LibriMela in quei fogli, l'ospite usa `available()` (MINOR 6, vedi sotto). Senza
+quel controllo, i fogli del lettore tornano allo stile dell'ospite: è il ripiego previsto,
+nulla si rompe.
 
 ## Versioni
 
@@ -45,7 +52,7 @@ usa la sua interfaccia, come con LibriMela spento.
   solo la 1 la ignora e resta com'è.
 - Quasi tutte le funzioni sono protette: un errore restituisce `nil`/`false` e scrive nel
   registro di KOReader, senza bloccare l'ospite. Non hanno un `pcall` interno `tokens`, `area`,
-  `iconFile`, `active` ed `enableTopDrawer`: in pratica non falliscono, ma un ospite prudente le
+  `iconFile`, `active`, `available` ed `enableTopDrawer`: in pratica non falliscono, ma un ospite prudente le
   chiama dentro il suo `pcall`.
 
 ## Funzioni
@@ -53,6 +60,7 @@ usa la sua interfaccia, come con LibriMela spento.
 | Funzione | Descrizione |
 |---|---|
 | `active()` | `true` se l'interfaccia di LibriMela è quella sullo schermo |
+| `available()` | MINOR 6: `true` se LibriMela è l'interfaccia scelta (acceso, standalone, senza SimpleUI), anche dentro un libro. Basta per i mattoni, non per `attach` |
 | `tokens()` | dati di stile, vedi sotto (solo dati, nessun widget) |
 | `area()` | `{ x, y, w, h }`: lo spazio dell'ospite tra le due barre |
 | `attach(window, o)` | mette le barre attorno a `window` e restituisce `area()`; `nil` se non attivo o se gli argomenti non vanno bene |
@@ -238,6 +246,22 @@ repository). Solo aggiunte:
 Dalla 4.10.1 c'è anche l'icona `download` (`lm-download.svg`: freccia in giù su un vassoio), chiesta
 da Tascabile per il pulsante Download. Non cambia la MINOR: l'ospite la cerca con
 `iconFile("download")`, che con LibriMela più vecchia risponde `nil`.
+
+## Aggiunte della MINOR 6 (LibriMela 4.10.14)
+
+Solo aggiunte: `(api.MINOR or 0) >= 6`.
+
+| Dove | Aggiunta |
+|---|---|
+| `available()` | `true` se LibriMela è acceso, in modalità standalone e SimpleUI non gestisce la schermata, **anche dentro un libro** (FileManager chiuso). Vale per i mattoni (`menu`, `tokens`, `iconFile`, `confirm`, `alert`, `toast`, `input`…), che funzionano anche sopra il lettore. Barre e schede (`attach`, `openTopDrawer`) richiedono sempre `active()` |
+
+```lua
+local api = package.loaded["librimela/integration/ui"]
+local blocks = type(api) == "table" and api.API_VERSION == 1
+    and ((tonumber(api.MINOR) or 0) >= 6 and api.available() or api.active())
+-- blocks: foglio, token e icone di LibriMela (anche nel lettore)
+-- api.active(): in più, barre e schede intorno alla propria finestra
+```
 
 ## Ciclo di vita e ripiego
 
