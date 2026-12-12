@@ -4186,7 +4186,9 @@ do
             UIm.restoreScroll(short, off)
             check("R4: never past the end of a shorter content", short._scroll_offset_y == 200)
         end
-        for _, f in ipairs({ "standalone/home.lua", "standalone/insights.lua", "standalone/updates.lua", "config_panel.lua" }) do
+        -- 4.10.19 (review LM-ui A1): the sheets and Altro too
+        for _, f in ipairs({ "standalone/home.lua", "standalone/insights.lua", "standalone/updates.lua", "config_panel.lua",
+            "sheet.lua", "standalone/more.lua" }) do
             local src = io.open(PLUGIN .. "/librimela/" .. f):read("*a")
             check("R3: " .. f .. " frees the scroller it replaces", src:find("UI.releaseScroller(", 1, true) ~= nil)
         end
@@ -4224,8 +4226,9 @@ do
     check("sheet: content taller than the space scrolls inside the card (ScrollableContainer)",
         src:find("size.h > max_h", 1, true) ~= nil and src:find("ScrollableContainer:new{", 1, true) ~= nil
         and src:find("build(inner - sbw)", 1, true) ~= nil)
-    check("sheet: a rebuild keeps the scrolled place", src:find("self._scroll_offset = ok and off", 1, true) ~= nil
-        and src:find("setScrolledOffset", 1, true) ~= nil)
+    check("sheet: a rebuild keeps the scrolled place (4.10.19: through UI.releaseScroller/restoreScroll)",
+        src:find("self._scroll_offset = UI.releaseScroller(self.scroller)", 1, true) ~= nil
+        and src:find("UI.restoreScroll(content, self._scroll_offset)", 1, true) ~= nil)
 
     -- «Aggiornati» (Content API MINOR 2: updated_time)
     local Data = require("librimela/standalone/data")

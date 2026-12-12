@@ -94,9 +94,7 @@ function Sheet:init()
             build(inner - sbw),
         }
         -- a choice rebuilds the sheet: keep the place the user scrolled to
-        if self._scroll_offset and content.setScrolledOffset then
-            pcall(content.setScrolledOffset, content, self._scroll_offset)
-        end
+        if self._scroll_offset then UI.restoreScroll(content, self._scroll_offset) end
         self.scroller = content
     else
         self.scroller = nil
@@ -176,9 +174,11 @@ end
 function Sheet:rebuild()
     local old_d = self.frame and self:area()
     local old = old_d and old_d.copy and old_d:copy()
-    if self.scroller and self.scroller.getScrolledOffset then
-        local ok, off = pcall(self.scroller.getScrolledOffset, self.scroller)
-        self._scroll_offset = ok and off or nil
+    -- 4.10.19 (review LM-ui A1): the scroller being replaced frees its canvas (a
+    -- screen-sized blitbuffer) and gives its place to the new one
+    if self.scroller then
+        self._scroll_offset = UI.releaseScroller(self.scroller)
+        self.scroller = nil
     end
     self:free()
     self:init()

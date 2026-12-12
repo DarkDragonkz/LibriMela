@@ -138,8 +138,11 @@ function More.fits(widget, avail)
 end
 
 function More:refresh()
+    local off = UI.releaseScroller(self.cropping_widget) -- 4.10.19 (review LM-ui A1)
+    self.cropping_widget = nil
     self:free()
     self:build()
+    UI.restoreScroll(self.cropping_widget, off)
     UIManager:setDirty(self, "ui", self.dimen)
 end
 
