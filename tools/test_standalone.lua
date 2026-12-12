@@ -3904,6 +3904,20 @@ do
         check("G4-4: portrait with no room: no shelf (as before)", none == 0)
         check("G4-4: th is the tile height of tw", th == tileHeight(tw))
     end
+    -- group 4, item 9 (D86): history actions stay without confirmation, with a short notice
+    do
+        local HM = require("librimela/standalone/history_model")
+        check("G4-9: notice texts exist", type(HM.removedText) == "function" and type(HM.clearMissingText) == "function")
+        if type(HM.clearMissingText) == "function" then
+            check("G4-9: «Togli dalla cronologia» -> «Tolto dalla cronologia»", HM.removedText() == "Tolto dalla cronologia")
+            check("G4-9: nothing missing -> says so", HM.clearMissingText(0) == "Nessun libro da togliere")
+            check("G4-9: one / more", HM.clearMissingText(1) == "Tolto 1 libro che non c'è più"
+                and HM.clearMissingText(3) == "Tolti 3 libri che non ci sono più")
+        end
+        local src = io.open(PLUGIN .. "/librimela/standalone/history.lua"):read("*a")
+        check("G4-9: history.lua shows the notices, no ConfirmBox", src:find("HM.removedText()", 1, true) ~= nil
+            and src:find("HM.clearMissingText(", 1, true) ~= nil and not src:find("ConfirmBox", 1, true))
+    end
     -- group 4, item 3 (LM-ui A3): «Mostra tutti nella Libreria» and a collection kept the
     -- saved secondary filters (Cerca counted 9 books, the Libreria showed 1)
     do

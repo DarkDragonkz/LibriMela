@@ -3,6 +3,7 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Cronologia.** «Togli dalla cronologia» e «Togli i libri che non ci sono più» restano senza conferma (i libri non vengono cancellati) e ora mostrano un avviso breve: «Tolto dalla cronologia», quanti libri sono stati tolti, o «Nessun libro da togliere».
 - **Menu del libro, «Home».** Il pulsante dice sempre «Home» e porta alla Home, nel PDF come nell'EPUB; prima, per un libro aperto dalla Libreria, diceva «Libreria» con l'icona della casa.
 - **Libreria da Cerca e dalle raccolte.** «Mostra tutti nella Libreria» e l'apertura di una raccolta azzerano i filtri salvati (stato, formato, sorgente…), come «Azzera i filtri»: la Libreria mostra gli stessi libri contati da Cerca. Ordine e vista restano.
 - **Lettura da Altro.** Aperta da Altro › Statistiche di lettura, con «‹» o Indietro si torna ad Altro, come da Cronologia; aperta dalla Home si torna alla Home.

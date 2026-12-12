@@ -112,4 +112,15 @@ function HM.pages(blocks, avail, row_h, head_h)
     return pages
 end
 
+--- 4.10.16 (group 4, item 9, D86): the short notices after removing from the history
+-- (no confirmation: the books stay on the Kindle).
+function HM.removedText() return "Tolto dalla cronologia" end
+
+function HM.clearMissingText(n)
+    n = tonumber(n) or 0
+    if n <= 0 then return "Nessun libro da togliere" end
+    if n == 1 then return "Tolto 1 libro che non c'è più" end
+    return "Tolti " .. n .. " libri che non ci sono più"
+end
+
 return HM

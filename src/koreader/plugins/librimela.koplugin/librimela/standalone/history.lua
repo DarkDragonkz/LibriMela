@@ -248,8 +248,15 @@ function History:showBookActions(fp, info)
             if not ok then logger.warn("LibriMela: history remove", err) end
         end
         if self._shown then self:refresh() end
+        History.notify(HM.removedText())
     end })
     require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
+end
+
+--- A short notice (KOReader's Notification), never a confirmation (D86).
+function History.notify(text)
+    local ok, Notification = pcall(require, "ui/widget/notification")
+    if ok and Notification then UIManager:show(Notification:new{ text = text }) end
 end
 
 --- ⋯ next to the back button.
@@ -263,11 +270,14 @@ function History:showMenu()
     end
     table.insert(items, { text = "Togli i libri che non ci sono più", icon = "close", callback = function()
         local RH = readHistory()
+        local before = RH and type(RH.hist) == "table" and #RH.hist or 0
         if RH and type(RH.clearMissing) == "function" then
             local ok, err = pcall(RH.clearMissing, RH)
             if not ok then logger.warn("LibriMela: history clearMissing", err) end
         end
+        local after = RH and type(RH.hist) == "table" and #RH.hist or 0
         if self._shown then self:refresh() end
+        History.notify(HM.clearMissingText(before - after))
     end })
     require("librimela/actions").show{ title = "Cronologia", items = items }
 end
