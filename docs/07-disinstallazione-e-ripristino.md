@@ -36,6 +36,25 @@ cambiato (profilo predefinito, colori delle evidenziazioni, barra di stato, grig
 Browser, calore della luce, e dalla 4.10.15 gli angoli assegnati da «Configurazione consigliata»,
 se non li hai cambiati di nuovo tu) e disattiva il plugin.
 
+### Cosa resta nei libri
+
+Il ripristino non apre i libri, quindi nelle cartelle `.sdr` restano:
+- `summary.status`: è lo stato del libro di KOReader, lo stesso del menu «Stato del libro»;
+  resta e KOReader continua a usarlo;
+- in un libro con il grassetto di un tema, il grassetto aggiunto e `abx_weight_added`;
+- in un libro con l'impaginazione di Personalizza, interlinea, margini, spaziatura parole e colonne
+  di LibriMela, con `abx_layout_before` e `abx_layout_applied`.
+
+Lo stesso vale se spegni la funzione Temi (livello 1).
+
+**Per riportare i libri com'erano, prima del livello 2:** scegli il tema *Originale* e apri una
+volta ogni libro in cui hai usato il grassetto o Personalizza. All'apertura il libro perde il
+grassetto aggiunto e riprende la sua impaginazione (tranne i valori che hai cambiato a mano dopo
+il tema, che restano i tuoi); le chiavi `abx_*` si cancellano.
+
+Se hai già disinstallato: KOReader ignora le chiavi `abx_*`, che non fanno danni. Interlinea,
+margini, colonne e peso del carattere si cambiano dal menu in basso di KOReader, libro per libro.
+
 ## Livello 3 — Disattivare il plugin (reversibile)
 
 *Strumenti › Gestione plugin* › togli la spunta a *LibriMela* › riavvia. KOReader torna al suo
