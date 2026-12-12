@@ -975,8 +975,8 @@ function LibriMela:themeMenu()
     table.insert(levels, {
         text = "Rilassante regola la luce calda",
         checked_func = function() return Settings.isOn("sepia_warm_light") end,
-        callback = function() Settings.toggle("sepia_warm_light"); Settings.flush() end,
-        help_text = "Su Kindle Colorsoft una pagina colorata lampeggia a ogni cambio pagina: Rilassante tiene la pagina bianca e usa la luce frontale calda. Scegliendo un altro tema torna il calore che avevi prima.",
+        callback = function() Themes.setWarmLight(not Settings.isOn("sepia_warm_light")) end,
+        help_text = "Su Kindle Colorsoft una pagina colorata lampeggia a ogni cambio pagina: Rilassante tiene la pagina bianca e usa la luce frontale calda. Scegliendo un altro tema, o spegnendo questa opzione, torna il calore che avevi prima.",
         separator = true,
     })
     table.insert(items, { text = "Calore di Rilassante (luce frontale)", sub_item_table = levels })

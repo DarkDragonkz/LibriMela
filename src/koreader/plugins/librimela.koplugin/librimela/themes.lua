@@ -256,8 +256,10 @@ end
 
 local function applyWarmth(t)
     local pd = powerd()
-    if not pd or not Settings.isOn("sepia_warm_light") then return end
-    if t.warm then
+    if not pd then return end
+    -- 4.10.15 (LM-core M2): the switch decides only whether Rilassante warms the light;
+    -- giving the user's own warmth back never depends on it
+    if t.warm and Settings.isOn("sepia_warm_light") then
         if Settings.read("warmth_before_sepia") == nil then
             Settings.save("warmth_before_sepia", pd:frontlightWarmth() or 0)
         end
@@ -273,6 +275,14 @@ local function applyWarmth(t)
     Settings.flush()
 end
 Themes.applyWarmth = applyWarmth
+
+--- «Rilassante regola la luce calda» switched on/off: the current theme's light at once
+-- (off while in Rilassante = the user's warmth comes back now, not at the next theme).
+function Themes.setWarmLight(on)
+    Settings.save("sepia_warm_light", on and true or false)
+    Settings.flush()
+    applyWarmth(Themes.current())
+end
 
 --------------------------------------------------------------------------
 -- Typography that belongs to a theme

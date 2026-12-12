@@ -631,6 +631,26 @@ plugin:onABXSetTheme("originale")
 check("leaving Rilassante gives the previous warmth back", fake_powerd.warmth == 20 and Settings.read("warmth_before_sepia") == nil)
 require("librimela/themes").setSepiaLevel(plugin, 3)
 plugin:onABXSetTheme("rilassante")
+-- 4.10.15 (LM-core M2): «Rilassante regola la luce calda» switched off afterwards
+do
+    local Th = require("librimela/themes")
+    check("Rilassante again: warm light, the user's 20 saved", fake_powerd.warmth == 65 and Settings.read("warmth_before_sepia") == 20)
+    Settings.save("sepia_warm_light", false)
+    plugin:onABXSetTheme("originale")
+    check("switch off, then another theme: the user's warmth comes back", fake_powerd.warmth == 20
+        and Settings.read("warmth_before_sepia") == nil, tostring(fake_powerd.warmth))
+    Settings.save("sepia_warm_light", nil)
+    plugin:onABXSetTheme("rilassante")
+    check("setWarmLight exists", type(Th.setWarmLight) == "function")
+    if type(Th.setWarmLight) == "function" then
+        Th.setWarmLight(false)
+        check("switching it off while in Rilassante gives the warmth back at once", fake_powerd.warmth == 20
+            and Settings.read("warmth_before_sepia") == nil and not Settings.isOn("sepia_warm_light"))
+        Th.setWarmLight(true)
+        check("switching it on again while in Rilassante: warm light", fake_powerd.warmth == 65
+            and Settings.read("warmth_before_sepia") == 20 and Settings.isOn("sepia_warm_light"))
+    end
+end
 
 print("== Manual night toggle follows")
 calls = {}
