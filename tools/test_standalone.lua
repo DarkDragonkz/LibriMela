@@ -2737,7 +2737,7 @@ do
         rawset(_G, "G_reader_settings", savedG)
         check("M4: 12-hour clock on -> «3:07 PM»", c12 == "3:07 PM", c12)
         check("M4: 12-hour clock off -> «15:07»", c24 == "15:07" and asked == false, c24)
-        check("M4: no datetime module -> HH:MM all the same", type(plain) == "string" and plain:match("^%d%d:%d%d$") ~= nil, plain)
+        check("guard: M4: no datetime module -> HH:MM all the same", type(plain) == "string" and plain:match("^%d%d:%d%d$") ~= nil, plain)
     end
 end
 
@@ -3444,11 +3444,11 @@ do
         -- the table is empty, an error when the query fails
         local q
         local k1 = Data._statsMd5s({ exec = function(_, sql) q = sql; return { { "aa", "bb" }, md5 = { "aa", "bb" } } end })
-        check("statsMd5s: one SELECT md5 FROM book, the md5s as a set", q == "SELECT md5 FROM book;"
+        check("guard: statsMd5s: one SELECT md5 FROM book, the md5s as a set", q == "SELECT md5 FROM book;"
             and k1 and k1.aa and k1.bb and k1.cc == nil)
         local k2 = Data._statsMd5s({ exec = function() return nil end })
-        check("statsMd5s: empty book table -> empty set (the statistics were reset)", type(k2) == "table" and next(k2) == nil)
-        check("statsMd5s: query fails (busy, no table) -> nil, nothing dropped",
+        check("guard: statsMd5s: empty book table -> empty set (the statistics were reset)", type(k2) == "table" and next(k2) == nil)
+        check("guard: statsMd5s: query fails (busy, no table) -> nil, nothing dropped",
             Data._statsMd5s({ exec = function() error("database is locked") end }) == nil and Data._statsMd5s(nil) == nil)
         local src = io.open(PLUGIN_DIR .. "/librimela/standalone/data.lua"):read("*a")
         local n = 0
@@ -4491,12 +4491,12 @@ do
     check("M7: 500 series, 3 arrangements -> each key read at most once (an index, not a scan per entry)",
         key_reads <= 500, "key reads " .. key_reads)
     local p, it = Data.extLookup(Data.extPath("fake", "serie 7"))
-    check("M7: lookup still finds the item", p and it and it.title == "Serie 7")
-    check("M7: unknown key -> nil", Data.extLookup(Data.extPath("fake", "nessuna")) == nil)
+    check("guard: M7: lookup still finds the item", p and it and it.title == "Serie 7")
+    check("guard: M7: unknown key -> nil", Data.extLookup(Data.extPath("fake", "nessuna")) == nil)
     list[501] = proxy({ key = "serie nuova", title = "Serie nuova" })
     R.changed("fake")
     local _, it2 = Data.extLookup(Data.extPath("fake", "serie nuova"))
-    check("M7: R.changed -> the index is rebuilt (new item found)", it2 and it2.title == "Serie nuova")
+    check("guard: M7: R.changed -> the index is rebuilt (new item found)", it2 and it2.title == "Serie nuova")
     R._reset()
 
     -- M8: every open of a sidecar is counted
@@ -4530,7 +4530,7 @@ do
     local ms2 = (os.clock() - t1) * 1000
     print(("   M8: 3 x arrange(manga), 500 fumetti: %d aperture di sidecar, %.1f ms"):format(opens, ms2))
     check("M8: 500 comics, 3 arrangements -> each sidecar opened once (was 1500)", opens == 500, "opens " .. opens)
-    check("M8: the right-to-left ones are still manga", #got == 166)
+    check("guard: M8: the right-to-left ones are still manga", #got == 166)
     rtl["/fumetti/volume 1.cbz"] = true
     sidecar_mtime["/fumetti/volume 1.cbz"] = 2
     check("M8: sidecar saved again (new mtime) -> read again", Data.rtlSetting("/fumetti/volume 1.cbz") == true and opens == 501)
@@ -4554,7 +4554,7 @@ do
     end
     local in_doc = names(doc:match("Non hanno un `pcall` interno(.-)chiama dentro") or "")
     local in_header = names(header:match("No internal pcall in(.-)%.") or "")
-    check("B9: the contract lists the unprotected functions", in_doc ~= "", in_doc)
+    check("guard: B9: the contract lists the unprotected functions", in_doc ~= "", in_doc)
     check("B9: the header names the same ones (no promise of protection everywhere)", in_header == in_doc
         and not header:find("Every entry point", 1, true), in_header)
 end

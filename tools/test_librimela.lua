@@ -1262,7 +1262,7 @@ do
     end
     check("B3: 'Ripristina tutto' shows no second message about the grid", #infos == 0, table.concat(infos, " | "))
     local done = shown[#shown]
-    check("'Ripristina tutto': all back -> «Ripristino completato»", done and type(done.text) == "string"
+    check("guard: 'Ripristina tutto': all back -> «Ripristino completato»", done and type(done.text) == "string"
         and done.text:find("Ripristino completato", 1, true) ~= nil, done and done.text)
     -- review of block A, problem 2 (4.10.20): a part that fails is named, logged, and no
     -- «completato» is announced
@@ -1279,7 +1279,7 @@ do
         res and type(res.text) == "string" and res.text:find("griglia", 1, true) ~= nil
         and not res.text:find("Ripristino completato", 1, true) and called("warn LibriMela: «Ripristina tutto»"),
         res and res.text)
-    check("Ripristina tutto (4.10.20): the plugin is off all the same", Settings.read("enabled") == false)
+    check("guard: Ripristina tutto (4.10.20): the plugin is off all the same", Settings.read("enabled") == false)
     Settings.save("enabled", true)
     -- review of 4.10.19-21, problem 1 (4.10.22): a copy that is there but cannot go back
     -- (Cover Browser or Gestures plugin off) returns false with no error: «non tornato» too
@@ -1298,7 +1298,7 @@ do
     plugin:restoreEverything()
     box = shown[#shown]; shown = {}; box.ok_callback()
     res = shown[#shown]
-    check("4.10.22: nothing to restore -> still «Ripristino completato»", res and type(res.text) == "string"
+    check("guard: 4.10.22: nothing to restore -> still «Ripristino completato»", res and type(res.text) == "string"
         and res.text:find("Ripristino completato", 1, true) ~= nil, res and res.text)
     LibM.restoreCoverGrid, plugin.restoreGestures = saved_rcg, saved_rg
     Settings.save("enabled", true)
@@ -1309,7 +1309,7 @@ do
     package.loaded["bookinfomanager"] = false
     Settings.save("backup_coverbrowser", { v = 2, values = { nb_cols_portrait = 4 } })
     local okb, rb = pcall(LibM.restoreCoverGrid, plugin, true)
-    check("4.10.22: restoreCoverGrid with a copy but no Cover Browser -> false, copy kept",
+    check("guard: 4.10.22: restoreCoverGrid with a copy but no Cover Browser -> false, copy kept",
         okb and rb == false and Settings.read("backup_coverbrowser") ~= nil, tostring(rb))
     package.loaded["bookinfomanager"] = saved_bim
     Settings.save("backup_coverbrowser", nil)
@@ -1318,7 +1318,7 @@ do
     Settings.save("gestures_before", { tap_top_left_corner = false })
     local saved_gest = plugin.ui.gestures
     plugin.ui.gestures = nil
-    check("4.10.22: restoreGestures with a copy but no Gestures plugin -> false, copy kept",
+    check("guard: 4.10.22: restoreGestures with a copy but no Gestures plugin -> false, copy kept",
         plugin:restoreGestures() == false and Settings.read("gestures_before") ~= nil)
     plugin.ui.gestures = saved_gest
     Settings.save("gestures_before", nil)
@@ -2112,7 +2112,7 @@ do -- 4.10.6: modules listed from disk before the swap (fake lfs)
         and table.concat(part, ",") == "standalone/history,standalone/home,ui", table.concat(part, ","))
     tree["/p/librimela"] = { "ui.lua", "standalone" }
     local _, inc2 = AB.moduleNames("/p/librimela", lfs)
-    check("4.10.22: every folder listed -> complete", not inc2)
+    check("guard: 4.10.22: every folder listed -> complete", not inc2)
 end
 
 print("== Updater in the plugin (menu, automatic check)")
