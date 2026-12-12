@@ -3,6 +3,15 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+
+## 4.10.14 — 12/12/2026
+Release di prova: fumetti a colori sul Colorsoft, Tascabile aperto da un libro, barra in basso sopra Esplora.
+
+Da provare sul Kindle:
+- Colorsoft, un fumetto con «Colori pieni»: un lampo a ogni pagina nuova (e a ogni riquadro con lo zoom «Larghezza»), nessuno quando la stessa pagina si ridisegna. Con il profilo schermo «Pulito» e con «Bilanciato».
+- Da un libro, menu › Tascabile › «Apri Tascabile»: si apre Tascabile con la sua barra; con ✕ si torna al libro.
+- Home › Esplora (Tascabile): la barra in basso è pulita e un tocco su «Home» porta alla Home.
+
 - **Barra in basso sopra Tascabile.** Quando una schermata di Tascabile è più alta dello spazio disponibile (Esplora con cinque fonti), la barra di LibriMela resta pulita e un tocco su «Home» porta alla Home, invece di aprire la fonte nascosta sotto.
 - **Fumetti a colori sul Colorsoft.** Con «Colori pieni» lo schermo lampeggia una volta sola a ogni pagina nuova, non più a ogni ridisegno della stessa pagina. Con lo zoom «Larghezza» lampeggia anche a ogni riquadro nuovo della pagina. Il lampo arriva anche con il profilo schermo «Pulito», che prima ne restava senza.
 - **Tascabile aperto da un libro.** «Apri Tascabile» dal menu del libro apre Tascabile con la sua interfaccia, non più sotto una barra di LibriMela senza nessuna scheda accesa. Finché Tascabile non usa la nuova funzione `available()` della UI API (MINOR 6), i suoi fogli dentro il libro, come «Capitolo finito», hanno il suo stile invece di quello di LibriMela.
