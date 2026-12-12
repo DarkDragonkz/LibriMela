@@ -3947,6 +3947,26 @@ do
         local src = io.open(PLUGIN .. "/librimela/standalone/library.lua"):read("*a")
         check("G4-6: the book's actions offer «Elimina…» and the status sheet «Da leggere»",
             src:find('"Elimina…"', 1, true) ~= nil and src:find("Data.markUnread(", 1, true) ~= nil)
+        -- seen in the emulator: the deleted book stayed in the list (refresh reuses the scan)
+        local del = src:find("Nav.deleteBook(fp, function()", 1, true)
+        check("G4-6: after «Elimina» the Libreria scans again", del ~= nil
+            and src:find("self:load(); self:refresh()", del, true) ~= nil
+            and src:find("self:load(); self:refresh()", del, true) < del + 200)
+    end
+    -- group 4, item 5: «Ordina e filtra» with Tascabile
+    do
+        local lib = io.open(PLUGIN .. "/librimela/standalone/library.lua"):read("*a")
+        local a = lib:find('sheet = Sheet:new{ title = "Ordina e filtra"', 1, true)
+        local reset_at = a and lib:find('name = "filters:reset"', a, true)
+        local order_at = a and lib:find('sec("Ordina per", items)', a, true)
+        check("G4-5: «Azzera i filtri» comes first in the sheet (it was below the fold)",
+            reset_at ~= nil and order_at ~= nil and reset_at < order_at)
+        check("G4-5: «Disponibilità» on one row (the second row had no label)",
+            lib:find('}, 4)', lib:find('sec("Disponibilità"', 1, true) or 1, true) ~= nil
+            and lib:find('}, 4)', lib:find('sec("Disponibilità"', 1, true) or 1, true) < (lib:find('sec("Fonte"', 1, true) or 0))
+        local sh = io.open(PLUGIN .. "/librimela/sheet.lua"):read("*a")
+        check("G4-5: a bottom sheet covers the tab bar beside and below the card",
+            sh:find("self.backdrop", 1, true) ~= nil)
     end
     -- group 4, item 8: «min oggi» was 0 in the Home and 1 in Lettura (floor vs round)
     do

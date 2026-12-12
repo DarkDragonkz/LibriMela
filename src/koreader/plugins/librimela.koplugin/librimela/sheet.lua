@@ -116,9 +116,16 @@ function Sheet:init()
         self.frame.padding_bottom = UI.px(8)
         self[1] = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = margin }, row }
     else
+        -- 4.10.16 (group 4, item 5): a white backdrop as wide as the screen, from the
+        -- card's top to the bottom edge: the tab bar no longer peeks beside the card
+        self.backdrop = FrameContainer:new{
+            background = Blitbuffer.COLOR_WHITE, bordersize = 0, margin = 0, padding = 0,
+            padding_bottom = margin,
+            HorizontalGroup:new{ HorizontalSpan:new{ width = margin }, self.frame, HorizontalSpan:new{ width = margin } },
+        }
         self[1] = BottomContainer:new{
-            dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh - margin },
-            row,
+            dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh },
+            self.backdrop,
         }
     end
     self.ges_events = {
@@ -130,12 +137,17 @@ function Sheet:init()
     end
 end
 
+--- The region the sheet covers: the backdrop (bottom sheets) or the card (drawer).
+function Sheet:area()
+    return (self.backdrop and self.backdrop.dimen) or self.frame.dimen
+end
+
 function Sheet:onShow()
-    UIManager:setDirty(self, function() return "ui", self.frame.dimen end)
+    UIManager:setDirty(self, function() return "ui", self:area() end)
 end
 
 function Sheet:onCloseWidget()
-    UIManager:setDirty(nil, function() return "ui", self.frame.dimen end)
+    UIManager:setDirty(nil, function() return "ui", self:area() end)
 end
 
 function Sheet:close()
@@ -162,7 +174,8 @@ end
 
 --- Rebuild in place after a change (the new choice shows selected at once).
 function Sheet:rebuild()
-    local old = self.frame and self.frame.dimen and self.frame.dimen:copy()
+    local old_d = self.frame and self:area()
+    local old = old_d and old_d.copy and old_d:copy()
     if self.scroller and self.scroller.getScrolledOffset then
         local ok, off = pcall(self.scroller.getScrolledOffset, self.scroller)
         self._scroll_offset = ok and off or nil
@@ -170,7 +183,7 @@ function Sheet:rebuild()
     self:free()
     self:init()
     UIManager:setDirty(self, function()
-        local d = self.frame.dimen
+        local d = self:area()
         return "ui", (old and d) and old:combine(d) or d
     end)
 end

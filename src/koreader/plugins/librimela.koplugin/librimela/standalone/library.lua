@@ -531,8 +531,8 @@ function Library:showBookActions(fp, info)
     if Nav.fm() and type(Nav.fm().showDeleteFileDialog) == "function" then
         table.insert(items, { text = "Elimina…", icon = "close", callback = function()
             Nav.deleteBook(fp, function()
-                Data._scan = nil -- the Libreria rescans without the deleted file
-                if self._shown then self:refresh() end
+                -- the Libreria rescans: the deleted file is gone from the list
+                if self._shown then self:load(); self:refresh() end
                 Library.notify("Eliminato")
             end)
         end })
@@ -552,8 +552,7 @@ function Library:showStatus(fp, info)
     local cur = info and info.status
     local items = { { text = Data.STATUS_ROW.new, checked = cur == "new" or nil, callback = function()
         Data.markUnread(fp, cur, function()
-            Data._scan = nil
-            if self._shown then self:refresh() end
+            if self._shown then self:load(); self:refresh() end
         end)
     end } }
     for _, s in ipairs(Data.SET_STATUSES) do
@@ -645,6 +644,17 @@ function Library:showFilters()
             table.insert(vg, Sheet.choices{ width = w, items = items, max = max })
             table.insert(vg, VerticalSpan:new{ width = W.px(8) })
         end
+        -- 4.10.16 (group 4, item 5): «Azzera i filtri» first, always in view (with
+        -- Tascabile's sections it was below the fold)
+        local _, n_active = Library.summary(st)
+        if n_active > 0 then
+            table.insert(vg, UI.Tap:new{ name = "filters:reset", callback = function()
+                    self:resetFilters()
+                    sheet:rebuild()
+                end,
+                CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(48) },
+                    W.text("Azzera i filtri (" .. n_active .. ")", 16, { bold = true }) } })
+        end
         local items = {}
         for _, k in ipairs(Data.SORTS) do
             table.insert(items, { text = Data.SORT_LABELS[k], size = 15, selected = st.sort == k, name = "sort:" .. k,
@@ -698,9 +708,10 @@ function Library:showFilters()
                   callback = apply(function() st.offline, st.new_only, st.device = true, nil, nil end) },
                 { text = "Scaricati", size = 15, selected = st.device == true, name = "device:yes",
                   callback = apply(function() st.offline, st.new_only, st.device = nil, nil, true end) },
-                { text = "Con capitoli nuovi", size = 15, selected = st.new_only == true, name = "new:yes",
+                -- 4.10.16 (group 4, item 5): one row (the second row had no label)
+                { text = "Capitoli nuovi", size = 15, selected = st.new_only == true, name = "new:yes",
                   callback = apply(function() st.offline, st.new_only, st.device = nil, true, nil end) },
-            }, 2)
+            }, 4)
             items = { { text = "Tutte", size = 15, selected = st.source == nil, name = "source:any",
                 callback = apply(function() st.source = nil end) },
                 { text = "Sul dispositivo", size = 15, selected = st.source == "local", name = "source:local",
@@ -710,14 +721,6 @@ function Library:showFilters()
                     callback = apply(function() st.source = src end) })
             end
             sec("Fonte", items, 4)
-        end
-        local _, n = Library.summary(st)
-        if n > 0 then
-            table.insert(vg, UI.Tap:new{ name = "filters:reset", callback = function()
-                    self:resetFilters()
-                    sheet:rebuild()
-                end,
-                CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(48) }, W.text("Azzera i filtri", 16, { bold = true }) } })
         end
         return vg
     end }
