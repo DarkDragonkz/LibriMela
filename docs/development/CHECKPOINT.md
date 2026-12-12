@@ -1,8 +1,9 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 08/12/2026. Ultima release: **4.10.13** (tag `v4.10.13` su `main`): statistiche in sola lettura, stato degli
-hook nella Diagnostica, helper unico degli hook, controllo in CI dei metodi di KOReader agganciati
-(stabili degli ultimi 12 mesi, minimo v2026.03). Elenco delle release: `gh release list`; novità: `CHANGELOG.md`.
+Aggiornato: 12/12/2026. Ultima release: **4.10.14** (tag `v4.10.14` su `main`), release di prova chiesta
+dall'utente per il Kindle: lampi dei fumetti a colori (una volta per pagina e per riquadro, con ogni
+profilo), «Apri Tascabile» da un libro (UI API MINOR 6, `available()`), barra in basso sopra Esplora
+di Tascabile. Elenco delle release: `gh release list`; novità: `CHANGELOG.md`.
 
 ## Prove sul Kindle
 
@@ -17,13 +18,14 @@ Una riga per ogni prova che l'utente comunica in chat («provata la X, ok» oppu
 
 ## Test
 
-| Suite | Risultato alla 4.10.13 |
+| Suite | Risultato alla 4.10.14 |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 415/415 |
-| 4.x (`tools/test_standalone.lua`) | 1083/1083 |
+| 3.x (`tools/test_librimela.lua`) | 420/420 |
+| 4.x (`tools/test_standalone.lua`) | 1096/1096 |
 | Sintassi e globali (`tools/luacheck_syntax.py`) | 50 file, 0 errori |
 | luacheck (`src`, `tools`) | 0 avvisi |
-| Emulatore, aggiornamento in-app 4.10.12 → 4.10.13 (E-3) | ok: trovata la 4.10.13, SHA-256 verificato, riavvio (codice 85); dopo il riavvio statistiche (righe e somma delle durate), `history.lua`, file `.sdr` e altre impostazioni identici; in `librimela.lua` cambiano solo ultimo avvio e stato del controllo aggiornamenti. Installazione temporanea, non `~/koreader-dev` |
+| Emulatore, aggiornamento in-app 4.10.13 → 4.10.14 (E-3) | ok il 12/12: trovata la 4.10.14 con le note della release, SHA-256 verificato, riavvio (codice 85); dopo il riavvio statistiche (righe e somma delle durate), `history.lua`, file `.sdr` e altre impostazioni identici; in `librimela.lua` cambiano solo `last_start`, `last_update_check` e `update_last`. Installazione temporanea, non `~/koreader`, cancellata dopo. Il plugin delle statistiche di KOReader non parte sul database di prova sintetico («no such table: page_stat»), come prima dell'aggiornamento: il database resta identico |
+| Pacchetto riproducibile 4.10.14 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`bcd960fc…`, `691317d3…`) |
 
 A ogni push la CI (`ci.yml`) esegue luacheck, sintassi, i due test, il pacchetto e il controllo
 dei metodi di KOReader agganciati; `release.yml` gira solo sui tag `v*.*.*`. Livelli di prova (test, emulatore,
