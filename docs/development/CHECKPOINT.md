@@ -1,10 +1,11 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 12/12/2026. Ultima release: **4.10.18** (tag `v4.10.18` su `main`), gruppo 5 blocco A
-(dati, salvataggi ed errori): chi fallisce lo dice all'utente e lo scrive nel log, nessun avviso di
-riuscita dopo un fallimento. Temi fermi con LibriMela spento, Home di SimpleUI rimessa com'era se
-l'applicazione fallisce, alias delle statistiche potati, una sola scrittura di `librimela.lua`
-all'avvio. La 4.10.17 era la release correttiva di «Da leggere». Elenco delle release:
+Aggiornato: 12/12/2026. Ultima release: **4.10.19** (tag `v4.10.19` su `main`), gruppo 5 blocco B
+(memoria, dithering e velocità): fogli, Altro e tendina liberano le loro immagini, una sola regola
+di dithering (`UI.dither`/`UI.refresh`) e un solo controllo del colore (`UI.colorOn`), il profilo
+tipografico impagina una volta sola, Libreria e Home non scorrono più le serie di Tascabile per ogni
+voce e non rileggono i sidecar dei fumetti. La 4.10.18 era il blocco A (dati, salvataggi ed errori).
+Resta il blocco C. Elenco delle release:
 `gh release list`; novità: `CHANGELOG.md`.
 
 ## Prove sul Kindle
@@ -20,15 +21,17 @@ Una riga per ogni prova che l'utente comunica in chat («provata la X, ok» oppu
 
 ## Test
 
-| Suite | Risultato alla 4.10.18 |
+| Suite | Risultato alla 4.10.19 |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 486/486 |
-| 4.x (`tools/test_standalone.lua`) | 1174/1174 |
+| 3.x (`tools/test_librimela.lua`) | 493/493 |
+| 4.x (`tools/test_standalone.lua`) | 1220/1220 |
 | Sintassi e globali (`tools/luacheck_syntax.py`) | 50 file, 0 errori |
 | luacheck (`src`, `tools`) | 0 avvisi |
-| Emulatore, aggiornamento in-app 4.10.17 → 4.10.18 (E-3) | ok il 12/12: trovata la 4.10.18 con le note della release, SHA-256 verificato, riavvio (il log dice «exit code: 85»). Dopo il riavvio statistiche (righe e somma delle durate), `history.lua` e file `.sdr` identici; cambia solo `librimela.lua`. Aperto un libro, il plugin delle statistiche scrive le sue righe (da 2 a 3, durata da 62 a 72 s, `integrity_check` ok), nessun ERROR nel log. Installazione temporanea, non `~/koreader`, cancellata dopo |
+| Emulatore, aggiornamento in-app 4.10.18 → 4.10.19 (E-3) | ok il 12/12: trovata la 4.10.19 con le note della release, SHA-256 verificato, riavvio (il log dice «exit code: 85»). Dopo il riavvio statistiche (righe e somma delle durate), `history.lua` e file `.sdr` identici; cambia solo `librimela.lua`. Aperto un libro, il plugin delle statistiche scrive le sue righe (da 2 a 5, durata da 62 a 138 s, `integrity_check` ok), nessun ERROR nel log. Installazione temporanea, non `~/koreader`, cancellata dopo |
+| Emulatore, profilo tipografico (4.10.19) | ok il 12/12 nel libro di calibrazione: «Arioso» applicato dal menu, il log di crengine riporta un solo «rendering hash changed» (una sola impaginazione), pagine da 13 a 18 |
+| Misure del blocco B (4.10.19), nei test | profilo «Classico»: impaginazioni da 6 a 1 (modello di `ReaderRolling`: un'impaginazione per evento di layout fuori da `BatchedUpdate`). 500 serie finte, 3 × `arrange("manga","title")`: letture di chiavi da 564000 a 500, tempo da 316 a 2 ms (lupa sul PC). 500 fumetti finti, 3 × `arrange("manga")`: aperture di sidecar da 1500 a 500. Tempi sul Kindle da provare |
 | Emulatore, «Da leggere» (4.10.17) | ok il 12/12 su una copia di prova con un'evidenziazione: nel sidecar cambia solo `status` («reading» → «new»), il libro passa nello scaffale «Da leggere» della Home, riaperto ha pagina ed evidenziazione e torna «reading» |
-| Pacchetto riproducibile 4.10.18 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`1c851a78…`, `cf5bb181…`) |
+| Pacchetto riproducibile 4.10.19 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`63c7d8fd…`, `6efd6ff9…`) |
 | Emulatore, schermate del gruppo 4 | prima (4.10.15) e dopo su Colorsoft e Paperwhite, verticale e orizzontale; «Da leggere» ed «Elimina…» provati su copie di libri di prova. Non provato sul Kindle fisico |
 
 A ogni push la CI (`ci.yml`) esegue luacheck, sintassi, i due test, il pacchetto e il controllo
