@@ -3,18 +3,29 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
-- **Note nel dialogo di aggiornamento.** Il dialogo «LibriMela X è disponibile» mostra il riassunto e l'elenco «Da provare sul Kindle», e si ferma lì; prima, con un elenco breve, continuava con le prime voci delle modifiche. Vale dagli aggiornamenti offerti da questa versione in poi (il dialogo è quello della versione installata).
-- **Menu in basso con un PDF in orizzontale.** Se le opzioni di una scheda («Contrasto») non stanno nello spazio, scorrono: la scheda non arriva più al bordo alto e la pagina resta visibile. Dopo una scelta si resta nel punto in cui si era.
-- **Schede «Continua a leggere».** La riga del tipo («Libro», «PDF») resta anche con un titolo su due righe; la copertina di un PDF orizzontale mantiene le sue proporzioni invece di stare in un riquadro verticale.
-- **Ordina e filtra.** «Azzera i filtri» è in cima al foglio, con il numero dei filtri attivi; con Tascabile «Disponibilità» sta su una sola fila (la seconda fila non aveva un'etichetta). I fogli che salgono dal basso coprono la barra in basso anche ai lati, in verticale e in orizzontale.
-- **Azioni del libro nella Libreria (⋯ o pressione lunga).** «Stato…» comprende «Da leggere»: è il «Reset» di KOReader, che chiede conferma e lascia scegliere cosa cancellare (avanzamento, evidenziazioni…). Nuova voce «Elimina…», che cancella il file con il dialogo di KOReader, sempre con conferma.
-- **«min oggi».** La Home e Lettura contano i minuti allo stesso modo (arrotondati al minuto): prima la Home poteva dire 0 e Lettura 1.
-- **Cronologia.** «Togli dalla cronologia» e «Togli i libri che non ci sono più» restano senza conferma (i libri non vengono cancellati) e ora mostrano un avviso breve: «Tolto dalla cronologia», quanti libri sono stati tolti, o «Nessun libro da togliere».
-- **Menu del libro, «Home».** Il pulsante dice sempre «Home» e porta alla Home, nel PDF come nell'EPUB; prima, per un libro aperto dalla Libreria, diceva «Libreria» con l'icona della casa.
-- **Libreria da Cerca e dalle raccolte.** «Mostra tutti nella Libreria» e l'apertura di una raccolta azzerano i filtri salvati (stato, formato, sorgente…), come «Azzera i filtri»: la Libreria mostra gli stessi libri contati da Cerca. Ordine e vista restano.
-- **Lettura da Altro.** Aperta da Altro › Statistiche di lettura, con «‹» o Indietro si torna ad Altro, come da Cronologia; aperta dalla Home si torna alla Home.
-- **Schermate in orizzontale.** «Lettura» e «Aggiornamenti» non passano più sotto la barra in basso: quello che non entra scorre sopra la barra, come in Altro. La Home tiene le file Recenti, Da leggere e Aggiunti (sei copertine per fila) e scorre, invece di mostrare solo «Continua a leggere» con mezzo schermo vuoto.
+
+## 4.10.16 — 12/12/2026
+Release di prova: un'interfaccia più coerente. Le schermate in orizzontale restano sopra la barra, «Ordina e filtra» ha «Azzera i filtri» in cima, la Libreria ha «Da leggere» ed «Elimina…» tra le azioni del libro, il menu in basso di un PDF in orizzontale scorre, «Home» porta sempre alla Home.
+
+Da provare sul Kindle:
+- Libreria › ⋯ o pressione lunga su un libro che puoi cancellare › «Elimina…»: KOReader chiede conferma, poi l'avviso «Eliminato» e il libro non c'è più. Su un libro iniziato › «Stato…» › «Da leggere»: KOReader chiede cosa reimpostare.
+- In orizzontale: la Home mostra anche le file di copertine e scorre; Altro › Statistiche di lettura resta sopra la barra, e «‹» torna ad Altro.
+- Libreria › Filtri, con Tascabile installato: «Azzera i filtri» in cima, «Disponibilità» su una fila, la barra in basso non spunta ai lati.
+- Un PDF in orizzontale › menu in basso › Contrasto: la parte alta della pagina resta visibile e le opzioni scorrono.
+- Home: «min oggi» uguale a «oggi» di Lettura; una scheda «Continua a leggere» con il titolo su due righe mostra ancora «Libro» o «PDF».
+
 - **Altro con Tascabile.** La riga con le versioni di LibriMela e KOReader resta in fondo anche con la voce di Tascabile; se non c'è spazio, la pagina scorre.
+- **Azioni del libro nella Libreria (⋯ o pressione lunga).** «Stato…» comprende «Da leggere»: è il «Reset» di KOReader, che chiede conferma e lascia scegliere cosa cancellare (avanzamento, evidenziazioni…). Nuova voce «Elimina…», che cancella il file con il dialogo di KOReader, sempre con conferma.
+- **Cronologia.** «Togli dalla cronologia» e «Togli i libri che non ci sono più» restano senza conferma (i libri non vengono cancellati) e ora mostrano un avviso breve: «Tolto dalla cronologia», quanti libri sono stati tolti, o «Nessun libro da togliere».
+- **Lettura da Altro.** Aperta da Altro › Statistiche di lettura, con «‹» o Indietro si torna ad Altro, come da Cronologia; aperta dalla Home si torna alla Home.
+- **Libreria da Cerca e dalle raccolte.** «Mostra tutti nella Libreria» e l'apertura di una raccolta azzerano i filtri salvati (stato, formato, sorgente…), come «Azzera i filtri»: la Libreria mostra gli stessi libri contati da Cerca. Ordine e vista restano.
+- **Menu del libro, «Home».** Il pulsante dice sempre «Home» e porta alla Home, nel PDF come nell'EPUB; prima, per un libro aperto dalla Libreria, diceva «Libreria» con l'icona della casa.
+- **Menu in basso con un PDF in orizzontale.** Se le opzioni di una scheda («Contrasto») non stanno nello spazio, scorrono: la scheda non arriva più al bordo alto e la pagina resta visibile. Dopo una scelta si resta nel punto in cui si era.
+- **Note nel dialogo di aggiornamento.** Il dialogo «LibriMela X è disponibile» mostra il riassunto e l'elenco «Da provare sul Kindle», e si ferma lì; prima, con un elenco breve, continuava con le prime voci delle modifiche. Vale dagli aggiornamenti offerti da questa versione in poi (il dialogo è quello della versione installata).
+- **Ordina e filtra.** «Azzera i filtri» è in cima al foglio, con il numero dei filtri attivi; con Tascabile «Disponibilità» sta su una sola fila (la seconda fila non aveva un'etichetta). I fogli che salgono dal basso coprono la barra in basso anche ai lati, in verticale e in orizzontale.
+- **Schede «Continua a leggere».** La riga del tipo («Libro», «PDF») resta anche con un titolo su due righe; la copertina di un PDF orizzontale mantiene le sue proporzioni invece di stare in un riquadro verticale.
+- **Schermate in orizzontale.** «Lettura» e «Aggiornamenti» non passano più sotto la barra in basso: quello che non entra scorre sopra la barra, come in Altro. La Home tiene le file Recenti, Da leggere e Aggiunti (sei copertine per fila) e scorre, invece di mostrare solo «Continua a leggere» con mezzo schermo vuoto.
+- **«min oggi».** La Home e Lettura contano i minuti allo stesso modo (arrotondati al minuto): prima la Home poteva dire 0 e Lettura 1.
 
 ## 4.10.15 — 12/12/2026
 Release di prova: temi e ripristino. Il grassetto di Nitido si spegne davvero, «Ripristina tema» rimette tutta l'impaginazione del libro, la luce calda di Rilassante torna com'era, «Ripristina tutto» rimette gli angoli dei gesti, le liste di KOReader filtrate restano di KOReader.
