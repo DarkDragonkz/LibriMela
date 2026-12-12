@@ -3904,6 +3904,16 @@ do
         check("G4-4: portrait with no room: no shelf (as before)", none == 0)
         check("G4-4: th is the tile height of tw", th == tileHeight(tw))
     end
+    -- group 4, item 8: «min oggi» was 0 in the Home and 1 in Lettura (floor vs round)
+    do
+        check("G4-8: Data.minutes exists", type(Data.minutes) == "function")
+        if type(Data.minutes) == "function" then
+            check("G4-8: same minutes in the Home and in Lettura", Data.minutes(59) == 1 and Data.formatDuration(59) == "1 min"
+                and Data.minutes(29) == 0 and Data.formatDuration(29) == "0 min" and Data.minutes(150) == 3)
+        end
+        local src = io.open(PLUGIN .. "/librimela/standalone/home.lua"):read("*a")
+        check("G4-8: the Home counts with Data.minutes", src:find("Data.minutes(stats.today_secs", 1, true) ~= nil)
+    end
     -- group 4, item 9 (D86): history actions stay without confirmation, with a short notice
     do
         local HM = require("librimela/standalone/history_model")

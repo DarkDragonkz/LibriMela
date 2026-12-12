@@ -204,7 +204,7 @@ function Home:header(w)
     local stats = Data.readingStats()
     if stats then
         local goal_min = tonumber(Settings.read("home_daily_goal_min")) or 0
-        local today_min = math.floor((stats.today_secs or 0) / 60)
+        local today_min = Data.minutes(stats.today_secs or 0)
         local right = HorizontalGroup:new{ align = "center" }
         if goal_min > 0 then
             local d = W.px(60)

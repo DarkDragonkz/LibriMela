@@ -1435,8 +1435,14 @@ function Data.heatLevel(secs)
 end
 
 --- "2 h 05 min", "45 min", "0 min"
+--- Whole minutes of `secs`, rounded: the one count of the Home («min oggi») and of
+-- Lettura (4.10.16, group 4, item 8: the Home truncated, Lettura rounded).
+function Data.minutes(secs)
+    return math.floor((tonumber(secs) or 0) / 60 + 0.5)
+end
+
 function Data.formatDuration(secs)
-    local m = math.floor((tonumber(secs) or 0) / 60 + 0.5)
+    local m = Data.minutes(secs)
     if m < 60 then return m .. " min" end
     return string.format("%d h %02d min", math.floor(m / 60), m % 60)
 end
