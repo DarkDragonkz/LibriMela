@@ -4,6 +4,18 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.22 — 13/12/2026
+Ultimi ritocchi dopo la revisione delle 4.10.19–4.10.21: «Ripristina tutto» dice anche quando griglia o gesti non tornano perché il loro plugin è spento, e un file illeggibile tenuto in memoria non perde più le modifiche.
+
+Da provare sul Kindle:
+- Solo se hai attivato Salvaschermo e libreria › «Griglia «LibriMela» (Cover Browser)»: spegni il plugin Cover Browser (Plugin di KOReader), riavvia, poi Avanzate › Backup e ripristino › «Ripristina tutto e disattiva il plugin…» › Ripristina. La finestra deve dire «Ripristino non completo, non tornati: griglia della libreria», non «Ripristino completato». Poi riaccendi Cover Browser e LibriMela: la copia della griglia è rimasta, e «Ripristina griglia precedente» (nella libreria di KOReader) la rimette.
+
+- **Ripristina tutto.** Se la copia della griglia o degli angoli dei gesti c'è ma il plugin Cover Browser o Gestures è spento, la finestra li nomina tra quelli non tornati e la copia resta per un altro tentativo. Se LibriMela non aveva cambiato niente, dice ancora «Ripristino completato».
+- **File illeggibili.** Se un file di LibriMela non si legge e non si può né copiare né spostare, le modifiche restano davvero in memoria anche per i libri finiti e i nomi dei capitoli, che si riaprono a ogni uso. Appena la copia riesce, LibriMela torna a salvarle e dice dove ha messo il file rovinato.
+- **Intestazione.** Riconosce una nuova impaginazione con lo stesso controllo di KOReader.
+- **Aggiornamento.** Se una sola cartella del plugin non si legge, l'aggiornamento si ferma prima di scaricare, come quando non se ne legge nessuna.
+- **Test.** I controlli di guardia hanno tutti il prefisso «guard:».
+
 ## 4.10.21 — 12/12/2026
 Ultimi ritocchi della revisione: l'orologio segue l'impostazione a 12 ore, la barra di stato dice «del libro» quando conta le pagine del libro e l'intestazione segue un cambio di carattere o di titolo.
 

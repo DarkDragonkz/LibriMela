@@ -62,7 +62,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.10.21"
+local VERSION = "4.10.22"
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
