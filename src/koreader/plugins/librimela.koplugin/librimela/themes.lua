@@ -323,7 +323,7 @@ end
 -- reopened after that) a key goes back only if it still holds LibriMela's value: a
 -- value the user changed by hand afterwards wins (review of 4.10.15, M2), and it is
 -- also the one kept if the theme is applied again.
-local LAYOUT_KEYS = { "line_spacing", "h_page_margins", "word_spacing", "visible_pages" }
+-- (keys: line_spacing, h_page_margins, word_spacing, visible_pages)
 
 local function copyValue(v)
     if type(v) == "table" then return { v[1], v[2] } end
