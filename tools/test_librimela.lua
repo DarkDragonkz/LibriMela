@@ -1116,7 +1116,7 @@ do
     HL.applyPalette("eink")
     plugin:restoreEverything()
     -- the ConfirmBox stub: run its ok_callback
-    local box = shown[#shown]; box.ok_callback()
+    local box = shown[#shown]; shown = {}; box.ok_callback()
     local c = G_reader_settings:readSetting("highlight_custom_colors")
     check("user's custom colour survives 'Ripristina tutto'", c.orange and c.orange.code == "#FF6600" and c.yellow == nil)
     -- 4.10.15 (LM-core M5): the corners LibriMela assigned get their own action back
@@ -1126,6 +1126,14 @@ do
         and gr.tap_top_left_corner.toc == nil)
     check("'Ripristina tutto': bottom-right corner empty again, as before", gr.tap_right_bottom_corner == nil)
     check("'Ripristina tutto': nothing left to restore", Settings.read("gestures_before") == nil)
+    -- review LM-core B3 (4.10.18): one window for one action, no grid message under it
+    -- (the status bar and palette toasts are Notifications, not windows)
+    local infos = {}
+    for _, w in ipairs(shown) do
+        if type(w) == "table" and type(w.text) == "string" and (w.text:find("griglia", 1, true)
+            or w.text:find("Cover Browser", 1, true)) then infos[#infos + 1] = w.text end
+    end
+    check("B3: 'Ripristina tutto' shows no second message about the grid", #infos == 0, table.concat(infos, " | "))
     Settings.save("enabled", true)
 end
 print("== Gesture corners: the user's latest choice wins (review of 4.10.15: B1, B2)")

@@ -117,11 +117,13 @@ function Library.applyCoverGrid(plugin)
     })
 end
 
-function Library.restoreCoverGrid(_plugin)
+--- 4.10.18 (review LM-core B3): `quiet` from «Ripristina tutto», whose own window
+--- already says what was restored and asks for the restart.
+function Library.restoreCoverGrid(_plugin, quiet)
     local snap = Settings.read("backup_coverbrowser")
     local BIM = getBIM()
     if not (snap and BIM) then
-        UIManager:show(InfoMessage:new{ text = "Nessun backup della griglia da ripristinare." })
+        if not quiet then UIManager:show(InfoMessage:new{ text = "Nessun backup della griglia da ripristinare." }) end
         return false
     end
     for _, k in ipairs(CB_KEYS) do
@@ -136,7 +138,9 @@ function Library.restoreCoverGrid(_plugin)
     Settings.save("backup_coverbrowser", nil)
     Settings.flush()
     logger.info("LibriMela: cover browser settings restored")
-    UIManager:show(InfoMessage:new{ text = "Impostazioni originali di Cover Browser ripristinate. Riavvia KOReader." })
+    if not quiet then
+        UIManager:show(InfoMessage:new{ text = "Impostazioni originali di Cover Browser ripristinate. Riavvia KOReader." })
+    end
     return true
 end
 

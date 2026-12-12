@@ -960,7 +960,7 @@ function LibriMela:restoreEverything()
             pcall(Themes.applyWarmth, {}) -- give back the warmth saved by Rilassante
             pcall(self.restoreGestures, self) -- the corners of «Configurazione consigliata»
             local groups = Backup.restoreAll()
-            pcall(Library.restoreCoverGrid, self)
+            pcall(Library.restoreCoverGrid, self, true) -- quiet: the window below says it all
             Settings.save("enabled", false)
             Settings.flush()
             UIManager:show(ConfirmBox:new{
