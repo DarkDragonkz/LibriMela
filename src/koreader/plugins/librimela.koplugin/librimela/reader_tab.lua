@@ -364,6 +364,11 @@ local function runAction(plugin, id)
     local ui = plugin and plugin.ui
     if not (a and ui) then return end
     closeMenu(ui)
+    if id == "home" then
+        -- the Home after the book, not the screen it was opened from
+        local ok, Router = pcall(require, "librimela/standalone/router")
+        if ok and Router.isStandalone() then Router.markReturn("home") end
+    end
     local UIManager = require("ui/uimanager")
     UIManager:nextTick(function()
         if a.panel then
@@ -380,16 +385,11 @@ end
 function RT.labelledButton(o) return require("librimela/ui").labelledButton(o) end
 function RT.buttonRow(list, width, size) return require("librimela/ui").buttonRow(list, width, size) end
 
---- Icon and label of an action. "home" is named after where closing the book goes
--- (D4.6): the Libreria when the book was opened from there, else the Home.
+--- Icon and label of an action. 4.10.16 (group 4, item 7): «Home» is always the
+-- Home, with the house icon, whatever the book was opened from (it said «Libreria»
+-- for a book opened from the Libreria, with the house icon, in the EPUB only).
 function RT.actionLook(id)
     local a = RT.ACTIONS[id]
-    if id == "home" then
-        local ok, Router = pcall(require, "librimela/standalone/router")
-        if ok and Router.isStandalone() and Router.state.return_to == "library" then
-            return "library", "Libreria"
-        end
-    end
     return a.icon, a.label
 end
 

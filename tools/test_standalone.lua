@@ -1008,7 +1008,8 @@ do
     Router.setMode("standalone")
     Router.state.return_to = "library"
     local icon, label = RT.actionLook("home")
-    check("home action named after the Libreria when the book came from there", icon == "library" and label == "Libreria")
+    -- 4.10.16 (group 4, item 7, user's decision): «Home» everywhere, it goes to the Home
+    check("home action: «Home» also when the book came from the Libreria", icon == "home" and label == "Home")
     Router.state.return_to = "home"
     icon, label = RT.actionLook("home")
     check("home action: Home otherwise", icon == "home" and label == "Home")

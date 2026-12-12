@@ -865,6 +865,25 @@ do
     Themes.setCustom("rilassante", nil)
 end
 
+print("== Book menu quick row: «Home» always goes to the Home (4.10.16, group 4, item 7)")
+do
+    local RT = require("librimela/reader_tab")
+    local Router = require("librimela/standalone/router")
+    local saved_std, saved_ret = Router.isStandalone, Router.state.return_to
+    Router.isStandalone = function() return true end
+    Router.state.return_to = "library"
+    local icon, label = RT.actionLook("home")
+    check("G4-7: book opened from the Libreria -> the row still says «Home» with the house icon",
+        icon == "home" and label == "Home", tostring(icon) .. " " .. tostring(label))
+    Router.state.return_to = "home"
+    icon, label = RT.actionLook("home")
+    check("G4-7: book opened from the Home -> «Home»", icon == "home" and label == "Home")
+    local fh = io.open(PLUGIN .. "/librimela/reader_tab.lua", "r"); local src = fh:read("*a"); fh:close()
+    check("G4-7: the «Home» action marks the Home as the screen to show after the book",
+        src:find('if id == "home" then', 1, true) ~= nil and src:find('markReturn("home")', 1, true) ~= nil)
+    Router.isStandalone, Router.state.return_to = saved_std, saved_ret
+end
+
 print("== Indice e annotazioni: KOReader's lists reopened from inside (4.10.15, LM-core A2)")
 do
     local AN = require("librimela/annotations")

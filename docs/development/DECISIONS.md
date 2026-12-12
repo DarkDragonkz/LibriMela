@@ -51,7 +51,7 @@
 | D47 | 06/12/2026 | Ritorno dal lettore con un ospite: se la finestra dell'ospite si riapre per prima, la schermata di LibriMela aspetta (`Router.state.pending_screen`) e torna quando l'ospite si chiude; l'API se ne accorge con un involucro su `onCloseWidget` della sola istanza | i due `nextTick` (LibriMela e Tascabile) non hanno un ordine garantito; spostare finestre nella pila di UIManager userebbe campi privati |
 | D48 | 06/12/2026 | UI Integration API MINOR 1: `on_refresh` facoltativo, chiamato dopo «Notte» dal pannello rapido | Tascabile costruisce il tema all'apertura; senza avviso le sue icone restavano con il quadrato chiaro fino alla riapertura |
 | D49 | 06/12/2026 | «Raccolte» come foglio d'azioni che apre la Libreria filtrata, gestione nativa come ultima voce | il filtro per raccolta esisteva già (D4.3); creare e rinominare raccolte resta a KOReader |
-| D50 | 06/12/2026 | Il pulsante «Home» del menu inferiore prende il nome della destinazione («Libreria» se il libro è stato aperto da lì) | il pulsante portava alla Libreria con l'etichetta «Home» (revisione D4.6) |
+| D50 | 06/12/2026 | ~~Il pulsante «Home» del menu inferiore prende il nome della destinazione («Libreria» se il libro è stato aperto da lì)~~ Sostituita da D88 | il pulsante portava alla Libreria con l'etichetta «Home» (revisione D4.6) |
 | D51 | 06/12/2026 | Menu in alto: si ridisegna **dopo** `TouchMenu.updateItems`, cambiando solo l'interno di ogni riga con i valori già calcolati da KOReader (CheckMark/RadioMark, testo, troncatura), stesse misure e stessa colonna di sinistra | tocchi, pressioni, sottomenu, `checkmark_callback`, aiuto, focus e pagine restano di KOReader; nessuna lettura propria delle tabelle dei menu di KOReader e dei plugin |
 | D52 | 06/12/2026 | Opzioni sì/no come interruttore a destra; voci a scelta con ✓ a sinistra; «sì/no + sottomenu» come casella a sinistra (dove KOReader riconosce il tocco sulla spunta) | aspetto iOS senza cambiare dove si tocca |
 | D53 | 06/12/2026 | Indice e Segnalibri: ridisegno leggero con le opzioni del `Menu` di KOReader (titolo, colori delle linee) e le icone, non righe ridisegnate | i triangoli espandi/comprimi dell'Indice sono pulsanti con tocchi propri; ricostruire le righe sarebbe fragile; il separatore dei Segnalibri resta una scelta dell'utente |
@@ -106,3 +106,11 @@ Palette B «Kindle morbido» (D85):
 | Testo terziario, segnaposto | `#999999` |
 | Selezione | `#333333`, testo bianco |
 | Avanzamento | `#333333` su `#DDDDDD` |
+
+## Decisioni dell'utente del 12/12/2026 (gruppo 4, comunicate dalla sessione di analisi)
+
+| # | Decisione | Motivo |
+|---|---|---|
+| D86 | Conferme: le chiede solo un'azione che cancella file dal Kindle (libri, capitoli scaricati). Togliere dalla Libreria o dalla cronologia avviene subito, con un avviso breve («Tolto»). Un'azione senza niente da fare non chiede nulla | conferme uguali nei due plugin |
+| D87 | Pressione lunga in Libreria: le stesse azioni nei due plugin, riusando azioni che esistono già. In LibriMela lo stato del libro comprende «Da leggere» (il «Reset» di KOReader, con la sua conferma) e c'è «Elimina» (il dialogo di eliminazione di KOReader) | coerenza tra LibriMela e Tascabile |
+| D88 | Il pulsante «Home» del menu del libro dice sempre «Home» e porta alla Home; sostituisce D50 | nel PDF diceva «Home», nell'EPUB «Libreria», con la stessa icona |
