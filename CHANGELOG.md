@@ -3,6 +3,7 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Schede «Continua a leggere».** La riga del tipo («Libro», «PDF») resta anche con un titolo su due righe; la copertina di un PDF orizzontale mantiene le sue proporzioni invece di stare in un riquadro verticale.
 - **Ordina e filtra.** «Azzera i filtri» è in cima al foglio, con il numero dei filtri attivi; con Tascabile «Disponibilità» sta su una sola fila (la seconda fila non aveva un'etichetta). I fogli che salgono dal basso coprono la barra in basso anche ai lati, in verticale e in orizzontale.
 - **Azioni del libro nella Libreria (⋯ o pressione lunga).** «Stato…» comprende «Da leggere»: è il «Reset» di KOReader, che chiede conferma e lascia scegliere cosa cancellare (avanzamento, evidenziazioni…). Nuova voce «Elimina…», che cancella il file con il dialogo di KOReader, sempre con conferma.
 - **«min oggi».** La Home e Lettura contano i minuti allo stesso modo (arrotondati al minuto): prima la Home poteva dire 0 e Lettura 1.

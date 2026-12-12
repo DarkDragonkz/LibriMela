@@ -111,6 +111,12 @@ function W.placeholder(title, authors, w, h)
 end
 
 --- Cover widget from a blitbuffer (freed with the widget), else placeholder.
+--- Pure: the size of a bw x bh image fitted in maxw x maxh, aspect ratio kept.
+function W.fitSize(bw, bh, maxw, maxh)
+    local s = math.min(maxw / bw, maxh / bh)
+    return math.max(1, math.floor(bw * s + 0.5)), math.max(1, math.floor(bh * s + 0.5))
+end
+
 function W.cover(bb, title, authors, w, h)
     if bb then
         local ImageWidget = require("ui/widget/imagewidget")
@@ -118,8 +124,11 @@ function W.cover(bb, title, authors, w, h)
         local maxw, maxh = w - 2 * px(1), h - 2 * px(1)
         local img
         if bw > maxw or bh > maxh then
-            -- not scaled by the caller (e.g. scaling failed): fit it here, never past the box
-            img = ImageWidget:new{ image = bb, image_disposable = true, width = maxw, height = maxh, scale_factor = 0 }
+            -- not scaled by the caller (e.g. scaling failed): fit it here, never past the box.
+            -- 4.10.16 (group 4, item 11): the widget is as big as the fitted image, so the
+            -- border hugs it (a landscape PDF page looked squashed in a portrait frame)
+            local fw, fh = W.fitSize(bw, bh, maxw, maxh)
+            img = ImageWidget:new{ image = bb, image_disposable = true, width = fw, height = fh, scale_factor = 0 }
         else
             img = ImageWidget:new{ image = bb, image_disposable = true, width = bw, height = bh }
         end
@@ -229,10 +238,13 @@ function W.continueCard(o)
         table.insert(info, TextWidget:new{ text = authors, face = face,
             max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
     end
-    -- a book's kind («Libro») gives way to a two-line title: the bar keeps the progress
-    local caption = o.caption or (not (two_lines and pct) and o.kind or nil)
+    -- 4.10.16 (group 4, item 11): a book's kind («Libro») stays with a two-line title
+    -- too; it gives way only when the card has no room for it (the bar keeps the progress)
+    local caption = o.caption or o.kind
+    local caption_at
     if W.hasText(caption) then
         table.insert(info, VerticalSpan:new{ width = px(3) })
+        caption_at = #info
         -- two lines at most: "1 nuovo · Cap. 180 · 25%" stays readable
         table.insert(info, TextBoxWidget:new{ text = caption, face = UI.face(14), width = text_w,
             fgcolor = hex(W.C.text2), bgcolor = hex(W.C.card), height = px(pct and 22 or 40), height_adjust = true,
@@ -241,6 +253,15 @@ function W.continueCard(o)
     if pct then
         table.insert(info, VerticalSpan:new{ width = px(8) })
         table.insert(info, UI.trackWithPercent(text_w, pct / 100, { percent_w = 46 })) -- D7: accent bar
+    end
+    local room = o.height - 2 * pad
+    local okh, isz = pcall(function() return info:getSize() end)
+    local info_h = okh and isz and isz.h or 0
+    if caption_at and not o.caption and two_lines and info_h > room then
+        local gone = table.remove(info, caption_at + 1)
+        table.remove(info, caption_at)
+        if gone and gone.free then gone:free() end
+        if info.resetLayout then info:resetLayout() end
     end
     local frame = FrameContainer:new{
         width = o.width, height = o.height, padding = pad, margin = 0,

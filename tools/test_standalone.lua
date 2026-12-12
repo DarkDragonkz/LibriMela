@@ -3968,6 +3968,21 @@ do
         check("G4-5: a bottom sheet covers the tab bar beside and below the card",
             sh:find("self.backdrop", 1, true) ~= nil)
     end
+    -- group 4, item 11: «Continua a leggere» cards
+    do
+        local Wd = loadUi("/librimela/standalone/widgets.lua") or {}
+        check("G4-11: W.fitSize exists", type(rawget(Wd, "fitSize")) == "function")
+        if type(rawget(Wd, "fitSize")) == "function" then
+            local fw, fh = Wd.fitSize(318, 227, 196, 294)
+            check("G4-11: a landscape cover keeps its shape in a portrait box", fw == 196 and fh == 140)
+            fw, fh = Wd.fitSize(200, 300, 196, 294)
+            check("G4-11: a portrait cover fills the box", fw == 196 and fh == 294)
+        end
+        local src = io.open(PLUGIN .. "/librimela/standalone/widgets.lua"):read("*a")
+        check("G4-11: W.cover frames the fitted image, not the whole box", src:find("W.fitSize(bw, bh, maxw, maxh)", 1, true) ~= nil)
+        check("G4-11: the kind line stays with a two-line title (dropped only if the card has no room)",
+            src:find("not (two_lines and pct)", 1, true) == nil and src:find("info_h > room", 1, true) ~= nil)
+    end
     -- group 4, item 8: «min oggi» was 0 in the Home and 1 in Lettura (floor vs round)
     do
         check("G4-8: Data.minutes exists", type(Data.minutes) == "function")

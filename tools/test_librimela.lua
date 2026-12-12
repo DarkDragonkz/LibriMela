@@ -2239,9 +2239,10 @@ do
         W.fitParts("Libro · 8%", upto(40)) == "Libro · 8%" and W.fitParts("Fumetto · 17%", upto(3)) == "Fumetto")
     local function read(f) local h = io.open(PLUGIN .. "/" .. f, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
     local src = read("librimela/standalone/widgets.lua")
-    check("card: two-line title with ellipsis, kind gives way to it",
+    -- 4.10.16 (group 4, item 11): the kind stays, it gives way only without room
+    check("card: two-line title with ellipsis, kind gives way to it only without room",
         src:find("height = px(W.CARD_TITLE_H), height_adjust = true", 1, true)
-        and src:find("not (two_lines and pct) and o.kind", 1, true) and true or false)
+        and src:find("two_lines and info_h > room", 1, true) and true or false)
     check("card: authors via authorsText + fitWords; tile caption via fitParts",
         src:find("W.fitWords(authors, W.fitsLine(face, false, text_w))", 1, true)
         and src:find("W.fitParts(o.caption or", 1, true) and true or false)
