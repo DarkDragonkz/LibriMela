@@ -1,6 +1,9 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 12/12/2026. Ultima release: **4.10.21** (tag `v4.10.21` su `main`): blocco C della
+Aggiornato: 13/12/2026. Ultima release: **4.10.22** (tag `v4.10.22` su `main`): ritocchi della
+revisione delle 4.10.19-4.10.21 («Ripristina tutto» con griglia o gesti spenti, store in memoria
+condiviso per i file illeggibili, hash esteso dell'intestazione, elenco parziale dei moduli,
+prefissi «guard:»). Chiude il gruppo 5. La 4.10.21 era il blocco C della
 revisione (orologio a 12 ore, barra di stato «del libro», intestazione dopo una reimpaginazione,
 `AN.installed`, via `MODULES`, testata della UI API, un solo filtro dei finiti). Con questa tutti i
 39 problemi di LibriMela del controllo qualità risultano chiusi. La 4.10.20 erano i ritocchi della
@@ -27,19 +30,20 @@ Una riga per ogni prova che l'utente comunica in chat («provata la X, ok» oppu
 
 ## Test
 
-| Suite | Risultato alla 4.10.21 |
+| Suite | Risultato alla 4.10.22 |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 511/511 |
+| 3.x (`tools/test_librimela.lua`) | 522/522 |
 | 4.x (`tools/test_standalone.lua`) | 1234/1234 |
 | Sintassi e globali (`tools/luacheck_syntax.py`) | 50 file, 0 errori |
 | luacheck (`src`, `tools`) | 0 avvisi |
+| Emulatore, aggiornamento in-app 4.10.21 → 4.10.22 (E-3) | ok il 13/12: trovata la 4.10.22 con le note, SHA-256 verificato, riavvio (exit code 85); l'installazione l'ha fatta la 4.10.21, quindi con l'elenco dei moduli letto dal disco. Dopo il riavvio cambia solo `librimela.lua`; aperto un libro, statistiche da 2 a 4 righe, `integrity_check` ok, nessun ERROR. Installazione temporanea, cancellata dopo |
 | Emulatore, aggiornamento in-app 4.10.20 → 4.10.21 (E-3) | ok il 12/12: trovata la 4.10.21 con le note, SHA-256 verificato, riavvio (exit code 85). Dopo il riavvio cambia solo `librimela.lua`; aperto un libro, statistiche da 2 a 4 righe, `integrity_check` ok, nessun ERROR. Con `twelve_hour_clock` acceso l'orologio della Home mostra «11:48 PM». Installazione temporanea, cancellata dopo |
 | Emulatore, aggiornamento in-app 4.10.19 → 4.10.20 (E-3) | ok il 12/12: trovata la 4.10.20 con le note. Il primo tentativo è fallito per la rete dell'emulatore («File .sha256 non scaricato: Connessione non riuscita (wantread)», nessuna installazione); il secondo ha verificato lo SHA-256 e riavviato (exit code 85). Dopo il riavvio cambia solo `librimela.lua`; aperto un libro, statistiche da 2 a 4 righe, `integrity_check` ok, nessun ERROR. Installazione temporanea, cancellata dopo |
 | Emulatore, aggiornamento in-app 4.10.18 → 4.10.19 (E-3) | ok il 12/12: trovata la 4.10.19 con le note della release, SHA-256 verificato, riavvio (il log dice «exit code: 85»). Dopo il riavvio statistiche (righe e somma delle durate), `history.lua` e file `.sdr` identici; cambia solo `librimela.lua`. Aperto un libro, il plugin delle statistiche scrive le sue righe (da 2 a 5, durata da 62 a 138 s, `integrity_check` ok), nessun ERROR nel log. Installazione temporanea, non `~/koreader`, cancellata dopo |
 | Emulatore, profilo tipografico (4.10.19) | ok il 12/12 nel libro di calibrazione: «Arioso» applicato dal menu, il log di crengine riporta un solo «rendering hash changed» (una sola impaginazione), pagine da 13 a 18 |
 | Misure del blocco B (4.10.19), nei test | profilo «Classico»: impaginazioni da 6 a 1 (modello di `ReaderRolling`: un'impaginazione per evento di layout fuori da `BatchedUpdate`). 500 serie finte, 3 × `arrange("manga","title")`: letture di chiavi da 564000 a 500, tempo da 316 a 2 ms (lupa sul PC). 500 fumetti finti, 3 × `arrange("manga")`: aperture di sidecar da 1500 a 500. Tempi sul Kindle da provare |
 | Emulatore, «Da leggere» (4.10.17) | ok il 12/12 su una copia di prova con un'evidenziazione: nel sidecar cambia solo `status` («reading» → «new»), il libro passa nello scaffale «Da leggere» della Home, riaperto ha pagina ed evidenziazione e torna «reading» |
-| Pacchetto riproducibile 4.10.21 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`0cc41169…`, `6a860adf…`) |
+| Pacchetto riproducibile 4.10.22 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`2c35cd3f…`, `e7d8eb2e…`) |
 | Emulatore, schermate del gruppo 4 | prima (4.10.15) e dopo su Colorsoft e Paperwhite, verticale e orizzontale; «Da leggere» ed «Elimina…» provati su copie di libri di prova. Non provato sul Kindle fisico |
 
 A ogni push la CI (`ci.yml`) esegue luacheck, sintassi, i due test, il pacchetto e il controllo
