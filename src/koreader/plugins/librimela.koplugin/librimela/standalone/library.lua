@@ -499,7 +499,8 @@ function Library:showSearch()
     dialog:onShowKeyboard()
 end
 
---- ⋯ / long press on a book: KOReader's own actions, nothing destructive.
+--- ⋯ / long press on a book: KOReader's own actions; the destructive ones (Elimina,
+-- «Da leggere» = Reset) use KOReader's dialogs, which ask first (D86, D87).
 -- Provider items: the provider's own actions (as in the Home).
 function Library:showBookActions(fp, info)
     local Nav = require("librimela/standalone/nav")
@@ -526,14 +527,37 @@ function Library:showBookActions(fp, info)
     table.insert(items, { text = "Stato…", icon = "check", callback = function() self:showStatus(fp, info) end })
     table.insert(items, { text = "Categoria…", icon = "filter", callback = function() self:showCategory(fp, info) end })
     table.insert(items, { text = "Mostra nella cartella", icon = "folder", callback = function() Nav.showInFolder(fp, self, "library") end })
+    -- 4.10.16 (group 4, item 6, D87): deletes the file: KOReader's dialog asks first
+    if Nav.fm() and type(Nav.fm().showDeleteFileDialog) == "function" then
+        table.insert(items, { text = "Elimina…", icon = "close", callback = function()
+            Nav.deleteBook(fp, function()
+                Data._scan = nil -- the Libreria rescans without the deleted file
+                if self._shown then self:refresh() end
+                Library.notify("Eliminato")
+            end)
+        end })
+    end
     require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
 end
 
---- «In lettura · In pausa · Terminato», the current one checked.
+--- A short notice (KOReader's Notification), never a confirmation (D86).
+function Library.notify(text)
+    local ok, Notification = pcall(require, "ui/widget/notification")
+    if ok and Notification then UIManager:show(Notification:new{ text = text }) end
+end
+
+--- «Da leggere · In lettura · In pausa · Terminato», the current one checked.
+-- «Da leggere» (4.10.16, D87) is KOReader's Reset, with its own confirmation.
 function Library:showStatus(fp, info)
-    local items = {}
+    local cur = info and info.status
+    local items = { { text = Data.STATUS_ROW.new, checked = cur == "new" or nil, callback = function()
+        Data.markUnread(fp, cur, function()
+            Data._scan = nil
+            if self._shown then self:refresh() end
+        end)
+    end } }
     for _, s in ipairs(Data.SET_STATUSES) do
-        table.insert(items, { text = Data.STATUS_ROW[s], checked = info and info.status == s or nil,
+        table.insert(items, { text = Data.STATUS_ROW[s], checked = cur == s or nil,
             callback = function()
                 if Data.setBookStatus(fp, s) then self:refresh() end
             end })

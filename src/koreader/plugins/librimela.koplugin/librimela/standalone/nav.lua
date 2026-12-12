@@ -15,6 +15,18 @@ function Nav.fm()
     return ok and FileManager.instance or nil
 end
 
+--- 4.10.16 (group 4, item 6, D87): «Elimina» deletes the file with KOReader's own
+-- dialog (FileManager:showDeleteFileDialog): it asks the confirmation and removes the
+-- sidecar, the history entry and the collections. `after` runs once deleted.
+function Nav.deleteBook(fp, after)
+    local f = Nav.fm()
+    if type(fp) ~= "string" or not (f and type(f.showDeleteFileDialog) == "function") then return false end
+    local Data = require("librimela/standalone/data")
+    if Data.isExt(fp) then return false end
+    f:showDeleteFileDialog(fp, function() if after then after() end end)
+    return true
+end
+
 --- Tascabile installed and loaded in this FileManager?
 function Nav.hasTascabile()
     local f = Nav.fm()

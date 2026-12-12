@@ -621,6 +621,28 @@ function Data.setBookStatus(fp, status)
     return true
 end
 
+--- 4.10.16 (group 4, item 6, D87): «Da leggere» for a local book already opened.
+-- KOReader has no status «new» to write: a book is «Da leggere» when it has no
+-- sidecar. So this is KOReader's own «Reset» (filemanagerutil.genResetSettingsButton),
+-- with its confirmation and its choice of what to delete (progress, highlights…).
+-- `status` is the current one: already «new» -> nothing to do, nothing asked (false).
+-- `on_done` runs after the reset. Provider items: false.
+function Data.markUnread(fp, status, on_done)
+    if type(fp) ~= "string" or Data.isExt(fp) or status == "new" then return false end
+    local FMU = req("apps/filemanager/filemanagerutil")
+    if not (FMU and type(FMU.genResetSettingsButton) == "function") then return false end
+    local ok, button = pcall(FMU.genResetSettingsButton, fp, function()
+        local BL = req("ui/widget/booklist")
+        if BL and type(BL.setBookInfoCacheProperty) == "function" then
+            pcall(BL.setBookInfoCacheProperty, fp, "status", nil)
+        end
+        if on_done then on_done() end
+    end)
+    if not (ok and type(button) == "table" and type(button.callback) == "function") then return false end
+    button.callback()
+    return true
+end
+
 --- Provider status (Content API 1.1 `status`, or 1.0 `unread`) as a LibriMela status.
 Data.EXT_STATUS = { unread = "new", reading = "reading", finished = "complete", abandoned = "abandoned" }
 function Data.extStatus(it)

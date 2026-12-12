@@ -3,6 +3,7 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Azioni del libro nella Libreria (⋯ o pressione lunga).** «Stato…» comprende «Da leggere»: è il «Reset» di KOReader, che chiede conferma e lascia scegliere cosa cancellare (avanzamento, evidenziazioni…). Nuova voce «Elimina…», che cancella il file con il dialogo di KOReader, sempre con conferma.
 - **«min oggi».** La Home e Lettura contano i minuti allo stesso modo (arrotondati al minuto): prima la Home poteva dire 0 e Lettura 1.
 - **Cronologia.** «Togli dalla cronologia» e «Togli i libri che non ci sono più» restano senza conferma (i libri non vengono cancellati) e ora mostrano un avviso breve: «Tolto dalla cronologia», quanti libri sono stati tolti, o «Nessun libro da togliere».
 - **Menu del libro, «Home».** Il pulsante dice sempre «Home» e porta alla Home, nel PDF come nell'EPUB; prima, per un libro aperto dalla Libreria, diceva «Libreria» con l'icona della casa.

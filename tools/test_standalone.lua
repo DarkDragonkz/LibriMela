@@ -3722,7 +3722,7 @@ do
         and Data.STATUS_ROW[Data.SET_STATUSES[2]] == "In pausa" and Data.STATUS_ROW[Data.SET_STATUSES[3]] == "Terminato")
     local h = io.open(PLUGIN_DIR .. "/librimela/standalone/library.lua", "r"); local src = h:read("*a"); h:close()
     check("Libreria: «Stato…» in the book menu, current status checked",
-        src:find('text = "Stato…"', 1, true) and src:find("checked = info and info.status == s", 1, true) and true or false)
+        src:find('text = "Stato…"', 1, true) and src:find("checked = cur == s", 1, true) and true or false)
 end
 
 print("== Terminati dopo rinomina o spostamento (4.10.4)")
@@ -3903,6 +3903,50 @@ do
         local _, _, _, none = Home.shelfGrid(1272 - 60, 100, false, 18, 66, tileHeight)
         check("G4-4: portrait with no room: no shelf (as before)", none == 0)
         check("G4-4: th is the tile height of tw", th == tileHeight(tw))
+    end
+    -- group 4, item 6 (D87): long press in the Libreria: «Da leggere» (KOReader's Reset,
+    -- with its own confirmation) and «Elimina» (KOReader's delete dialog)
+    do
+        local saved_fmu = package.loaded["apps/filemanager/filemanagerutil"]
+        local reset_for, reset_cb, shown = nil, nil, 0
+        package.loaded["apps/filemanager/filemanagerutil"] = {
+            genResetSettingsButton = function(file, cb)
+                reset_for, reset_cb = file, cb
+                return { text = "Reset", callback = function() shown = shown + 1 end }
+            end,
+        }
+        check("G4-6: Data.markUnread exists", type(Data.markUnread) == "function")
+        if type(Data.markUnread) == "function" then
+            local done = 0
+            check("G4-6: «Da leggere» on a book read -> KOReader's Reset dialog for that file",
+                Data.markUnread("/b/x.epub", "reading", function() done = done + 1 end) == true
+                and reset_for == "/b/x.epub" and shown == 1)
+            if reset_cb then reset_cb() end
+            check("G4-6: after the reset LibriMela refreshes", done == 1)
+            shown = 0
+            check("G4-6: already «Da leggere» -> nothing to do, nothing asked",
+                Data.markUnread("/b/y.epub", "new") == false and shown == 0)
+            check("G4-6: provider items -> not offered", Data.markUnread(Data.EXT .. "tascabile/x", "reading") == false and shown == 0)
+        end
+        package.loaded["apps/filemanager/filemanagerutil"] = saved_fmu
+        local Nav = require("librimela/standalone/nav")
+        check("G4-6: Nav.deleteBook exists", type(Nav.deleteBook) == "function")
+        if type(Nav.deleteBook) == "function" then
+            local saved_fm = Nav.fm
+            local asked, after
+            Nav.fm = function() return { showDeleteFileDialog = function(_, f, post) asked, after = f, post end } end
+            local refreshed = 0
+            check("G4-6: «Elimina» -> KOReader's own delete dialog (it asks the confirmation)",
+                Nav.deleteBook("/b/x.epub", function() refreshed = refreshed + 1 end) == true and asked == "/b/x.epub")
+            if after then after() end
+            check("G4-6: after the deletion the screen refreshes", refreshed == 1)
+            Nav.fm = function() return nil end
+            check("G4-6: no file manager -> not offered", Nav.deleteBook("/b/x.epub") == false)
+            Nav.fm = saved_fm
+        end
+        local src = io.open(PLUGIN .. "/librimela/standalone/library.lua"):read("*a")
+        check("G4-6: the book's actions offer «Elimina…» and the status sheet «Da leggere»",
+            src:find('"Elimina…"', 1, true) ~= nil and src:find("Data.markUnread(", 1, true) ~= nil)
     end
     -- group 4, item 8: «min oggi» was 0 in the Home and 1 in Lettura (floor vs round)
     do
