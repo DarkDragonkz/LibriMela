@@ -43,6 +43,11 @@ end
 function Data.isExt(f) return type(f) == "string" and f:sub(1, #Data.EXT) == Data.EXT end
 function Data.extPath(pid, key) return Data.EXT .. pid .. "/" .. encodeKey(key) end
 
+-- 4.10.19 (review LM-core M7): encoded key -> item, built once per item list. The
+-- registry keeps one list per provider until R.changed drops it, so a new list
+-- gets a new index; weak keys let the old ones go.
+local ext_index = setmetatable({}, { __mode = "k" })
+
 --- provider, item of a pseudo path (nil when the provider or the item is gone).
 function Data.extLookup(f)
     if not Data.isExt(f) then return nil end
@@ -51,9 +56,18 @@ function Data.extLookup(f)
     local pid, enc = f:sub(#Data.EXT + 1):match("^([^/]+)/(.*)$")
     local p = pid and R.get(pid)
     if not p then return nil end
-    for _, it in ipairs(R.items(pid)) do
-        if encodeKey(it.key) == enc then return p, it end
+    local list = R.items(pid)
+    local idx = ext_index[list]
+    if not idx then
+        idx = {}
+        for _, it in ipairs(list) do
+            local k = encodeKey(it.key)
+            if idx[k] == nil then idx[k] = it end -- the first one wins, as the scan did
+        end
+        ext_index[list] = idx
     end
+    local it = idx[enc]
+    if it then return p, it end
 end
 
 --- Library entries of every provider: { file, mtime, ext = { provider, item } }.
@@ -433,12 +447,30 @@ function Data.format(fp)
 end
 
 --- A local comic read right-to-left in KOReader (sidecar, read only), or nil.
+-- 4.10.19 (review LM-core M8): the reading direction of each comic, remembered
+-- with its sidecar's path, mtime and size: filters, sorts and searches read the
+-- sidecar again only when KOReader saved it again.
+Data._rtl_memo = {}
 function Data.rtlSetting(fp)
     local DS = req("docsettings")
-    if not (DS and type(DS.hasSidecarFile) == "function" and DS:hasSidecarFile(fp)) then return nil end
+    if not DS then return nil end
+    local sidecar
+    if type(DS.findSidecarFile) == "function" then sidecar = DS:findSidecarFile(fp)
+    elseif type(DS.hasSidecarFile) == "function" then sidecar = DS:hasSidecarFile(fp) end
+    if not sidecar then return nil end
+    local lfs = type(sidecar) == "string" and req("libs/libkoreader-lfs")
+    local a = lfs and type(lfs.attributes) == "function" and lfs.attributes(sidecar)
+    local m = Data._rtl_memo[fp]
+    if type(a) == "table" and m and m.sidecar == sidecar and m.mtime == a.modification and m.size == a.size then
+        return m.value
+    end
     local ok, ds = pcall(DS.open, DS, fp)
     if not (ok and ds) then return nil end
-    return ds:readSetting("inverse_reading_order")
+    local v = ds:readSetting("inverse_reading_order")
+    if type(a) == "table" then
+        Data._rtl_memo[fp] = { sidecar = sidecar, mtime = a.modification, size = a.size, value = v }
+    end
+    return v
 end
 
 --- "books" | "manga" | "comics". rtl_of(fp) (default Data.rtlSetting) is asked

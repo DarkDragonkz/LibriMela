@@ -4413,5 +4413,77 @@ do
     end
 end
 
+-- review LM-core M7 and M8 (4.10.19): measures with 500 fake entries
+print("== Velocità: 500 serie di un fornitore, 500 fumetti (4.10.19)")
+do
+    local R = require("librimela/content/registry")
+    local Data = require("librimela/standalone/data")
+    R._reset()
+    -- M7: every read of an item's key is counted (a scan of the provider's items reads them all)
+    local key_reads = 0
+    local function proxy(t)
+        return setmetatable({}, {
+            __index = function(_, k) if k == "key" then key_reads = key_reads + 1 end return t[k] end,
+            __newindex = function(_, k, v) t[k] = v end })
+    end
+    local list = {}
+    for i = 1, 500 do list[i] = proxy({ key = "serie " .. i, title = "Serie " .. i, kind = i % 2 == 0 and "manga" or "comic" }) end
+    R.register({ id = "fake", items = function() return list end, open = function() end })
+    local entries = Data.externalEntries()
+    key_reads = 0
+    local t0 = os.clock()
+    for _ = 1, 3 do Data.arrange(entries, "manga", "title") end
+    local ms = (os.clock() - t0) * 1000
+    print(("   M7: 3 x arrange(manga, title), 500 serie: %d letture di chiavi, %.1f ms"):format(key_reads, ms))
+    check("M7: 500 series, 3 arrangements -> each key read at most once (an index, not a scan per entry)",
+        key_reads <= 500, "key reads " .. key_reads)
+    local p, it = Data.extLookup(Data.extPath("fake", "serie 7"))
+    check("M7: lookup still finds the item", p and it and it.title == "Serie 7")
+    check("M7: unknown key -> nil", Data.extLookup(Data.extPath("fake", "nessuna")) == nil)
+    list[501] = proxy({ key = "serie nuova", title = "Serie nuova" })
+    R.changed("fake")
+    local _, it2 = Data.extLookup(Data.extPath("fake", "serie nuova"))
+    check("M7: R.changed -> the index is rebuilt (new item found)", it2 and it2.title == "Serie nuova")
+    R._reset()
+
+    -- M8: every open of a sidecar is counted
+    local saved = { ds = package.loaded["docsettings"], lfs = package.loaded["libs/libkoreader-lfs"] }
+    local opens, rtl, sidecar_mtime = 0, {}, {}
+    package.loaded["docsettings"] = {
+        hasSidecarFile = function(_, fp) return rtl[fp] ~= nil end,
+        findSidecarFile = function(_, fp) if rtl[fp] ~= nil then return fp .. ".sdr/metadata.cbz.lua", "doc" end end,
+        open = function(_, fp)
+            opens = opens + 1
+            return { readSetting = function(_, k) if k == "inverse_reading_order" then return rtl[fp] end end }
+        end,
+    }
+    package.loaded["libs/libkoreader-lfs"] = { attributes = function(path, what)
+        local fp = path:match("^(.*)%.sdr/metadata%.cbz%.lua$")
+        local a = fp and { mode = "file", modification = sidecar_mtime[fp] or 1, size = 100 }
+        if not a then return nil end
+        if what then return a[what] end
+        return a
+    end }
+    local comics = {}
+    for i = 1, 500 do
+        local fp = "/fumetti/volume " .. i .. ".cbz"
+        rtl[fp] = i % 3 == 0
+        comics[i] = { file = fp, mtime = i }
+    end
+    Data._rtl_memo = {}
+    local t1 = os.clock()
+    local got
+    for _ = 1, 3 do got = Data.arrange(comics, "manga", "title") end
+    local ms2 = (os.clock() - t1) * 1000
+    print(("   M8: 3 x arrange(manga), 500 fumetti: %d aperture di sidecar, %.1f ms"):format(opens, ms2))
+    check("M8: 500 comics, 3 arrangements -> each sidecar opened once (was 1500)", opens == 500, "opens " .. opens)
+    check("M8: the right-to-left ones are still manga", #got == 166)
+    rtl["/fumetti/volume 1.cbz"] = true
+    sidecar_mtime["/fumetti/volume 1.cbz"] = 2
+    check("M8: sidecar saved again (new mtime) -> read again", Data.rtlSetting("/fumetti/volume 1.cbz") == true and opens == 501)
+    check("M8: unchanged sidecar -> memo", Data.rtlSetting("/fumetti/volume 1.cbz") == true and opens == 501)
+    package.loaded["docsettings"], package.loaded["libs/libkoreader-lfs"] = saved.ds, saved.lfs
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end
