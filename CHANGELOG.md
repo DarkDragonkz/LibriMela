@@ -4,6 +4,20 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.19 — 12/12/2026
+Memoria, dithering e velocità: meno immagini lasciate in memoria, lo stesso dithering in tutte le schermate, un profilo tipografico che impagina il libro una volta sola e Libreria e Home più rapide con molte serie e molti fumetti.
+
+Da provare sul Kindle:
+- Con molti libri (meglio con molte serie di Tascabile e qualche fumetto già aperto): apri la Libreria, cambia filtro e ordinamento, poi torna alla Home. Le schermate devono comparire senza attese lunghe.
+- Su un Paperwhite più vecchio, in un EPUB lungo: menu › LibriMela › Tipografia › «Profili tipografici…» › scegli un profilo. Il libro si impagina una volta sola (una sola attesa, non sei), poi compare «Profilo «…» applicato.».
+
+- **Profilo tipografico.** Carattere, corpo, interlinea, margini e spaziatura arrivano a KOReader in un solo gruppo: il libro si impagina una volta invece di sei. Se un valore non si applica, compare «Profilo «…» non applicato.» e l'errore va nel log.
+- **Libreria e Home con molte serie.** Ogni voce di Tascabile si trova con un indice invece di scorrere tutte le serie: con 500 serie finte, da 316 a 2 ms nel test.
+- **Fumetti.** Il senso di lettura di ogni fumetto si legge una volta e si rilegge solo quando KOReader salva di nuovo il suo file: con 500 fumetti, tre ordinamenti aprono 500 file invece di 1500.
+- **Dithering.** Tutte le schermate seguono la stessa regola: dithering quando ci sono copertine o quando lo schermo è a colori. Cerca e Altro prima non lo chiedevano mai; anche la tendina con la copertina ora lo chiede.
+- **Memoria.** «Ordina e filtra» e gli altri fogli lunghi, e la schermata Altro, liberano subito la tela di scorrimento quando si ridisegnano. La copertina della tendina si libera quando il menu si chiude.
+- **Pulizia.** Un solo controllo del colore e una sola funzione per indicizzare le copertine mancanti, al posto di copie diverse fra loro; la Home ora la richiama come le altre schermate.
+
 ## 4.10.18 — 12/12/2026
 Dati, salvataggi ed errori: quando qualcosa non riesce, LibriMela lo dice e lo scrive nel log, e non annuncia più una riuscita che non c'è stata.
 
