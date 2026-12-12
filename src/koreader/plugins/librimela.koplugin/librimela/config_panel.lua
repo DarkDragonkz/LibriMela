@@ -640,12 +640,12 @@ function CP.restyle(dialog, plugin, action_row)
     local bar, tab_taps = CP.tabBar(dialog, inner)
     add(bar, UI.px(14))
     table.insert(layout, tab_taps)
-    local function optionRows(compact)
+    local function optionRows(compact, width)
         local rows, total = {}, 0
         local gap = compact and UI.px(10) or UI.px(14)
         for _, opt in ipairs(tab.options) do
             if CP.visible(opt, dialog.configurable, dialog.document) then
-                local row, taps = CP.optionRow(dialog, opt, inner, compact)
+                local row, taps = CP.optionRow(dialog, opt, width or inner, compact)
                 table.insert(rows, { row = row, taps = taps, gap = gap })
                 total = total + row:getSize().h + gap
             end
@@ -655,11 +655,37 @@ function CP.restyle(dialog, plugin, action_row)
     local rows, total = optionRows(false)
     -- the card must leave the top of the page visible (its title / status line)
     local room = Screen:getHeight() - UI.px(110) - used - UI.px(16)
-    if total > room then rows = optionRows(true) end
+    if total > room then rows, total = optionRows(true) end
     local shown = #rows
-    for _, it in ipairs(rows) do
-        add(it.row, it.gap)
-        if #it.taps > 0 then table.insert(layout, it.taps) end
+    -- 4.10.16 (group 4, item 10, LM-ui A2): still taller (Contrasto with a PDF in
+    -- landscape): the options scroll in `room`, the card no longer covers the page
+    local SC = total > room and room >= UI.px(80) and req("ui/widget/container/scrollablecontainer")
+    -- a choice redraws the menu: the same tab keeps the place it was scrolled to
+    local prev_sc, offset = dialog._lm_scroller, nil
+    if prev_sc and dialog._lm_scroller_tab == (dialog.panel_index or 1) and prev_sc.getScrolledOffset then
+        local okp, off = pcall(prev_sc.getScrolledOffset, prev_sc)
+        offset = okp and off or nil
+    end
+    dialog.cropping_widget, dialog._lm_scroller = nil, nil
+    if SC then
+        local sbw = SC:getScrollbarWidth()
+        rows = optionRows(true, inner - sbw)
+        local list = VerticalGroup:new{ align = "left" }
+        for _, it in ipairs(rows) do
+            table.insert(list, it.row)
+            table.insert(list, VerticalSpan:new{ width = it.gap })
+            if #it.taps > 0 then table.insert(layout, it.taps) end
+        end
+        local scroller = SC:new{ dimen = Geom:new{ w = inner, h = room }, show_parent = dialog, list }
+        dialog.cropping_widget = scroller -- tap feedback stays inside the scrolled area
+        dialog._lm_scroller, dialog._lm_scroller_tab = scroller, dialog.panel_index or 1
+        if offset and scroller.setScrolledOffset then pcall(scroller.setScrolledOffset, scroller, offset) end
+        add(scroller)
+    else
+        for _, it in ipairs(rows) do
+            add(it.row, it.gap)
+            if #it.taps > 0 then table.insert(layout, it.taps) end
+        end
     end
     if shown == 0 then
         add(CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(44) },

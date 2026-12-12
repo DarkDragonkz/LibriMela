@@ -884,6 +884,17 @@ do
     Router.isStandalone, Router.state.return_to = saved_std, saved_ret
 end
 
+print("== Menu in basso: a tab taller than the room scrolls (4.10.16, group 4, item 10, LM-ui A2)")
+do
+    local h = io.open(PLUGIN .. "/librimela/config_panel.lua", "r"); local src = h:read("*a"); h:close()
+    check("G4-10: options still taller than the room after the compact rows -> ScrollableContainer `room` high",
+        src:find("if total > room then", 1, true) ~= nil
+        and src:find("scrollablecontainer", 1, true) ~= nil
+        and src:find("h = room }", 1, true) ~= nil)
+    check("G4-10: the rows of a scrolling tab leave room for the scroll bar",
+        src:find("optionRows(true, inner - sbw)", 1, true) ~= nil)
+end
+
 print("== Indice e annotazioni: KOReader's lists reopened from inside (4.10.15, LM-core A2)")
 do
     local AN = require("librimela/annotations")

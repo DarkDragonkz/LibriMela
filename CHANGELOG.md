@@ -3,6 +3,7 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Menu in basso con un PDF in orizzontale.** Se le opzioni di una scheda («Contrasto») non stanno nello spazio, scorrono: la scheda non arriva più al bordo alto e la pagina resta visibile. Dopo una scelta si resta nel punto in cui si era.
 - **Schede «Continua a leggere».** La riga del tipo («Libro», «PDF») resta anche con un titolo su due righe; la copertina di un PDF orizzontale mantiene le sue proporzioni invece di stare in un riquadro verticale.
 - **Ordina e filtra.** «Azzera i filtri» è in cima al foglio, con il numero dei filtri attivi; con Tascabile «Disponibilità» sta su una sola fila (la seconda fila non aveva un'etichetta). I fogli che salgono dal basso coprono la barra in basso anche ai lati, in verticale e in orizzontale.
 - **Azioni del libro nella Libreria (⋯ o pressione lunga).** «Stato…» comprende «Da leggere»: è il «Reset» di KOReader, che chiede conferma e lascia scegliere cosa cancellare (avanzamento, evidenziazioni…). Nuova voce «Elimina…», che cancella il file con il dialogo di KOReader, sempre con conferma.
