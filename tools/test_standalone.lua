@@ -3189,6 +3189,16 @@ do
         and acts[1].text == "Riprendi · Cap. 3")
     check("destructive action asks for confirmation", acts[4].destructive and type(acts[4].confirm) == "table"
         and not acts[2].confirm)
+    -- 12/12/2026 (skill koreader-data-integrity §8): «Togli dalla Libreria» keeps progress
+    -- and chapters; declared destructive = false it asks nothing (only deleting files asks)
+    do
+        local ia = new.item_actions
+        new.item_actions = function() return { { id = "library_remove", destructive = false } } end
+        local la = R.itemActions(new, "s1", "library")
+        new.item_actions = ia
+        check("library_remove declared destructive = false: no confirmation from LibriMela",
+            la[1] and la[1].id == "library_remove" and la[1].destructive == false and la[1].confirm == nil)
+    end
     local heard = 0
     local off = R.onChange(function(id) if id == "new" then heard = heard + 1 end end)
     R.run(new, "s1", acts[2], "library", function(r) res = r end)

@@ -100,7 +100,7 @@ Azione dichiarata: `{ id, text?, icon?, enabled?, destructive?, confirm? }`.
 | `favorite` / `unfavorite` | Aggiungi ai / Togli dai preferiti | bookmark / bookmark-on | |
 | `collections` | Raccolte… | collections | |
 | `library_add` | Aggiungi alla libreria | library | |
-| `library_remove` | Togli dalla libreria | library | distruttiva: chiede conferma, sempre in fondo |
+| `library_remove` | Togli dalla libreria | library | distruttiva per difetto: chiede conferma, sempre in fondo. Se tiene progressi e capitoli e non cancella file, il fornitore la dichiara `destructive = false` e LibriMela non chiede nulla (chiede conferma solo chi cancella file) |
 | `download` / `offline` | Scarica… / Rendi disponibile offline | download | |
 | `metadata` / `info` | Modifica i dati… / Informazioni | text / more | |
 
