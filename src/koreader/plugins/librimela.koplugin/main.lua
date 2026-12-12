@@ -97,11 +97,15 @@ end
 
 --- Every module under `root` ("standalone/home", ...), read from disk: 4.10.6, the
 --- fixed list it replaced had fallen behind (history, booklist, annotations...).
+--- 4.10.22: second result true when a subfolder could not be listed (partial list).
 function LibriMela.moduleNames(root, lfs)
-    local out = {}
+    local out, incomplete = {}, false
     local function walk(dir, prefix)
         local ok, iter, obj = pcall(lfs.dir, dir)
-        if not ok or not iter then return end
+        if not ok or not iter then
+            if dir ~= root then incomplete = true end
+            return
+        end
         for name in iter, obj do
             if name ~= "." and name ~= ".." then
                 local p = dir .. "/" .. name
@@ -113,7 +117,7 @@ function LibriMela.moduleNames(root, lfs)
     end
     walk(root, "")
     table.sort(out)
-    return out
+    return out, incomplete
 end
 
 --- v2.1 and older paused night mode while a comic was open; a flag left
@@ -458,8 +462,11 @@ function LibriMela:installUpdate(rel)
     -- no fixed list to fall back on (it had fallen behind): if the plugin's own files
     -- cannot be listed, the update stops here, before downloading
     local okl, lfs = pcall(require, "libs/libkoreader-lfs")
-    local names = okl and type(lfs) == "table" and lfs.dir and LibriMela.moduleNames(self.path .. "/librimela", lfs) or {}
-    if #names == 0 then
+    local names, incomplete = {}, false
+    if okl and type(lfs) == "table" and lfs.dir then
+        names, incomplete = LibriMela.moduleNames(self.path .. "/librimela", lfs)
+    end
+    if #names == 0 or incomplete then -- 4.10.22: a partial list would mix two versions too
         UIManager:close(msg)
         logger.warn("LibriMela: update stopped, the plugin's files could not be listed in", self.path)
         UIManager:show(InfoMessage:new{ text = "Aggiornamento non installato.\nLibriMela non riesce a leggere i propri file: riavvia KOReader e riprova." })

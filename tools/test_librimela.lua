@@ -491,7 +491,9 @@ do -- review LM-ui B2 (4.10.21): same page number after a new layout or a new ti
     local saved_toc, saved_hash = ui.toc.getTocTitleByPage, ui.document.getDocumentRenderingHash
     local chapter, hash = "Capitolo uno", 1
     ui.toc.getTocTitleByPage = function() return chapter end
-    ui.document.getDocumentRenderingHash = function() return hash end
+    -- 4.10.22: as ReaderRolling:updatePos, the extended hash (true) tells a new rendering;
+    -- the plain one (cache validity) may stay the same, e.g. during partial rerendering
+    ui.document.getDocumentRenderingHash = function(_, extended) return extended == true and hash or 0 end
     Settings.save("header_mode", "chapter")
     hdr:paintTo(fakebb, 0, 0)
     local t1 = hdr._key_text
@@ -2096,12 +2098,21 @@ do -- 4.10.6: modules listed from disk before the swap (fake lfs)
             for _, n in ipairs(list) do table.insert(items, n) end
             return function() i = i + 1; return items[i] end, nil
         end,
-        attributes = function(p, what) return tree[p] and "directory" or "file" end,
+        attributes = function(p, what) return (tree[p] or p == "/p/librimela/content") and "directory" or "file" end,
     }
     local AB = dofile(PLUGIN .. "/main.lua")
     local names = AB.moduleNames("/p/librimela", lfs)
     check("moduleNames: every .lua, subfolders included, sorted", table.concat(names, ",") == "standalone/history,standalone/home,ui", table.concat(names, ","))
     check("moduleNames: missing folder -> empty", #AB.moduleNames("/nope", lfs) == 0)
+    -- 4.10.22 (review of 4.10.19-21, check 2): a subfolder that cannot be listed makes the
+    -- list partial; the second result says so, and the update must not go on with it
+    tree["/p/librimela"] = { "ui.lua", "standalone", "content" }
+    local part, incomplete = AB.moduleNames("/p/librimela", lfs)
+    check("4.10.22: unlistable subfolder -> list marked incomplete", incomplete == true
+        and table.concat(part, ",") == "standalone/history,standalone/home,ui", table.concat(part, ","))
+    tree["/p/librimela"] = { "ui.lua", "standalone" }
+    local _, inc2 = AB.moduleNames("/p/librimela", lfs)
+    check("4.10.22: every folder listed -> complete", not inc2)
 end
 
 print("== Updater in the plugin (menu, automatic check)")
@@ -2149,8 +2160,26 @@ do
     local saved_attr = lfsStub.attributes
     lfsStub.attributes = function(p, what)
         if what == "mode" and p == "/k/plugins/librimela.koplugin/librimela/ui.lua" then return "file" end
+        if what == "mode" and p == "/k/plugins/librimela.koplugin/librimela/standalone" then return "directory" end
         return saved_attr(p, what)
     end
+    -- 4.10.22 (review of 4.10.19-21, check 2): a subfolder that cannot be listed -> partial
+    -- list -> the update stops as well, before downloading
+    local okdir = lfsStub.dir
+    lfsStub.dir = function(dir)
+        if dir == "/k/plugins/librimela.koplugin/librimela" then
+            local list, i = { "ui.lua", "standalone" }, 0
+            return function() i = i + 1; return list[i] end
+        end
+        error("cannot open " .. dir)
+    end
+    shown = {}
+    local nreq2 = #pu._updater_env.requests
+    local refused2 = pu:installUpdate(U.check(pu._updater_env, "3.0.0"))
+    local rtext2 = shown[#shown] and shown[#shown].text or ""
+    check("4.10.22: a subfolder not listable -> not installed, message, nothing downloaded", refused2 == false
+        and rtext2:find("Aggiornamento non installato", 1, true) ~= nil and #pu._updater_env.requests == nreq2 + 1, rtext2)
+    lfsStub.dir = okdir
     shown = {}
     local inst = pu:installUpdate(U.check(pu._updater_env, "3.0.0"))
     lfsStub.dir, lfsStub.attributes = nil, saved_attr
