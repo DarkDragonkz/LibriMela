@@ -176,9 +176,10 @@ function UI.Tint:paintTo(bb, x, y)
     tmp:free()
 end
 
-function UI.face(size, bold)
-    -- cfont = the UI font (Inter when "Menu in font Inter" is on)
-    return Font:getFace(bold and "cfont" or "cfont", size)
+function UI.face(size)
+    -- cfont = the UI font (Inter when "Menu in font Inter" is on); bold is the
+    -- TextWidget's own `bold`
+    return Font:getFace("cfont", size)
 end
 
 function UI.text(text, size, opts)

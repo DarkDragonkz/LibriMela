@@ -791,26 +791,12 @@ function Library:onShow()
 end
 
 function Library:indexMissing()
-    if #self.missing == 0 or self._indexing then return end
-    local cw = W.px(150)
-    if not Data.indexInBackground(self.missing, cw, math.floor(cw * 3 / 2)) then return end
-    self._indexing = true
-    local tries = 0
-    local function poll()
-        tries = tries + 1
-        if not self._shown then return end
-        if Data.isIndexing() and tries < 30 then
-            UIManager:scheduleIn(1, poll)
-            return
-        end
-        self._indexing = nil
-        -- new covers only: same list, unless the order depends on the new metadata
+    -- 4.10.19 (review LM-ui B5): new covers only: same list, unless the order
+    -- depends on the new metadata
+    W.indexMissing(self, function()
         self._same_list = self:state().sort ~= "author"
         if not self._same_list then self._authors = {} end
-        self:refresh()
-    end
-    self._poll = poll
-    UIManager:scheduleIn(1, poll)
+    end)
 end
 
 function Library:onShowingReader()

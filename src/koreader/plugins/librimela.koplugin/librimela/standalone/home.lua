@@ -323,7 +323,6 @@ function Home:setShelf(id)
     if Router.state.home_shelf == id then return end
     Router.state.home_shelf = id
     self:refresh()
-    self:indexMissing()
 end
 
 function Home:coverFn(fp, info)
@@ -373,6 +372,7 @@ function Home:refresh()
     self:build()
     UI.restoreScroll(self.cropping_widget, off)
     UI.refresh(self, "ui")
+    self:indexMissing() -- 4.10.19 (review LM-ui B5): as the other screens
 end
 
 function Home:onShow()
@@ -385,23 +385,7 @@ end
 --- Covers not in the Cover Browser cache: index them in the background and
 -- rebuild once when the job is done (at most ~30 s of polling).
 function Home:indexMissing()
-    if #self.missing == 0 or self._indexing then return end
-    local cw = W.px(150)
-    if not Data.indexInBackground(self.missing, cw, math.floor(cw * 3 / 2)) then return end
-    self._indexing = true
-    local tries = 0
-    local function poll()
-        tries = tries + 1
-        if not self._shown then return end
-        if Data.isIndexing() and tries < 30 then
-            UIManager:scheduleIn(1, poll)
-            return
-        end
-        self._indexing = nil
-        self:refresh()
-    end
-    self._poll = poll
-    UIManager:scheduleIn(1, poll)
+    W.indexMissing(self) -- 4.10.19 (review LM-ui B5)
 end
 
 function Home:onShowingReader()

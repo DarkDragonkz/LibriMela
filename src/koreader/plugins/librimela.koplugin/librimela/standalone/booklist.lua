@@ -319,23 +319,7 @@ function BookList:onShow()
 end
 
 function BookList:indexMissing()
-    if #self.missing == 0 or self._indexing then return end
-    local cw = W.px(150)
-    if not Data.indexInBackground(self.missing, cw, math.floor(cw * 3 / 2)) then return end
-    self._indexing = true
-    local tries = 0
-    local function poll()
-        tries = tries + 1
-        if not self._shown then return end
-        if Data.isIndexing() and tries < 30 then
-            UIManager:scheduleIn(1, poll)
-            return
-        end
-        self._indexing = nil
-        self:refresh()
-    end
-    self._poll = poll
-    UIManager:scheduleIn(1, poll)
+    W.indexMissing(self) -- 4.10.19 (review LM-ui B5)
 end
 
 function BookList:onShowingReader()

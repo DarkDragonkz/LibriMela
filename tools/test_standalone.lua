@@ -3526,7 +3526,8 @@ do
         and src:find("local keep = self._same_list and self.items\n    self._same_list = nil", 1, true) ~= nil)
     check("Libreria: new covers keep the list, except the author order (new metadata)",
         src:find('self._same_list = self:state().sort ~= "author"\n', 1, true) ~= nil
-        and src:find('if not self._same_list then self._authors = {} end\n        self:refresh()', 1, true) ~= nil)
+        and src:find('if not self._same_list then self._authors = {} end\n    end)', 1, true) ~= nil
+        and src:find("W.indexMissing(self, function()", 1, true) ~= nil) -- 4.10.19: W.indexMissing refreshes after it
 end
 print("== Stringhe di KOReader senza traduzione italiana (LM-056-T2, LM-094, LM-106)")
 do
@@ -4213,6 +4214,48 @@ do
         end
         check("M2: the drawer asks UI.dither for its refresh (it shows the cover)",
             read("reader_tab.lua"):find('require("librimela/ui").dither({ has_images', 1, true) ~= nil)
+    end
+    -- review LM-ui B5 (4.10.19): UI.face has no dead argument; one indexMissing
+    -- (W.indexMissing) for the four screens with covers
+    do
+        local fh = io.open(PLUGIN .. "/librimela/ui.lua"); local us = fh:read("*a"); fh:close()
+        check("B5: UI.face has no dead «bold» argument", not us:find('bold and "cfont" or "cfont"', 1, true)
+            and us:find("function UI.face(size)", 1, true) ~= nil)
+        local Wd = loadUi("/librimela/standalone/widgets.lua") or {}
+        check("B5: W.indexMissing exists", type(rawget(Wd, "indexMissing")) == "function")
+        for _, f in ipairs({ "home", "library", "history", "booklist" }) do
+            local h = io.open(PLUGIN .. "/librimela/standalone/" .. f .. ".lua"); local s = h:read("*a"); h:close()
+            check("B5: " .. f .. ".lua uses W.indexMissing, no copy of the poll",
+                s:find("W.indexMissing(self", 1, true) ~= nil and not s:find("Data.isIndexing()", 1, true))
+        end
+        if type(rawget(Wd, "indexMissing")) == "function" then
+            local UIM = package.loaded["ui/uimanager"]
+            local D = require("librimela/standalone/data")
+            local saved = { UIM.scheduleIn, D.indexInBackground, D.isIndexing, Wd.px }
+            Wd.px = function(v) return v end
+            local queue, asked, busy = {}, 0, true
+            UIM.scheduleIn = function(_, _, f) queue[#queue + 1] = f end
+            D.indexInBackground = function(files) asked = asked + #files; return true end
+            D.isIndexing = function() return busy end
+            local refreshed, done = 0, 0
+            local scr = { missing = { "/a", "/b" }, _shown = true, refresh = function() refreshed = refreshed + 1 end }
+            Wd.indexMissing(scr, function() done = done + 1 end)
+            Wd.indexMissing(scr) -- already indexing: nothing new
+            check("B5: two missing covers asked once, one poll scheduled", asked == 2 and #queue == 1 and scr._indexing)
+            table.remove(queue, 1)()
+            check("B5: still indexing -> polls again, no refresh", #queue == 1 and refreshed == 0)
+            busy = false
+            table.remove(queue, 1)()
+            check("B5: job done -> the screen's own step, then refresh", done == 1 and refreshed == 1 and not scr._indexing)
+            local closed = { missing = { "/c" }, _shown = true, refresh = function() refreshed = refreshed + 1 end }
+            Wd.indexMissing(closed)
+            closed._shown = false
+            table.remove(queue, 1)()
+            check("B5: screen closed meanwhile -> no refresh", refreshed == 1 and #queue == 0)
+            Wd.indexMissing({ missing = {}, _shown = true })
+            check("B5: nothing missing -> nothing asked", asked == 3 and #queue == 0)
+            UIM.scheduleIn, D.indexInBackground, D.isIndexing, Wd.px = saved[1], saved[2], saved[3], saved[4]
+        end
     end
     -- review of group 4, problems 3-4 (4.10.17): a ScrollableContainer about to be
     -- replaced frees its canvas (its free() does not), and the Home keeps its place

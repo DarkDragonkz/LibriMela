@@ -503,6 +503,34 @@ W.CHART_GREY = { today = "#000000", day = "#9A9A9A", ring = "#1C1C1C" }
 
 -- 4.10.19 (review LM-ui B3): one colour check for every screen, UI.colorOn
 function W.colorOn() return UI.colorOn ~= nil and UI.colorOn() or false end
+--- 4.10.19 (review LM-ui B5): covers not in the Cover Browser cache, for every
+-- screen with covers. Indexed in the background; when the job is done (at most
+-- ~30 s of polling) and the screen is still shown, on_done(screen) runs (the
+-- Libreria decides whether the list stays the same), then screen:refresh().
+-- The screen keeps `missing`, `_indexing`, `_shown` and `_poll` (unscheduled on close).
+function W.indexMissing(screen, on_done)
+    if #screen.missing == 0 or screen._indexing then return end
+    local Data = require("librimela/standalone/data")
+    local UIManager = require("ui/uimanager")
+    local cw = W.px(150)
+    if not Data.indexInBackground(screen.missing, cw, math.floor(cw * 3 / 2)) then return end
+    screen._indexing = true
+    local tries = 0
+    local function poll()
+        tries = tries + 1
+        if not screen._shown then return end
+        if Data.isIndexing() and tries < 30 then
+            UIManager:scheduleIn(1, poll)
+            return
+        end
+        screen._indexing = nil
+        if on_done then on_done(screen) end
+        screen:refresh()
+    end
+    screen._poll = poll
+    UIManager:scheduleIn(1, poll)
+end
+
 function W.heatColors() return W.colorOn() and W.HEAT_COLOR or W.HEAT end
 
 --- Filled rectangle, `color` = "#RRGGBB": in colour mode through paintRectRGB32
