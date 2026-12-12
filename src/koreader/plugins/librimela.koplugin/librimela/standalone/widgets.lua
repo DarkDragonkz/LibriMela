@@ -421,7 +421,20 @@ function W.statusText()
         local ok, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
         if ok and tonumber(cap) then table.insert(right, tostring(cap) .. "%") end
     end
-    return os.date("%H:%M"), table.concat(right, "  ·  ")
+    return W.clockText(), table.concat(right, "  ·  ")
+end
+
+--- 4.10.21 (review LM-ui M4): the time as KOReader's own clocks show it, 12-hour
+-- setting included (datetime.secondsToHour); HH:MM when datetime is not there.
+function W.clockText()
+    local okD, datetime = pcall(require, "datetime")
+    if okD and type(datetime) == "table" and type(datetime.secondsToHour) == "function" then
+        local twelve = false
+        pcall(function() twelve = G_reader_settings:isTrue("twelve_hour_clock") end) -- luacheck: ignore
+        local ok, t = pcall(datetime.secondsToHour, os.time(), twelve)
+        if ok and type(t) == "string" then return t end
+    end
+    return os.date("%H:%M")
 end
 
 -- on_tap (optional): a tap anywhere on the bar (LibriMela: the quick panel).

@@ -2709,6 +2709,25 @@ do
     W.fill({ paintRect = function() used[#used + 1] = "old" end }, 0, 0, 1, 1, "c")
     check("fill: RGB32 painter in colour mode, plain one otherwise", used[1] == "rgb" and used[2] == "grey" and used[3] == "old")
     scr.isColorEnabled = saved
+    -- review LM-ui M4 (4.10.21): the clock follows KOReader's 12-hour setting, through
+    -- datetime.secondsToHour as KOReader's own clocks
+    do
+        local savedDT, savedG = package.loaded["datetime"], rawget(_G, "G_reader_settings")
+        local asked
+        package.loaded["datetime"] = { secondsToHour = function(t, twelve) asked = twelve; return twelve and "3:07 PM" or "15:07" end }
+        local twelve = true
+        rawset(_G, "G_reader_settings", { isTrue = function(_, k) return k == "twelve_hour_clock" and twelve end })
+        local c12 = W.statusText()
+        twelve = false
+        local c24 = W.statusText()
+        package.loaded["datetime"] = nil
+        local plain = W.statusText()
+        package.loaded["datetime"] = savedDT
+        rawset(_G, "G_reader_settings", savedG)
+        check("M4: 12-hour clock on -> «3:07 PM»", c12 == "3:07 PM", c12)
+        check("M4: 12-hour clock off -> «15:07»", c24 == "15:07" and asked == false, c24)
+        check("M4: no datetime module -> HH:MM all the same", type(plain) == "string" and plain:match("^%d%d:%d%d$") ~= nil, plain)
+    end
 end
 
 print("== Top menu footer (D4.10)")
