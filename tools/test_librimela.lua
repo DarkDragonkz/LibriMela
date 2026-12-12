@@ -2157,6 +2157,22 @@ do
         local ok7, err7 = S.apply()
         store.flush = real_flush
         check("apply: a failing store gives a message and no snapshot", ok7 == nil and type(err7) == "string" and not S.isApplied())
+        -- review LM-core M4 (4.10.18): a failure half way puts the user's Home back
+        do
+            local before = util.tableDeepCopy(sui_data)
+            local list0 = registry.list
+            registry.list = function()
+                local l = list0()
+                table.insert(l, { id = "broken", setEnabled = function(pfx) store:setNoFlush(pfx .. "broken_x", 1); error("third-party module") end })
+                return l
+            end
+            local flushed0 = store.flushed
+            local okm, errm = S.apply()
+            registry.list = list0
+            check("M4: a module failing half way -> message, no snapshot", okm == nil and type(errm) == "string" and not S.isApplied())
+            check("M4: …and SimpleUI's Home keys are as before", S._same(sui_data, before), sui_data.simpleui_layout)
+            check("M4: …written back to disk", store.flushed > flushed0)
+        end
         local real_set = store.setNoFlush
         store.setNoFlush = nil
         local ok8 = S.apply()

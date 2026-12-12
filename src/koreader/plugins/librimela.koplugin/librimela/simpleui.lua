@@ -395,15 +395,17 @@ end
 --- Returns true, or nil, message.
 --- 4.10.7 (S-10): the snapshot holds only the keys LibriMela writes, each with its value
 --- before (or "absent") and the value LibriMela put; it is saved only once SimpleUI has
---- stored the new Home, so a failure leaves no half-applied state behind.
+--- stored the new Home. 4.10.18 (review LM-core M4): a failure half way puts every Home
+--- key back as it was and writes it, so no half-applied Home is left without a snapshot.
 function SUI.apply()
     if not SUI.available() then return nil, "SimpleUI non è installato o non è aggiornato." end
     local store, registry = SUI.store(), SUI.registry()
+    local was
     local ok, err = pcall(function()
         SUI.register()
         if type(registry.invalidate) == "function" then registry.invalidate() end
         local prev = Settings.read("backup_simpleui")
-        local was = homeKeys(store, registry)
+        was = homeKeys(store, registry)
         store:setNoFlush("simpleui_layout", util.tableDeepCopy(SUI.LAYOUT))
         local active, order = {}, {}
         for _, id in ipairs(SUI.LAYOUT.pages[1].modules) do active[id] = true; table.insert(order, id) end
@@ -453,6 +455,16 @@ function SUI.apply()
     end)
     if not ok then
         logger.warn("LibriMela: SimpleUI Home not applied:", err)
+        if was then
+            local okr, errr = pcall(function()
+                for k in pairs(homeKeys(store, registry)) do
+                    if was[k] == nil then store:delNoFlush(k) end
+                end
+                for k, v in pairs(was) do store:setNoFlush(k, util.tableDeepCopy(v)) end
+                store:flush()
+            end)
+            if not okr then logger.warn("LibriMela: SimpleUI Home not put back:", errr) end
+        end
         return nil, "SimpleUI ha rifiutato la modifica."
     end
     SUI.refresh()
