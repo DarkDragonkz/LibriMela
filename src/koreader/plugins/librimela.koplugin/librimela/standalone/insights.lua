@@ -84,10 +84,10 @@ function Insights:build()
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
     add(W.screenStatusBar(w, self.plugin), W.px(30))
 
-    -- header: "‹ Lettura" goes back to the Home
+    -- header: "‹ Lettura" goes back to the tab it was opened from (Home or Altro)
     local th = W.px(72)
     local RightContainer = require("ui/widget/container/rightcontainer")
-    local back = UI.Tap:new{ name = "back", callback = function() self:goHome() end,
+    local back = UI.Tap:new{ name = "back", callback = function() self:goBack() end,
         HorizontalGroup:new{ align = "center",
             W.text("‹", nil, { face = W.serifFace(40, true), color = W.C.text2 }),
             HorizontalSpan:new{ width = W.px(12) },
@@ -310,11 +310,18 @@ function Insights:openList(mode, period)
     require("librimela/standalone/booklist").show(self.plugin, mode, period)
 end
 
-function Insights:goHome()
+--- 4.10.16 (group 4, item 2, LM-ui A4): the tab Lettura was opened from (Altro or
+-- the Home); «‹» and Back go there, as Cronologia goes back to Altro.
+function Insights.backTab()
+    return require("librimela/standalone/nav").parentTab("insights", "home") == "more" and "more" or "home"
+end
+
+function Insights:goBack()
     local Glue = require("librimela/standalone/glue")
-    require("librimela/standalone/router").go("home")
+    local tab = Insights.backTab()
+    require("librimela/standalone/router").go(tab)
     UIManager:close(self)
-    Glue.openScreen(self.plugin, "home")
+    Glue.openScreen(self.plugin, tab)
 end
 
 --------------------------------------------------------------------------
@@ -343,7 +350,7 @@ function Insights:onCloseWidget()
 end
 
 function Insights:onClose()
-    self:goHome()
+    self:goBack()
     return true
 end
 

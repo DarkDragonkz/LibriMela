@@ -3903,6 +3903,19 @@ do
         check("G4-4: portrait with no room: no shelf (as before)", none == 0)
         check("G4-4: th is the tile height of tw", th == tileHeight(tw))
     end
+    -- group 4, item 2 (LM-ui A4): «‹ Lettura» and Back go back to the tab Lettura was
+    -- opened from (Altro), not always to the Home
+    local Ins, ierr = loadUi("/librimela/standalone/insights.lua")
+    check("insights.lua loads for backTab", Ins and type(rawget(Ins, "backTab")) == "function", ierr)
+    if Ins and rawget(Ins, "backTab") then
+        local Nav = require("librimela/standalone/nav")
+        Nav.setParent("insights", "more")
+        check("G4-2: Lettura opened from Altro -> back to Altro", Ins.backTab() == "more")
+        Nav.setParent("insights", "home")
+        check("G4-2: Lettura opened from the Home -> back to the Home", Ins.backTab() == "home")
+        Nav.setParent("insights", nil)
+        check("G4-2: no origin known -> the Home", Ins.backTab() == "home")
+    end
     -- group 4, item 1: «Lettura» and the Home scroll above the tab bar when taller
     for _, f in ipairs({ "insights", "home" }) do
         local src = io.open(PLUGIN .. "/librimela/standalone/" .. f .. ".lua"):read("*a")
