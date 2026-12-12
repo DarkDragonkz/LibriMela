@@ -3391,13 +3391,35 @@ do
     do
         local st = { gone = { key = "t\nX\nM", title = "X" }, kept = { key = "t\nY\nM", title = "Y" },
             hist = { key = "t\nZ\nM", title = "Z" } }
-        local m, ch = Data.mergeAliases(st, { hist = { key = "t\nZ\nM", title = "Z" } }, { kept = true })
+        local loaded_t = { loaded = { t = true }, history = {} }
+        local m, ch = Data.mergeAliases(st, { hist = { key = "t\nZ\nM", title = "Z" } }, { kept = true }, loaded_t)
         check("M9: an md5 no longer in the statistics is dropped (and the file rewritten)",
             ch == true and m.gone == nil and m.kept ~= nil and m.hist ~= nil)
-        local m2, ch2 = Data.mergeAliases(st, {}, nil)
+        local m2, ch2 = Data.mergeAliases(st, {}, nil, loaded_t)
         check("M9: statistics not readable -> nothing dropped", ch2 == false and m2.gone ~= nil)
-        local _, ch3 = Data.mergeAliases({ kept = st.kept }, {}, { kept = true })
+        local _, ch3 = Data.mergeAliases({ kept = st.kept }, {}, { kept = true }, loaded_t)
         check("M9: nothing to drop -> unchanged (no write)", ch3 == false)
+        -- review of block A, problem 3 (4.10.20): with Tascabile off nothing is found in
+        -- the history, so no alias may go; and never one whose chapter is still in the history
+        local st2 = { gone = { key = "t\nX\nM", title = "X", file = "/ch/x.cbz" },
+            inhist = { key = "t\nW\nM", title = "W", file = "/ch/w.cbz" } }
+        local m5, ch5 = Data.mergeAliases(st2, {}, {}, { loaded = {}, history = {} })
+        check("M9 (4.10.20): the provider is not loaded -> nothing dropped", ch5 == false and m5.gone ~= nil and m5.inhist ~= nil)
+        local m6, ch6 = Data.mergeAliases(st2, {}, {}, nil)
+        check("M9 (4.10.20): no keep information -> nothing dropped", ch6 == false and m6.gone ~= nil)
+        local m7, ch7 = Data.mergeAliases(st2, {}, {}, { loaded = { t = true }, history = { ["/ch/w.cbz"] = true } })
+        check("M9 (4.10.20): provider loaded, out of the statistics, still in the history -> kept; the other dropped",
+            ch7 == true and m7.inhist ~= nil and m7.gone == nil)
+        -- statsMd5s on the shapes of lua-ljsqlite3's conn:exec: columns of rows, nil when
+        -- the table is empty, an error when the query fails
+        local q
+        local k1 = Data._statsMd5s({ exec = function(_, sql) q = sql; return { { "aa", "bb" }, md5 = { "aa", "bb" } } end })
+        check("statsMd5s: one SELECT md5 FROM book, the md5s as a set", q == "SELECT md5 FROM book;"
+            and k1 and k1.aa and k1.bb and k1.cc == nil)
+        local k2 = Data._statsMd5s({ exec = function() return nil end })
+        check("statsMd5s: empty book table -> empty set (the statistics were reset)", type(k2) == "table" and next(k2) == nil)
+        check("statsMd5s: query fails (busy, no table) -> nil, nothing dropped",
+            Data._statsMd5s({ exec = function() error("database is locked") end }) == nil and Data._statsMd5s(nil) == nil)
         local src = io.open(PLUGIN_DIR .. "/librimela/standalone/data.lua"):read("*a")
         local n = 0
         for a in src:gmatch("Data%.statsAliases%((%w+), conn%)") do

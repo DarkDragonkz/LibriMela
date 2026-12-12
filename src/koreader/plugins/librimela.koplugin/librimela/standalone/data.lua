@@ -1288,11 +1288,24 @@ Data.ALIASES_FILE = "librimela_stats_aliases.lua"
 -- with `known` ({ [md5] = true }, the books of statistics.sqlite3), a stored alias
 -- whose book is neither in the statistics nor in the history is dropped, so the file
 -- does not grow for ever; without it (statistics not readable) nothing is dropped.
-function Data.mergeAliases(stored, found, known)
+-- 4.10.20 (review of block A, problem 3): `keep` = { loaded = { [provider id] = true },
+-- history = { [file] = true } }. An alias goes only when its provider is loaded now
+-- (a provider that is off finds nothing in the history) and its file is no longer in
+-- KOReader's history; without `keep` nothing is dropped.
+local function droppable(md5, a, found, known, keep)
+    if type(known) ~= "table" or known[md5] or (found and found[md5]) then return false end
+    if type(keep) ~= "table" or type(keep.loaded) ~= "table" then return false end
+    local pid = a.key:match("^([^\n]*)")
+    if not (pid and keep.loaded[pid]) then return false end
+    if type(a.file) == "string" and type(keep.history) == "table" and keep.history[a.file] then return false end
+    return true
+end
+
+function Data.mergeAliases(stored, found, known, keep)
     local out, changed = {}, false
     for md5, a in pairs(stored or {}) do
         if type(a) == "table" and type(a.key) == "string" then
-            if type(known) == "table" and not known[md5] and not (found and found[md5]) then
+            if droppable(md5, a, found, known, keep) then
                 changed = true
             else
                 out[md5] = a
@@ -1338,13 +1351,29 @@ local function statsMd5s(conn)
     end
     return known
 end
+Data._statsMd5s = statsMd5s -- for the tests
+
+--- What must keep an alias (4.10.20): the providers loaded now and every file of
+-- KOReader's history (all of it, not only the first FINISHED_MAX).
+local function aliasKeep()
+    local keep = { loaded = {}, history = {} }
+    local okR, R = pcall(registry)
+    if okR and R and type(R.providers) == "function" then
+        for _, p in ipairs(R.providers()) do if p.id ~= nil then keep.loaded[tostring(p.id)] = true end end
+    end
+    local RH = req("readhistory")
+    for _, item in ipairs(RH and type(RH.hist) == "table" and RH.hist or {}) do
+        if type(item) == "table" and type(item.file) == "string" then keep.history[item.file] = true end
+    end
+    return keep
+end
 
 function Data.statsAliases(want_files, conn)
     local found, files = Data.scanHistory(want_files)
     local ok, err = pcall(function()
         local store = aliasStore()
         if not store then return end
-        local merged, changed = Data.mergeAliases(store:readSetting("aliases"), found, statsMd5s(conn))
+        local merged, changed = Data.mergeAliases(store:readSetting("aliases"), found, statsMd5s(conn), aliasKeep())
         if changed then
             store:saveSetting("aliases", merged)
             store:flush()
