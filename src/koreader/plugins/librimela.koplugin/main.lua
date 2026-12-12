@@ -183,7 +183,8 @@ function LibriMela:init()
     -- one-time safety copy of KOReader's settings files
     if not Settings.read("file_backup_done") then
         local ok, err = pcall(Backup.fileBackup)
-        if not ok then logger.warn("LibriMela: backup failed", err) end
+        if not ok then logger.warn("LibriMela: backup failed", err)
+        elseif not err then logger.warn("LibriMela: settings backup not saved") end
     end
 
     -- real Inter Bold for bold UI text when the menus use Inter
@@ -911,19 +912,24 @@ function LibriMela:restoreGestures()
 end
 
 --- LM-007a: the first-start text, for the 4.x interface (pure, tested).
-function LibriMela.welcomeText(version)
+--- 4.10.18 (review LM-core B4): backed_up == false (the first copy failed, e.g. disk
+--- full) says so instead of "copy saved".
+function LibriMela.welcomeText(version, backed_up)
+    local copy = backed_up == false
+        and "La copia delle tue impostazioni non è riuscita: puoi rifarla da Avanzate › Backup e ripristino."
+        or "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/."
     return "LibriMela " .. tostring(version) .. " installato.\n\n"
         .. "• La Home di LibriMela, in stile Apple Books: menu in alto › scheda Impostazioni (ingranaggio) › LibriMela › Home e interfaccia › «Home LibriMela». Lì c'è anche «Avvia KOReader nella Home».\n"
         .. "• Nel libro: il menu in basso ha le Impostazioni di lettura; scorrendo dall'alto si apre la tendina con luce, Wi-Fi e notte.\n"
         .. "• Per tema, barra di stato e gesti in un colpo: nel libro, menu in alto › scheda Tipografia › LibriMela › «Configurazione consigliata».\n\n"
-        .. "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/."
+        .. copy
 end
 
 function LibriMela:showWelcome(after)
     Settings.save("welcome_shown", true)
     Settings.flush()
     UIManager:show(InfoMessage:new{
-        text = LibriMela.welcomeText(VERSION),
+        text = LibriMela.welcomeText(VERSION, Settings.read("file_backup_done") ~= nil),
         dismiss_callback = after and function() UIManager:nextTick(after) end,
     })
 end

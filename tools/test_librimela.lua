@@ -388,6 +388,11 @@ do
     check("LM-007a: welcome names the version and where to turn the Home on", wt:find("LibriMela 9.9.9 installato", 1, true) == 1
         and wt:find("Home e interfaccia", 1, true) and wt:find("Home LibriMela", 1, true)
         and wt:find("librimela_backup", 1, true) and not wt:find("come su iPhone", 1, true))
+    -- review LM-core B4 (4.10.18): no "copy saved" when there is no copy
+    local wt2 = p0.welcomeText("9.9.9", false)
+    check("B4: no copy -> the welcome does not say it was saved, says where to make one",
+        not wt2:find("è stata salvata", 1, true) and wt2:find("Backup e ripristino", 1, true) ~= nil, wt2)
+    check("B4: a copy -> the welcome says where it is", p0.welcomeText("9.9.9", true):find("è stata salvata", 1, true) ~= nil)
 end
 
 print("== Settings")
