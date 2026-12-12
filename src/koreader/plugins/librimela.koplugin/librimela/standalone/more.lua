@@ -111,9 +111,10 @@ function More:build()
     }
 end
 
---- { gap between groups, gap above the version line (nil = no line), row height
--- (nil = UI.row's 52) }, roomiest first. The last one scrolls if it does not fit.
-More.LAYOUTS = { { 14, 18 }, { 8, 6 }, { 6, 4 }, { 6, nil }, { 6, nil, 48 }, { 4, nil, 44 } }
+--- { gap between groups, gap above the version line, row height (nil = UI.row's
+-- 52) }, roomiest first. The last one scrolls if it does not fit. 4.10.16 (group 4,
+-- item 12): the version line is never dropped (with Tascabile's row it was).
+More.LAYOUTS = { { 14, 18 }, { 8, 6 }, { 6, 4 }, { 6, 4, 48 }, { 4, 4, 44 } }
 
 --- The content in KOReader's ScrollableContainer, `avail` high: what is below
 -- scrolls instead of going under the tab bar. The screen keeps it as its

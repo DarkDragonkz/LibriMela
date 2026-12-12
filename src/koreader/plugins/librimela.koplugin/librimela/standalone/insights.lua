@@ -136,7 +136,9 @@ function Insights:build()
         local totals_h, legend_h = W.px(16) + W.px(56), W.px(30)
         local letters_w, side_gap = W.px(24), W.px(28)
         local today = s.week[#s.week] and s.week[#s.week].day
-        local grid_max_h = math.min(W.px(160), avail - used - totals_h - legend_h)
+        -- 4.10.16: in landscape the room left can be tiny or negative: the calendar
+        -- keeps a readable size and the screen scrolls (below)
+        local grid_max_h = math.max(W.px(96), math.min(W.px(160), avail - used - totals_h - legend_h))
         local grid, c, gap = W.heatmap(s.heat, math.floor(w * 0.56) - letters_w, grid_max_h, Data.heatLevel, today)
         local gsize = grid:getSize()
         local letters = VerticalGroup:new{ align = "left" }
@@ -207,12 +209,15 @@ function Insights:build()
     local bottom = W.navBar(sw, Nav.tabs(), Nav.parentTab("insights", "home"),
         function(id) Nav.go(self.plugin, id, self, "insights") end)
 
+    -- 4.10.16 (group 4, item 1): in landscape the content went under the tab bar
+    local body
+    body, self.cropping_widget = W.scrollIfTaller(content, w, sh - nav_h, self)
     self[1] = FrameContainer:new{
         padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
         OverlapGroup:new{
             dimen = Geom:new{ w = sw, h = sh },
             FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
-                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, content } },
+                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, body } },
             BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
         },
     }

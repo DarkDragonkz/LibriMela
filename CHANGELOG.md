@@ -3,6 +3,8 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Schermate in orizzontale.** «Lettura» non passa più sotto la barra in basso: quello che non entra scorre sopra la barra, come in Altro. La Home tiene le file Recenti, Da leggere e Aggiunti (sei copertine per fila) e scorre, invece di mostrare solo «Continua a leggere» con mezzo schermo vuoto.
+- **Altro con Tascabile.** La riga con le versioni di LibriMela e KOReader resta in fondo anche con la voce di Tascabile; se non c'è spazio, la pagina scorre.
 
 ## 4.10.15 — 12/12/2026
 Release di prova: temi e ripristino. Il grassetto di Nitido si spegne davvero, «Ripristina tema» rimette tutta l'impaginazione del libro, la luce calda di Rilassante torna com'era, «Ripristina tutto» rimette gli angoli dei gesti, le liste di KOReader filtrate restano di KOReader.

@@ -3590,8 +3590,13 @@ do
     check("more.lua loads", okm and type(More) == "table"); if not okm then print("   ", More) end
     if okm and type(More) == "table" then
         local L = More.LAYOUTS
-        check("layouts: roomiest first, then shorter rows, last without the version line",
-            L[1][3] == nil and L[#L][2] == nil and L[#L][3] and L[#L][3] < 52 and L[#L - 1][3] > L[#L][3])
+        check("layouts: roomiest first, then shorter rows", L[1][3] == nil and L[#L][3] and L[#L][3] < 52
+            and L[#L - 1][3] > L[#L][3])
+        -- 4.10.16 (group 4, item 12): with Tascabile's row the version line was dropped
+        -- in portrait; it stays in every layout (the last one scrolls)
+        local all_lines = true
+        for _, l in ipairs(L) do if l[2] == nil then all_lines = false end end
+        check("G4-12: every layout keeps the version line", all_lines)
         check("fits: taller than the space does not fit",
             More.fits({ getSize = function() return { h = 101 } end }, 100) == false
             and More.fits({ getSize = function() return { h = 100 } end }, 100) == true)
@@ -3880,6 +3885,29 @@ do
             local _, lth = Lib.gridFit(w, cols, avail, gap, tileHeight)
             check("landscape, " .. cols .. " columns: no row taller than the space", lth <= avail)
         end
+    end
+    -- 4.10.16 (group 4, item 4): Home in landscape kept only «Continua a leggere»: the
+    -- shelf needs a tile row in the space left, which a 4-column tile never had
+    local Home, herr = loadUi("/librimela/standalone/home.lua")
+    check("home.lua loads for shelfGrid", Home and type(rawget(Home, "shelfGrid")) == "function", herr)
+    if Home and rawget(Home, "shelfGrid") then
+        local px = function(v) return v end
+        local tileHeight = function(width) return math.floor(width * 3 / 2) + px(6) + px(40) end
+        local cols, tw, th, rows = Home.shelfGrid(1696 - 60, 420, true, 18, 66, tileHeight)
+        check("G4-4: landscape Home -> the shelf is shown (at least one row)", rows >= 1, "rows " .. tostring(rows))
+        check("G4-4: landscape Home -> more, narrower columns than in portrait", cols > 4 and tw < (1696 - 60) / 4)
+        local pc, ptw, pth, prows = Home.shelfGrid(1272 - 60, 1100, false, 18, 66, tileHeight)
+        check("G4-4: portrait Home unchanged: 4 columns, rows that fit", pc == 4 and prows >= 1
+            and 66 + prows * pth + (prows - 1) * 18 <= 1100)
+        local _, _, _, none = Home.shelfGrid(1272 - 60, 100, false, 18, 66, tileHeight)
+        check("G4-4: portrait with no room: no shelf (as before)", none == 0)
+        check("G4-4: th is the tile height of tw", th == tileHeight(tw))
+    end
+    -- group 4, item 1: «Lettura» and the Home scroll above the tab bar when taller
+    for _, f in ipairs({ "insights", "home" }) do
+        local src = io.open(PLUGIN .. "/librimela/standalone/" .. f .. ".lua"):read("*a")
+        check("G4-1: " .. f .. ".lua: content taller than the space scrolls above the tab bar",
+            src:find("W.scrollIfTaller(", 1, true) ~= nil and src:find("self.cropping_widget", 1, true) ~= nil)
     end
     local Sheet, serr = loadUi("/librimela/sheet.lua")
     check("sheet.lua loads for maxContentHeight", Sheet and type(Sheet.maxContentHeight) == "function", serr)

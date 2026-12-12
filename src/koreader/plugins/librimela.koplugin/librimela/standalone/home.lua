@@ -96,14 +96,12 @@ function Home:build()
 
     -- one shelf, three views (Recenti · Da leggere · Aggiunti), as many rows as fit;
     -- also without any history (Da leggere, Aggiunti); empty views are not offered
-    local cols = 4
+    local landscape = sw > sh
     local tgap = W.px(18)
-    local tw = math.floor((w - (cols - 1) * tgap) / cols)
-    local th = W.tileHeight(tw)
     local title_h = W.px(20) + W.px(46)
+    local cols, tw, th, max_rows = Home.shelfGrid(w, avail, landscape, tgap, title_h, W.tileHeight)
     local shown_shelf = false
-    if avail >= title_h + th then
-        local max_rows = math.max(1, math.floor((avail - title_h + tgap) / (th + tgap)))
+    if max_rows > 0 then
         local lists, has = {}, {}
         for _, id in ipairs(Home.SHELVES) do
             lists[id] = self:shelfFiles(id, rest, max_rows * cols)
@@ -133,7 +131,7 @@ function Home:build()
     -- the collections pinned to the Home (Preferiti by default), in the space left
     local colls = Data.homeCollections(Settings.read(Data.HOME_COLLECTIONS_KEY))
     local coll_h = W.px(18) + W.px(36) + W.px(46)
-    if #colls > 0 and avail >= coll_h then
+    if #colls > 0 and (avail >= coll_h or landscape) then
         add(VerticalSpan:new{ width = W.px(18) }, W.px(18))
         add(require("ui/widget/container/leftcontainer"):new{ dimen = Geom:new{ w = w, h = W.px(36) },
             W.text("Raccolte", nil, { face = W.serifFace(22, true), bold = true }) }, W.px(36))
@@ -147,10 +145,14 @@ function Home:build()
         add(W.text("Tocca «Libreria» per scegliere un libro.", 16, { color = W.C.text2 }), W.px(26))
     end
 
+    -- 4.10.16 (group 4, item 4): in landscape the shelf is kept and the Home scrolls
+    -- above the tab bar
+    local shown
+    shown, self.cropping_widget = W.scrollIfTaller(content, w, sh - nav_h, self)
     local body = FrameContainer:new{
         padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
         background = Blitbuffer.COLOR_WHITE,
-        TopContainer:new{ dimen = Geom:new{ w = w, h = sh - nav_h }, content },
+        TopContainer:new{ dimen = Geom:new{ w = w, h = sh - nav_h }, shown },
     }
     Router.state.tab = "home"
     local nav = W.navBar(sw, Home.tabs(), "home", function(id) self:onTab(id) end)
@@ -162,6 +164,24 @@ function Home:build()
             BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, nav },
         },
     }
+end
+
+--- Shelf grid: columns, tile width and height, rows (0 = no shelf). Portrait: 4
+-- columns, as many rows as fit, none when not even one fits. Landscape (4.10.16,
+-- group 4): 6 narrower columns and always at least one row; the Home scrolls.
+function Home.shelfGrid(w, avail, landscape, tgap, title_h, tileHeight)
+    local cols = landscape and 6 or 4
+    local tw = math.floor((w - (cols - 1) * tgap) / cols)
+    local th = tileHeight(tw)
+    local rows = math.floor((avail - title_h + tgap) / (th + tgap))
+    if landscape then
+        rows = math.max(1, rows)
+    elseif avail < title_h + th then
+        rows = 0
+    else
+        rows = math.max(1, rows)
+    end
+    return cols, tw, th, rows
 end
 
 --------------------------------------------------------------------------

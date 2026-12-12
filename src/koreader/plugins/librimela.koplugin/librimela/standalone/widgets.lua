@@ -422,6 +422,21 @@ function W.screenStatusBar(w, plugin)
 end
 
 --------------------------------------------------------------------------
+-- 4.10.16 (group 4): a screen's content stays in the height it gets. Taller than
+-- `avail` (landscape, small screens): KOReader's ScrollableContainer, `avail` high,
+-- never under the tab bar. Returns the widget and, when it scrolls, the container
+-- (the screen keeps it as its cropping_widget, as Altro does).
+--------------------------------------------------------------------------
+function W.scrollIfTaller(content, w, avail, parent)
+    local ok, size = pcall(function() return content:getSize() end)
+    local h = ok and type(size) == "table" and tonumber(size.h) or 0
+    if h <= avail then return content, nil end
+    local sc = require("librimela/standalone/more").scrolling(content, w, avail, parent)
+    if sc == content then return content, nil end
+    return sc, sc
+end
+
+--------------------------------------------------------------------------
 -- Bottom navigation bar: icon over label, active tab in the accent (black in grey mode)
 --------------------------------------------------------------------------
 -- tabs = { { id, label, icon } ... }, active = id, on_tap(id)
