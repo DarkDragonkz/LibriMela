@@ -213,10 +213,18 @@ function X.exportHighlights(ui)
         Backup.snapshotGlobal("exporter")
         md:toggleEnabled()
     end
-    ex:onExportCurrentNotes()
-    local dir = (ex.settings and ex.settings.clipping_dir) or ex.default_clipping_dir or "koreader/clipboard"
-    info("Evidenziazioni e note esportate in Markdown.\n\nCartella: " .. tostring(dir)
-        .. "\n\nCollega il Kindle al PC per aprirle (Blocco note, Obsidian, Word...).")
+    -- 4.10.18 (review LM-core B2): KOReader's Exporter reports the result itself, with
+    -- the real file (the book's folder when «clipping_dir_book» is on); LibriMela no
+    -- longer announces a success it cannot see
+    if type(ex.isReadyToExport) == "function" and not ex:isReadyToExport() then
+        info("Esportazione non pronta: nessun formato di esportazione attivo per questo libro.")
+        return
+    end
+    local ok, err = pcall(ex.onExportCurrentNotes, ex)
+    if not ok then
+        require("logger").warn("LibriMela: export highlights failed:", err)
+        info("Esportazione non riuscita.")
+    end
 end
 
 --------------------------------------------------------------------------

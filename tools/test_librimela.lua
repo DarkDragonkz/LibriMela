@@ -1058,6 +1058,30 @@ do
     calls = {}
     X.exportHighlights(ui)
     check("export: markdown target enabled and current notes exported", ui.exporter.targets.markdown.enabled and called("exportCurrentNotes"))
+    -- review LM-core B2 (4.10.18): no success message of our own (KOReader's Exporter
+    -- reports the real folder, the book's one included), nothing exported when not ready
+    do
+        local function texts()
+            local t = {}
+            for _, w in ipairs(shown) do if type(w) == "table" and w.text then t[#t + 1] = w.text end end
+            return table.concat(t, " | ")
+        end
+        shown = {}
+        X.exportHighlights(ui)
+        check("B2: LibriMela announces no success (the Exporter does)", not texts():find("esportate", 1, true), texts())
+        ui.exporter.isReadyToExport = function() return false end
+        calls, shown = {}, {}
+        X.exportHighlights(ui)
+        check("B2: not ready to export -> nothing exported, a message", not called("exportCurrentNotes")
+            and texts():find("non", 1, true) ~= nil, texts())
+        ui.exporter.isReadyToExport = nil
+        local real = ui.exporter.onExportCurrentNotes
+        ui.exporter.onExportCurrentNotes = function() error("disk full") end
+        shown = {}
+        X.exportHighlights(ui)
+        ui.exporter.onExportCurrentNotes = real
+        check("B2: an export that fails says so", texts():find("non riuscita", 1, true) ~= nil, texts())
+    end
     local items = X.dictionaryMenu(ui)
     items[#items].callback()
     check("Wikipedia languages it, en", G_reader_settings:readSetting("wikipedia_languages")[1] == "it")
