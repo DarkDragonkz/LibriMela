@@ -1482,6 +1482,30 @@ do
         check("real files: broken Lua unreadable, copy kept byte for byte, empty table readable",
             bad_readable == false and copied_text == "return {" and S.fs.readable(tmp) == true and S.fs.readable(tmp .. ".none") == false)
         os.remove(tmp); if copy then os.remove(copy) end
+        -- review LM-core M10 (4.10.18): a copy that cannot be written is not announced,
+        -- the partial copy goes away and the next start tries again
+        tmp = os.tmpname()
+        f = io.open(tmp, "w"); f:write("return {"); f:close()
+        local real_open, real_remove = io.open, os.remove
+        local removed = {}
+        io.open = function(p, m)
+            if m == "wb" then return { write = function() return nil, "No space left on device" end,
+                close = function() return true end } end
+            return real_open(p, m)
+        end
+        os.remove = function(p) removed[#removed + 1] = p; return real_remove(p) end
+        local okk, copy2 = pcall(S.fs.keepCorrupt, tmp)
+        io.open, os.remove = real_open, real_remove
+        check("M10: copy not written -> nil, partial copy removed", okk and copy2 == nil
+            and #removed == 1 and removed[1]:find(".corrupt-", 1, true), tostring(copy2))
+        os.remove(tmp)
+        kept = {}
+        S._kept = {}
+        local failing = { exists = function() return true end, readable = function() return false end,
+            keepCorrupt = function(p) kept[#kept + 1] = p; return nil end }
+        S.openSafe("./settings/full-librimela.lua", failing)
+        S.openSafe("./settings/full-librimela.lua", failing)
+        check("M10: copy failed -> tried again at the next open", #kept == 2)
     end
     old.data = {}
     check("nothing to migrate: false", S.migrate(LuaSettings:open("./settings/empty.lua")) == false)

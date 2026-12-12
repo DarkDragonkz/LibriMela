@@ -137,8 +137,14 @@ M.fs = {
         local dest = path .. ".corrupt-" .. os.date("%Y%m%d-%H%M%S")
         local out = io.open(dest, "wb")
         if not out then return nil end
-        out:write(data)
-        out:close()
+        -- 4.10.18 (review LM-core M10): a full disk is the usual cause of a broken file;
+        -- a copy that cannot be written is removed and not announced
+        local wrote = out:write(data)
+        local closed = out:close()
+        if not (wrote and closed) then
+            os.remove(dest)
+            return nil
+        end
         return dest
     end,
 }
@@ -160,10 +166,15 @@ function M.openSafe(path, fs)
     local s = LuaSettings:open(path)
     if existed and type(s.data) == "table" and next(s.data) == nil and not M._kept[path]
         and not fs.readable(path) then
-        M._kept[path] = true
         local ok, dest = pcall(fs.keepCorrupt, path)
         local okL, logger = pcall(require, "logger")
-        if okL then logger.warn("LibriMela: file unreadable, copy kept in", ok and dest or "?") end
+        if ok and dest then
+            M._kept[path] = true
+            if okL then logger.warn("LibriMela: file unreadable, copy kept in", dest) end
+        elseif okL then
+            -- not marked: the next open tries again
+            logger.warn("LibriMela: file unreadable, copy NOT kept:", path, ok and "" or dest)
+        end
     end
     return s, existed
 end
