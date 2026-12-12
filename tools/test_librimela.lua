@@ -1500,6 +1500,19 @@ check("parseRelease: a release without the update ZIP refused", U.parseRelease({
 check("parseRelease: bad tag refused", U.parseRelease(releaseJson("latest")) == nil)
 check("parseSha", U.parseSha(string.rep("A", 64) .. "  librimela-update-v3.0.1.zip\n") == string.rep("a", 64) and U.parseSha("123 x") == nil)
 check("excerpt of the notes, without markdown marks", U.excerpt("## Novità\n- **Spegni**") == "Novità\n- Spegni")
+-- 4.10.16: the Kindle shows the summary and «Da provare sul Kindle», not the list of
+-- changes after the blank line (it went on with them when the list was short)
+do
+    local notes = "Release di prova: temi.\n\nDa provare sul Kindle:\n- Uno.\n- Due.\n\n- **Tema.** Una modifica.\n- **Altro.** Due."
+    check("excerpt: stops at the blank line after «Da provare sul Kindle»",
+        U.excerpt(notes) == "Release di prova: temi.\nDa provare sul Kindle:\n- Uno.\n- Due.")
+    check("excerpt: notes without a list of things to try -> first lines as before",
+        U.excerpt("Uno\n\n- **A.** a\n- b") == "Uno\n- A. a\n- b")
+    local long = "Riassunto.\n\nDa provare sul Kindle:\n- 1\n- 2\n- 3\n- 4\n- 5\n- 6\n- 7\n- 8\n\n- **X.** x"
+    local e = U.excerpt(long)
+    check("excerpt: a long list is cut at max_lines, then «…»",
+        select(2, e:gsub("\n", "")) == 8 and e:sub(-3) == "…")
+end
 check("unsafe archive paths refused", not U.safeRelative("../x") and not U.safeRelative("/etc/x") and not U.safeRelative("a\\b") and U.safeRelative("koreader/plugins/x.lua"))
 -- 4.10.6
 check("'.' and empty segments refused", not U.safeRelative("koreader/./settings/x") and not U.safeRelative("a//b")

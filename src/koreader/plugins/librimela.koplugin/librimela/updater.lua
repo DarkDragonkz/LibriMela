@@ -129,12 +129,20 @@ function Updater.parseSha(text)
 end
 
 --- First lines of the release notes, for the confirmation box.
+-- 4.10.16: the notes are «summary, Da provare sul Kindle: list, blank line, changes»;
+-- the box ends at the blank line after the first list (it went on with the changes
+-- when the list was short). A longer list is cut at max_lines and ends with «…».
 function Updater.excerpt(notes, max_lines)
-    local out = {}
-    for line in tostring(notes or ""):gsub("\r", ""):gmatch("[^\n]+") do
-        line = line:gsub("^#+%s*", ""):gsub("%*%*", "")
-        if line:match("%S") then table.insert(out, line) end
-        if #out >= (max_lines or 8) then break end
+    local out, in_list, max = {}, false, max_lines or 8
+    for line in (tostring(notes or ""):gsub("\r", "") .. "\n"):gmatch("([^\n]*)\n") do
+        if not line:match("%S") then
+            if in_list then break end
+        else
+            if #out >= max then table.insert(out, "…"); break end
+            line = line:gsub("^#+%s*", ""):gsub("%*%*", "")
+            if line:match("^%s*[-*] ") then in_list = true end
+            table.insert(out, line)
+        end
     end
     return table.concat(out, "\n")
 end

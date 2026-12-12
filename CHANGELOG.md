@@ -3,6 +3,7 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- **Note nel dialogo di aggiornamento.** Il dialogo «LibriMela X è disponibile» mostra il riassunto e l'elenco «Da provare sul Kindle», e si ferma lì; prima, con un elenco breve, continuava con le prime voci delle modifiche. Vale dagli aggiornamenti offerti da questa versione in poi (il dialogo è quello della versione installata).
 - **Menu in basso con un PDF in orizzontale.** Se le opzioni di una scheda («Contrasto») non stanno nello spazio, scorrono: la scheda non arriva più al bordo alto e la pagina resta visibile. Dopo una scelta si resta nel punto in cui si era.
 - **Schede «Continua a leggere».** La riga del tipo («Libro», «PDF») resta anche con un titolo su due righe; la copertina di un PDF orizzontale mantiene le sue proporzioni invece di stare in un riquadro verticale.
 - **Ordina e filtra.** «Azzera i filtri» è in cima al foglio, con il numero dei filtri attivi; con Tascabile «Disponibilità» sta su una sola fila (la seconda fila non aveva un'etichetta). I fogli che salgono dal basso coprono la barra in basso anche ai lati, in verticale e in orizzontale.
