@@ -35,7 +35,7 @@ import sys
 import zipfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-VERSION = "4.10.22"
+VERSION = "4.10.23"
 MINIMAL = "--minimal" in sys.argv
 NAME = f"LibriMela-v{VERSION}" + ("-minimal" if MINIMAL else "")
 

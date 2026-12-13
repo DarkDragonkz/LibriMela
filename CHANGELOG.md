@@ -4,6 +4,16 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.23 — 13/12/2026
+Plugin più leggero: via la Home di SimpleUI, che non si usa più. Se avevi scelto quel modo, LibriMela riparte con l'interfaccia di KOReader, senza domande: la Home LibriMela si sceglie in *Home e interfaccia*.
+
+Da provare sul Kindle:
+- Aggiorna dalla 4.10.22: KOReader si riavvia senza errori e senza domande. *LibriMela › Home e interfaccia* mostra due scelte, «Home LibriMela (autonoma)» e «Interfaccia nativa di KOReader», con quella che usavi già segnata.
+- *LibriMela › Salvaschermo e libreria*: non c'è più «Home in stile Apple Books (SimpleUI)»; le altre voci ci sono e funzionano.
+
+- **Home di SimpleUI.** Tolti il modo «Home di SimpleUI con i moduli LibriMela», la voce «Home in stile Apple Books (SimpleUI)» con la sua copia e il suo ripristino, la domanda all'avvio e l'icona per la barra di SimpleUI: circa 650 righe di codice e 230 di test. Chi usava quel modo passa all'interfaccia nativa, il valore predefinito. Se avevi applicato quella Home, SimpleUI la tiene com'è: per tornare alla Home di prima, ripristinala con la 4.10.22 prima di aggiornare.
+- **Restano** le serie di Tascabile dentro LibriMela e la convivenza: con SimpleUI acceso la Home di LibriMela non parte e un avviso dice di spegnerlo.
+
 ## 4.10.22 — 13/12/2026
 Ultimi ritocchi dopo la revisione delle 4.10.19–4.10.21: «Ripristina tutto» dice anche quando griglia o gesti non tornano perché il loro plugin è spento, e un file illeggibile tenuto in memoria non perde più le modifiche.
 
