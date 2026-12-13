@@ -83,6 +83,17 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
 
+## 4.10.32 (13/12/2026)
+
+Revisione della 4.10.31 (S1 e S2 medie, S3-S6 basse).
+- Correzione colori: verdetto uguale a ogni saturazione, un canale tagliato a 255 o 0 si prende per quel valore (S1); carta anche una tinta fredda o rosata se copre in modo uniforme l'85 % dei punti chiari (calda fino a 0.5, altre fino a 0.2) (S2); nella vista a pagina il secondo riquadro e una pagina grigia rivista tengono la saturazione con cui la pagina è stata disegnata (S3); vicino a 1 px, le linee di 2 px contano (S5).
+- Copertine dei fornitori: 3 MB l'una e 16 MB in tutto (S4); link pendente rifiutato (S6); test vero di onReaderReady che libera le copertine.
+- Simulazione Colorsoft dopo lo spostamento di WSL su E: (`correzioni/simula-colorsoft/misure-41032.md` delle note), libri da 8 pagine, avanti e indietro: carte colorate a Media GC16 7, GCC16 0, 8 rendering, come a Spenta (4.10.31: GCC16 16); rosa pallido 9 rendering (4.10.31: 14); libro alternato con riquadri 11 rendering, Spenta 8 (4.10.31: 15); fumetto a colori 8 come a Spenta; vista continua alternata 13 come la 4.10.31; pastello, seppia e misto come la 4.10.31; 0 ERROR. Prova senza emulatore sui PNG: carte grigie, rosa pallido stabile, pastello a colori, a 1.0, 1.35 e 1.5.
+- Test 656/656 e 1311/1311, simulazione 44/44, luacheck 0, CI verde su 7a8d3be; tag v4.10.32, 4 asset, SHA-256 uguali alla build pulita in WSL (da `git archive` lanciato su Windows; zip dc45356f…, update 78b70d8c…).
+- E-3 nell'emulatore: 4.10.22 → 4.10.32 con Tascabile 0.37.5, SHA verificato, uscita 85, 0 ERROR, impostazioni conservate, color_fix non salvato dopo l'aggiornamento, Media spuntata nel menu (un mio tocco ha poi scelto Spenta: salvata, come deve), libro aperto e pagine girate, uscita pulita, statistiche 2→4 righe, integrità ok; istanza cancellata.
+- Emulatore con copia del Kindle (aggiornamento 4.10.22 → 4.10.32, Tascabile 0.37.5): SHA verificato, uscita 85, 0 ERROR; Cronologia e Più letti con le copertine delle serie ok; uscita pulita, statistiche 626 → 626, integrità ok; copia cancellata.
+- Non provato sul Kindle fisico.
+
 ## 4.10.31 (13/12/2026)
 
 Revisione della 4.10.30 (R1 e R2 medie, R3-R7 basse).
