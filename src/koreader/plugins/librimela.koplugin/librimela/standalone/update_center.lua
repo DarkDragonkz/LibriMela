@@ -88,12 +88,7 @@ function UC.components(plugin, f, Dev)
             -- state while the check runs (Tascabile request 7: its check is asynchronous)
             row.action = function(done) tasc:onTascabileCheckUpdates(done) end
             row.watch = true
-        elseif callable(tasc.onTascabileOpen) then
-            -- Tascabile 0.13.0 and older: no public check, its updater is in its own screen
-            st.note = st.note or "Questa versione si aggiorna da Tascabile › Altro"
-            row.action_label = "Apri Tascabile"
-            row.action = function() tasc:onTascabileOpen() end
-        end
+        end -- 4.10.25 (D89): no row action for Tascabile 0.13 and older (no public check)
         rows[#rows + 1] = row
     end
     local ko_version

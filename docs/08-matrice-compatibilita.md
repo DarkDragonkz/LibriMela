@@ -1,6 +1,6 @@
 # Matrice di compatibilità (LibriMela 4.10)
 
-Aggiornata all'08/12/2026. Ogni riga dice **dove** è stata fatta la prova:
+Aggiornata al 13/12/2026. Ogni riga dice **dove** è stata fatta la prova:
 
 - **T**: test automatici (LuaJIT 2.1 con `lupa`, KOReader simulato), a ogni commit e nella CI;
 - **E**: emulatore di KOReader su PC (WSL, profilo di prova isolato);
@@ -42,9 +42,7 @@ LuaSec di KOReader fino a 2026.07 non controlla il nome host del certificato: ve
 |---|---|---|---|---|
 | Statistiche (KOReader) | di KOReader | necessario per la schermata Lettura | T, E | il database si legge soltanto |
 | Cover Browser (KOReader) | di KOReader | consigliato | T, E | copertine; la griglia «Apple Books» si ripristina dal menu |
-| Tascabile E-Ink | 0.28.0 | supportato | T, E | Libreria con «Aggiornati», azioni «Segna tutto come letto / non letto» ed «Elimina capitoli», Esplora; aggiornamenti dall'app nei due ordini con LibriMela 4.10.10 (`ui-audit/d7/emu-D7-aggiorna-41010-*`) |
-| Tascabile E-Ink | 0.22.1 | supportato | T, E | Libreria, filtri «Scaricati» e «Solo offline», statistiche, Esplora, aggiornamenti (G1, `ui-audit/g1/`) |
-| Tascabile E-Ink | 0.13.0 | supportato (funzioni ridotte) | T, E | le novità delle API successive restano spente |
+| Tascabile E-Ink | 0.36.x e successive | supportato | T, K | dalla 4.10.25 (D89) LibriMela non ha più ripieghi per le versioni prima della 0.36: cartella dei download, righe 1.0 della Content API, «Apri Tascabile» in Aggiornamenti. Provata sul Colorsoft dell'utente con LibriMela 4.10.22 e Tascabile 0.36.1 il 13/12/2026 |
 | SimpleUI | — | non più integrato dalla 4.10.23 (D89) | T | se è caricato, la Home di LibriMela non parte e un avviso dice di spegnerlo; un `ui_mode = "simpleui"` lasciato dalla 4.10.22 vale come interfaccia nativa |
 | Bookshelf | 6.6.1 | tema facoltativo (`opzionali/`) | E (3.x) | non va usato insieme alla Home di LibriMela |
 | ProjectTitle | — | non supportato insieme a Cover Browser | — | |

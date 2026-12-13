@@ -1061,33 +1061,13 @@ function Data.shelf(items, opts)
     return out
 end
 
---- Files managed by another plugin, kept out of the Home shelves: today the
--- chapters Tascabile downloads (its download folder, read only). Replaced by
--- the Content Provider API's `owns` in Milestone C. Returns fn(file) or nil.
-function Data.externalFiles(fm)
-    local ok, dir = pcall(function()
-        if not fm then
-            local FM = req("apps/filemanager/filemanager")
-            fm = FM and FM.instance
-        end
-        local t = fm and fm.tascabile
-        local ctx = t and t._shared and t._shared.ctx
-        return ctx and type(ctx.download_dir) == "function" and ctx:download_dir() or nil
-    end)
-    if not ok or type(dir) ~= "string" or dir == "" then return nil end
-    local prefix = dir:gsub("/+$", "") .. "/"
-    return function(f) return f:sub(1, #prefix) == prefix end
-end
-
 --- fn(file) -> true for files that belong to a provider's item, or nil.
--- A registered "tascabile" provider decides with `owns` (by registered path);
--- an older Tascabile without LibriMela support falls back to its download folder.
-function Data.hiddenFn(fm)
+-- The registered providers decide with `owns` (by registered path). 4.10.25 (D89): no
+-- fallback on Tascabile's download folder (Tascabile 0.36 registers as a provider).
+function Data.hiddenFn(_fm)
     local R = registry()
-    local any = R and R.hasProviders()
-    local dl = not (R and R.get("tascabile")) and Data.externalFiles(fm) or nil
-    if not any and not dl then return nil end
-    return function(f) return (any and R.owns(f)) or (dl and dl(f)) or false end
+    if not (R and R.hasProviders()) then return nil end
+    return function(f) return R.owns(f) or false end
 end
 
 --- Scanned books minus provider files, plus one entry per provider item.

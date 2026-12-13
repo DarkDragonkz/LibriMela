@@ -393,12 +393,8 @@ do
     check("scan cache: other folder rescans", calls == 3)
     Data._scan = nil
 
-    local fm = { tascabile = { _shared = { ctx = { download_dir = function() return "/mnt/us/Tascabile/" end } } } }
-    local own = Data.externalFiles(fm)
-    check("Tascabile download folder recognised", own and own("/mnt/us/Tascabile/op/1.cbz") and not own("/mnt/us/books/a.epub"))
-    check("no Tascabile: nothing excluded", Data.externalFiles({}) == nil)
-    local bad = { tascabile = { _shared = { ctx = { download_dir = function() error("boom") end } } } }
-    check("Tascabile error: ignored", Data.externalFiles(bad) == nil)
+    -- 4.10.25 (D89): Tascabile 0.36 registers as a provider; its download folder is not read
+    check("4.10.25: no fallback on Tascabile's download folder", Data.externalFiles == nil)
 end
 
 print("== Router: return to the Libreria")
@@ -692,7 +688,7 @@ R.items("tascabile")
 check("changed: items asked again", calls == 2)
 check("owns by path", R.owns("/b/Tascabile/op/1.cbz") and not R.owns("/b/dune.epub"))
 check("owner", R.owner("/b/Tascabile/op/1.cbz") == fake)
-check("actions: invalid rows dropped", #R.actions(fake, "x", "home") == 1)
+check("4.10.25: no 1.0 action rows (Tascabile 0.36 declares its actions)", R.actions == nil)
 R.open(fake, "rco:batman", "library")
 check("open with origin", opened == "rco:batman@library")
 check("online search label before typing", R.onlineSearches(nil)[1].label == "Cerca nelle fonti di Tascabile",
@@ -793,7 +789,7 @@ do
         hide("/b/Tascabile/op/1.cbz") and not hide("/b/Tascabile/old/2.cbz"))
     R.unregister("tascabile")
     local hide2 = Data.hiddenFn(fmT)
-    check("older Tascabile (not registered): download folder", hide2 and hide2("/b/Tascabile/old/2.cbz"))
+    check("4.10.25: Tascabile not registered: its download folder hides nothing", not (hide2 and hide2("/b/Tascabile/old/2.cbz")))
     check("no provider, no Tascabile: nothing hidden", Data.hiddenFn({}) == nil)
     Data._scan = nil
 end
@@ -3158,9 +3154,8 @@ do
     local done_called = false
     rows[1].action(function() done_called = true end)
     check("LibriMela row: its own updater, then the screen redraws", checked == 1 and done_called)
-    check("I-02: Tascabile 0.13.0 (no public check): honest row that opens Tascabile, version from its context",
-        rows[2].action_label == "Apri Tascabile" and rows[2].status.installed == "0.13.0"
-        and rows[2].status.note ~= nil)
+    check("4.10.25: a Tascabile without the public check (0.13 and older): version shown, no «Apri Tascabile»",
+        rows[2].action == nil and rows[2].action_label == nil and rows[2].status.installed == "0.13.0")
     check("KOReader without OTA: no action, a note", rows[3].action == nil and rows[3].status.note ~= nil)
     local tasc_checks = 0
     local new_tasc = { onTascabileOpen = Sandboxed,
@@ -3189,17 +3184,14 @@ do
     check("MINOR 2 (4.10.10: updated_time)", R.MINOR == 2 and R.API_VERSION == 1)
     check("refused: run not a function", R.register({ id = "x", items = function() return {} end,
         open = function() end, run = 1 }) == nil)
-    -- 1.0 provider: legacy rows, nothing else
-    local legacy_hit = 0
+    -- 4.10.25 (D89): a 1.0 provider still registers, its { text, callback } rows are not shown
     local old = { id = "old", items = function() return { { key = "a", title = "A", unread = true, offline = false } } end,
         open = function() end,
-        actions = function() return { { text = "Fai", callback = function() legacy_hit = legacy_hit + 1 end } } end }
-    check("1.0 provider still registers", R.register(old) == true)
+        actions = function() return { { text = "Fai", callback = function() end } } end }
+    check("guard: 1.0 provider still registers", R.register(old) == true)
     local acts = R.itemActions(old, "a", "library")
-    check("1.0 rows become legacy actions", #acts == 1 and acts[1].id == "legacy" and acts[1].text == "Fai")
+    check("4.10.25: 1.0 rows are not shown, only «Apri»", #acts == 1 and acts[1].id == "open")
     local res
-    R.run(old, "a", acts[1], "library", function(r) res = r end)
-    check("legacy action runs its callback, ok", legacy_hit == 1 and res and res.ok == true)
     check("1.0 unread/offline map to status and storage", R.itemStatus({ unread = true }) == "unread"
         and R.storage({ offline = false }) == "online" and R.storage({ offline = true }) == "downloaded"
         and R.storage({}) == nil and R.isOffline({}) == nil)
@@ -3211,8 +3203,8 @@ do
     bare.open = function(key, ctx) opened = key .. "@" .. ctx.origin end
     R.run(bare, "k", b[1], "home", function(r) res = r end)
     check("Apri without run(): provider open()", opened == "k@home" and res.ok == true)
-    check("capabilities: open always, menu with actions()", R.capabilities(bare).open and not R.capabilities(bare).menu
-        and R.capabilities(old).menu)
+    check("capabilities: open always; 4.10.25: actions() no longer gives a menu", R.capabilities(bare).open
+        and not R.capabilities(bare).menu and not R.capabilities(old).menu)
     -- 1.1 provider
     local runs, later = {}, nil
     local items = {

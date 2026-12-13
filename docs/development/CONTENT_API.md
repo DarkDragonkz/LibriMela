@@ -39,7 +39,7 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `label` | stringa | no | titolo del menu delle azioni («One Piece · Tascabile») |
 | `items()` | `→ { voce, … }` | sì | elenco delle voci; **solo memoria o file locali, mai rete**; tenuto in cache finché il fornitore chiama `changed(id)` |
 | `open(key, ctx)` | funzione | sì | tocco su una voce; `ctx = { origin = "home" \| "library" }`; la finestra del fornitore si apre **sopra** la schermata di LibriMela, che resta sotto per il ritorno |
-| `actions(key, ctx)` | `→ { { text, callback }, … }` | no | pressione lunga: menu con le righe del fornitore (senza righe: «Apri») |
+| `actions(key, ctx)` | `→ { { text, callback }, … }` | no | **ignorato dalla 4.10.25** (D89): le azioni si dichiarano con `item_actions` e `run` (MINOR 1) |
 | `owns(path)` | `→ bool` | no | un file locale che appartiene a una voce (capitolo scaricato, file temporaneo): escluso da Libreria, Continua a leggere, Recenti, Da leggere, Aggiunti |
 | `menu()` | `→ { { text, callback }, … }` | no | non usato da LibriMela 4.0.0-alpha.5 (riservato) |
 | `search_online(query)` | funzione | no | riga «Cerca nelle fonti di …» nel dialogo Cerca; chiamata solo su richiesta, mai mentre si scrive |
@@ -72,7 +72,8 @@ indicata qui.
 
 ## Versione 1.1 (LibriMela 4.3.0)
 
-Solo aggiunte: un fornitore 1.0 funziona identico. Un fornitore 1.1 funziona anche con
+Solo aggiunte, con un'eccezione: dalla 4.10.25 le righe 1.0 di `actions()` non si mostrano più
+(D89); un fornitore 1.0 si registra e apre le sue voci, il menu offre solo «Apri». Un fornitore 1.1 funziona anche con
 SimpleUI e con LibriMela 4.2, che ignorano i campi nuovi. Per sapere se ci sono:
 `(reg.MINOR or 0) >= 1`.
 
@@ -105,7 +106,7 @@ Azione dichiarata: `{ id, text?, icon?, enabled?, destructive?, confirm? }`.
 | `metadata` / `info` | Modifica i dati… / Informazioni | text / more | |
 
 Ordine nel menu: quello della tabella; gli id propri vengono dopo, le azioni distruttive in
-fondo. Le righe 1.0 di `actions()` seguono quelle dichiarate.
+fondo.
 
 **`run(key, id, ctx, done)`**, con `ctx = { origin = "home" | "library" | "search" }`:
 - **sincrono:** restituisce `{ ok, error?, message?, changed? }`;

@@ -21,7 +21,8 @@ Provider:
   items()       -> { item, ... }: from memory/local files only, no network;
                 cached until changed(id)                       required
   open(key, ctx) tap on an item; ctx = { origin = "library"|"home"|"search" }  required
-  actions(key, ctx) -> { { text, callback }, ... }  long press   optional
+  actions(key, ctx)  1.0 rows { text, callback }: ignored since 4.10.25 (D89), use
+                item_actions + run (MINOR 1)
   owns(path)    -> bool: a local file that belongs to one of its items; such
                 files are left out of LibriMela's lists       optional
   menu()        -> { { text, callback }, ... }                 optional
@@ -188,23 +189,10 @@ function R.open(p, key, origin)
     return ok
 end
 
-function R.actions(p, key, origin)
-    if not p.actions then return {} end
-    local ok, rows = pcall(p.actions, key, { origin = origin })
-    if not ok or type(rows) ~= "table" then return {} end
-    local out = {}
-    for _, r in ipairs(rows) do
-        if type(r) == "table" and type(r.text) == "string" and type(r.callback) == "function" then
-            table.insert(out, r)
-        end
-    end
-    return out
-end
-
 --------------------------------------------------------------------------
 -- MINOR 1 (LibriMela 4.3.0): declared actions, reading status, storage.
--- Additions only: a 1.0 provider (actions() with { text, callback }) works as
--- before, and a 1.1 provider works with SimpleUI, which ignores the new fields.
+-- 4.10.25 (D89): the 1.0 rows of actions() are no longer shown (Tascabile 0.36
+-- declares its actions); a 1.0 provider still registers and opens its items.
 --------------------------------------------------------------------------
 
 -- MINOR 2 (LibriMela 4.10.10): optional item field `updated_time` (seconds: when the
@@ -296,7 +284,6 @@ function R.capabilities(p)
             elseif type(k) == "string" and v then caps[k] = true end
         end
     end
-    if p.actions then caps.menu = true end
     return caps
 end
 
@@ -316,8 +303,8 @@ local function normAction(a)
         destructive = destructive and true or false, confirm = confirm }
 end
 
---- Actions of one item, in LibriMela's order: declared ones first (1.1, need
--- `run`), then 1.0 rows ({ text, callback }, id "legacy"). Never empty: "open".
+--- Actions of one item, in LibriMela's order (1.1 declared actions, need `run`;
+-- destructive ones last). Never empty: "open".
 function R.itemActions(p, key, origin)
     local out, seen = {}, {}
     if type(p) ~= "table" then return out end
@@ -343,9 +330,6 @@ function R.itemActions(p, key, origin)
         elseif not ok then
             logger.warn("LibriMela: provider", p.id, "item_actions failed:", list)
         end
-    end
-    for _, r in ipairs(R.actions(p, key, origin)) do
-        table.insert(out, { id = "legacy", text = r.text, callback = r.callback })
     end
     if #out == 0 then table.insert(out, { id = "open", text = R.ACTION_INFO.open.text, icon = "page" }) end
     return out
@@ -373,10 +357,6 @@ function R.run(p, key, action, origin, done)
         if type(done) == "function" then pcall(done, res) end
     end
     if type(p) ~= "table" or type(action) ~= "table" then return finish{ ok = false, error = "azione non valida" } end
-    if type(action.callback) == "function" then -- 1.0 row
-        local ok, err = pcall(action.callback)
-        return finish(ok and { ok = true } or { ok = false, error = R.errorText(err) })
-    end
     if action.id == "open" and not (p.run and p.item_actions) then
         return finish{ ok = R.open(p, key, origin) }
     end
