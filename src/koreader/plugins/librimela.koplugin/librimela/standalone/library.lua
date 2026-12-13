@@ -761,6 +761,7 @@ function Library:goPage(p)
     if p == st.page then return end
     st.page = p
     self._same_list = true
+    self._page_change = true -- 4.10.29: the only refresh that may flash at Forte
     self:refresh()
 end
 
@@ -780,7 +781,8 @@ function Library:onPrevPage() self:goPage(self:state().page - 1); return true en
 function Library:refresh()
     self:free()
     self:build()
-    UI.refresh(self, "ui")
+    UI.refresh(self, "ui", { page_change = self._page_change })
+    self._page_change = nil
     self:indexMissing()
 end
 

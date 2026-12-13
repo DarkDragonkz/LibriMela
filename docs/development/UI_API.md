@@ -274,7 +274,7 @@ Solo aggiunte: `(api.MINOR or 0) >= 7`. «Correzione colori» è un'impostazione
 |---|---|
 | `colorFix()` | `{ level, saturation, screen_refresh }`: `level` è `"off"`, `"light"`, `"medium"` o `"strong"` (`"off"` sempre su schermo in grigi); `saturation` 1.0 / 1.2 / 1.35 / 1.5; `screen_refresh` `"flashui"` solo a Forte, altrimenti `"ui"` |
 | `saturate(bb)` | satura in posto una copertina a colori (blitbuffer RGB) con il valore del livello, prima di disegnarla; una in grigi, o il livello `"off"`, resta com'è. Restituisce `bb`. Chi tiene una cache di copertine mette il livello nella chiave |
-| `refreshMode(mode, has_images)` | il refresh di una schermata intera: a Forte un cambio pagina (`"ui"`) di una schermata con copertine diventa `"flashui"` (il dither resta `true`); ogni altro modo, `"full"` compreso, torna uguale |
+| `refreshMode(mode, has_images[, page_change])` | il refresh di una schermata intera: a Forte un cambio pagina (`"ui"`) di una schermata con copertine diventa `"flashui"` (il dither resta `true`); ogni altro modo, `"full"` compreso, torna uguale. Va chiamata per il cambio pagina della schermata: dalla 4.10.29 `page_change = false` (facoltativo, di partenza vero) la lascia a `"ui"` per gli altri ridisegni (risveglio, filtri, download finiti), che a Forte non devono lampeggiare |
 
 Quando l'utente cambia livello, LibriMela chiama `on_refresh` dell'ospite aperto (lo stesso
 avviso della modalità notte, MINOR 1). Nei documenti la correzione la fa LibriMela, anche nei

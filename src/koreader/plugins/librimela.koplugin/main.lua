@@ -1118,7 +1118,7 @@ function LibriMela:comicsMenu()
             end,
         },
         featureToggle("Colori pieni: refresh completo a ogni pagina", "comic_color_refresh", nil,
-            "Solo con «Colori pieni» attivo nel fumetto (dithering hardware) su Kindle Colorsoft: ogni pagina nuova (e ogni riquadro nuovo con lo zoom «Larghezza») viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, con qualsiasi profilo schermo. Manga in bianco e nero: lascia «Colori normali» e non lampeggia."),
+            "Su Kindle Colorsoft: con «Colori pieni» attivo nel fumetto (dithering hardware) ogni pagina nuova (e ogni riquadro nuovo con lo zoom «Larghezza») viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, con qualsiasi profilo schermo. Con «Correzione colori» da Media vale lo stesso, ma solo per le pagine che hanno colore. Spento: niente lampo, il waveform a colori resta nei refresh normali. Manga in bianco e nero: lascia «Colori normali» e non lampeggia."),
     }
 end
 
@@ -1126,8 +1126,8 @@ end
 LibriMela.COLOR_FIX_HELP = {
     off = "Nessuna correzione: colori come li disegna KOReader.",
     light = "Colori un po' più vivi (saturazione 1.2) nelle pagine a colori di fumetti e PDF e nelle copertine di LibriMela. Nessun lampo in più.",
-    medium = "Saturazione 1.35 e waveform a colori Kaleido: i fumetti e i PDF a colori usano «Colori pieni», le immagini dei libri il refresh a colori. Un breve lampo a ogni pagina a colori.",
-    strong = "Saturazione 1.5, e in più le schermate con copertine si ridisegnano a colori anche quando cambi pagina (un lampo). Con troppa saturazione il contrasto cala.",
+    medium = "Saturazione 1.35 e waveform a colori Kaleido, solo sulle pagine che hanno colore: nei fumetti e nei PDF ogni pagina a colori ha un breve lampo la prima volta che appare, le pagine in bianco e nero restano come prima; nei libri il refresh a colori vale solo per le immagini a colori.",
+    strong = "Saturazione 1.5, e in più le schermate con copertine (Libreria, Cronologia, elenchi) si ridisegnano a colori quando ne cambi pagina (un lampo). Con troppa saturazione il contrasto cala.",
 }
 
 function LibriMela:colorFixMenu()
@@ -1141,6 +1141,8 @@ function LibriMela:colorFixMenu()
             callback = function()
                 Settings.save(ColorFix.KEY, l.id)
                 Settings.flush()
+                -- 4.10.29 (review of 4.10.28, M3): an open book is drawn again with the new level
+                if self.ui and self.ui.document and self.ui.dialog then UIManager:setDirty(self.ui.dialog, "partial") end
                 -- an open guest (Tascabile) redraws with the new level, as for the tokens
                 pcall(function() require("librimela/integration/ui")._hostChanged() end)
             end,
@@ -1151,7 +1153,7 @@ function LibriMela:colorFixMenu()
         text = "Consiglio: la luce frontale",
         keep_menu_open = true,
         callback = function()
-            UIManager:show(InfoMessage:new{ text = "La luce frontale calda spegne blu e verdi. Per vedere i colori com'erano pensati, abbassa il calore della luce mentre leggi fumetti o guardi copertine.\n\nI libri a cui hai già cambiato colori a mano («Colori pieni», «Colori normali», Dithering o Saturazione di KOReader) restano come li hai impostati." })
+            UIManager:show(InfoMessage:new{ text = "La luce frontale calda spegne blu e verdi. Per vedere i colori com'erano pensati, abbassa il calore della luce mentre leggi fumetti o guardi copertine.\n\nI libri a cui hai già cambiato colori a mano («Colori pieni», «Colori normali», Dithering o Saturazione di KOReader) restano come li hai impostati. Solo «Colori normali» scelto prima della 4.10.28 non si riconosce, perché è il valore di partenza di KOReader: sceglilo di nuovo nel libro." })
         end,
     })
     return {
@@ -1214,11 +1216,12 @@ function LibriMela:sleepLibraryMenu()
     table.insert(items, { text = "Ripristina griglia precedente", enabled_func = function() return not in_reader end,
         callback = function()
             -- 4.10.28 (review of 4.10.27, P2): a busy or damaged database must not crash
-            -- the menu; the copy stays, a second try completes
+            -- the menu; the copy stays, a second try completes. 4.10.29 (review of 4.10.28,
+            -- B6): the message names the likely cause without claiming it
             local ok, err = pcall(Library.restoreCoverGrid, self)
             if not ok then
                 logger.warn("LibriMela: cover grid not restored:", err)
-                UIManager:show(InfoMessage:new{ text = "Griglia non ripristinata: il database di Cover Browser non risponde. Riprova tra poco." })
+                UIManager:show(InfoMessage:new{ text = "Griglia non ripristinata: errore durante la scrittura (di solito il database di Cover Browser occupato; dettagli nel registro). Il backup resta: riprova tra poco." })
             end
         end })
     return items

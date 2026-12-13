@@ -108,10 +108,12 @@ end
 
 --- Refresh a whole screen ("ui" or "flashui") with UI.dither. The function form
 -- is read after the paint, so covers drawn while painting count. 4.10.28: at
--- «Correzione colori» Forte a page change of a screen with covers is a flashui.
-function UI.refresh(w, mode)
+-- «Correzione colori» Forte a page change of a screen with covers is a flashui;
+-- 4.10.29: only when opts.page_change says so (the screens' goPage).
+function UI.refresh(w, mode, opts)
+    local page_change = opts and opts.page_change or false
     require("ui/uimanager"):setDirty(w, function()
-        return require("librimela/colorfix").refreshMode(mode, w.has_images), w.dimen, UI.dither(w)
+        return require("librimela/colorfix").refreshMode(mode, w.has_images, page_change), w.dimen, UI.dither(w)
     end)
 end
 

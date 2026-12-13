@@ -3,18 +3,21 @@ LibriMela - «Correzione colori» (4.10.28): one setting, four levels, for colou
 screens only (UI.colorOn()). Study: correzioni/colori-studio.md of the notes.
 
   Spenta  : nothing changes.
-  Leggera : saturation 1.2 for colour pages of comics/PDF (KOReader's own page
-            saturation, in memory only) and for LibriMela's covers. No flash added.
-  Media   : the default (the user's choice, D90). Saturation 1.35, plus the Kaleido colour waveform: colour comics/PDF
-            get KOReader's hardware dithering in memory («Colori pieni»), pictures
-            of books keep their colour refresh (see extras.installCalmImages).
+  Leggera : saturation 1.2 in comics/PDF that have colour pages (KOReader's own
+            page saturation, in memory only) and for LibriMela's covers. No flash added.
+  Media   : the default (the user's choice, D90). Saturation 1.35, plus the Kaleido
+            colour waveform on colour pages only (4.10.29, decided page by page: a
+            grey page after a colour cover does not flash); pictures of books keep
+            their colour refresh only when they have colour (extras.installCalmImages).
   Forte   : saturation 1.5, plus screens with covers refresh in colour (flashui,
-            GCC16 on the Colorsoft) when their page changes.
+            GCC16 on the Colorsoft) when their page changes (not on every redraw).
 
 What the user chose in a book wins: a book whose colours were set by hand
 («Colori pieni»/«Colori normali», KOReader's Dithering or Saturation) is left
-alone (doc setting "librimela_color_choice", written by noteChoice). Nothing is
-written to the sidecar by the correction itself: configurable keeps its values.
+alone. The mark is one doc setting, "librimela_color_choice", written by
+noteChoice only when the user changes colours by hand; books with «Colori pieni»
+or a saturation set before 4.10.28 count as chosen too. The correction itself
+writes nothing: configurable and the sidecar keep their values.
 
 Why (KOReader framebuffer_mxcfb.lua, Kindle MTK): the colour waveforms GLRC16 and
 GCC16 are used only for dithered refreshes; "ui" refreshes never are, and the
@@ -38,7 +41,6 @@ CF.CHOICE_KEY = "librimela_color_choice"
 CF.GRID = 24          -- sample points per side
 CF.MIN_SPREAD = 24    -- max-min of r, g, b for a coloured point (sepia paper is ~15)
 CF.MIN_SHARE = 0.03   -- share of coloured points for a colour page
-CF.PAGES = 3          -- pages looked at before a document counts as black and white
 
 local function byId(id)
     for _, l in ipairs(CF.LEVELS) do
@@ -73,8 +75,10 @@ end
 
 --- Mode for the refresh of a whole screen: at Forte a page change ("ui") of a
 -- screen with covers becomes "flashui" (the colour waveform; dither stays on).
-function CF.refreshMode(mode, has_images)
-    if mode == "ui" and has_images and CF.params().screen_flash then return "flashui" end
+-- 4.10.29 (review of 4.10.28, M4): only a page change (page_change true), not every
+-- redraw (wake-up, a download that ends, a filter).
+function CF.refreshMode(mode, has_images, page_change)
+    if mode == "ui" and has_images and page_change and CF.params().screen_flash then return "flashui" end
     return mode
 end
 
@@ -132,65 +136,99 @@ function CF.noteChoice(ui)
     if st then st.chosen = true end
 end
 
+--- A colour choice made by hand in this book: with LibriMela 4.10.28 or later (the
+-- doc setting written by noteChoice) or before it (review of 4.10.28, M2): «Colori
+-- pieni» (hw_dithering 1) or a saturation other than 1.0 in the book's settings.
+-- «Colori normali» chosen before 4.10.28 is KOReader's default value: it cannot be
+-- told apart.
 local function chosen(ui)
     local ds = ui.doc_settings
-    return ds and type(ds.readSetting) == "function" and ds:readSetting(CF.CHOICE_KEY) == true
+    if ds and type(ds.readSetting) == "function" and ds:readSetting(CF.CHOICE_KEY) == true then return true end
+    local conf = ui.document and ui.document.configurable or {}
+    if tonumber(conf.hw_dithering) == 1 then return true end
+    local sat = tonumber(conf.saturation)
+    return sat ~= nil and sat ~= 1.0
 end
 
-local function apply(view, ui, p, st)
-    local conf = ui.document.configurable or {}
-    local redraw = nil
-    if p.saturation ~= 1.0 and (tonumber(conf.saturation) or 1.0) == 1.0 then
-        if type(view.onSaturationUpdate) == "function" then
-            view:onSaturationUpdate(p.saturation, true)
-        else
-            view.state.saturation = p.saturation
-        end
-        redraw = "ui"
-    end
-    if p.doc_waveform and not ui.document.hw_dithering then
-        st.waveform = true
-        ui.document.hw_dithering = true
-        if view.dialog then view.dialog.dithered = true end
-        redraw = "full"
-    end
-    if redraw then
-        local UIManager = require("ui/uimanager")
-        UIManager:setDirty(view.dialog, redraw)
+--- The device can show the Kaleido colour waveform (Kindle Colorsoft): it needs
+-- the dither hint, so hardware dithering too.
+local function canWaveform()
+    local ok, Device = pcall(require, "device")
+    return ok and Device and Device.hasKaleidoWfm ~= nil and Device:hasKaleidoWfm()
+        and Device.canHWDither ~= nil and Device:canHWDither() and true or false
+end
+
+-- The book's own saturation (what KOReader would use without the correction).
+local function bookSaturation(ui)
+    local conf = ui.document and ui.document.configurable or {}
+    return tonumber(conf.saturation) or 1.0
+end
+
+local function setSaturation(view, s)
+    if type(view.onSaturationUpdate) == "function" then
+        view:onSaturationUpdate(s, true)
+    elseif view.state then
+        view.state.saturation = s -- KOReader before page saturation (v2026.03): no effect
     end
 end
 
---- Paint hook for documents with pages (comics, PDF): the first CF.PAGES pages
--- are looked at; a colour one turns the level on for the document.
+-- Page (and frame, with the zoom «Larghezza») on screen: same key as Comics.
+local function frameKey(view)
+    local stt, va = view.state, view.visible_area
+    return tostring(stt and stt.page) .. (va and (":" .. tostring(va.x) .. ":" .. tostring(va.y)) or "")
+end
+
+--- Paint hook for documents with pages (comics, PDF). 4.10.29 (review of 4.10.28,
+-- A1/M1): the decision is taken page by page. Every new page is looked at once, after
+-- it is drawn (the verdict is kept per page); only a colour page gets the colour
+-- waveform (dither hint) and, the first time it is shown, its full refresh (one
+-- flash, GCC16 on the Colorsoft). The document's own dithering is never forced, so
+-- neither KOReader nor Comics flash the grey pages. The saturation applies to the
+-- whole document once a colour page has been seen (it does nothing to grey pages).
+-- The level is read at every paint, so a level changed while reading applies at once
+-- (M3); a choice made by hand in the book stops the correction (B2).
 function CF.install(plugin)
     local ui = plugin and plugin.ui
     local view = ui and ui.view
     if not (ui and ui.paging and view and view.paintTo) or rawget(view, "_abx_colorfix") then return end
-    local st = { seen = {}, n = 0 }
+    local st = { pages = {}, color_doc = false, sat = nil, last_key = nil }
     view._abx_colorfix = st
     local cls_paint = view.paintTo
     view.paintTo = function(this, bb, x, y)
-        -- KOReader's DitheringUpdate puts the sidecar value back: keep ours
-        if st.waveform and not st.chosen and ui.document then ui.document.hw_dithering = true end
-        local first = this.state and this.state.drawn == false
         cls_paint(this, bb, x, y)
-        if st.done or st.chosen or not first or not ui.document then return end
-        local page = this.state.page
-        if st.seen[page] then return end
-        if chosen(ui) then st.chosen = true; return end
-        local p = CF.params()
-        if p.id == "off" then return end
-        st.seen[page] = true
-        st.n = st.n + 1
-        local d = this.dimen
-        local w = d and d.w or (bb.getWidth and bb:getWidth()) or 0
-        local h = d and d.h or (bb.getHeight and bb:getHeight()) or 0
-        if CF.isColorBB(bb, d and d.x or x or 0, d and d.y or y or 0, w, h) then
-            st.done, st.color = true, true
-            apply(this, ui, p, st)
-        elseif st.n >= CF.PAGES then
-            st.done = true
+        if not ui.document then return end
+        local UIManager = require("ui/uimanager")
+        if not st.chosen and chosen(ui) then st.chosen = true end
+        local p = st.chosen and byId("off") or CF.params()
+        local key = frameKey(this)
+        local first = key ~= st.last_key
+        st.last_key = key
+        local color = false
+        if p.id ~= "off" then
+            color = st.pages[key]
+            if color == nil then
+                local d = this.dimen
+                local w = d and d.w or (bb.getWidth and bb:getWidth()) or 0
+                local h = d and d.h or (bb.getHeight and bb:getHeight()) or 0
+                color = CF.isColorBB(bb, d and d.x or x or 0, d and d.y or y or 0, w, h)
+                st.pages[key] = color
+            end
+            if color then st.color_doc = true end
         end
+        local wave = color and p.doc_waveform and canWaveform()
+        if wave then this.dialog.dithered = true end
+        local flash = wave and first and not this.page_scroll and Settings.isOn("comic_color_refresh")
+        -- saturation: the level's once a colour page was seen, the book's otherwise
+        local want = (p.id ~= "off" and st.color_doc and p.saturation ~= 1.0) and p.saturation or nil
+        if want ~= st.sat then
+            setSaturation(this, want or bookSaturation(ui))
+            st.sat = want
+            -- the page is drawn again with the new saturation; a colour page with the waveform
+            -- gets its one full refresh there
+            UIManager:setDirty(this.dialog, flash and "full" or "ui")
+            return
+        end
+        if flash then UIManager:setDirty(nil, "full") end
     end
 end
 

@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+
+- Correzione colori, decisa pagina per pagina. A Media il lampo a colori arriva solo sulle pagine che hanno colore: un manga o un capitolo con la copertina a colori non lampeggia più a ogni pagina in bianco e nero. Una pagina a colori viene riconosciuta anche se arriva dopo le prime (prima si guardavano solo le prime tre viste). Nei libri il refresh a colori vale solo per le immagini a colori.
+- Correzione colori, scelte a mano. I libri messi a «Colori pieni» o con una saturazione propria prima della 4.10.28 restano come sono. Se cambi livello o spegni i colori a libro aperto, il libro si aggiorna subito.
+- Correzione colori a Forte: le schermate con copertine lampeggiano solo quando ne cambi pagina, non a ogni ridisegno (risveglio, filtri, download finiti).
+- Ripristina griglia precedente: messaggi più precisi quando la scrittura non riesce e per le voci lasciate come sono.
+
 ## 4.10.28 — 13/12/2026
 Correzione colori, di partenza a Media: sul Colorsoft fumetti, PDF e copertine hanno colori più vivi e il waveform a colori, con un breve lampo sulle pagine nuove a colori. Si cambia in LibriMela › Schermo e refresh › Correzione colori (Spenta, Leggera, Media, Forte).
 

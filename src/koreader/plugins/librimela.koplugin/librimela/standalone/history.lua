@@ -288,6 +288,7 @@ function History:goPage(p)
     p = math.max(1, math.min(p, self.pages or 1))
     if p == st.page then return end
     st.page = p
+    self._page_change = true -- 4.10.29: the only refresh that may flash at Forte
     self:refresh()
 end
 
@@ -307,7 +308,8 @@ function History:onPrevPage() self:goPage(self:state().page - 1); return true en
 function History:refresh()
     self:free()
     self:build()
-    UI.refresh(self, "ui")
+    UI.refresh(self, "ui", { page_change = self._page_change })
+    self._page_change = nil
     self:indexMissing()
 end
 

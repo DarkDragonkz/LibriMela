@@ -742,7 +742,14 @@ do
     check("B3: ui.lua's UI.colorOn is the check the test stub mirrors",
         read("ui.lua"):find("return (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false", 1, true) ~= nil)
     -- 4.10.28: «Correzione colori» reaches every screen and every cover
-    check("colori: UI.refresh asks colorfix.refreshMode", (read("ui.lua"):match("function UI%.refresh.-\nend") or ""):find("refreshMode(mode, w.has_images)", 1, true) ~= nil)
+    check("colori: UI.refresh asks colorfix.refreshMode", (read("ui.lua"):match("function UI%.refresh.-\nend") or ""):find("refreshMode(mode, w.has_images, page_change)", 1, true) ~= nil)
+    -- 4.10.29 (review of 4.10.28, M4): at Forte only the screens' page change may flash
+    for _, f in ipairs({ "library", "history", "booklist" }) do
+        local src = read("standalone/" .. f .. ".lua")
+        check("colori: " .. f .. " marks only goPage as a page change",
+            (src:match(":goPage%(p%).-\nend") or ""):find("self._page_change = true", 1, true) ~= nil
+            and src:find('UI.refresh(self, "ui", { page_change = self._page_change })\n    self._page_change = nil', 1, true) ~= nil)
+    end
     check("colori: Data.cover saturates the covers", (read("standalone/data.lua"):match("function Data%.cover%(.-\nend") or ""):find("CF.saturate(bb)", 1, true) ~= nil)
     check("colori: the drawer cover from a provider file too", read("reader_tab.lua"):find('require("librimela/colorfix").saturate(cb)', 1, true) ~= nil)
     check("B3: the drawer uses UI.colorOn", read("reader_tab.lua"):find("UI.colorOn()", 1, true) ~= nil
@@ -3583,7 +3590,7 @@ do
     check("log times: no clock -> nil, no error", Data.sinceMs(nil) == nil and pcall(Data.now))
     local f = io.open(PLUGIN_DIR .. "/librimela/standalone/library.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
     check("Libreria: a page change keeps the sorted list, the rest sorts again",
-        src:find("st.page = p\n    self._same_list = true\n    self:refresh()", 1, true) ~= nil
+        src:find("st.page = p\n    self._same_list = true\n", 1, true) ~= nil
         and src:find("local keep = self._same_list and self.items\n    self._same_list = nil", 1, true) ~= nil)
     check("Libreria: new covers keep the list, except the author order (new metadata)",
         src:find('self._same_list = self:state().sort ~= "author"\n', 1, true) ~= nil
@@ -4264,7 +4271,7 @@ do
         for _, f in ipairs({ "search", "more", "library", "history", "booklist", "home", "insights", "updates" }) do
             local s = read("standalone/" .. f .. ".lua")
             check("M2: " .. f .. ".lua refreshes through UI.refresh",
-                s:find('UI.refresh(self, "ui")', 1, true) ~= nil and s:find('UI.refresh(self, "flashui")', 1, true) ~= nil
+                s:find('UI.refresh(self, "ui"', 1, true) ~= nil and s:find('UI.refresh(self, "flashui")', 1, true) ~= nil
                 and not s:find('setDirty(self, "ui"', 1, true) and not s:find('setDirty(self, "flashui"', 1, true)
                 and not s:find('return "ui", self.dimen', 1, true) and not s:find('return "flashui", self.dimen', 1, true))
         end

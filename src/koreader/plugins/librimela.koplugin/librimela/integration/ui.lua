@@ -108,10 +108,12 @@ end
 
 --- MINOR 7: the refresh for a whole screen ("ui" or "flashui"): at Forte a page
 -- change ("ui") of a screen with covers becomes "flashui" (keep dither true).
-function API.refreshMode(mode, has_images)
+-- 4.10.29: page_change (optional, default true as documented in MINOR 7) false for
+-- any other redraw, which then stays "ui".
+function API.refreshMode(mode, has_images, page_change)
     local CF = req("librimela/colorfix")
     if not CF then return mode end
-    local ok, m = pcall(CF.refreshMode, mode, has_images)
+    local ok, m = pcall(CF.refreshMode, mode, has_images, page_change ~= false)
     return ok and m or mode
 end
 

@@ -622,25 +622,43 @@ do
     saveLevel("light")
     check("nil cover: no error", CF.saturate(nil) == nil)
 
-    -- screens
+    -- screens: at Forte only a page change of a screen with covers flashes
+    -- (review of 4.10.28, M4: not every redraw)
     saveLevel("strong")
-    check("Forte: a page change of a screen with covers flashes in colour", CF.refreshMode("ui", true) == "flashui")
-    check("Forte: a screen without covers keeps ui", CF.refreshMode("ui", false) == "ui")
+    check("Forte: a page change of a screen with covers flashes in colour", CF.refreshMode("ui", true, true) == "flashui")
+    check("Forte: any other redraw of a screen with covers keeps ui", CF.refreshMode("ui", true) == "ui")
+    check("Forte: a screen without covers keeps ui", CF.refreshMode("ui", false, true) == "ui")
     saveLevel("medium")
-    check("Media: screens unchanged", CF.refreshMode("ui", true) == "ui")
+    check("Media: screens unchanged", CF.refreshMode("ui", true, true) == "ui")
     saveLevel("light")
-    check("Leggera: screens unchanged", CF.refreshMode("ui", true) == "ui")
+    check("Leggera: screens unchanged", CF.refreshMode("ui", true, true) == "ui")
     check("an opening flashui stays flashui", CF.refreshMode("flashui", false) == "flashui")
+    do
+        local UIs = require("librimela/ui")
+        local UIM0 = package.loaded["ui/uimanager"]
+        local od, got = UIM0.setDirty, {}
+        UIM0.setDirty = function(_, _w, f) table.insert(got, (f())) end
+        saveLevel("strong")
+        local w = { has_images = true, dimen = {} }
+        UIs.refresh(w, "ui")
+        UIs.refresh(w, "ui", { page_change = true })
+        UIM0.setDirty = od
+        check("UI.refresh: a plain redraw stays ui at Forte", got[1] == "ui", tostring(got[1]))
+        check("UI.refresh: a page change flashes at Forte", got[2] == "flashui", tostring(got[2]))
+        saveLevel("light")
+    end
 
-    -- documents with pages (comics, PDF): the paint hook
+    -- documents with pages (comics, PDF): the paint hook decides page by page
+    -- (review of 4.10.28, A1/M1): only a colour page gets the colour waveform and its flash
     local function reader(conf, choice)
-        local r = { dirty = {} }
+        local r = { dirty = {}, saved = {} }
         r.view = { state = { drawn = false, page = 1, saturation = 1.0 }, dialog = {},
-            paintTo = function(this) this.state.drawn = true end }
+            paintTo = function(this) this.state.drawn = true; this.dialog.dithered = nil end }
         function r.view:onSaturationUpdate(s) self.state.saturation = s end
         r.ui = { paging = {}, view = r.view, document = { hw_dithering = false,
             configurable = conf or { saturation = 1.0, hw_dithering = 0 } },
-            doc_settings = { readSetting = function(_, k) if k == "librimela_color_choice" then return choice end end } }
+            doc_settings = { readSetting = function(_, k) if k == "librimela_color_choice" then return choice end end,
+                             saveSetting = function(_, k, v) r.saved[k] = v end } }
         return r
     end
     local function paint(r, bb, pg)
@@ -652,45 +670,128 @@ do
     local origDirty = UIM.setDirty
     local dirty = {}
     UIM.setDirty = function(_, w, mode) table.insert(dirty, mode) end
+    local function fulls() local n = 0; for _, m in ipairs(dirty) do if m == "full" then n = n + 1 end end; return n end
 
     local r = reader()
     CF.install({ ui = r.ui })
     paint(r, page(240, 240, all))
     check("colour comic at Leggera: saturation 1.2 in memory", r.view.state.saturation == 1.2, tostring(r.view.state.saturation))
     check("Leggera: no colour waveform", r.ui.document.hw_dithering == false and r.view.dialog.dithered ~= true)
-    check("Leggera: the page is redrawn without a flash", dirty[#dirty] == "ui", tostring(dirty[#dirty]))
+    check("Leggera: the page is redrawn without a flash", dirty[#dirty] == "ui" and fulls() == 0, tostring(dirty[#dirty]))
     check("the sidecar value is not changed", r.ui.document.configurable.saturation == 1.0)
 
     saveLevel("medium"); dirty = {}
     r = reader(); CF.install({ ui = r.ui })
     paint(r, page(240, 240, all))
-    check("Media: colour waveform in memory", r.ui.document.hw_dithering == true and r.view.dialog.dithered == true)
-    check("Media: saturation 1.35", r.view.state.saturation == 1.35)
-    check("Media: the page is redrawn with the colour waveform", dirty[#dirty] == "full", tostring(dirty[#dirty]))
+    check("Media: saturation 1.35 on a colour page", r.view.state.saturation == 1.35)
+    check("Media: the colour page is redrawn with the colour waveform (one full)", fulls() == 1, table.concat(dirty, ","))
+    paint(r, page(240, 240, all)) -- the redraw asked for
+    check("Media: a colour page is dithered (colour waveform)", r.view.dialog.dithered == true)
+    check("Media: the document's dithering is never forced (per page only)", r.ui.document.hw_dithering == false)
     check("Media: the sidecar keeps Colori normali", r.ui.document.configurable.hw_dithering == 0)
-    r.ui.document.hw_dithering = false -- KOReader's DitheringUpdate puts it back from the sidecar
+    check("Media: a redraw of the same page does not flash again", fulls() == 1, table.concat(dirty, ","))
+    dirty = {}
     paint(r, page(240, 240, all), 2)
-    check("Media: the colour waveform is kept on the next pages", r.ui.document.hw_dithering == true)
+    check("Media: the next colour page flashes once", fulls() == 1 and r.view.dialog.dithered == true, table.concat(dirty, ","))
 
+    -- A1: colour cover, then black and white pages: no flash and no dithering after the cover
+    dirty = {}
+    r = reader(); CF.install({ ui = r.ui })
+    paint(r, page(240, 240, all), 1)
+    paint(r, page(240, 240, all), 1)
+    local after_cover = fulls()
+    for p = 2, 6 do paint(r, page(240, 240, none), p) end
+    check("A1: colour cover, grey pages: no flash after the cover", fulls() == after_cover, table.concat(dirty, ","))
+    check("A1: grey page after a colour cover: not dithered", r.view.dialog.dithered ~= true)
+    check("A1: grey page after a colour cover: the document is not dithered", r.ui.document.hw_dithering == false)
+    paint(r, page(240, 240, all), 1)
+    check("back on the colour cover: dithered and one flash", r.view.dialog.dithered == true and fulls() == after_cover + 1)
+
+    -- M1: a colour page late in the document is recognised too
     dirty = {}
     r = reader(); CF.install({ ui = r.ui })
     for p = 1, 4 do paint(r, page(240, 240, none), p) end
-    check("black and white manga: nothing changes", r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == false and #dirty == 0)
-    paint(r, page(240, 240, all), 5)
-    check("only the first 3 pages are looked at", r.view.state.saturation == 1.0)
+    check("black and white manga: nothing changes", r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true and #dirty == 0)
+    paint(r, page(240, 240, all), 30)
+    check("M1: a colour page after the first ones gets the correction", r.view.state.saturation == 1.35 and fulls() == 1)
+    -- the colour verdict is kept per page: no new look at a page already seen
+    local looked = 0
+    local pb = page(240, 240, all)
+    local gp = pb.getPixel
+    pb.getPixel = function(...) looked = looked + 1; return gp(...) end
+    paint(r, pb, 30)
+    check("a page already seen is not looked at again", looked == 0, tostring(looked))
+    check("with comic_color_refresh off: dithered, no flash", (function()
+        Settings.save("comic_color_refresh", false); dirty = {}
+        local r2 = reader(); CF.install({ ui = r2.ui })
+        paint(r2, page(240, 240, all)); paint(r2, page(240, 240, all))
+        Settings.save("comic_color_refresh", nil)
+        return r2.view.dialog.dithered == true and fulls() == 0
+    end)())
+    check("scroll mode: dithered, no flash", (function()
+        dirty = {}
+        local r2 = reader(); CF.install({ ui = r2.ui }); r2.view.page_scroll = true
+        paint(r2, page(240, 240, all)); paint(r2, page(240, 240, all))
+        return r2.view.dialog.dithered == true and fulls() == 0
+    end)())
+    check("no Kaleido waveform on the device: saturation only, no flash", (function()
+        dirty = {}
+        local k = Device.hasKaleidoWfm
+        Device.hasKaleidoWfm = function() return false end
+        local r2 = reader(); CF.install({ ui = r2.ui })
+        paint(r2, page(240, 240, all)); paint(r2, page(240, 240, all))
+        Device.hasKaleidoWfm = k
+        return r2.view.state.saturation == 1.35 and r2.view.dialog.dithered ~= true and fulls() == 0
+    end)())
 
-    r = reader({ saturation = 1.4, hw_dithering = 0 }); CF.install({ ui = r.ui })
+    -- M2: a manual choice made before 4.10.28 (no doc key) is a choice too
+    r = reader({ saturation = 1.4, hw_dithering = 0 }); CF.install({ ui = r.ui }); dirty = {}
     paint(r, page(240, 240, all))
-    check("a saturation chosen in the book stays", r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == true)
-    r = reader(nil, true); CF.install({ ui = r.ui })
+    check("a saturation chosen in the book: the book is left alone", r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true and #dirty == 0)
+    r = reader({ saturation = 1.0, hw_dithering = 1 }); CF.install({ ui = r.ui }); dirty = {}
+    paint(r, page(240, 240, all))
+    check("M2: «Colori pieni» set before 4.10.28: no saturation added", r.view.state.saturation == 1.0 and #dirty == 0)
+    r = reader(nil, true); CF.install({ ui = r.ui }); dirty = {}
     paint(r, page(240, 240, all))
     check("a colour choice made in the book: the book is left alone",
-        r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == false)
+        r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true and #dirty == 0)
+
+    -- B2 (surviving mutations M7/M8): a choice made while the correction is on wins at once
+    r = reader(); CF.install({ ui = r.ui }); dirty = {}
+    paint(r, page(240, 240, all)); paint(r, page(240, 240, all))
+    CF.noteChoice(r.ui) -- e.g. «Colori normali» in the bottom menu; this doc_settings does not keep it
+    dirty = {}
+    paint(r, page(240, 240, all), 2)
+    check("B2: after a choice in the book: no colour waveform from the correction", r.view.dialog.dithered ~= true and fulls() == 0)
+    check("B2: after a choice in the book: the book's saturation is back", r.view.state.saturation == 1.0, tostring(r.view.state.saturation))
+    check("B1/M3b: the correction never writes the sidecar (only the choice mark)",
+        r.saved.librimela_color_choice == true and next(r.saved, "librimela_color_choice") == nil
+        and (function() local n = 0; for _ in pairs(r.saved) do n = n + 1 end; return n == 1 end)())
+    r = reader(); CF.install({ ui = r.ui })
+    for p = 1, 3 do paint(r, page(240, 240, all), p) end
+    check("M3b: paints never write the sidecar", next(r.saved) == nil)
+
+    -- M3: a level changed while the book is open applies at the next paint
+    r = reader(); CF.install({ ui = r.ui })
+    paint(r, page(240, 240, all)); paint(r, page(240, 240, all))
+    saveLevel("off"); dirty = {}
+    paint(r, page(240, 240, all))
+    check("M3: Spenta while reading: saturation back to the book's", r.view.state.saturation == 1.0)
+    check("M3: Spenta while reading: no colour waveform", r.view.dialog.dithered ~= true and fulls() == 0)
+    saveLevel("light")
+    paint(r, page(240, 240, all))
+    check("M3: Leggera while reading: saturation 1.2, no waveform", r.view.state.saturation == 1.2 and r.view.dialog.dithered ~= true)
+    saveLevel("medium")
+    local colorOn2 = Screen.isColorEnabled
+    Screen.isColorEnabled = function() return false end
+    paint(r, page(240, 240, all))
+    Screen.isColorEnabled = colorOn2
+    check("M3: colours off in KOReader: the correction goes away", r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true)
 
     saveLevel("off")
-    r = reader(); CF.install({ ui = r.ui })
+    r = reader(); CF.install({ ui = r.ui }); dirty = {}
     paint(r, page(240, 240, all))
-    check("Spenta: nothing changes", r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == false)
+    check("Spenta: nothing changes", r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true and #dirty == 0)
     saveLevel("light")
 
     local saved_s = {}
@@ -700,17 +801,19 @@ do
     check("a choice of Colori pieni / normali or saturation is remembered in the book", saved_s.librimela_color_choice == true)
     UIM.setDirty = origDirty
 
-    -- books (EPUB): pictures keep the colour waveform from Media
+    -- books (EPUB): from Media pictures keep the colour waveform only when they have colour (M5)
     local plug_extras = require("librimela/extras")
-    local fv = { dialog = {}, paintTo = function(self) self.dialog.dithered = true end }
+    local fv = { dialog = {}, dimen = { x = 0, y = 0, w = 240, h = 240 }, paintTo = function(self) self.dialog.dithered = true end }
     local saved = ui.view
     ui.view = fv
     plug_extras.installCalmImages(plugin)
     saveLevel("medium")
-    fv:paintTo({}, 0, 0)
-    check("Media: book pictures keep the colour waveform", fv.dialog.dithered == true)
+    fv:paintTo(page(240, 240, all), 0, 0)
+    check("Media: colour book pictures keep the colour waveform", fv.dialog.dithered == true)
+    fv:paintTo(page(240, 240, none), 0, 0)
+    check("M5: Media: black and white book pictures stay calm", fv.dialog.dithered == nil)
     saveLevel("light")
-    fv:paintTo({}, 0, 0)
+    fv:paintTo(page(240, 240, all), 0, 0)
     check("Leggera: book pictures stay calm", fv.dialog.dithered == nil)
     ui.view = saved
 
@@ -739,7 +842,16 @@ do
     local APIu = require("librimela/integration/ui")
     local origHC, told = APIu._hostChanged, 0
     APIu._hostChanged = function() told = told + 1; return true end
+    local UIMm = package.loaded["ui/uimanager"]
+    local odm, redrawn = UIMm.setDirty, nil
+    UIMm.setDirty = function(_, w, mode) if w == plugin.ui.dialog then redrawn = mode end end
+    local dlg0, doc0 = plugin.ui.dialog, plugin.ui.document
+    plugin.ui.dialog = plugin.ui.dialog or {}
+    plugin.ui.document = plugin.ui.document or {}
     m.sub_item_table[4].callback()
+    UIMm.setDirty = odm
+    plugin.ui.dialog, plugin.ui.document = dlg0, doc0
+    check("M3: a level chosen with a book open redraws the book", redrawn == "partial", tostring(redrawn))
     APIu._hostChanged = origHC
     check("menu: choosing Forte saves it", CF.level() == "strong")
     check("menu: the open guest (Tascabile) is told, as for the tokens (on_refresh)", told == 1, tostring(told))

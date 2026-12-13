@@ -23,8 +23,10 @@ local function getBIM()
     if ok and BIM and BIM.getSetting and BIM.saveSetting then return BIM end
 end
 
--- What applyCoverGrid wrote (the same from 4.0, 9cf47db, to 4.10.26), as Cover Browser
--- reads it back: true is stored as "Y", numbers come back through tonumber.
+-- What applyCoverGrid wrote, as Cover Browser reads it back: true is stored as "Y",
+-- numbers come back through tonumber. The same values in every version that had the
+-- grid (review of 4.10.28, checked on all 101): Apple Books Experience 2.x (1bc327b,
+-- abx/library.lua, whose copy is migrated) and LibriMela from 3.0.0 (9cf47db) to 4.10.26.
 Library.GRID = {
     filemanager_display_mode = "mosaic_image", history_display_mode = "mosaic_image",
     collection_display_mode = "mosaic_image", unified_display_mode = "Y",
@@ -73,7 +75,9 @@ function Library.restoreCoverGrid(_plugin, quiet)
     local kept = {}
     for _, k in ipairs(CB_KEYS) do
         if asStored(BIM:getSetting(k)) ~= Library.GRID[k] then
-            table.insert(kept, k) -- changed by the user after the grid
+            -- changed after the grid (by the user; an empty value is also how Cover
+            -- Browser stores an option turned off, or a database made again)
+            table.insert(kept, k)
         else
             local v
             if snap.v == 2 then
@@ -92,7 +96,7 @@ function Library.restoreCoverGrid(_plugin, quiet)
         if #kept > 0 then
             local names = {}
             for _, k in ipairs(kept) do table.insert(names, Library.KEY_NAMES[k] or k) end
-            text = text .. "\n\nLasciate come le avevi cambiate tu: " .. table.concat(names, ", ") .. "."
+            text = text .. "\n\nLasciate come sono ora, perché non avevano più il valore della griglia: " .. table.concat(names, ", ") .. "."
         end
         UIManager:show(InfoMessage:new{ text = text })
     end

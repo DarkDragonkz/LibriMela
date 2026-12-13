@@ -135,12 +135,19 @@ function X.installCalmImages(plugin)
     local cls_paint = view.paintTo
     view.paintTo = function(this, bb, x, y)
         cls_paint(this, bb, x, y)
-        -- 4.10.28: from «Correzione colori» Media up, pictures keep the colour refresh
-        if Settings.feature("calm_images") and not Settings.isOn("kaleido_image_flash")
-                and not require("librimela/colorfix").params().doc_waveform
-                and ui.document and ui.document.provider == "crengine" and this.dialog then
-            this.dialog.dithered = nil -- pictures: no colour-waveform flash
+        if not (this.dialog and this.dialog.dithered and Settings.feature("calm_images")
+                and not Settings.isOn("kaleido_image_flash")
+                and ui.document and ui.document.provider == "crengine") then return end
+        -- 4.10.28: from «Correzione colori» Media up, pictures keep the colour refresh;
+        -- 4.10.29 (review of 4.10.28, M5): only pictures with colour, as for comics
+        local CF = require("librimela/colorfix")
+        if CF.params().doc_waveform then
+            local d = this.dimen
+            local w = d and d.w or (bb and bb.getWidth and bb:getWidth()) or 0
+            local h = d and d.h or (bb and bb.getHeight and bb:getHeight()) or 0
+            if CF.isColorBB(bb, d and d.x or x or 0, d and d.y or y or 0, w, h) then return end
         end
+        this.dialog.dithered = nil -- pictures: no colour-waveform flash
     end
     view._abx_calm = true
 end
