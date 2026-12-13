@@ -14,6 +14,9 @@
 #   emulatore.sh key TASTO         tasto (xdotool: F1 = Menu, Escape, Return, Right, Left…)
 #   emulatore.sh type TESTO        scrive del testo
 #   emulatore.sh shot NOME         screenshot in $OUT/NOME.png (+ copia ridotta in $SHOTS)
+#   emulatore.sh shot NOME --colorsoft[=colori]
+#                                  screenshot ripassato col modello dello schermo Colorsoft
+#                                  (waveform normale, o a colori: GCC16/GLRC16) in NOME-colorsoft.png
 #   emulatore.sh log [N]           ultime N righe del registro (predefinito 40)
 #   emulatore.sh errors            righe di errore Lua nel registro
 #   emulatore.sh reset             cancella il profilo di prova (riparte da zero)
@@ -23,6 +26,13 @@
 #                                  DIR/Books = libri con le cartelle .sdr
 #   KINDLE=1 emulatore.sh start    usa la copia del Kindle: stesse impostazioni, stessi font,
 #                                  stesso Tascabile, stessi libri e posizioni
+#   COLORSOFT_SIM=1 emulatore.sh start
+#                                  simulazione dello schermo Colorsoft dal vivo: ogni refresh
+#                                  usa il waveform che userebbe il Kindle e passa per il modello
+#                                  del pannello (tools/colorsoft_sim, solo sviluppo, mai nello zip;
+#                                  taratura in tools/colorsoft_sim/colorsoft_sim.lua). Conteggi
+#                                  di waveform e lampi nel registro (righe «ColorsoftSim:»).
+#                                  COLORSOFT_SIM_FLASH_MS=150 mostra anche il lampo dei refresh full
 #   SEP=1 emulatore.sh ...         istanza separata (schermo :79, installazione a specchio
 #                                  in $KODEV/lm-inst con plugin propri): non tocca e non
 #                                  chiude le altre istanze (es. Tascabile su :77)
@@ -191,6 +201,12 @@ case "${1:-}" in
         sleep 1
         unset WAYLAND_DISPLAY
         export SDL_VIDEO_DRIVER=x11 DISPLAY=$DISP KO_HOME="$KO_HOME_LM"
+        # Colorsoft simulation (development only): LuaJIT runs boot.lua before reader.lua
+        if [ "${COLORSOFT_SIM:-0}" = 1 ]; then
+            export COLORSOFT_SIM LUA_INIT=@"$REPO/tools/colorsoft_sim/boot.lua"
+        else
+            unset LUA_INIT
+        fi
         echo "emulatore avviato (log: $OUT/emulator.log)"
         if [ "$SEP" = 1 ]; then
             # same loop as `kodev run` (exit code 85 = restart), from the mirror install
@@ -254,9 +270,21 @@ case "${1:-}" in
     type) shift; x xdotool type --delay 60 -- "$*" ;;
     shot)
         x import -window root "$OUT/$2.png"
+        name="$2"
+        case "${3:-}" in
+            --colorsoft|--colorsoft=*)
+                fam="${3#--colorsoft}"; fam="${fam#=}"; fam="${fam:-normale}"
+                lj="$(ls -d "$KOREADER"/koreader-emulator-*/koreader/luajit 2>/dev/null | head -1)"
+                sz="$(identify -format '%w %h' "$OUT/$2.png")"
+                convert "$OUT/$2.png" -depth 8 "rgb:$OUT/.cs-in.rgb" &&
+                    "$lj" "$REPO/tools/colorsoft_sim/shot.lua" "$OUT/.cs-in.rgb" "$OUT/.cs-out.rgb" $sz "$fam" ${CS_BENCH:+bench} &&
+                    convert -size "${sz% *}x${sz#* }" -depth 8 "rgb:$OUT/.cs-out.rgb" "$OUT/$2-colorsoft.png"
+                rm -f "$OUT/.cs-in.rgb" "$OUT/.cs-out.rgb"
+                name="$2-colorsoft" ;;
+        esac
         # resize on the Linux side, then copy: ImageMagick writing straight to /mnt/c can time out
-        if [ -n "$SHOTS" ]; then convert "$OUT/$2.png" -resize 50% "/tmp/emu-$2.png" && cp "/tmp/emu-$2.png" "$SHOTS/"; fi
-        echo "$OUT/$2.png" ;;
+        if [ -n "$SHOTS" ]; then convert "$OUT/$name.png" -resize 50% "/tmp/emu-$name.png" && cp "/tmp/emu-$name.png" "$SHOTS/"; fi
+        echo "$OUT/$name.png" ;;
     log) tail -n "${2:-40}" "$OUT/emulator.log" ;;
     errors) grep -nE 'ERROR|stack traceback|attempt to (index|call|compare|perform|concatenate)|\.lua:[0-9]+: ' "$OUT/emulator.log" || echo "(nessun errore)" ;;
     *) sed -n '2,30p' "$0"; exit 64 ;;
