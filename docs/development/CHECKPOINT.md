@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 13/12/2026. Ultima release: **4.10.29** (tag `v4.10.29` su `main`, sezione più sotto). Prima, 4.10.28: «Correzione colori»
+Aggiornato: 13/12/2026. Ultima release: **4.10.30** (tag `v4.10.30` su `main`, sezione più sotto). Prima, 4.10.28: «Correzione colori»
 (D90), un'impostazione sola per fumetti, PDF, copertine e schermate, di partenza a «Media» per scelta
 dell'utente; UI API MINOR 7 per Tascabile; «Ripristina griglia precedente» voce per voce (revisione
 della 4.10.27); via `R.keepLibrary`. La 4.10.27 aveva tolto la griglia
@@ -82,6 +82,14 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 ## Dove riprendere
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
+
+## 4.10.30 (13/12/2026)
+
+Revisione della 4.10.29 (N1 alta, N2-N10, B5) e nota di Tascabile 0.38.0 su `on_refresh`.
+- Correzione colori: pagina giudicata sui pixel con la saturazione del libro; un punto fra grigio neutro e tinta della carta non è colore; saturazione del livello solo sulle pagine a colori, ridisegnate nello stesso disegno (N1, N4); chiave della vista continua dalle pagine sullo schermo (N5); lampo a ogni arrivo su una pagina a colori, documentato (N6); al massimo 2000 verdetti (N7).
+- Copertine dei fornitori: 24 copertine scalate in memoria (N2), `describe` una volta per file e schermata, alias rinnovati una volta per sessione, Più letti solo per le righe disegnate (N3), `cover_file` solo nella cartella del fornitore (`cover_dir`) e fino a 4 MB (N8); test di rinomina vero (N9); «Ripristina tutto» con backup della griglia rovinato (B5).
+- Simulazione Colorsoft (manga sintetici di `tools/colorsoft_sim/manga_sintetici.py`, vista a pagina, 15 tocchi avanti e indietro): carta gialla + copertina a colori a Media 4.10.29 GCC16 31, 4.10.30 GCC16 4 (solo la copertina, come con le pagine grigie); pagina 5 a colori vista; seppia forte a Forte come Spenta. Note: `correzioni/simula-colorsoft/misure-41030.md`.
+- Non provato sul Kindle fisico.
 
 ## 4.10.29 (13/12/2026)
 

@@ -2,7 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non rilasciato
+## 4.10.30 — 13/12/2026
+Correzione colori e manga scansionati: dopo una copertina a colori le pagine con la carta ingiallita o seppia non lampeggiano più a colori, e la saturazione più viva va solo alle pagine a colori. Cronologia e Più letti più leggere con i capitoli di Tascabile.
+
+Da provare sul Kindle:
+- Un manga scansionato con la carta ingiallita e la copertina a colori, a Media: un lampo a colori sulla copertina, nessuno sulle pagine in bianco e nero.
+- Una pagina a colori in mezzo a un manga in bianco e nero: lampo e colori più vivi su quella pagina, subito la prima volta.
+- Cronologia e Più letti con molti capitoli di Tascabile: le copertine delle serie compaiono e lo scorrimento non rallenta.
 
 - Correzione colori e scansioni con la carta ingiallita. Dopo una copertina a colori le pagine in bianco e nero con la carta gialla o seppia non lampeggiano più a colori: una pagina si giudica sui suoi pixel, prima della saturazione, e una tinta uniforme della carta non conta come colore. La saturazione più viva va solo alle pagine a colori.
 - Correzione colori: la prima pagina a colori che incontri si vede subito con la saturazione del livello (prima arrivava alla pagina dopo). In vista continua il colore si giudica su quello che è sullo schermo.
@@ -10,7 +16,7 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 - Cronologia e Più letti più leggere con i capitoli di Tascabile: la copertina di una serie si decodifica una volta sola (non a ogni riga), Tascabile viene interrogato una volta per file e schermata, e Più letti cerca la copertina solo per le righe che mostra.
 - Le copertine dei fornitori si usano solo se stanno nella loro cartella e non superano i 4 MB.
 - «Ripristina tutto» con un backup della griglia rovinato non dice più «completato», e quando lascia voci della griglia come le hai cambiate le elenca.
-- Statistiche: due serie con nomi simili (per esempio «One Piece» e «One Piece - Digital Colored Comics») restano separate anche nei test.
+- Test: due serie con nomi simili (per esempio «One Piece» e «One Piece - Digital Colored Comics») restano separate in Più letti.
 - Emulatore di sviluppo: `tools/emulatore.sh stop` dice quante righe di statistiche c'erano prima e dopo e se KOReader è uscito in modo pulito; senza `SEP=1` chiude solo il proprio KOReader.
 - Ospiti della UI API (Tascabile): `on_refresh` arriva anche quando cambi il livello della «Correzione colori» dal menu (già dalla 4.10.28); ora lo dicono anche il commento del codice e UI_API, con un test da capo a fondo.
 - Limiti noti: `start_with = "homescreen_simpleui"` lasciato da SimpleUI (L-04), KOReader lo gestisce da solo.
