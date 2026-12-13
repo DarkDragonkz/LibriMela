@@ -3955,12 +3955,12 @@ do
     local Data = require("librimela/standalone/data")
     local R = require("librimela/content/registry")
     local saved = { ri = package.loaded["ui/renderimage"], lfs = package.loaded["libs/libkoreader-lfs"] }
-    local decoded, freed, sizes = 0, 0, {}
+    local decoded, freed, sizes, copies = 0, 0, {}, 0
     local function fakeBB(w, h)
         local bb = { w = w, h = h }
         function bb.getWidth() return bb.w end
         function bb.getHeight() return bb.h end
-        function bb.copy() return fakeBB(bb.w, bb.h) end
+        function bb.copy() copies = copies + 1; return fakeBB(bb.w, bb.h) end
         function bb.free() freed = freed + 1 end
         return bb
     end
@@ -4010,9 +4010,13 @@ do
     -- 4.10.32 (review of 4.10.31, S4): a ceiling per cover, and a total that holds a screen
     local ibytes = Data.IMAGE_ITEM_BYTES
     Data.IMAGE_ITEM_BYTES = 100 * 150 * 4 + 10
+    local c0 = copies
     local big = Data.imageFile("/s/tasc/covers/huge2.jpg", 300, 450)
     check("S4: a cover over IMAGE_ITEM_BYTES is given, not kept", big and big.w == 300 and #Data._images == 2
         and decoded == d0 + 1)
+    -- 4.10.34 (review of 4.10.33, T6/M5): the decoded cover itself, not a copy (a copy would
+    -- leave the original to the garbage collector)
+    check("guard: S4: a cover over IMAGE_ITEM_BYTES is the decoded one, no copy made", copies == c0, (copies - c0) .. " copies")
     Data.IMAGE_CACHE_BYTES, Data.IMAGE_ITEM_BYTES = cbytes, ibytes
     check("S4: defaults: 16 MB in all, 3 MB a cover", Data.IMAGE_CACHE_BYTES == 16 * 1024 * 1024
         and Data.IMAGE_ITEM_BYTES == 3 * 1024 * 1024)
