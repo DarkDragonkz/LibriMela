@@ -54,8 +54,8 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | K-09 | Anello dell'obiettivo (LM-113) e Home dopo il riavvio (X-15) | segnalati sul Kindle, non riprodotti nell'emulatore. Home e Statistiche rileggono `statistics.sqlite3` a ogni apertura, senza cache; KOReader vi scrive il tempo di lettura alla chiusura del libro e in sospensione, con i suoi limiti per pagina | utente |
 | K-10 | Timeout totale del download con un server lento | serve un server lento; provato solo nei test automatici | — |
 | K-11 | Ripristino della Home di SimpleUI con SimpleUI vero nella 4.10 | provato con i test automatici; dal 13/12/2026 l'utente non usa più SimpleUI, quindi non è più un punto aperto (il codice resta) | — |
-| K-13 | Velocità sui Paperwhite (per esempio il profilo tipografico su un Paperwhite più vecchio, 4.10.19) | l'utente non ha un Paperwhite: provato solo nell'emulatore e nei test, che non riproducono la velocità del processore | — |
 | K-12 | Due «Esplora» nella barra (INV-060) | visto una volta con Tascabile caricato due volte; impossibile nel codice della 4.x (`Nav.tabs` inserisce «Esplora» una volta sola, test della 4.10.10), non riprodotto né da LibriMela né da Tascabile 0.28.0 | — |
+| K-13 | Velocità sui Paperwhite (per esempio il profilo tipografico su un Paperwhite più vecchio, 4.10.19) | l'utente non ha un Paperwhite: provato solo nell'emulatore e nei test, che non riproducono la velocità del processore | — |
 
 ## 5. Voci condivise con Tascabile E-Ink (riconciliate con la 0.28.0)
 
