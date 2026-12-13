@@ -8,6 +8,8 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 - Correzione colori, scelte a mano. I libri messi a «Colori pieni» o con una saturazione propria prima della 4.10.28 restano come sono. Se cambi livello o spegni i colori a libro aperto, il libro si aggiorna subito.
 - Libri con immagini: il primo refresh di una pagina con immagini non lampeggia più a colori quando il lampo a colori è spento (a Spenta e Leggera; da Media solo per le immagini in bianco e nero). KOReader chiede quel refresh mentre disegna la pagina e LibriMela toglieva il colore troppo tardi: il difetto c'era anche prima della 4.10.28.
 - Correzione colori a Forte: le schermate con copertine lampeggiano solo quando ne cambi pagina, non a ogni ridisegno (risveglio, filtri, download finiti).
+- Cronologia, Home e Libreria: i capitoli di Tascabile mostrano la copertina della serie invece della prima pagina del capitolo, se Tascabile la fornisce. Se il file manca o non si legge resta la miniatura di prima.
+- Più letti: copertina della serie anche per i capitoli già tolti dalla cache di Tascabile, al posto della copertina segnaposto. Una serie salvata con un nome vecchio prende il nome attuale dato da Tascabile (il file degli alias di LibriMela si aggiorna; le statistiche di KOReader non vengono mai scritte).
 - Ripristina griglia precedente: messaggi più precisi quando la scrittura non riesce e per le voci lasciate come sono.
 
 ## 4.10.28 — 13/12/2026

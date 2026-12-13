@@ -227,8 +227,7 @@ end
 --- Cover blitbuffer scaled to fit w x h (caller owns it), or nil; second value: true
 -- when the cached thumbnail is smaller than w x h and the book should be indexed again
 -- (Data.coverStale). Only the Cover Browser cache is used: no document is opened here.
-function Data.cover(fp, w, h)
-    local bb, stale = Data.colorCover(fp, w, h)
+local function finishCover(bb)
     local color = Data.colorOn()
     bb = Data.grayCover(bb, color)
     -- 4.10.28: «Correzione colori» (the thumbnail is a fresh copy scaled for this cell)
@@ -236,7 +235,25 @@ function Data.cover(fp, w, h)
         local CF = req("librimela/colorfix")
         if CF then CF.saturate(bb) end
     end
-    return bb, stale
+    return bb
+end
+
+function Data.cover(fp, w, h)
+    local bb, stale = Data.colorCover(fp, w, h)
+    return finishCover(bb), stale
+end
+
+--- 4.10.29: an image file (a provider's series cover) ready for a cell, as Data.cover.
+function Data.coverFile(path, w, h)
+    return finishCover(Data.imageFile(path, w, h))
+end
+
+--- 4.10.29 (Tascabile's question, a defect): the series cover a content provider
+-- gives for one of its files (describe().cover_file), or nil.
+local function providerCoverFile(fp)
+    local okR, R = pcall(registry)
+    local d = okR and R and R.describe and R.describe(fp)
+    return d and d.cover_file or nil
 end
 
 -- 4.10.12: a thumbnail cached for a smaller place (Cover Browser's list view keeps
@@ -261,6 +278,13 @@ function Data.colorCover(fp, w, h)
     if Data.isExt(fp) then
         local _, it = Data.extLookup(fp)
         return Data.imageFile(it and it.cover_file, w, h)
+    end
+    -- 4.10.29: a chapter of a content provider shows its series cover, not the
+    -- thumbnail of its first page; a missing or unreadable file falls back to it
+    local pc = providerCoverFile(fp)
+    if pc then
+        local bb = Data.imageFile(pc, w, h)
+        if bb then return bb end
     end
     local BIM = bim()
     if not (BIM and type(BIM.getBookInfo) == "function") then return nil end
@@ -1355,12 +1379,37 @@ local function aliasKeep()
     return keep
 end
 
+--- 4.10.29 (Tascabile's question, a defect): a stored alias whose chapter the
+-- provider (loaded now) describes with another series name gets that name: the
+-- provider's current title wins (e.g. a source renamed a series). Only aliases not
+-- found in the history this time; returns `found` with the renewed ones added.
+-- Nothing is written here, and never to statistics.sqlite3.
+function Data.renewAliases(stored, found)
+    found = found or {}
+    local okR, R = pcall(registry)
+    if not (okR and R and R.owner and R.describe) then return found end
+    for md5, a in pairs(type(stored) == "table" and stored or {}) do
+        if not found[md5] and type(a) == "table" and type(a.file) == "string" and type(a.title) == "string" then
+            local p = R.owner(a.file)
+            local d = p and R.describe(a.file)
+            if d and d.series and d.series ~= a.title then
+                local source = d.source or a.source
+                found[md5] = { key = tostring(p.id) .. "\n" .. d.series .. "\n" .. (source or ""),
+                    title = d.series, source = source, file = a.file, chapter = d.chapter or a.chapter }
+            end
+        end
+    end
+    return found
+end
+
 function Data.statsAliases(want_files, conn)
     local found, files = Data.scanHistory(want_files)
     local ok, err = pcall(function()
         local store = aliasStore()
         if not store then return end
-        local merged, changed = Data.mergeAliases(store:readSetting("aliases"), found, statsMd5s(conn), aliasKeep())
+        local stored = store:readSetting("aliases")
+        found = Data.renewAliases(stored, found)
+        local merged, changed = Data.mergeAliases(stored, found, statsMd5s(conn), aliasKeep())
         if changed then
             store:saveSetting("aliases", merged)
             store:flush()
@@ -1398,6 +1447,24 @@ end
 
 --- Pure: the file of a merged statistics entry (its most recently read file in
 -- the history: for a series, the last chapter read), or nil.
+--- 4.10.29: the series cover of a merged statistics entry of a provider: from the
+-- file of the history, else from the stored alias (the chapter may be gone from the
+-- provider's cache: the provider still describes it). nil otherwise.
+function Data.entryCoverFile(e, files, aliases)
+    if not (type(e) == "table" and e.series) then return nil end
+    for _, md5 in ipairs(e.md5s or {}) do
+        local f = files and files[md5]
+        local a = aliases and aliases[md5]
+        for _, fp in ipairs({ f and f.file or false, type(a) == "table" and a.file or false }) do
+            if fp then
+                local c = providerCoverFile(fp)
+                if c then return c end
+            end
+        end
+    end
+    return nil
+end
+
 function Data.entryFile(e, files)
     local best
     for _, md5 in ipairs(type(e) == "table" and e.md5s or {}) do
@@ -1607,7 +1674,10 @@ function Data.topBooks(since)
         end
         local aliases, files = Data.statsAliases(true, conn)
         local list = Data.mergeBooks(rows, aliases)
-        for _, e in ipairs(list) do e.file = Data.entryFile(e, files) end
+        for _, e in ipairs(list) do
+            e.file = Data.entryFile(e, files)
+            e.cover_file = Data.entryCoverFile(e, files, aliases)
+        end
         return list
     end)
     return res

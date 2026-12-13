@@ -93,10 +93,12 @@ local function cleanAuthors(a)
     return (a:gsub("%c+", ", "))
 end
 
-function BookList:coverFn(fp, title, authors, indexed)
+function BookList:coverFn(fp, title, authors, indexed, cover_file)
     return function(cw, ch)
         local bb, stale
         if fp and Data._fileExists(fp) then bb, stale = Data.cover(fp, cw - W.px(2), ch - W.px(2)) end
+        -- 4.10.29: a series of a provider whose chapter file is gone: its series cover
+        if not bb and cover_file then bb = Data.coverFile(cover_file, cw - W.px(2), ch - W.px(2)) end
         if bb then self.has_images = true end
         if fp and ((not bb and not indexed) or stale) and Data._fileExists(fp) then table.insert(self.missing, fp) end
         return W.cover(bb, title, authors, cw, ch)
@@ -133,7 +135,7 @@ function BookList:row(slot, w)
         return W.listRow{
             name = "booklist:" .. rank, title = title, authors = authors,
             kind = rank .. "° · " .. BM.topLine(e, Data.formatDuration), width = w,
-            cover = self:coverFn(fp, title, authors, info.indexed),
+            cover = self:coverFn(fp, title, authors, info.indexed, e.cover_file),
             callback = function() self:openEntry(fp) end,
             hold_callback = function() self:bookInfo(fp) end,
         }

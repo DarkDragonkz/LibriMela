@@ -750,7 +750,13 @@ do
             (src:match(":goPage%(p%).-\nend") or ""):find("self._page_change = true", 1, true) ~= nil
             and src:find('UI.refresh(self, "ui", { page_change = self._page_change })\n    self._page_change = nil', 1, true) ~= nil)
     end
-    check("colori: Data.cover saturates the covers", (read("standalone/data.lua"):match("function Data%.cover%(.-\nend") or ""):find("CF.saturate(bb)", 1, true) ~= nil)
+    do -- 4.10.29: Data.cover and Data.coverFile share finishCover (grey screen, saturation)
+        local d = read("standalone/data.lua")
+        check("colori: Data.cover and Data.coverFile saturate the covers",
+            (d:match("local function finishCover%(.-\nend") or ""):find("CF.saturate(bb)", 1, true) ~= nil
+            and (d:match("function Data%.cover%(.-\nend") or ""):find("finishCover(bb)", 1, true) ~= nil
+            and (d:match("function Data%.coverFile%(.-\nend") or ""):find("finishCover(Data.imageFile(", 1, true) ~= nil)
+    end
     check("colori: the drawer cover from a provider file too", read("reader_tab.lua"):find('require("librimela/colorfix").saturate(cb)', 1, true) ~= nil)
     check("B3: the drawer uses UI.colorOn", read("reader_tab.lua"):find("UI.colorOn()", 1, true) ~= nil
         and not read("reader_tab.lua"):find("Data.colorOn()", 1, true))
@@ -3815,6 +3821,72 @@ do
         and hist:find("if not self._alias_files then", 1, true) and true or false)
     local data = read("librimela/standalone/data.lua")
     check("scanHistory stores the file and the chapter", data:find("file = fp, chapter = d.chapter", 1, true) ~= nil)
+end
+
+print("== Copertine e alias dal fornitore (4.10.29)")
+do
+    local Data = require("librimela/standalone/data")
+    local R = require("librimela/content/registry")
+    local saved_if, saved_bim = Data.imageFile, package.loaded["bookinfomanager"]
+    local thumb = { thumb = true, getWidth = function() return 0 end, getHeight = function() return 0 end }
+    local asked = {}
+    Data.imageFile = function(p) table.insert(asked, p); if p == "/cache/op.jpg" then return { cover = p } end end
+    package.loaded["bookinfomanager"] = { getBookInfo = function() return { cover_bb = thumb } end }
+    R.register({ id = "tasc41029", items = function() return {} end, open = function() end,
+        owns = function(f) return f:find("^/t/") ~= nil end,
+        describe = function(f)
+            if f == "/t/op1.cbz" or f == "/t/gone.cbz" then return { series = "One Piece", source = "M", cover_file = "/cache/op.jpg" } end
+            if f == "/t/fma.cbz" then return { series = "Fullmetal", source = "M", cover_file = "/cache/missing.jpg" } end
+            if f == "/t/plain.cbz" then return { series = "Berserk", source = "M" } end
+        end })
+    -- Cronologia (and every cover of a provider's chapter): the series cover first
+    local c1 = Data.colorCover("/t/op1.cbz", 100, 150)
+    check("chapter of a provider: the series cover (cover_file) instead of the first page", c1 and c1.cover == "/cache/op.jpg")
+    local c2 = Data.colorCover("/t/fma.cbz", 100, 150)
+    check("cover_file missing or unreadable: the thumbnail of today", c2 == thumb and asked[#asked] == "/cache/missing.jpg")
+    local n = #asked
+    local c3 = Data.colorCover("/t/plain.cbz", 100, 150)
+    local c4 = Data.colorCover("/b/dune.epub", 100, 150)
+    check("no cover_file, or a plain book: the thumbnail, no image file asked", c3 == thumb and c4 == thumb and #asked == n)
+    -- Più letti: the series cover also when the chapter file is gone
+    local files = { m1 = { file = "/t/gone.cbz", rank = 1 } }
+    local aliases = { m2 = { key = "tasc41029\nOne Piece\nM", title = "One Piece", file = "/t/gone.cbz" },
+        m3 = { key = "tasc41029\nBerserk\nM", title = "Berserk", file = "/t/plain.cbz" } }
+    check("Più letti: cover_file from the file of the history", Data.entryCoverFile({ series = true, md5s = { "m1" } }, files, aliases) == "/cache/op.jpg")
+    check("Più letti: cover_file from the stored alias when the history no longer has it",
+        Data.entryCoverFile({ series = true, md5s = { "zz", "m2" } }, {}, aliases) == "/cache/op.jpg")
+    check("Più letti: no cover_file -> nil (placeholder or thumbnail as before)",
+        Data.entryCoverFile({ series = true, md5s = { "m3" } }, {}, aliases) == nil
+        and Data.entryCoverFile({ series = false, md5s = { "m1" } }, files, aliases) == nil
+        and Data.entryCoverFile(nil, files, aliases) == nil)
+    -- an alias saved with an old title follows the provider's current one
+    local stored = {
+        old = { key = "tasc41029\nOne Piece - Digital Colored Comics\nM", title = "One Piece - Digital Colored Comics",
+                source = "M", file = "/t/gone.cbz", chapter = "Capitolo 1" },
+        same = { key = "tasc41029\nOne Piece\nM", title = "One Piece", source = "M", file = "/t/op1.cbz" },
+        off = { key = "other\nZ\n", title = "Z", file = "/z/z.cbz" },
+        nofile = { key = "tasc41029\nQ\nM", title = "Q" },
+    }
+    local found = Data.renewAliases(stored, {})
+    check("old alias: the provider's current title wins", found.old and found.old.title == "One Piece"
+        and found.old.key == "tasc41029\nOne Piece\nM" and found.old.file == "/t/gone.cbz" and found.old.chapter == "Capitolo 1")
+    check("old alias: same title, other provider or no file -> left alone",
+        found.same == nil and found.off == nil and found.nofile == nil)
+    local merged, changed = Data.mergeAliases(stored, found)
+    check("old alias updated in the aliases file (merge), others kept", changed == true and merged.old.title == "One Piece"
+        and merged.same.title == "One Piece" and merged.off.title == "Z")
+    local _, again = Data.mergeAliases(merged, Data.renewAliases(merged, {}))
+    check("guard: renewed once, then nothing to write", again == false)
+    local f2 = Data.renewAliases(stored, { old = { key = "k", title = "Dal registro" } })
+    check("guard: an alias found in the history now is not looked at again", f2.old.title == "Dal registro")
+    R.unregister("tasc41029")
+    check("provider not loaded: old alias kept as it is", next(Data.renewAliases(stored, {})) == nil)
+    local src = io.open(PLUGIN_DIR .. "/librimela/standalone/data.lua"):read("*a")
+    check("statsAliases renews the stored aliases before merging",
+        src:find("Data.renewAliases(stored, found)", 1, true) ~= nil)
+    check("Più letti passes the series cover to its rows", src:find("e.cover_file = Data.entryCoverFile(e, files, aliases)", 1, true) ~= nil
+        and io.open(PLUGIN_DIR .. "/librimela/standalone/booklist.lua"):read("*a"):find("Data.coverFile(cover_file", 1, true) ~= nil)
+    Data.imageFile, package.loaded["bookinfomanager"] = saved_if, saved_bim
 end
 
 print("== Indice e annotazioni: ricerca (4.10.3)")
