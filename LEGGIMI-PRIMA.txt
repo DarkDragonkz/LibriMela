@@ -27,9 +27,9 @@ DISINSTALLAZIONE: LibriMela > Avanzate > Backup e ripristino > Ripristina tutto
 e disattiva il plugin (se usi i menu in Inter: va fatto PRIMA di cancellare i
 font), poi cancella le cartelle elencate in docs\07-disinstallazione-e-ripristino.md.
 
-CARTELLA "opzionali": NON va copiata sul Kindle in blocco. Contiene la patch
-delle copertine per Cover Browser, il tema per Bookshelf e il libro di
-calibrazione: le destinazioni sono in docs\06-installazione.md.
+CARTELLA "opzionali": contiene solo il libro di calibrazione (va nella cartella
+dei libri). La patch delle copertine e il tema per Bookshelf non ci sono più
+dalla 4.10.27.
 
 Integrità dei file: MANIFEST-SHA256.txt
 Licenze: LICENSE (LibriMela, GPL-3.0) e THIRD_PARTY_NOTICES.md (font).

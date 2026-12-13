@@ -7,9 +7,7 @@
           styletweaks/AppleBooks/        (same CSS as the plugin, for native use)
           fonts/applebooks/              (SIL OFL 1.1 fonts + licences)
       opzionali/
-          patches/2-applebooks-covers.lua
-          bookshelf-theme/Apple Books/theme/{theme.json,colours.json}
-          Calibrazione Apple Books.epub
+          Calibrazione Apple Books.epub  (generated; patch and Bookshelf theme removed in 4.10.27)
       docs/      (Italian user documentation and screenshots)
       README.md, LICENSE, THIRD_PARTY_NOTICES.md, MANIFEST-SHA256.txt
 
@@ -183,8 +181,8 @@ def main():
         # 4.10.9: tracked files only, as copytree does
         if f.endswith(".css") and (t is None or os.path.relpath(src, ROOT).replace(os.sep, "/") in t):
             shutil.copy2(src, os.path.join(st, f))
-    # 3. optional parts
-    copytree(os.path.join(SRC, "opzionali"), os.path.join(OUT, "opzionali"))
+    # 3. optional parts: only the calibration book since 4.10.27 (D89)
+    os.makedirs(os.path.join(OUT, "opzionali"), exist_ok=True)
     subprocess.check_call([sys.executable, "-I", os.path.join(ROOT, "tools", "make_calibration_epub.py"),
                            os.path.join(OUT, "opzionali", "Calibrazione Apple Books.epub")])
     # 4. docs + root files

@@ -13,7 +13,7 @@ Architecture (see docs/development/ARCHITECTURE.md):
   librimela/footer       status bar text + native preset
   librimela/header       running header "Titolo · Capitolo"
   librimela/highlights   highlight palette + Apple-ordered selection menu
-  librimela/library      Cover Browser / Bookshelf / ProjectTitle integration
+  librimela/library      gives back the Cover Browser settings of the old LibriMela grid
   librimela/backup       file backup + key snapshots, full restore
   librimela/extras       screen profiles and small native settings ("Accortezze")
 
@@ -1151,16 +1151,9 @@ function LibriMela:sleepLibraryMenu()
         { text = "Ripristina salvaschermo precedente", callback = function() Sleep.restore() end, separator = true },
     }
     local items = sleep_rows
-    table.insert(items, { text = "Stato dei plugin libreria", keep_menu_open = true, callback = function()
-        UIManager:show(InfoMessage:new{ text = Library.describe(self.ui) })
-    end })
-    table.insert(items, { text = "Griglia «LibriMela» (Cover Browser)", enabled_func = function() return not in_reader end,
-        callback = function() Library.applyCoverGrid(self) end })
+    -- 4.10.27 (D89): the LibriMela grid is gone; the way back stays for whoever applied it
     table.insert(items, { text = "Ripristina griglia precedente", enabled_func = function() return not in_reader end,
         callback = function() Library.restoreCoverGrid(self) end })
-    table.insert(items, featureToggle("Copertine arrotondate (richiede la patch opzionale)", "rounded_covers", function()
-        notify("Valido dal prossimo riavvio di KOReader.")
-    end))
     return items
 end
 

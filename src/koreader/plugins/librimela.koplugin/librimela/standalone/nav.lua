@@ -224,11 +224,6 @@ function Nav.showCollections(plugin, current, leave)
     return require("librimela/actions").show{ title = "Raccolte", items = items }
 end
 
---- «Aggiornamenti» (4.1.1): one row for each thing that can be updated from here.
--- KOReader has no common updater for plugins: LibriMela checks its GitHub releases,
--- Tascabile is reached through its own event when it offers one (otherwise its
--- screen, where «Altro › Aggiornamenti» is), KOReader itself through its OTA
--- manager on the devices that have it (Device:hasOTAUpdates, as its own menu).
 --- A plugin's `on…` method: KOReader wraps them in a callable table (HandlerSandbox
 -- in frontend/pluginloader.lua), so type() is "table", not "function".
 function Nav.callable(m)
@@ -237,37 +232,7 @@ function Nav.callable(m)
     return type(mt) == "table" and mt.__call ~= nil
 end
 
-function Nav.updateItems(plugin, f, Device)
-    local items = {}
-    if plugin and type(plugin.checkUpdatesNow) == "function" then
-        items[#items + 1] = { text = "LibriMela · installata " .. tostring(plugin.version or "?"), icon = "update",
-            callback = function() plugin:checkUpdatesNow() end }
-    end
-    local tasc = type(f) == "table" and f.tascabile or nil
-    if type(tasc) == "table" then
-        if Nav.callable(tasc.onTascabileCheckUpdates) then
-            items[#items + 1] = { text = "Tascabile", icon = "explore",
-                callback = function() tasc:onTascabileCheckUpdates() end }
-        elseif Nav.callable(tasc.onTascabileOpen) then
-            items[#items + 1] = { text = "Tascabile: apri Altro › Aggiornamenti", icon = "explore",
-                callback = function() tasc:onTascabileOpen() end }
-        end
-    end
-    if type(Device) == "table" and type(Device.hasOTAUpdates) == "function" and Device:hasOTAUpdates() then
-        items[#items + 1] = { text = "KOReader", icon = "gear", callback = function()
-            local OTAManager = require("ui/otamanager")
-            local okN, NetworkMgr = pcall(require, "ui/network/manager")
-            local run = function() OTAManager:fetchAndProcessUpdate() end
-            if okN and type(NetworkMgr.runWhenOnline) == "function" then NetworkMgr:runWhenOnline(run) else run() end
-        end }
-    end
-    return items
-end
-
-function Nav.showUpdates(plugin)
-    return require("librimela/actions").show{ title = "Aggiornamenti",
-        items = Nav.updateItems(plugin, Nav.fm(), require("device")) }
-end
+-- 4.10.27: Nav.updateItems / Nav.showUpdates removed (no caller; the screen is update_center.lua)
 
 --- «Altro» as a sheet: what plugin windows (UI Integration API) show for their tab.
 function Nav.showMore(plugin, current, leave)

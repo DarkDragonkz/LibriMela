@@ -63,8 +63,6 @@ M.DEFAULTS = {
     -- Highlights
     highlight_palette = "eink",     -- "eink" | "apple"
 
-    -- Library: read by the optional user patch 2-applebooks-covers.lua
-    rounded_covers = true,
 
     -- Updates from GitHub Releases (librimela/updater)
     auto_update_check = true,       -- once a day, only with Wi-Fi already on; install always asks

@@ -64,13 +64,13 @@ impostazioni: si parte dai valori predefiniti, e il file `applebooks_experience.
 
 ## 5. Parti facoltative (cartella `opzionali` dello ZIP)
 
-Non va copiata sul Kindle in blocco.
-
 | File | Dove va | A cosa serve |
 |---|---|---|
-| `patches/2-applebooks-covers.lua` | `koreader/patches/` (crea la cartella) | angoli arrotondati delle copertine in Cover Browser |
-| `bookshelf-theme/Apple Books/` | `koreader/settings/bookshelf/ornaments/` | tema per il plugin Bookshelf (alternativa alla Home di LibriMela) |
 | `Calibrazione Apple Books.epub` | cartella dei libri | prova di temi, colori delle evidenziazioni e sillabazione sul pannello |
+
+Fino alla 4.10.26 c'erano anche la patch delle copertine arrotondate per Cover Browser e il tema
+per Bookshelf: dalla 4.10.27 non ci sono più (D89). Se li avevi copiati, puoi cancellarli (i
+percorsi sono in [07-disinstallazione-e-ripristino.md](07-disinstallazione-e-ripristino.md)).
 
 ## Risoluzione dei problemi
 

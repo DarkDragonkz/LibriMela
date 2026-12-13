@@ -289,11 +289,10 @@ riuscito» nella riga, mai un crash. LibriMela non legge file né database di Ta
 | `librimelaUpdateStatus()` | `self → { installed, latest, state, checked, error, note }`; `state` ∈ `"current"`, `"available"`, `"error"`, `"unknown"`, `"offline"`, `"incompatible"`; `checked` = `os.time()` dell'ultimo controllo | riga di Tascabile in *Altro › Aggiornamenti* (`standalone/update_center.lua`) |
 | `onTascabileCheckUpdates(done)` | `self, done facoltativa → nil` | azione «Controlla»/«Aggiorna» della riga. Il controllo di Tascabile è asincrono: la schermata rilegge `librimelaUpdateStatus()` ogni secondo per `Updates.WATCH_SECS` (120 s) e si ridisegna quando cambia; chiamare `done` ridisegna subito |
 | `package.loaded["tascabile/core/context"].VERSION` | stringa | versione installata quando manca `librimelaUpdateStatus` (Tascabile 0.13.0) |
-| `onTascabileOpen()` | `self → nil` | ripiego senza i due metodi sopra («Apri Tascabile», nota «Questa versione si aggiorna da Tascabile › Altro»); voce «Tascabile E-Ink» in Altro |
+| `onTascabileOpen()` | `self → nil` | voce «Tascabile E-Ink» in Altro, quando manca `onTascabileOpenSettings`. Dalla 4.10.25 non è più un ripiego in Aggiornamenti |
 | `onTascabileOpenSettings()` | `self → nil` | voce «Tascabile E-Ink» in Altro, se c'è: apre direttamente le impostazioni (`standalone/nav.lua`) |
 | `tracking()` su `ReaderUI.tascabile` | `self → bool` | il libro aperto è un capitolo di Tascabile (`comics.lua`, `C.tascabile`) |
 | eventi `TascabilePrevChapter` / `TascabileNextChapter` | `ui:handleEvent(Event:new(…))`, azioni del Dispatcher registrate da Tascabile | capitolo precedente e successivo dal menu dei fumetti (`comics.lua`, `C.chapter`) |
-| `_shared.ctx:download_dir()` su `FileManager.instance.tascabile` | `→ string` | solo per un Tascabile che non si registra come fornitore: esclude dagli scaffali i file della sua cartella di download (D14, `Data.externalFiles`) |
 
 ## Tascabile
 

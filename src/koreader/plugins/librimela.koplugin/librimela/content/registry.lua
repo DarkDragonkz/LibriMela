@@ -3,8 +3,8 @@ LibriMela Content Provider API (API_VERSION 1).
 
 Other plugins (Tascabile first) list their own content in LibriMela's Home,
 Libreria and Cerca without LibriMela knowing anything about them, and without
-fake documents on disk. The contract is the same as SimpleUI's external
-content extension (API 1), so a provider written for one works with the other.
+fake documents on disk. The contract started from SimpleUI's external content
+extension (API 1); LibriMela no longer integrates SimpleUI (4.10.23, D89).
 Full description: docs/development/CONTENT_API.md.
 
 How a plugin finds it (no require, no dependency):
@@ -269,7 +269,7 @@ function R.uid(p, key)
 end
 
 --- What a provider can do: set of action ids. `capabilities` may be a table
--- (list or set) or a function; `open` is always there, `menu` with a 1.0 actions().
+-- (list or set) or a function; `open` is always there (4.10.25: actions() is ignored).
 function R.capabilities(p)
     local caps = { open = true }
     if type(p) ~= "table" then return caps end

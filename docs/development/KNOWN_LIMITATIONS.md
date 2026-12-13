@@ -56,6 +56,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | K-11 | Ripristino della Home di SimpleUI con SimpleUI vero nella 4.10 | chiuso: dal 13/12/2026 l'utente non usa più SimpleUI e la 4.10.23 ha tolto il modo SimpleUI e il ripristino (D89) | — |
 | K-12 | Due «Esplora» nella barra (INV-060) | visto una volta con Tascabile caricato due volte; impossibile nel codice della 4.x (`Nav.tabs` inserisce «Esplora» una volta sola, test della 4.10.10), non riprodotto né da LibriMela né da Tascabile 0.28.0 | — |
 | K-13 | Velocità sui Paperwhite (per esempio il profilo tipografico su un Paperwhite più vecchio, 4.10.19) | l'utente non ha un Paperwhite: provato solo nell'emulatore e nei test, che non riproducono la velocità del processore | — |
+| K-14 | «Ripristina tutto» dopo un salto dalla 2.x alla 4.10.24 o successive | caso teorico: dalla 4.10.24 un `librimela.lua` nuovo non importa più le copie di `applebooks_experience.lua`, così «Ripristina tutto» riporta ai valori che la 2.x aveva lasciato in KOReader, non a quelli di prima della 2.x. Nessuna correzione prevista (D89) |
 
 ## 5. Voci condivise con Tascabile E-Ink (riconciliate con la 0.28.0)
 

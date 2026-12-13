@@ -88,8 +88,8 @@ koreader/settings/librimela.lua                        (e i file librimela.lua.o
 koreader/settings/librimela_finished.lua               (libri terminati)
 koreader/settings/librimela_stats_aliases.lua          (nomi dei capitoli di Tascabile)
 koreader/settings/simpleui/sui_icons/applebooks.svg    (copiata fino alla 4.10.22, se usavi SimpleUI)
-koreader/patches/2-applebooks-covers.lua               (se l'avevi copiata)
-koreader/settings/bookshelf/ornaments/Apple Books/     (se usavi Bookshelf)
+koreader/patches/2-applebooks-covers.lua               (fino alla 4.10.26, se l'avevi copiata)
+koreader/settings/bookshelf/ornaments/Apple Books/     (fino alla 4.10.26, se usavi Bookshelf)
 ```
 
 Conserva `koreader/settings/librimela_backup/` finché non sei sicuro, poi eliminala. Chi ha usato

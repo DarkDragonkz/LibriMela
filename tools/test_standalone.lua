@@ -2656,36 +2656,13 @@ do
         and #rest == 2 and rest[1] == "b" and rest[2] == "c")
 end
 
-print("== Altro › Aggiornamenti (4.1.1)")
+print("== Altro › Aggiornamenti: the old list of Nav is gone (4.10.27, review of 4.10.24-25)")
 do
-    local calls = {}
-    local plug = { version = "4.1.1", checkUpdatesNow = function() calls[#calls + 1] = "lm" end }
-    local items = Nav.updateItems(plug, {}, { hasOTAUpdates = function() return false end })
-    check("updates: LibriMela only (no Tascabile, no OTA)", #items == 1 and items[1].text:find("4.1.1", 1, true) ~= nil)
-    items[1].callback()
-    check("updates: LibriMela row runs the check", calls[1] == "lm")
-    local fmT = { tascabile = { onTascabileOpen = function() calls[#calls + 1] = "open" end } }
-    items = Nav.updateItems(plug, fmT, { hasOTAUpdates = function() return true end })
-    check("updates: Tascabile without its event -> opens Tascabile; KOReader OTA listed",
-        #items == 3 and items[2].text:find("Tascabile", 1, true) and items[3].text == "KOReader")
-    items[2].callback()
-    check("updates: Tascabile row opens it", calls[2] == "open")
-    fmT.tascabile.onTascabileCheckUpdates = function() calls[#calls + 1] = "tasc" end
-    items = Nav.updateItems(plug, fmT, nil)
-    items[2].callback()
-    check("updates: Tascabile event used when offered", items[2].text == "Tascabile" and calls[3] == "tasc")
-    check("updates: every row has an icon", items[1].icon == "update" and items[2].icon == "explore")
-    check("updates: nothing known -> empty list, no crash", #Nav.updateItems(nil, nil, nil) == 0)
-    -- 4.1.2: KOReader wraps plugin handlers in a callable table (HandlerSandbox)
+    -- the screen is update_center.lua since 4.10.x; Nav.updateItems/showUpdates had no caller
+    -- left and kept the «Tascabile: apri Altro › Aggiornamenti» row for Tascabile 0.13
+    check("4.10.27: no Nav.updateItems / Nav.showUpdates", Nav.updateItems == nil and Nav.showUpdates == nil)
     local function sandboxed(fn) return setmetatable({}, { __call = function(_, ...) return fn(...) end }) end
-    local fmS = { tascabile = { onTascabileCheckUpdates = sandboxed(function() calls[#calls + 1] = "sandbox" end) } }
-    items = Nav.updateItems(plug, fmS, nil)
-    check("updates (4.1.2): sandboxed handler of a plugin recognised", #items == 2 and items[2].text == "Tascabile")
-    items[2].callback()
-    check("updates (4.1.2): sandboxed handler called", calls[#calls] == "sandbox")
-    fmS.tascabile = { onTascabileOpen = sandboxed(function() end) }
-    check("updates (4.1.2): sandboxed open -> fallback row", #Nav.updateItems(plug, fmS, nil) == 2)
-    check("callable: function, __call table, plain table, nil", Nav.callable(print) and Nav.callable(sandboxed(print))
+    check("guard: callable: function, __call table, plain table, nil", Nav.callable(print) and Nav.callable(sandboxed(print))
         and not Nav.callable({}) and not Nav.callable(nil))
 end
 

@@ -1670,29 +1670,50 @@ do
     check("4.10.23: the library's LibriMela menu names SimpleUI nowhere", not all:find("SimpleUI", 1, true),
         all:match("[^\n]*SimpleUI[^\n]*"))
 end
-local Library = require("librimela/library")
-local d = Library.detect(fm)
-check("library: native coverbrowser detected", d.coverbrowser and not d.projecttitle)
-fm.coverbrowser = { path = "plugins/ProjectTitle" }
-d = Library.detect(fm)
-check("library: ProjectTitle impersonation detected", d.projecttitle and not d.coverbrowser)
-fm.bookshelf = {}
-check("library: conflict warning text", Library.describe(fm):find("non possono funzionare insieme", 1, true) ~= nil)
-do -- 4.10.7 (S-14): Cover Browser values set to false come back as false, absent ones as absent
-    local cbdata = { hide_file_info = false, nb_cols_portrait = 4 }
+print("== Native library: only «Ripristina griglia precedente» is left (4.10.27, D89)")
+do
+    local Library = require("librimela/library")
+    check("4.10.27: no grid, detection or library status left",
+        Library.applyCoverGrid == nil and Library.describe == nil and Library.detect == nil
+        and type(Library.restoreCoverGrid) == "function")
+    local items = {}
+    fplugin:addToMainMenu(items)
+    local all = table.concat(menuTexts(items.librimela.sub_item_table_func(), {}, 0), "\n")
+    check("4.10.27: menu without «Griglia «LibriMela»», «Stato dei plugin libreria», «Copertine arrotondate»",
+        not all:find("Griglia «LibriMela»", 1, true) and not all:find("Stato dei plugin libreria", 1, true)
+        and not all:find("Copertine arrotondate", 1, true))
+    check("guard: 4.10.27: «Ripristina griglia precedente» still in the menu", all:find("Ripristina griglia precedente", 1, true) ~= nil)
+    check("4.10.27: no rounded_covers default", require("librimela/settings").DEFAULTS.rounded_covers == nil)
+    local src = PLUGIN .. "/../../.."
+    local function present(rel) local h = io.open(src .. "/" .. rel, "r"); if h then h:close() end; return h ~= nil end
+    check("4.10.27: no rounded-covers patch, no Bookshelf theme in the package sources",
+        not present("opzionali/patches/2-applebooks-covers.lua")
+        and not present("opzionali/bookshelf-theme/Apple Books/theme/theme.json"))
+    check("guard: the sources path is right (the calibration book is there)", present("opzionali/Calibrazione Apple Books.epub")
+        or present("../tools/build.py"))
+
+    local cbdata = { nb_cols_portrait = 3, unified_display_mode = true, hide_file_info = true }
     local BIM = { getSetting = function(_, k) return cbdata[k] end, saveSetting = function(_, k, v) cbdata[k] = v end }
     package.loaded["bookinfomanager"] = BIM
-    Settings.save("backup_coverbrowser", nil)
-    local ui_cb = { coverbrowser = { path = "plugins/coverbrowser.koplugin" } }
-    Library.applyCoverGrid({ ui = ui_cb })
-    check("cover grid applied", cbdata.hide_file_info == true and cbdata.nb_cols_portrait == 3 and cbdata.unified_display_mode == true)
-    Library.restoreCoverGrid({ ui = ui_cb })
-    check("cover grid restored: false stays false, absent stays absent, numbers back",
-        cbdata.hide_file_info == false and cbdata.nb_cols_portrait == 4 and cbdata.unified_display_mode == nil
+    -- the shape of a real copy saved by an older LibriMela (13/12/2026, copy of the user's Kindle):
+    -- false = the key was absent
+    Settings.save("backup_coverbrowser", {
+        collection_display_mode = "mosaic_image", filemanager_display_mode = "mosaic_image",
+        hide_file_info = false, history_display_mode = "mosaic_image", nb_cols_landscape = false,
+        nb_cols_portrait = 3, nb_rows_landscape = false, nb_rows_portrait = 2,
+        show_progress_in_mosaic = false, unified_display_mode = false })
+    check("guard: older copy restored", Library.restoreCoverGrid({ ui = {} }, true) == true)
+    check("guard: older copy: values back, false keys absent, copy removed",
+        cbdata.filemanager_display_mode == "mosaic_image" and cbdata.history_display_mode == "mosaic_image"
+        and cbdata.nb_cols_portrait == 3 and cbdata.nb_rows_portrait == 2 and cbdata.hide_file_info == nil
+        and cbdata.unified_display_mode == nil and cbdata.nb_cols_landscape == nil
         and Settings.read("backup_coverbrowser") == nil)
-    Settings.save("backup_coverbrowser", { hide_file_info = false, nb_cols_portrait = 5 }) -- older snapshot
-    Library.restoreCoverGrid({ ui = ui_cb })
-    check("cover grid: older snapshot still restored", cbdata.hide_file_info == nil and cbdata.nb_cols_portrait == 5)
+    -- 4.10.7 (S-14): a v = 2 copy keeps a false as false
+    Settings.save("backup_coverbrowser", { v = 2, values = { hide_file_info = false, nb_cols_portrait = 4 },
+        absent = { unified_display_mode = true } })
+    Library.restoreCoverGrid({ ui = {} }, true)
+    check("guard: v = 2 copy: false stays false, absent stays absent, numbers back",
+        cbdata.hide_file_info == false and cbdata.nb_cols_portrait == 4 and cbdata.unified_display_mode == nil)
     package.loaded["bookinfomanager"] = nil
 end
 

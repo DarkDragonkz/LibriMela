@@ -4,6 +4,16 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.27 — 13/12/2026
+Plugin più leggero, quinto passo: via la griglia «LibriMela» per la libreria di KOReader, le copertine arrotondate e il tema per Bookshelf. Resta «Ripristina griglia precedente», per chi l'aveva applicata.
+
+Da provare sul Kindle:
+- LibriMela › Salvaschermo e libreria: ci sono le voci del salvaschermo e «Ripristina griglia precedente»; non ci sono più «Stato dei plugin libreria», «Griglia «LibriMela»» e «Copertine arrotondate».
+- Se avevi applicato la griglia: «Ripristina griglia precedente», poi riavvia: la libreria di KOReader torna come prima della griglia.
+
+- Libreria di KOReader. Tolte la «Griglia «LibriMela» (Cover Browser)», «Stato dei plugin libreria» e la voce «Copertine arrotondate». La patch delle copertine (che leggeva ancora il file della 2.x, quindi la voce non aveva effetto) e il tema per Bookshelf non sono più nel pacchetto: se li avevi copiati, i percorsi da cancellare sono in docs/07. La cartella «opzionali» contiene solo il libro di calibrazione.
+- Altro. Tolto un vecchio elenco degli aggiornamenti che nessuno apriva più, con la riga per Tascabile 0.13. Documenti della Content API e della UI API allineati alla 4.10.25.
+
 ## 4.10.26 — 13/12/2026
 Plugin più leggero, quarto passo: LibriMela non controlla più se SimpleUI è acceso. Se è ancora installato, LibriMela si comporta come se non ci fosse, senza avvisi. Per chi non ha SimpleUI non cambia nulla.
 

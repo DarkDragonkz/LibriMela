@@ -170,11 +170,13 @@ Nelle liste una voce ha il percorso `librimela-ext://<id>/<key codificata>`. Non
 sul disco e non viene mai scritto: serve solo a mescolare voci e file negli stessi
 elenchi (ordinamenti, filtri, ricerca, ritorno dalla lettura).
 
-## Ripiego senza fornitore
+## Senza fornitore
 
-Un Tascabile che non si registra (versioni fino alla 0.11.1) non dichiara i suoi file:
-in quel caso LibriMela esclude dagli scaffali della Home i file della sua cartella di
-download (D14). Appena c'è un fornitore `tascabile`, decide solo il suo `owns`.
+Decide solo `owns` del fornitore `tascabile`. Fino alla 4.10.24 un Tascabile che non si
+registrava (versioni fino alla 0.11.1) faceva escludere dagli scaffali i file della sua
+cartella di download (D14); dalla 4.10.25 quel ripiego non c'è più (D89). Se un Tascabile
+0.36 o successivo non riesce a registrarsi, i suoi file compaiono negli scaffali come
+file normali.
 
 ## Tascabile
 
