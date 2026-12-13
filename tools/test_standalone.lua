@@ -1412,6 +1412,13 @@ do
     real["/tmp/ko/tasc/covers"] = "/tmp/ko/tasc/covers"; real["/tmp/ko/tasc/out"] = "/etc"
     check("R4: a cover not downloaded yet, in the folder: accepted", R.coverOk(pt, "/tmp/ko/tasc/covers/none.jpg"))
     check("R4: a cover not downloaded yet, in a folder linked outside: refused", not R.coverOk(pt, "/tmp/ko/tasc/out/none.jpg"))
+    -- 4.10.32 (review of 4.10.31, S6): a link whose target is not there (yet) is refused
+    local saved_l = package.loaded["libs/libkoreader-lfs"]
+    package.loaded["libs/libkoreader-lfs"] = { attributes = function() return nil end,
+        symlinkattributes = function(p) if p == "/tmp/ko/tasc/covers/dangling.jpg" then return { mode = "link" } end end }
+    check("S6: a dangling link in the cover folder is refused", not R.coverOk(pt, "/tmp/ko/tasc/covers/dangling.jpg"))
+    check("S6: a cover not downloaded yet (no link) is still accepted", R.coverOk(pt, "/tmp/ko/tasc/covers/none.jpg"))
+    package.loaded["libs/libkoreader-lfs"] = saved_l
     real["/link/c/a.jpg"] = "/data/real/a.jpg"; real["/link/c"] = "/data/real"
     check("R4: a cover folder that is itself a link works", R.coverOk({ id = "y", cover_dir = "/link/c" }, "/link/c/a.jpg"))
     package.loaded["ffi/util"] = saved_u
@@ -4000,17 +4007,24 @@ do
     check("R5: the kept covers stay under IMAGE_CACHE_BYTES, the old ones freed", #Data._images == 2 and freed - f0 == 2,
         #Data._images .. " " .. (freed - f0))
     local d0 = decoded
+    -- 4.10.32 (review of 4.10.31, S4): a ceiling per cover, and a total that holds a screen
+    local ibytes = Data.IMAGE_ITEM_BYTES
+    Data.IMAGE_ITEM_BYTES = 100 * 150 * 4 + 10
     local big = Data.imageFile("/s/tasc/covers/huge2.jpg", 300, 450)
-    check("R5: a cover bigger than the whole memory is given, not kept", big and big.w == 300 and #Data._images == 2
+    check("S4: a cover over IMAGE_ITEM_BYTES is given, not kept", big and big.w == 300 and #Data._images == 2
         and decoded == d0 + 1)
-    Data.IMAGE_CACHE_BYTES = cbytes
-    check("R5: default: 4 MB", Data.IMAGE_CACHE_BYTES == 4 * 1024 * 1024)
+    Data.IMAGE_CACHE_BYTES, Data.IMAGE_ITEM_BYTES = cbytes, ibytes
+    check("S4: defaults: 16 MB in all, 3 MB a cover", Data.IMAGE_CACHE_BYTES == 16 * 1024 * 1024
+        and Data.IMAGE_ITEM_BYTES == 3 * 1024 * 1024)
     f0 = freed
     Data.freeImages()
     check("R5: freeImages frees every kept cover", #Data._images == 0 and freed - f0 == 2)
-    local mf = io.open(PLUGIN .. "/main.lua"); local msrc = mf:read("*a"); mf:close()
-    local ready_body = msrc:match("function LibriMela:onReaderReady%(%)(.-)\nend\n") or ""
-    check("R5: opening a book frees them", ready_body:find('require("librimela/standalone/data").freeImages()', 1, true) ~= nil)
+    -- S4: six WebP covers of the 3-column grid (RGB32 384x537, about 825 KB each) stay
+    local d1, f1 = decoded, freed
+    for _ = 1, 2 do for i = 1, 6 do Data.imageFile("/s/tasc/covers/w" .. i .. ".webp", 384, 537) end end
+    check("S4: six covers of 825 KB are kept: drawn again without decoding", decoded == d1 + 6 and freed == f1 and #Data._images == 6,
+        (decoded - d1) .. " " .. (freed - f1))
+    Data.freeImages()
     -- N8: a file too big is not decoded
     local before = decoded
     sizes["/s/tasc/covers/huge.jpg"] = Data.IMAGE_MAX_BYTES + 1

@@ -329,7 +329,11 @@ end
 -- size and file date), so the rows of one series decode its cover once.
 Data.IMAGE_MAX_BYTES = 4 * 1024 * 1024 -- Tascabile keeps covers up to 2 MB
 Data.IMAGE_CACHE_MAX = 24
-Data.IMAGE_CACHE_BYTES = 4 * 1024 * 1024 -- 4.10.31 (review of 4.10.30, R5): memory of the kept covers
+-- memory of the kept covers (4.10.31, review of 4.10.30, R5). 4.10.32 (review of 4.10.31,
+-- S4): a ceiling per cover and a total that holds a screen of the 3-column grid with
+-- WebP covers (RGB32, about 825 KB each)
+Data.IMAGE_CACHE_BYTES = 16 * 1024 * 1024
+Data.IMAGE_ITEM_BYTES = 3 * 1024 * 1024
 Data._images = {} -- list, most recent last: { key, bb, bytes }
 
 local function bbBytes(bb)
@@ -372,7 +376,7 @@ end
 local function imageKeep(key, bb)
     if not (bb and type(bb.copy) == "function") then return end
     local bytes = bbBytes(bb)
-    if bytes > Data.IMAGE_CACHE_BYTES then return end -- bigger than the whole memory: not kept
+    if bytes > Data.IMAGE_ITEM_BYTES or bytes > Data.IMAGE_CACHE_BYTES then return end -- too big to keep
     table.insert(Data._images, { key = key, bb = bb, bytes = bytes })
     imagesTrim()
 end
@@ -403,7 +407,10 @@ function Data.imageFile(path, w, h)
         if ok and copy then return copy end
     end
     local bb = imageDecode(path, w, h)
-    if bb and type(bb.copy) == "function" and bbBytes(bb) > Data.IMAGE_CACHE_BYTES then return bb end
+    if bb and type(bb.copy) == "function" then
+        local bytes = bbBytes(bb)
+        if bytes > Data.IMAGE_ITEM_BYTES or bytes > Data.IMAGE_CACHE_BYTES then return bb end
+    end
     if not bb then
         table.insert(Data._images, { key = key, bb = false, bytes = 0 }) -- unreadable: not decoded again
         imagesTrim()

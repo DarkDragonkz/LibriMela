@@ -130,7 +130,8 @@ end
 
 -- 4.10.31 (review of 4.10.30, R4): the real path, links followed (KOReader's
 -- ffi/util.realpath). A file not there yet (a cover still to download): its folder's
--- real path and its name. nil when the folder is not there either. Without realpath,
+-- real path and its name. nil when the folder is not there either, or (4.10.32, S6) when
+-- the path is a link to nothing. Without realpath,
 -- the path as written.
 local function realPath(path)
     local ok, util = pcall(require, "ffi/util")
@@ -141,6 +142,13 @@ local function realPath(path)
     end
     local r = rp(path)
     if r then return r end
+    -- 4.10.32 (review of 4.10.31, S6): a link whose target is not there is refused (the
+    -- target could appear later, outside the folder)
+    local okl, lfs = pcall(require, "libs/libkoreader-lfs")
+    if okl and type(lfs) == "table" and type(lfs.symlinkattributes) == "function" then
+        local oks, a = pcall(lfs.symlinkattributes, path)
+        if oks and type(a) == "table" and a.mode == "link" then return nil end
+    end
     local dir, name = path:match("^(.*)/([^/]+)$")
     local rd = dir and dir ~= "" and rp(dir)
     return rd and (rd:gsub("/+$", "") .. "/" .. name) or nil

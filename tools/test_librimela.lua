@@ -1334,6 +1334,16 @@ do
     local _ = Themes
 end
 
+-- 4.10.32 (review of 4.10.31, M7): opening a book frees the covers kept for the screens
+do
+    local Data = require("librimela/standalone/data")
+    local freed = 0
+    local function kept() return { free = function() freed = freed + 1 end, copy = function() end } end
+    Data._images = { { key = "a", bb = kept(), bytes = 10 }, { key = "b", bb = kept(), bytes = 10 }, { key = "c", bb = false, bytes = 0 } }
+    plugin:onReaderReady()
+    check("guard: R5: onReaderReady frees the provider covers kept for the screens", freed == 2 and #Data._images == 0, freed .. " " .. #Data._images)
+end
+
 print("== Selection menu")
 plugin:onReaderReady()
 local b = ui.highlight._highlight_buttons
