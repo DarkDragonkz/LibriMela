@@ -2,7 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non rilasciato
+## 4.10.29 — 13/12/2026
+Correzione colori decisa pagina per pagina: a Media il lampo a colori arriva solo sulle pagine che hanno colore, così un manga in bianco e nero con la copertina a colori non lampeggia più a ogni pagina. I capitoli di Tascabile mostrano la copertina della serie in Cronologia e in Più letti.
+
+Da provare sul Kindle:
+- Un manga in bianco e nero con la copertina a colori, a Media: un lampo sulla copertina, nessun lampo in più sulle pagine in bianco e nero.
+- Un fumetto a colori: un breve lampo a ogni pagina nuova a colori, come nella 4.10.28.
+- Un libro (EPUB) con illustrazioni in bianco e nero: niente lampo a colori, nemmeno a Spenta.
+- Cambia livello in Correzione colori con un fumetto aperto: il fumetto si aggiorna subito.
+- Cronologia e Più letti: i capitoli di Tascabile con la copertina della serie, anche quelli già tolti dalla cache.
 
 - Correzione colori, decisa pagina per pagina. A Media il lampo a colori arriva solo sulle pagine che hanno colore: un manga o un capitolo con la copertina a colori non lampeggia più a ogni pagina in bianco e nero. Una pagina a colori viene riconosciuta anche se arriva dopo le prime (prima si guardavano solo le prime tre viste). Nei libri il refresh a colori vale solo per le immagini a colori.
 - Correzione colori, scelte a mano. I libri messi a «Colori pieni» o con una saturazione propria prima della 4.10.28 restano come sono. Se cambi livello o spegni i colori a libro aperto, il libro si aggiorna subito.
