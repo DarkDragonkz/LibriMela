@@ -114,8 +114,8 @@ end
 -- 4.10.30, R1: the page is not drawn again to be judged).
 -- 4.10.30 (review of 4.10.29, N1): the tint of the paper (yellowed or sepia scans) is
 -- not colour. Opponent axes r-g and (r+g)/2-b, as a share of the luma. 4.10.31 (R2): the
--- paper is read from the light points near the edges (the whole page when there are
--- few), and only a weak warm tint (yellow to orange, under CF.PAPER_MAX_TINT) is paper:
+-- paper is the least coloured third of the light points near the edges (of the whole
+-- page when there are few), and only a weak warm tint (yellow to orange, under CF.PAPER_MAX_TINT) is paper:
 -- a light pink, blue, green or lavender page is in colour. A point between neutral grey
 -- and the paper's tint (ink, screentone, paper) is not colour; one of another hue, or
 -- more saturated than the paper, is. 4.10.31 (R3): a coloured point counts only when it
@@ -156,20 +156,26 @@ function CF.isColorBB(bb, x, y, w, h, sat)
     local n = #A
     if n == 0 then return false end
     if sl > 0 and (sa * sa + sb * sb) / (sl * sl) >= CF.VIVID_TINT * CF.VIVID_TINT then return true end
-    -- the paper: light points of the edges, else of the whole page
-    local function paper(only_ring)
-        local pa, pb, pl, m = 0, 0, 0, 0
+    -- the paper: the least coloured third of the light points of the edges (of the whole
+    -- page when the edges have few): a pastel panel near a margin is not paper
+    local function light(only_ring)
+        local idx = {}
         for k = 1, n do
-            if Lt[k] >= 0.8 * lmax and (not only_ring or ring[k]) then
-                pa, pb, pl, m = pa + A[k], pb + B[k], pl + Lt[k], m + 1
-            end
+            if Lt[k] >= 0.8 * lmax and Lt[k] > 0 and (not only_ring or ring[k]) then idx[#idx + 1] = k end
         end
-        return pa, pb, pl, m
+        return idx
     end
-    local pa, pb, pl, m = paper(true)
-    if m < 20 then pa, pb, pl, m = paper(false) end
+    local idx = light(true)
+    if #idx < 20 then idx = light(false) end
+    local function chroma(k) return (A[k] * A[k] + B[k] * B[k]) / (Lt[k] * Lt[k]) end
+    table.sort(idx, function(i, j) return chroma(i) < chroma(j) end)
+    local pa, pb, pl = 0, 0, 0
+    for q = 1, math.max(1, math.floor(#idx / 3)) do
+        local k = idx[q]
+        if k then pa, pb, pl = pa + A[k], pb + B[k], pl + Lt[k] end
+    end
     local ta, tb = 0, 0
-    if m > 0 and pl > 0 then ta, tb = pa / pl, pb / pl end
+    if pl > 0 then ta, tb = pa / pl, pb / pl end
     local tn = math.sqrt(ta * ta + tb * tb)
     -- only a weak warm tint is paper; anything else is measured against white paper
     if not (tb > 0 and math.abs(ta) <= tb and tn <= CF.PAPER_MAX_TINT) or tn < 0.02 then ta, tb, tn = 0, 0, 0 end

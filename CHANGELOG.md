@@ -2,6 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+- Correzione colori più leggera: una pagina nuova di un fumetto a colori non si disegna più due volte (la 4.10.30 la ridisegnava per giudicarla, un attimo in più a ogni pagina). Si usa la pagina che KOReader ha già preparato.
+- Correzione colori: le pagine con un fondo chiaro colorato (azzurro, rosa, menta, lavanda, pesca) restano a colori. Nella 4.10.30 un fondo pastello su più di metà pagina poteva essere preso per carta ingiallita, e la pagina restava senza colori vivi. Ora è carta solo una tinta calda e debole letta ai bordi della pagina.
+- Correzione colori: le sottili frange rosse e azzurre lungo i tratti neri di alcune scansioni non fanno più lampeggiare una pagina in bianco e nero.
+- Copertine dei fornitori: i link nella cartella delle copertine si seguono, e una copertina che punta fuori dalla cartella non si usa (la 4.10.30 controllava solo il percorso scritto). Una cartella delle copertine relativa o «/» si scrive nel log.
+- Cronologia e Più letti: le copertine tenute in memoria non superano 4 MB in tutto e si liberano quando apri un libro.
+- Tascabile: una serie rinominata da Tascabile si aggiorna anche se Tascabile, all'avvio, non aveva ancora pronta la sua libreria.
+- Aiuto di «Media»: dice che un fondo chiaro colorato conta come pagina a colori.
+
 ## 4.10.30 — 13/12/2026
 Correzione colori e manga scansionati: dopo una copertina a colori le pagine con la carta ingiallita o seppia non lampeggiano più a colori, e la saturazione più viva va solo alle pagine a colori. Cronologia e Più letti più leggere con i capitoli di Tascabile.
 
@@ -14,7 +23,7 @@ Da provare sul Kindle:
 - Correzione colori: la prima pagina a colori che incontri si vede subito con la saturazione del livello (prima arrivava alla pagina dopo). In vista continua il colore si giudica su quello che è sullo schermo.
 - Il lampo a colori arriva ogni volta che torni su una pagina o un riquadro a colori, come prima con Comics: l'aiuto ora lo dice.
 - Cronologia e Più letti più leggere con i capitoli di Tascabile: la copertina di una serie si decodifica una volta sola (non a ogni riga), Tascabile viene interrogato una volta per file e schermata, e Più letti cerca la copertina solo per le righe che mostra.
-- Le copertine dei fornitori si usano solo se stanno nella loro cartella e non superano i 4 MB.
+- Le copertine dei fornitori si usano solo se il loro percorso sta nella loro cartella e non superano i 4 MB (i link si seguono dalla 4.10.31).
 - «Ripristina tutto» con un backup della griglia rovinato non dice più «completato», e quando lascia voci della griglia come le hai cambiate le elenca.
 - Test: due serie con nomi simili (per esempio «One Piece» e «One Piece - Digital Colored Comics») restano separate in Più letti.
 - Emulatore di sviluppo: `tools/emulatore.sh stop` dice quante righe di statistiche c'erano prima e dopo e se KOReader è uscito in modo pulito; senza `SEP=1` chiude solo il proprio KOReader.

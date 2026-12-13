@@ -1139,7 +1139,7 @@ end
 LibriMela.COLOR_FIX_HELP = {
     off = "Nessuna correzione: colori come li disegna KOReader.",
     light = "Colori un po' più vivi (saturazione 1.2) nelle pagine a colori di fumetti e PDF e nelle copertine di LibriMela. Nessun lampo in più.",
-    medium = "Saturazione 1.35 e waveform a colori Kaleido, solo sulle pagine che hanno colore: nei fumetti e nei PDF un breve lampo ogni volta che arrivi su una pagina (o un riquadro) a colori, nessuno sulle pagine in bianco e nero, anche con la carta ingiallita delle scansioni; nei libri il refresh a colori vale solo per le immagini a colori.",
+    medium = "Saturazione 1.35 e waveform a colori Kaleido, solo sulle pagine che hanno colore: nei fumetti e nei PDF un breve lampo ogni volta che arrivi su una pagina (o un riquadro) a colori, nessuno sulle pagine in bianco e nero, anche con la carta ingiallita o seppia delle scansioni (una pagina con un fondo chiaro colorato, come azzurro o rosa, conta invece come pagina a colori); nei libri il refresh a colori vale solo per le immagini a colori.",
     strong = "Saturazione 1.5, e in più le schermate con copertine (Libreria, Cronologia, elenchi) si ridisegnano a colori quando ne cambi pagina (un lampo). Con troppa saturazione il contrasto cala.",
 }
 

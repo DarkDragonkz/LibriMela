@@ -8,6 +8,11 @@ Plain Python (PNG written with zlib), no copyrighted content. Writes:
 - manga-seppia-misto.cbz: the same, with page 5 in colour (a red and a blue picture
   inside the first panel), to check that a colour page is still seen;
 - manga-seppia-forte.cbz: strong sepia paper (230,200,160), no colour cover.
+4.10.31 (review of 4.10.30):
+- manga-pastello.cbz (R2): yellowed paper, each page with its panels filled with one
+  light colour (sky blue, pink, mint, lavender, peach, lemon, then four different
+  panels): every page must stay in colour;
+- fumetto-colori.cbz (R1): eight colour pages, to count the renders per page.
 """
 import os
 import struct
@@ -20,6 +25,8 @@ PAPER = (236, 229, 218)
 SEPIA = (230, 200, 160)
 INK = (28, 26, 24)
 TONE = (120, 116, 110)
+PASTELS = [(150, 200, 240), (255, 205, 215), (200, 235, 210), (220, 210, 240), (250, 215, 185), (250, 240, 170)]
+PANELS4 = [(170, 210, 240), (250, 200, 210), (200, 235, 200), (250, 240, 210)]
 
 
 class Img:
@@ -64,12 +71,14 @@ def cover():
     return im
 
 
-def page(paper, n, colour=False):
+def page(paper, n, colour=False, fills=None):
     im = Img(paper)
     panels = [(60, 60, W - 60, 520), (60, 560, W // 2 - 20, 1000), (W // 2 + 20, 560, W - 60, 1000), (60, 1040, W - 60, H - 60)]
     for i, (x0, y0, x1, y1) in enumerate(panels):
+        if fills:  # a light colour filling the panel
+            im.rect(x0, y0, x1, y1, fills[i % len(fills)])
         im.frame(x0, y0, x1, y1, INK, 6)
-        if (i + n) % 2 == 0:  # screentone
+        if not fills and (i + n) % 2 == 0:  # screentone
             for y in range(y0 + 20, y1 - 20, 12):
                 for x in range(x0 + 20, x1 - 20, 12):
                     im.rect(x, y, x + 5, y + 5, TONE)
@@ -95,6 +104,9 @@ def main(out):
     write(os.path.join(out, "manga-seppia.cbz"), [cover()] + [page(PAPER, n) for n in range(2, 9)])
     write(os.path.join(out, "manga-seppia-misto.cbz"), [cover()] + [page(PAPER, n, colour=(n == 5)) for n in range(2, 9)])
     write(os.path.join(out, "manga-seppia-forte.cbz"), [page(SEPIA, n) for n in range(1, 9)])
+    write(os.path.join(out, "manga-pastello.cbz"), [cover()] + [page(PAPER, n, fills=[c]) for n, c in enumerate(PASTELS, 2)]
+          + [page(PAPER, 8, fills=PANELS4)])
+    write(os.path.join(out, "fumetto-colori.cbz"), [cover()] + [page(PAPER, n, colour=True, fills=[PASTELS[n % 6]]) for n in range(2, 9)])
 
 
 if __name__ == "__main__":
