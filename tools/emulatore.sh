@@ -27,9 +27,15 @@
 #                                  in $KODEV/lm-inst con plugin propri): non tocca e non
 #                                  chiude le altre istanze (es. Tascabile su :77)
 #
+# stop: chiude KOReader come un'uscita normale (SIGTERM, fino a 30 s) e solo dopo lo
+# schermo virtuale; con SEP=1 fino al 13/12/2026 lo schermo cadeva insieme a KOReader e le
+# statistiche e i sidecar della sessione andavano persi. Per sicurezza, con dati veri (copia
+# del Kindle) si può anche uscire dal menu di KOReader › Esci prima di stop.
+#
 # Profilo separato ($KO_HOME_LM): Apple Books Experience 2.x, TachiKindle e kindlemtp
-# disattivati; Tascabile resta attivo per provare l'integrazione. SimpleUI non si
-# collega più: dalla 4.10.26 LibriMela non lo considera (D89).
+# disattivati; Tascabile resta attivo per provare l'integrazione. Con SEP=1 SimpleUI non
+# si collega più (dalla 4.10.26 LibriMela non lo considera, D89); senza SEP i plugin
+# condivisi vengono da $KODEV/link-plugins.sh, che questo script non cambia.
 # Il profilo del Kindle e gli altri profili dell'emulatore non vengono toccati.
 set -u
 source "$HOME/koreader-dev/env.sh"
@@ -205,13 +211,20 @@ case "${1:-}" in
         H="$KO_HOME_LM/history.lua"
         [ -s "$H" ] && cp "$H" "$OUT/history.lua.before-stop"
         if [ "$SEP" = 1 ]; then
+            # 13/12/2026: Xvfb is a child of the same process (started before the exec),
+            # so `pkill -TERM -P` used to stop the X server together with KOReader, which
+            # then died on «XIO: fatal IO error» without saving statistics and sidecars.
+            # Now only KOReader gets the TERM; the X server goes after KOReader has quit.
             p="$(cat "$OUT/ko.pid" 2>/dev/null)"
+            xp="$(cat "$OUT/xvfb.pid" 2>/dev/null)"
             if [ -n "$p" ]; then
-                pkill -TERM -P "$p" 2>/dev/null
-                for _ in $(seq 1 30); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
-                pkill -KILL -P "$p" 2>/dev/null; kill -KILL "$p" 2>/dev/null
+                for k in $(pgrep -P "$p" -f "reader.lua"); do kill -TERM "$k" 2>/dev/null; done
+                for _ in $(seq 1 60); do kill -0 "$p" 2>/dev/null || break; sleep 0.5; done
+                kill -0 "$p" 2>/dev/null && echo "KOReader non si è chiuso in 30 s: fermato a forza (statistiche e sidecar della sessione possono mancare)"
+                for k in $(pgrep -P "$p" | grep -vx "${xp:-x}"); do kill -KILL "$k" 2>/dev/null; done
+                kill -KILL "$p" 2>/dev/null
             fi
-            [ -e "$OUT/xvfb.pid" ] && kill "$(cat "$OUT/xvfb.pid")" 2>/dev/null
+            [ -n "$xp" ] && kill "$xp" 2>/dev/null
             rm -f "$OUT/ko.pid"
             if [ -e "$H" ] && [ ! -s "$H" ] && [ -s "$OUT/history.lua.before-stop" ]; then
                 cp "$OUT/history.lua.before-stop" "$H"; echo "history.lua vuoto: ripristinato dalla copia"
