@@ -4,6 +4,16 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.24 — 13/12/2026
+Plugin più leggero, secondo passo: via il codice che serviva solo a chi arrivava da «Apple Books Experience» 2.x. Per chi usa LibriMela 3 o 4 non cambia nulla.
+
+Da provare sul Kindle:
+- Aggiorna dalla 4.10.23: KOReader si riavvia senza errori. Apri un libro: tema di lettura e barra di stato sono quelli di prima.
+- Un gesto «LibriMela: tema di lettura» già assegnato funziona come prima.
+
+- **Migrazione dalla 2.x.** Un librimela.lua nuovo non riprende più le impostazioni di applebooks_experience.lua, che resta com'è. Tolte anche la rinomina dei preset della barra «Apple Books» e la ripresa della modalità notte sospesa dalla 2.1.
+- **Restano** i nomi dei temi della 2.x salvati nei gesti di KOReader o nel file delle impostazioni: si leggono come prima. «Ripristina tutto» toglie ancora anche il preset «Apple Books».
+
 ## 4.10.23 — 13/12/2026
 Plugin più leggero: via la Home di SimpleUI, che non si usa più. Se avevi scelto quel modo, LibriMela riparte con l'interfaccia di KOReader, senza domande: la Home LibriMela si sceglie in *Home e interfaccia*.
 
