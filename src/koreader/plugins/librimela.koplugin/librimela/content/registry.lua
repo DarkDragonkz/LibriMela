@@ -29,6 +29,8 @@ Provider:
   describe(path) -> { series, chapter, source, cover_file }: what an owned
                 file is, for the reader drawer (D4.1); no network optional
   search_online(query), search_label ("%1" = query)            optional
+  cover_dir     string: the folder of its cover files (4.10.30); without it
+                <KOReader settings>/<id>. A cover_file elsewhere is not used  optional
 
 Item: key (required), title (required), kind "book"|"manga"|"comic",
 caption (LibriMela never computes a percentage for an item), authors,
@@ -57,6 +59,7 @@ local function validate(p)
     end
     if type(p.items) ~= "function" then return "provider.items must be a function" end
     if type(p.open) ~= "function" then return "provider.open must be a function" end
+    if p.cover_dir ~= nil and type(p.cover_dir) ~= "string" then return "provider.cover_dir must be a string when provided" end
     for _, k in ipairs({ "actions", "owns", "menu", "search_online", "describe", "item_actions", "run" }) do
         if p[k] ~= nil and type(p[k]) ~= "function" then
             return "provider." .. k .. " must be a function when provided"
@@ -105,6 +108,30 @@ function R.get(id)
     end
 end
 
+--- 4.10.30 (review of 4.10.29, N8): the folder of a provider's cover files
+-- (provider.cover_dir, else <KOReader settings>/<id>, where Tascabile keeps them).
+function R.coverDir(p)
+    if type(p) ~= "table" then return nil end
+    local dir = p.cover_dir
+    if type(dir) ~= "string" or dir == "" then
+        local ok, DataStorage = pcall(require, "datastorage")
+        if not (ok and type(DataStorage) == "table" and DataStorage.getSettingsDir) then return nil end
+        dir = DataStorage:getSettingsDir() .. "/" .. tostring(p.id)
+    end
+    return (dir:gsub("/+$", ""))
+end
+
+--- A cover_file of provider p that LibriMela uses: an absolute path inside its
+-- cover folder, without "." or ".." parts. Other paths are dropped.
+function R.coverOk(p, path)
+    if type(path) ~= "string" or path:sub(1, 1) ~= "/" then return false end
+    for part in path:gmatch("[^/]+") do
+        if part == "." or part == ".." then return false end
+    end
+    local dir = R.coverDir(p)
+    return dir ~= nil and dir ~= "" and path:sub(1, #dir + 1) == dir .. "/"
+end
+
 --- Items of one provider (cached; a failing provider gives an empty list).
 -- Items without key or title are dropped.
 function R.items(id)
@@ -120,6 +147,7 @@ function R.items(id)
     for _, it in ipairs(type(list) == "table" and list or {}) do
         if type(it) == "table" and it.key ~= nil and type(it.title) == "string" then
             it.key = tostring(it.key)
+            if it.cover_file ~= nil and not R.coverOk(p, it.cover_file) then it.cover_file = nil end
             table.insert(out, it)
         end
     end
@@ -160,6 +188,7 @@ function R.describe(path)
     for _, k in ipairs({ "series", "chapter", "source", "cover_file" }) do
         if type(d[k]) == "string" and d[k] ~= "" then out[k] = d[k] end
     end
+    if out.cover_file and not R.coverOk(p, out.cover_file) then out.cover_file = nil end
     return next(out) and out or nil
 end
 

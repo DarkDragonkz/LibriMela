@@ -55,6 +55,7 @@ function BookList.show(plugin, mode, period)
 end
 
 function BookList:init()
+    Data.newScreen() -- 4.10.30 (N3): the provider is asked again for this screen
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
     self.ges_events = {
@@ -135,7 +136,7 @@ function BookList:row(slot, w)
         return W.listRow{
             name = "booklist:" .. rank, title = title, authors = authors,
             kind = rank .. "° · " .. BM.topLine(e, Data.formatDuration), width = w,
-            cover = self:coverFn(fp, title, authors, info.indexed, e.cover_file),
+            cover = self:coverFn(fp, title, authors, info.indexed, Data.entryCover(e)),
             callback = function() self:openEntry(fp) end,
             hold_callback = function() self:bookInfo(fp) end,
         }

@@ -45,6 +45,7 @@ function History:state()
 end
 
 function History:init()
+    Data.newScreen() -- 4.10.30 (N3): the provider is asked again for this screen
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
     self.ges_events = {

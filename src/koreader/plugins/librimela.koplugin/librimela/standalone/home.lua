@@ -40,6 +40,7 @@ Home.MARGIN = 28
 Home.tabs = function() return require("librimela/standalone/nav").tabs() end
 
 function Home:init()
+    Data.newScreen() -- 4.10.30 (N3): the provider is asked again for this screen
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
     if Device:hasKeys() then

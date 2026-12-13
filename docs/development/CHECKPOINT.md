@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 13/12/2026. Ultima release: **4.10.28** (tag `v4.10.28` su `main`): «Correzione colori»
+Aggiornato: 13/12/2026. Ultima release: **4.10.29** (tag `v4.10.29` su `main`, sezione più sotto). Prima, 4.10.28: «Correzione colori»
 (D90), un'impostazione sola per fumetti, PDF, copertine e schermate, di partenza a «Media» per scelta
 dell'utente; UI API MINOR 7 per Tascabile; «Ripristina griglia precedente» voce per voce (revisione
 della 4.10.27); via `R.keepLibrary`. La 4.10.27 aveva tolto la griglia

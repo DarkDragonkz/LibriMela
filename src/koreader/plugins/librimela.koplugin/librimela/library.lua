@@ -54,12 +54,14 @@ end
 -- holds the grid's value: what the user changed in Cover Browser afterwards stays. The
 -- second value lists the keys left as they were. A damaged copy (not a table) touches
 -- nothing. The copy is removed only after every key is written (an error keeps it).
+--- 4.10.30 (review of 4.10.28, B5): a damaged copy returns false, nil and the reason,
+-- so «Ripristina tutto» names it instead of announcing «completato».
 function Library.restoreCoverGrid(_plugin, quiet)
     local snap = Settings.read("backup_coverbrowser")
     if snap ~= nil and type(snap) ~= "table" then
         logger.warn("LibriMela: backup_coverbrowser is not a table, left as it is:", type(snap))
         if not quiet then UIManager:show(InfoMessage:new{ text = "Backup della griglia non valido: Cover Browser non è stato toccato." }) end
-        return nil
+        return false, nil, "backup non valido, Cover Browser non toccato"
     end
     if not snap then
         if not quiet then UIManager:show(InfoMessage:new{ text = "Nessun backup della griglia da ripristinare." }) end

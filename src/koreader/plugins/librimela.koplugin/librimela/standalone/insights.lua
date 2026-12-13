@@ -29,6 +29,7 @@ local Insights = InputContainer:extend{
 Insights.MARGIN = 28
 
 function Insights:init()
+    Data.newScreen() -- 4.10.30 (N3): the provider is asked again for this screen
     local sw, sh = Screen:getWidth(), Screen:getHeight()
     self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
     if Device:hasKeys() then

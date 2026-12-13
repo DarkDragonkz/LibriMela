@@ -1703,6 +1703,25 @@ do
         res and res.text)
     check("guard: Ripristina tutto (4.10.20): the plugin is off all the same", Settings.read("enabled") == false)
     Settings.save("enabled", true)
+    -- review of 4.10.28 (B5, 4.10.30): a damaged copy of the grid is named with its reason;
+    -- keys left as the user set them are listed in the window
+    LibM.restoreCoverGrid = function() return false, nil, "backup non valido, Cover Browser non toccato" end
+    plugin:restoreEverything()
+    box = shown[#shown]; shown = {}; box.ok_callback()
+    res = shown[#shown]
+    check("B5: damaged grid copy -> «non tornati: griglia della libreria (backup non valido…)», no «completato»",
+        res and res.text:find("griglia della libreria (backup non valido", 1, true) ~= nil
+        and not res.text:find("Ripristino completato", 1, true), res and res.text)
+    Settings.save("enabled", true)
+    LibM.restoreCoverGrid = function() return true, { "nb_cols_portrait" } end
+    plugin:restoreEverything()
+    box = shown[#shown]; shown = {}; box.ok_callback()
+    res = shown[#shown]
+    check("B5: keys of the grid left as the user set them are listed in «Ripristina tutto»",
+        res and res.text:find("Ripristino completato", 1, true) ~= nil and res.text:find("colonne in verticale", 1, true) ~= nil,
+        res and res.text)
+    LibM.restoreCoverGrid = saved_rcg
+    Settings.save("enabled", true)
     -- review of 4.10.19-21, problem 1 (4.10.22): a copy that is there but cannot go back
     -- (Cover Browser or Gestures plugin off) returns false with no error: «non tornato» too
     local saved_rg = plugin.restoreGestures
@@ -2188,8 +2207,10 @@ do
         gridApplied(); writes = 0
         Settings.save("backup_coverbrowser", bad)
         local okb, rb = pcall(Library.restoreCoverGrid, { ui = {} }, true)
-        check("P3: a damaged copy (" .. type(bad) .. "): no error, nothing written, copy left",
-            okb and rb == nil and writes == 0 and Settings.read("backup_coverbrowser") == bad, tostring(rb))
+        local _, _, why = Library.restoreCoverGrid({ ui = {} }, true)
+        -- review of 4.10.28 (B5, 4.10.30): «not restored», with the reason, not «nothing to restore»
+        check("P3/B5: a damaged copy (" .. type(bad) .. "): no error, nothing written, copy left, «not restored»",
+            okb and rb == false and type(why) == "string" and writes == 0 and Settings.read("backup_coverbrowser") == bad, tostring(rb))
     end
 
     -- P4: an error halfway (database busy) keeps the copy; a second try completes

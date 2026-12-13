@@ -248,11 +248,31 @@ function Data.coverFile(path, w, h)
     return finishCover(Data.imageFile(path, w, h))
 end
 
+--- 4.10.30 (review of 4.10.29, N3): what the content provider says about one of its
+-- files, kept for the life of a screen (Data.newScreen, a change of the provider's items),
+-- so a screen asks the provider once per file. nil when nobody describes it.
+Data._desc = {}
+local desc_listening = false
+function Data.newScreen() Data._desc = {} end
+function Data.describe(fp)
+    if type(fp) ~= "string" then return nil end
+    local m = Data._desc[fp]
+    if m ~= nil then return m or nil end
+    local okR, R = pcall(registry)
+    if not (okR and R and R.describe) then return nil end
+    if not desc_listening and type(R.onChange) == "function" then
+        desc_listening = true
+        R.onChange(function() Data._desc = {} end)
+    end
+    local d = R.describe(fp)
+    Data._desc[fp] = d or false
+    return d
+end
+
 --- 4.10.29 (Tascabile's question, a defect): the series cover a content provider
 -- gives for one of its files (describe().cover_file), or nil.
 local function providerCoverFile(fp)
-    local okR, R = pcall(registry)
-    local d = okR and R and R.describe and R.describe(fp)
+    local d = Data.describe(fp)
     return d and d.cover_file or nil
 end
 
@@ -303,9 +323,34 @@ function Data.colorCover(fp, w, h)
     return bb, stale
 end
 
---- Image file (provider covers) scaled to fit w×h, or nil. Local files only.
-function Data.imageFile(path, w, h)
-    if type(path) ~= "string" or path == "" or not fileExists(path) then return nil end
+--- Image file (provider covers) scaled to fit w×h, or nil (caller owns it). Local
+-- files only. 4.10.30 (review of 4.10.29, N2 and N8): files over Data.IMAGE_MAX_BYTES
+-- are not decoded; a scaled image is kept (Data.IMAGE_CACHE_MAX of them, by path,
+-- size and file date), so the rows of one series decode its cover once.
+Data.IMAGE_MAX_BYTES = 4 * 1024 * 1024 -- Tascabile keeps covers up to 2 MB
+Data.IMAGE_CACHE_MAX = 24
+Data._images = {} -- list, most recent last: { key, bb }
+
+local function imageCached(key)
+    for i, c in ipairs(Data._images) do
+        if c.key == key then
+            table.remove(Data._images, i)
+            table.insert(Data._images, c)
+            return c
+        end
+    end
+end
+
+local function imageKeep(key, bb)
+    if not (bb and type(bb.copy) == "function") then return end
+    table.insert(Data._images, { key = key, bb = bb })
+    while #Data._images > Data.IMAGE_CACHE_MAX do
+        local old = table.remove(Data._images, 1)
+        if old.bb and type(old.bb.free) == "function" then pcall(old.bb.free, old.bb) end
+    end
+end
+
+local function imageDecode(path, w, h)
     local RenderImage = req("ui/renderimage")
     if not RenderImage then return nil end
     local ok, bb = pcall(RenderImage.renderImageFile, RenderImage, path, false)
@@ -316,6 +361,32 @@ function Data.imageFile(path, w, h)
     local nw, nh = math.max(1, math.floor(bw * s)), math.max(1, math.floor(bh * s))
     local ok2, scaled = pcall(RenderImage.scaleBlitBuffer, RenderImage, bb, nw, nh, true)
     return ok2 and scaled or bb
+end
+
+function Data.imageFile(path, w, h)
+    if type(path) ~= "string" or path == "" or not fileExists(path) then return nil end
+    local lfs = req("libs/libkoreader-lfs")
+    local a = lfs and type(lfs.attributes) == "function" and lfs.attributes(path) or nil
+    if a and tonumber(a.size) and a.size > Data.IMAGE_MAX_BYTES then return nil end
+    local key = table.concat({ path, tostring(w), tostring(h), tostring(a and a.size), tostring(a and a.modification) }, "\n")
+    local c = imageCached(key)
+    if c then
+        if not c.bb then return nil end
+        local ok, copy = pcall(c.bb.copy, c.bb)
+        if ok and copy then return copy end
+    end
+    local bb = imageDecode(path, w, h)
+    if not bb then
+        table.insert(Data._images, { key = key, bb = false }) -- unreadable: not decoded again
+        while #Data._images > Data.IMAGE_CACHE_MAX do table.remove(Data._images, 1) end
+        return nil
+    end
+    imageKeep(key, bb)
+    if type(bb.copy) == "function" then
+        local ok, copy = pcall(bb.copy, bb)
+        if ok and copy then return copy end
+    end
+    return bb
 end
 
 --- Ask the Cover Browser to index files not in its cache yet, or with a thumbnail too
@@ -1271,7 +1342,7 @@ function Data.scanHistory(want_files)
         local fp = type(item) == "table" and item.file
         if type(fp) == "string" and not Data.isExt(fp) then
             local p = prov and prov.owner(fp)
-            local d = p and prov.describe(fp)
+            local d = p and Data.describe(fp)
             local series = d and d.series
             if (series or want_files) and DS:hasSidecarFile(fp) then
                 local ok, ds = pcall(DS.open, DS, fp)
@@ -1383,15 +1454,20 @@ end
 -- provider (loaded now) describes with another series name gets that name: the
 -- provider's current title wins (e.g. a source renamed a series). Only aliases not
 -- found in the history this time; returns `found` with the renewed ones added.
--- Nothing is written here, and never to statistics.sqlite3.
+-- Nothing is written here, and never to statistics.sqlite3. 4.10.30 (review of 4.10.29,
+-- N3): each stored alias is looked at once per KOReader session (Data._renewed), not at
+-- every calculation of the statistics.
+Data._renewed = {}
 function Data.renewAliases(stored, found)
     found = found or {}
     local okR, R = pcall(registry)
     if not (okR and R and R.owner and R.describe) then return found end
     for md5, a in pairs(type(stored) == "table" and stored or {}) do
-        if not found[md5] and type(a) == "table" and type(a.file) == "string" and type(a.title) == "string" then
+        if not found[md5] and not Data._renewed[md5] and type(a) == "table" and type(a.file) == "string"
+            and type(a.title) == "string" then
             local p = R.owner(a.file)
-            local d = p and R.describe(a.file)
+            if p then Data._renewed[md5] = true end -- a provider not loaded now: looked at when it is
+            local d = p and Data.describe(a.file)
             if d and d.series and d.series ~= a.title then
                 local source = d.source or a.source
                 found[md5] = { key = tostring(p.id) .. "\n" .. d.series .. "\n" .. (source or ""),
@@ -1437,34 +1513,48 @@ end
 -- that owns the file, else from the stored alias of that path, else nil.
 -- `by_file` = Data.aliasesByFile(...). Nothing is guessed from the file name.
 function Data.providerName(fp, by_file)
-    local okR, R = pcall(registry)
-    local d = okR and R and R.describe and R.describe(fp)
+    local d = Data.describe(fp)
     if d and d.series then return { series = d.series, chapter = d.chapter, source = d.source } end
     local a = by_file and by_file[fp]
     if a then return { series = a.title, chapter = a.chapter, source = a.source } end
     return nil
 end
 
---- Pure: the file of a merged statistics entry (its most recently read file in
--- the history: for a series, the last chapter read), or nil.
 --- 4.10.29: the series cover of a merged statistics entry of a provider: from the
 -- file of the history, else from the stored alias (the chapter may be gone from the
--- provider's cache: the provider still describes it). nil otherwise.
+-- provider's cache: the provider still describes it). nil otherwise. 4.10.30 (review
+-- of 4.10.29, N3): at most two files are asked, the most recent one of the history
+-- and the first one of the aliases.
 function Data.entryCoverFile(e, files, aliases)
     if not (type(e) == "table" and e.series) then return nil end
+    local alias_file
     for _, md5 in ipairs(e.md5s or {}) do
-        local f = files and files[md5]
         local a = aliases and aliases[md5]
-        for _, fp in ipairs({ f and f.file or false, type(a) == "table" and a.file or false }) do
-            if fp then
-                local c = providerCoverFile(fp)
-                if c then return c end
-            end
+        if type(a) == "table" and type(a.file) == "string" then alias_file = a.file; break end
+    end
+    local hist_file = Data.entryFile(e, files)
+    for _, fp in ipairs({ hist_file or false, alias_file ~= hist_file and alias_file or false }) do
+        if fp then
+            local c = providerCoverFile(fp)
+            if c then return c end
         end
     end
     return nil
 end
 
+--- 4.10.30 (N3): the series cover of an entry of Data.topBooks, asked only when its
+-- row is drawn (once per entry).
+function Data.entryCover(e)
+    if type(e) ~= "table" then return nil end
+    if e.cover_file == nil then
+        local src = e._cover_src
+        e.cover_file = src and Data.entryCoverFile(e, src.files, src.aliases) or false
+    end
+    return e.cover_file or nil
+end
+
+--- Pure: the file of a merged statistics entry (its most recently read file in
+-- the history: for a series, the last chapter read), or nil.
 function Data.entryFile(e, files)
     local best
     for _, md5 in ipairs(type(e) == "table" and e.md5s or {}) do
@@ -1674,9 +1764,10 @@ function Data.topBooks(since)
         end
         local aliases, files = Data.statsAliases(true, conn)
         local list = Data.mergeBooks(rows, aliases)
+        local src = { files = files, aliases = aliases }
         for _, e in ipairs(list) do
             e.file = Data.entryFile(e, files)
-            e.cover_file = Data.entryCoverFile(e, files, aliases)
+            e._cover_src = src -- the series cover is asked when the row is drawn (Data.entryCover)
         end
         return list
     end)

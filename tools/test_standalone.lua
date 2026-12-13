@@ -1381,11 +1381,22 @@ R._reset()
 R.register({ id = "tasc", items = function() return {} end, open = function() end,
     owns = function(p) return p:match("^/tasc/") ~= nil end,
     describe = function(p) if p:match("bad") then error("boom") end
-        return { series = "One Piece", chapter = "Cap. 3", source = 42, cover_file = "/c/op.jpg" } end })
+        local c = p:match("cover=(.*)$") or "/tmp/ko/tasc/covers/op.jpg"
+        return { series = "One Piece", chapter = "Cap. 3", source = 42, cover_file = c } end })
 local dd = R.describe("/tasc/op/3.cbz")
 check("describe: owned file", dd and dd.series == "One Piece" and dd.chapter == "Cap. 3")
 check("describe: non-string fields dropped", dd and dd.source == nil)
-check("describe: cover file passed on", dd and dd.cover_file == "/c/op.jpg")
+check("describe: cover file passed on (inside <settings>/<id>)", dd and dd.cover_file == "/tmp/ko/tasc/covers/op.jpg")
+-- 4.10.30 (review of 4.10.29, N8): only files in the provider's cover folder
+for _, bad in ipairs({ "/c/op.jpg", "/tmp/ko/tascabile/x.jpg", "/tmp/ko/tasc/../librimela.lua",
+    "/tmp/ko/tasc/./x.jpg", "covers/op.jpg", "/tmp/ko/tasc" }) do
+    local d2 = R.describe("/tasc/op/3.cbz?cover=" .. bad)
+    check("N8: cover_file outside the provider's folder dropped: " .. bad, d2 and d2.series == "One Piece" and d2.cover_file == nil)
+end
+check("N8: coverDir: declared cover_dir wins, trailing / removed",
+    R.coverDir({ id = "x", cover_dir = "/mnt/us/c/" }) == "/mnt/us/c" and R.coverDir({ id = "x" }) == "/tmp/ko/x")
+check("N8: a cover_dir that is not a string is refused", R.register({ id = "x", items = function() return {} end,
+    open = function() end, cover_dir = 3 }) == nil)
 check("describe: not owned -> nil", R.describe("/books/x.epub") == nil)
 check("describe: provider error -> nil", R.describe("/tasc/bad.cbz") == nil)
 check("describe must be a function", R.register({ id = "x", items = function() end, open = function() end, describe = 1 }) == nil)
@@ -3832,12 +3843,15 @@ do
     local asked = {}
     Data.imageFile = function(p) table.insert(asked, p); if p == "/cache/op.jpg" then return { cover = p } end end
     package.loaded["bookinfomanager"] = { getBookInfo = function() return { cover_bb = thumb } end }
-    R.register({ id = "tasc41029", items = function() return {} end, open = function() end,
+    Data._renewed = {}
+    R.register({ id = "tasc41029", items = function() return {} end, open = function() end, cover_dir = "/cache",
         owns = function(f) return f:find("^/t/") ~= nil end,
         describe = function(f)
             if f == "/t/op1.cbz" or f == "/t/gone.cbz" then return { series = "One Piece", source = "M", cover_file = "/cache/op.jpg" } end
             if f == "/t/fma.cbz" then return { series = "Fullmetal", source = "M", cover_file = "/cache/missing.jpg" } end
             if f == "/t/plain.cbz" then return { series = "Berserk", source = "M" } end
+            if f == "/t/aot.cbz" then return { series = "L'attacco dei giganti", source = "M" } end
+            if f == "/t/opc.cbz" then return { series = "One Piece - Digital Colored Comics", source = "M" } end
         end })
     -- Cronologia (and every cover of a provider's chapter): the series cover first
     local c1 = Data.colorCover("/t/op1.cbz", 100, 150)
@@ -3861,20 +3875,28 @@ do
         and Data.entryCoverFile(nil, files, aliases) == nil)
     -- an alias saved with an old title follows the provider's current one
     local stored = {
-        old = { key = "tasc41029\nOne Piece - Digital Colored Comics\nM", title = "One Piece - Digital Colored Comics",
-                source = "M", file = "/t/gone.cbz", chapter = "Capitolo 1" },
+        old = { key = "tasc41029\nShingeki no Kyojin\nM", title = "Shingeki no Kyojin",
+                source = "M", file = "/t/aot.cbz", chapter = "Capitolo 1" },
+        -- review of 4.10.29, N9: two different series with similar names stay apart
+        opc = { key = "tasc41029\nOne Piece - Digital Colored Comics\nM", title = "One Piece - Digital Colored Comics",
+                source = "M", file = "/t/opc.cbz" },
         same = { key = "tasc41029\nOne Piece\nM", title = "One Piece", source = "M", file = "/t/op1.cbz" },
         off = { key = "other\nZ\n", title = "Z", file = "/z/z.cbz" },
         nofile = { key = "tasc41029\nQ\nM", title = "Q" },
     }
     local found = Data.renewAliases(stored, {})
-    check("old alias: the provider's current title wins", found.old and found.old.title == "One Piece"
-        and found.old.key == "tasc41029\nOne Piece\nM" and found.old.file == "/t/gone.cbz" and found.old.chapter == "Capitolo 1")
+    check("old alias (series renamed by its source): the provider's current title wins",
+        found.old and found.old.title == "L'attacco dei giganti" and found.old.key == "tasc41029\nL'attacco dei giganti\nM"
+        and found.old.file == "/t/aot.cbz" and found.old.chapter == "Capitolo 1")
     check("old alias: same title, other provider or no file -> left alone",
         found.same == nil and found.off == nil and found.nofile == nil)
+    check("N9: «One Piece - Digital Colored Comics» is not renamed to «One Piece»", found.opc == nil)
     local merged, changed = Data.mergeAliases(stored, found)
-    check("old alias updated in the aliases file (merge), others kept", changed == true and merged.old.title == "One Piece"
-        and merged.same.title == "One Piece" and merged.off.title == "Z")
+    check("old alias updated in the aliases file (merge), others kept", changed == true
+        and merged.old.title == "L'attacco dei giganti" and merged.same.title == "One Piece" and merged.off.title == "Z")
+    local top = Data.mergeBooks({ { id = 1, md5 = "same", title = "x", secs = 10, pages = 1 },
+        { id = 2, md5 = "opc", title = "y", secs = 5, pages = 1 } }, merged)
+    check("N9: the two One Piece series stay two entries of Più letti", #top == 2, tostring(#top))
     local _, again = Data.mergeAliases(merged, Data.renewAliases(merged, {}))
     check("guard: renewed once, then nothing to write", again == false)
     local f2 = Data.renewAliases(stored, { old = { key = "k", title = "Dal registro" } })
@@ -3884,9 +3906,101 @@ do
     local src = io.open(PLUGIN_DIR .. "/librimela/standalone/data.lua"):read("*a")
     check("statsAliases renews the stored aliases before merging",
         src:find("Data.renewAliases(stored, found)", 1, true) ~= nil)
-    check("Più letti passes the series cover to its rows", src:find("e.cover_file = Data.entryCoverFile(e, files, aliases)", 1, true) ~= nil
-        and io.open(PLUGIN_DIR .. "/librimela/standalone/booklist.lua"):read("*a"):find("Data.coverFile(cover_file", 1, true) ~= nil)
+    check("Più letti passes the series cover to its rows (asked when the row is drawn)",
+        src:find("e._cover_src = src", 1, true) ~= nil
+        and io.open(PLUGIN_DIR .. "/librimela/standalone/booklist.lua"):read("*a"):find("Data.coverFile(cover_file", 1, true) ~= nil
+        and io.open(PLUGIN_DIR .. "/librimela/standalone/booklist.lua"):read("*a"):find("Data.entryCover(e)", 1, true) ~= nil)
     Data.imageFile, package.loaded["bookinfomanager"] = saved_if, saved_bim
+end
+
+print("== Copertine dei fornitori: costo e percorsi (4.10.30)")
+do
+    local Data = require("librimela/standalone/data")
+    local R = require("librimela/content/registry")
+    local saved = { ri = package.loaded["ui/renderimage"], lfs = package.loaded["libs/libkoreader-lfs"] }
+    local decoded, freed, sizes = 0, 0, {}
+    local function fakeBB(w, h)
+        local bb = { w = w, h = h }
+        function bb.getWidth() return bb.w end
+        function bb.getHeight() return bb.h end
+        function bb.copy() return fakeBB(bb.w, bb.h) end
+        function bb.free() freed = freed + 1 end
+        return bb
+    end
+    package.loaded["ui/renderimage"] = {
+        renderImageFile = function(_, path) decoded = decoded + 1; if path:find("bad") then return nil end; return fakeBB(1500, 2100) end,
+        scaleBlitBuffer = function(_, bb, w, h) return fakeBB(w, h) end,
+    }
+    package.loaded["libs/libkoreader-lfs"] = { attributes = function(path, what)
+        local a = { mode = "file", size = sizes[path] or 300000, modification = 7 }
+        if what then return a[what] end
+        return a
+    end }
+    Data._images = {}
+    -- N2: one decode per cover and size, each row gets its own copy
+    local a1 = Data.imageFile("/s/tasc/covers/op.jpg", 100, 150)
+    local a2 = Data.imageFile("/s/tasc/covers/op.jpg", 100, 150)
+    check("N2: the rows of one series decode its cover once", decoded == 1 and a1 and a2 and a1 ~= a2, tostring(decoded))
+    check("N2: each row gets a copy of the scaled cover (rows free their own)", a2.w == 100 and #Data._images == 1
+        and Data._images[1].bb ~= a1 and Data._images[1].bb ~= a2)
+    Data.imageFile("/s/tasc/covers/op.jpg", 200, 300)
+    check("N2: another size is decoded again", decoded == 2)
+    sizes["/s/tasc/covers/op.jpg"] = 300001
+    Data.imageFile("/s/tasc/covers/op.jpg", 100, 150)
+    check("N2: a cover changed on disk is decoded again", decoded == 3)
+    Data.imageFile("/s/tasc/covers/bad.jpg", 100, 150); Data.imageFile("/s/tasc/covers/bad.jpg", 100, 150)
+    check("N2: an unreadable file is not decoded at every row", decoded == 4)
+    local cmax = Data.IMAGE_CACHE_MAX
+    Data.IMAGE_CACHE_MAX = 3
+    for i = 1, 6 do Data.imageFile("/s/tasc/covers/" .. i .. ".jpg", 100, 150) end
+    check("N2: at most IMAGE_CACHE_MAX covers kept, the old ones freed", #Data._images == 3 and freed >= 3, #Data._images .. " " .. freed)
+    Data.IMAGE_CACHE_MAX = cmax
+    check("N2: default: 24 covers", Data.IMAGE_CACHE_MAX == 24)
+    -- N8: a file too big is not decoded
+    local before = decoded
+    sizes["/s/tasc/covers/huge.jpg"] = Data.IMAGE_MAX_BYTES + 1
+    check("N8: a cover over IMAGE_MAX_BYTES is not decoded", Data.imageFile("/s/tasc/covers/huge.jpg", 100, 150) == nil
+        and decoded == before and Data.IMAGE_MAX_BYTES == 4 * 1024 * 1024)
+    Data._images = {}
+    package.loaded["ui/renderimage"], package.loaded["libs/libkoreader-lfs"] = saved.ri, saved.lfs
+
+    -- N3: describe once per file and screen
+    local asked = {}
+    R.register({ id = "tasc41030", items = function() return { { key = "a", title = "A", cover_file = "/elsewhere/a.jpg" },
+            { key = "b", title = "B", cover_file = "/cv/b.jpg" } } end,
+        open = function() end, cover_dir = "/cv",
+        owns = function(f) return f:find("^/u/") ~= nil end,
+        describe = function(f) asked[f] = (asked[f] or 0) + 1; return { series = "S" .. f, source = "M", cover_file = "/cv/s.jpg" } end })
+    local items = R.items("tasc41030")
+    check("N8: an item's cover_file outside the provider's folder is dropped", items[1].cover_file == nil and items[2].cover_file == "/cv/b.jpg")
+    Data.newScreen()
+    Data.describe("/u/1.cbz"); Data.describe("/u/1.cbz"); Data.providerName("/u/1.cbz")
+    check("N3: the provider is asked once per file in a screen", asked["/u/1.cbz"] == 1, tostring(asked["/u/1.cbz"]))
+    Data.newScreen(); Data.describe("/u/1.cbz")
+    check("N3: a new screen asks again", asked["/u/1.cbz"] == 2)
+    R.changed("tasc41030"); Data.describe("/u/1.cbz")
+    check("N3: a change of the provider's items asks again", asked["/u/1.cbz"] == 3)
+    check("N3: nobody describes it: remembered too", (function()
+        Data.describe("/b/plain.epub"); return Data._desc["/b/plain.epub"] == false end)())
+    -- N3: each stored alias is renewed once per session
+    Data._renewed = {}
+    local stored = { m1 = { key = "tasc41030\nOld\nM", title = "Old", file = "/u/9.cbz" } }
+    Data.newScreen(); Data.renewAliases(stored, {})
+    Data.newScreen(); Data.renewAliases(stored, {})
+    check("N3: a stored alias is looked at once per session, not at every calculation", asked["/u/9.cbz"] == 1, tostring(asked["/u/9.cbz"]))
+    -- N3: Più letti: the series cover only for rows drawn, at most two files asked
+    asked = {}
+    Data.newScreen()
+    local files = { a = { file = "/u/10.cbz", rank = 2 }, b = { file = "/u/11.cbz", rank = 1 } }
+    local aliases = { a = { file = "/u/12.cbz" }, b = { file = "/u/13.cbz" }, c = { file = "/u/14.cbz" } }
+    local e = { series = "S", md5s = { "a", "b", "c" }, _cover_src = { files = files, aliases = aliases } }
+    check("N3: nothing asked before the row is drawn", next(asked) == nil)
+    check("N3: the cover of the most recent chapter", Data.entryCover(e) == "/cv/s.jpg" and asked["/u/11.cbz"] == 1)
+    local n = 0; for _ in pairs(asked) do n = n + 1 end
+    check("N3: one file asked when it has a cover", n == 1)
+    Data.entryCover(e)
+    check("N3: asked once per entry", asked["/u/11.cbz"] == 1)
+    R.unregister("tasc41030")
 end
 
 print("== Indice e annotazioni: ricerca (4.10.3)")

@@ -44,6 +44,7 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `menu()` | `→ { { text, callback }, … }` | no | non usato da LibriMela 4.0.0-alpha.5 (riservato) |
 | `search_online(query)` | funzione | no | riga «Cerca nelle fonti di …» nel dialogo Cerca; chiamata solo su richiesta, mai mentre si scrive |
 | `search_label` | stringa con `%1` | no | testo di quella riga; prima della digitazione `«%1»` viene tolto |
+| `cover_dir` | percorso | no | (4.10.30) cartella dei file di copertina del fornitore; senza, `<cartella delle impostazioni di KOReader>/<id>` (dove li tiene Tascabile). Un `cover_file` fuori da questa cartella, relativo o con parti `.` o `..` viene ignorato; un file oltre 4 MB non viene decodificato |
 | `describe(path)` | `→ { series, chapter, source, cover_file }` | no | (alpha.10) cosa è un file del fornitore, per la tendina del lettore: titolo = serie, poi capitolo e fonte; campi non stringa scartati; **mai una percentuale** (LibriMela mostra solo l'avanzamento del file = capitolo). Solo dati locali |
 
 ## Voce
@@ -55,7 +56,7 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `kind` | `"book"` \| `"manga"` \| `"comic"` | filtro: manga e comic sono «Fumetti» |
 | `caption` | stringa | riga sotto il titolo («Cap. 181 · 10%»). **LibriMela non calcola mai una percentuale per una voce**: la decide il fornitore |
 | `authors` | stringa | scheda di Continua a leggere, ricerca |
-| `cover_file` | percorso | copertina (solo file locale già presente); senza, copertina disegnata dal titolo |
+| `cover_file` | percorso | copertina (solo file locale già presente, dentro `cover_dir`); senza, copertina disegnata dal titolo |
 | `recent_time` | secondi | Continua a leggere, Recenti, ordine «Recenti» |
 | `added_time` | secondi | scaffale «Aggiunti», ordine «Aggiunti» |
 | `updated_time` | secondi | ordine «Aggiornati» (MINOR 2, LibriMela 4.10.10): ultimi contenuti nuovi; senza, vale la data di aggiunta |

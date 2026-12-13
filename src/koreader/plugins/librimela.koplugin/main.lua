@@ -916,23 +916,33 @@ function LibriMela:restoreEverything()
             local failed = {}
             -- 4.10.22: `false` without an error (the Cover Browser or Gestures plugin is off,
             -- the copy stays) is «non tornato» as well; nil means there was nothing to restore
+            -- 4.10.30 (review of 4.10.28, B5): a third value is the reason (a damaged copy),
+            -- named next to the part; the second value of the grid lists the keys left
             local function try(label, fn, ...)
-                local ok, r = pcall(fn, ...)
+                local ok, r, extra, why = pcall(fn, ...)
                 if not ok or r == false then
-                    logger.warn("LibriMela: «Ripristina tutto»:", label, "not restored:", ok and "its plugin is off" or r)
-                    table.insert(failed, label)
+                    logger.warn("LibriMela: «Ripristina tutto»:", label, "not restored:",
+                        ok and (why or "its plugin is off") or r)
+                    table.insert(failed, (ok and type(why) == "string") and (label .. " (" .. why .. ")") or label)
                 end
+                return ok and r, extra
             end
             try("luce calda", Themes.applyWarmth, {}) -- give back the warmth saved by Rilassante
             try("angoli dei gesti", self.restoreGestures, self) -- the corners of «Configurazione consigliata»
             local groups = Backup.restoreAll()
-            try("griglia della libreria", Library.restoreCoverGrid, self, true) -- quiet: the window below says it all
+            local grid_ok, grid_kept = try("griglia della libreria", Library.restoreCoverGrid, self, true) -- quiet: the window below says it all
             Settings.save("enabled", false)
             Settings.flush()
             local head = #failed == 0
                 and ("Ripristino completato (" .. #groups .. " gruppi di impostazioni).")
                 or ("Ripristino non completo, non tornati: " .. table.concat(failed, ", ")
                     .. ". Il resto è tornato (" .. #groups .. " gruppi di impostazioni).")
+            if grid_ok == true and type(grid_kept) == "table" and #grid_kept > 0 then
+                local names = {}
+                for _, k in ipairs(grid_kept) do names[#names + 1] = Library.KEY_NAMES[k] or k end
+                head = head .. "\nGriglia: lasciate come sono ora, perché non avevano più il valore della griglia: "
+                    .. table.concat(names, ", ") .. "."
+            end
             UIManager:show(ConfirmBox:new{
                 text = head .. "\nIl plugin è ora disattivato. Riavviare KOReader?",
                 ok_text = "Riavvia",
