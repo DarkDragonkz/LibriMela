@@ -2,6 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.33 — 13/12/2026
+Correzione della 4.10.32: i fondi pastello tornano a colori.
+
+Da provare sul Kindle:
+- un fumetto o un manga con pagine a fondo pastello (menta, lavanda) a Media: pagine a colori, con il lampo;
+- un manga scansionato su carta azzurrina o rosata a Media: ancora senza lampi a colori.
+
+- Correzione colori: le pagine con un fondo pastello (menta, lavanda) e la carta solo nei margini sottili e fra le vignette tornano a colori. Nella 4.10.32 erano scambiate per carta colorata.
+
 ## 4.10.32 — 13/12/2026
 Correzione colori più stabile: le scansioni su carta azzurrina, rosata o seppia scura tornano senza lampi a colori, e una pagina ha lo stesso verdetto qualunque pagina venga prima. Con lo zoom a riquadri meno pagine ridisegnate.
 
