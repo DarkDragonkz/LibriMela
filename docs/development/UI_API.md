@@ -268,7 +268,7 @@ local blocks = type(api) == "table" and api.API_VERSION == 1
 ## Aggiunte della MINOR 7 (LibriMela 4.10.28)
 
 Solo aggiunte: `(api.MINOR or 0) >= 7`. «Correzione colori» è un'impostazione di LibriMela
-(Schermo e refresh, D90) che vale per i due plugin: l'ospite la legge, non ne ha una sua.
+(Schermo e refresh, D90; di partenza «Media») che vale per i due plugin: l'ospite la legge, non ne ha una sua.
 
 | Funzione | Cosa fa |
 |---|---|

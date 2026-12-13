@@ -59,7 +59,7 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
    Kindle (K-07) superano circa 1 s.
 
 Tascabile, da correggere nel suo repository (nessuna modifica in LibriMela): dopo «Segna tutto come
-letto» la didascalia di una serie resta «Da leggere» (`simpleui_library.lua`, `M.caption` guarda
+letto» la didascalia di una serie resta «Da leggere» (`librimela_library.lua`, prima `simpleui_library.lua`, `M.caption` guarda
 solo l'ultimo capitolo aperto). Diagnosi e proposta mandate a Tascabile il 08/12/2026; LibriMela
 rilegge già le voci (test in `tools/test_standalone.lua`). Limiti accettati: `KNOWN_LIMITATIONS.md` §5.
 

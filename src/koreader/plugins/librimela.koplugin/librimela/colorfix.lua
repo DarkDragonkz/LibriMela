@@ -5,7 +5,7 @@ screens only (UI.colorOn()). Study: correzioni/colori-studio.md of the notes.
   Spenta  : nothing changes.
   Leggera : saturation 1.2 for colour pages of comics/PDF (KOReader's own page
             saturation, in memory only) and for LibriMela's covers. No flash added.
-  Media   : saturation 1.35, plus the Kaleido colour waveform: colour comics/PDF
+  Media   : the default (the user's choice, D90). Saturation 1.35, plus the Kaleido colour waveform: colour comics/PDF
             get KOReader's hardware dithering in memory («Colori pieni»), pictures
             of books keep their colour refresh (see extras.installCalmImages).
   Forte   : saturation 1.5, plus screens with covers refresh in colour (flashui,
@@ -27,7 +27,7 @@ local Settings = require("librimela/settings")
 local CF = {}
 
 CF.KEY = "color_fix"
-CF.DEFAULT = "light"
+CF.DEFAULT = "medium" -- the user's choice (13/12/2026, simulation of the four levels on Kaleido 3)
 CF.LEVELS = {
     { id = "off",    name = "Spenta", saturation = 1.0,  doc_waveform = false, screen_flash = false },
     { id = "light",  name = "Leggera", saturation = 1.2, doc_waveform = false, screen_flash = false },

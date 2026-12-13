@@ -541,12 +541,16 @@ do
     local saved = ui.view
     ui.view = fakeView
     plug_extras.installCalmImages(plugin)
+    -- 4.10.28: from «Correzione colori» Media (the default) pictures keep the colour
+    -- refresh (see below); calm images are what Spenta and Leggera keep
+    Settings.save("color_fix", "light")
     fakeView:paintTo({}, 0, 0)
-    check("book page with pictures: colour-waveform hint cleared", fakeView.dialog.dithered == nil)
+    check("book page with pictures: colour-waveform hint cleared (Leggera)", fakeView.dialog.dithered == nil)
     Settings.save("kaleido_image_flash", true)
     fakeView:paintTo({}, 0, 0)
     check("option on: hint kept (full colour waveform)", fakeView.dialog.dithered == true)
     Settings.save("kaleido_image_flash", nil)
+    Settings.save("color_fix", nil)
     ui.view = saved
 end
 
@@ -571,8 +575,13 @@ do
     local all = function() return true end
     local saveLevel = function(l) Settings.save("color_fix", l) end
 
-    check("default level: Leggera", CF.level() == "light", tostring(CF.level()))
+    -- 4.10.28: the user chose Media as the starting level (after a simulation on Kaleido 3)
+    check("default level: Media (the user's choice)", CF.level() == "medium", tostring(CF.level()))
+    check("the settings default is Media too", Settings.DEFAULTS.color_fix == "medium")
     local i = CF.info()
+    check("info at Media: saturation 1.35, screens unchanged",
+        i.level == "medium" and i.saturation == 1.35 and i.screen_refresh == "ui", i.level .. " " .. tostring(i.saturation))
+    saveLevel("light"); i = CF.info()
     check("info at Leggera: saturation 1.2, screens unchanged",
         i.level == "light" and i.saturation == 1.2 and i.screen_refresh == "ui", i.level .. " " .. tostring(i.saturation))
     for _, c in ipairs({ { "medium", 1.35, "ui" }, { "strong", 1.5, "flashui" }, { "off", 1.0, "ui" } }) do
@@ -588,8 +597,8 @@ do
     check("grey screen: a cover is not touched", (function() local b = page(10, 10, all); CF.saturate(b); return #b.sat == 0 end)())
     Screen.isColorEnabled = colorOn
     saveLevel("unknown")
-    check("an unknown value is Leggera", CF.level() == "light")
-    saveLevel(nil)
+    check("an unknown value is the default (Media)", CF.level() == "medium")
+    saveLevel("light")
 
     -- colour detection: a 24 x 24 grid, at least 3% of the points with max-min >= 24
     check("grey page: not colour", not CF.isColorBB(page(240, 240, none), 0, 0, 240, 240))
@@ -610,7 +619,7 @@ do
     check("grey cover: untouched", #b.sat == 0)
     saveLevel("off"); b = page(10, 10, all); CF.saturate(b)
     check("Spenta: cover untouched", #b.sat == 0)
-    saveLevel(nil)
+    saveLevel("light")
     check("nil cover: no error", CF.saturate(nil) == nil)
 
     -- screens
@@ -619,7 +628,7 @@ do
     check("Forte: a screen without covers keeps ui", CF.refreshMode("ui", false) == "ui")
     saveLevel("medium")
     check("Media: screens unchanged", CF.refreshMode("ui", true) == "ui")
-    saveLevel(nil)
+    saveLevel("light")
     check("Leggera: screens unchanged", CF.refreshMode("ui", true) == "ui")
     check("an opening flashui stays flashui", CF.refreshMode("flashui", false) == "flashui")
 
@@ -682,7 +691,7 @@ do
     r = reader(); CF.install({ ui = r.ui })
     paint(r, page(240, 240, all))
     check("Spenta: nothing changes", r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == false)
-    saveLevel(nil)
+    saveLevel("light")
 
     local saved_s = {}
     r = reader()
@@ -700,7 +709,7 @@ do
     saveLevel("medium")
     fv:paintTo({}, 0, 0)
     check("Media: book pictures keep the colour waveform", fv.dialog.dithered == true)
-    saveLevel(nil)
+    saveLevel("light")
     fv:paintTo({}, 0, 0)
     check("Leggera: book pictures stay calm", fv.dialog.dithered == nil)
     ui.view = saved
@@ -722,9 +731,11 @@ do
     for _, it in ipairs(m.sub_item_table) do
         if it.radio then radios = radios + 1; table.insert(names, it.text) end
     end
-    check("menu: four levels, Leggera recommended", radios == 4 and names[2]:find("Leggera", 1, true) ~= nil
-        and names[2]:find("consigliato", 1, true) ~= nil, table.concat(names, "|"))
+    check("menu: four levels, Media recommended", radios == 4 and names[3]:find("Media", 1, true) ~= nil
+        and names[3]:find("consigliato", 1, true) ~= nil and not names[2]:find("consigliato", 1, true), table.concat(names, "|"))
     check("menu: the title shows the level", m.text_func() == "Correzione colori: Leggera", m.text_func())
+    Settings.save("color_fix", nil)
+    check("menu: never chosen -> the title shows Media", m.text_func() == "Correzione colori: Media", m.text_func())
     local APIu = require("librimela/integration/ui")
     local origHC, told = APIu._hostChanged, 0
     APIu._hostChanged = function() told = told + 1; return true end

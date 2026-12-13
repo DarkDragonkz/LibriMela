@@ -182,7 +182,7 @@ file normali.
 
 ## Tascabile
 
-Ramo `main` di Tascabile, `tascabile/ui/simpleui_library.lua`: si registra presso ogni ospite
+Ramo `main` di Tascabile, `tascabile/ui/librimela_library.lua` (fino alla 0.36 `simpleui_library.lua`): si registra presso ogni ospite
 che parla l'API 1 (SimpleUI e/o LibriMela) con lo stesso fornitore. `owns` riconosce anche i file
 temporanei della lettura online (`cache/online`). Dalla 0.28.0 esporta `updated_time`
 (`entry.updated_at`), le azioni `mark_read`, `mark_unread` e `x_delete` (dal commit 69c9d5b di Tascabile solo

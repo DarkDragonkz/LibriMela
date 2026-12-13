@@ -4,7 +4,7 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
-- Correzione colori. Nuova voce in LibriMela › Schermo e refresh, solo su schermo a colori: Spenta, Leggera (di partenza), Media, Forte. Leggera rende un po' più vivi i colori delle pagine a colori di fumetti e PDF e delle copertine, senza lampi in più. Media usa anche il waveform a colori del Colorsoft nei fumetti e nelle immagini dei libri, con un breve lampo. Forte ridisegna a colori anche le schermate con copertine quando cambi pagina. I libri a cui hai cambiato i colori a mano restano come sono. Tascabile potrà usare la stessa impostazione.
+- Correzione colori. Nuova voce in LibriMela › Schermo e refresh, solo su schermo a colori: Spenta, Leggera, Media (di partenza, scelta da te), Forte. Media rende più vivi i colori di fumetti, PDF e copertine e usa il waveform a colori del Colorsoft, con un breve lampo sulle pagine nuove a colori; Leggera non aggiunge lampi, Forte ridisegna a colori anche le schermate con copertine quando cambi pagina. I libri a cui hai cambiato i colori a mano restano come sono. Tascabile potrà usare la stessa impostazione.
 - Content API: tolta `keepLibrary`, che serviva solo con SimpleUI.
 - Ripristina griglia precedente. Rimette una voce di Cover Browser solo se ha ancora il valore della griglia di LibriMela: quello che hai cambiato dopo, per esempio 4 colonne, resta, e il messaggio lo dice. Con il database occupato la voce di menu non si blocca più e la copia resta per un nuovo tentativo; una copia rovinata non tocca niente.
 - Registro. Se un fornitore (Tascabile) viene rifiutato, il log dice quale, perché, e che i suoi file si vedono come libri normali.

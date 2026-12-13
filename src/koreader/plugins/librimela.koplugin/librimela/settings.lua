@@ -34,7 +34,7 @@ M.DEFAULTS = {
     -- Comics / manga (librimela/comics): full colour refresh on each new page when
     -- "colori pieni" (hardware dithering) is on, even if books do not flash
     comic_color_refresh = true,
-    color_fix = "light",            -- «Correzione colori» (librimela/colorfix): off | light | medium | strong
+    color_fix = "medium",           -- «Correzione colori» (librimela/colorfix): off | light | medium | strong
     comic_footer = "hide",          -- "hide" (manga on the whole screen) | "show"; books unaffected
 
     -- Editorial CSS blocks (librimela/typography)

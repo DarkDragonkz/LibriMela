@@ -1180,13 +1180,13 @@ function LibriMela:screenMenu()
     t[#t].separator = true
     table.insert(t, self:colorFixMenu())
     table.insert(t, featureToggle("Libri: lampo a colori sulle pagine con immagini", "kaleido_image_flash", nil,
-        "Spento (consigliato): nei libri le pagine con immagini si aggiornano come le altre, senza il lampo azzurro/rosa del pannello Kaleido. Acceso: colori delle immagini più saturi, con lampo colorato. Per fumetti e manga vedi «Fumetti e manga»."))
+        "Vale con «Correzione colori» Spenta o Leggera: spento, nei libri le pagine con immagini si aggiornano come le altre, senza il lampo azzurro/rosa del pannello Kaleido; acceso, colori delle immagini più saturi, con lampo colorato. Con «Correzione colori» Media (di partenza) o Forte le immagini dei libri usano già il refresh a colori. Per fumetti e manga vedi «Fumetti e manga»."))
     t[#t].separator = true
     table.insert(t, {
         text = "Perché lo schermo diventa nero?",
         keep_menu_open = true,
         callback = function()
-            UIManager:show(InfoMessage:new{ text = "È il refresh completo dell'E-Ink: lo schermo si inverte un istante per cancellare i residui della pagina precedente (ghosting). KOReader lo fa ogni N pagine, ai cambi di capitolo e sulle pagine con immagini grandi. Più lampi = pagine più pulite; meno lampi = più residui grigi.\n\nSul Colorsoft le pagine con immagini possono usare il waveform a colori, il cui lampo passa per azzurro e rosa: è spento di default nei libri.\n\nResidui grigi? Scorri in diagonale sullo schermo per un refresh completo manuale." })
+            UIManager:show(InfoMessage:new{ text = "È il refresh completo dell'E-Ink: lo schermo si inverte un istante per cancellare i residui della pagina precedente (ghosting). KOReader lo fa ogni N pagine, ai cambi di capitolo e sulle pagine con immagini grandi. Più lampi = pagine più pulite; meno lampi = più residui grigi.\n\nSul Colorsoft le pagine con immagini possono usare il waveform a colori, il cui lampo passa per azzurro e rosa: lo decide «Correzione colori» (da Media in su le immagini dei libri lo usano).\n\nResidui grigi? Scorri in diagonale sullo schermo per un refresh completo manuale." })
         end,
     })
     return t

@@ -31,7 +31,7 @@ LuaSec di KOReader fino a 2026.07 non controlla il nome host del certificato: ve
 | Kindle Colorsoft, 1272×1696, 300 dpi, verticale | riferimento | T, E, K | |
 | Orientamento orizzontale | supportato | E | Home, Libreria, Altro, Cerca, Esplora (foto `ui-audit/g1/`) |
 | Colore spento («Resa dei colori» off) | supportato | E | schermate e copertine in grigi (4.8.1) |
-| «Correzione colori» (4.10.28, D90) | da provare | T, E | Leggera di partenza; misure nell'emulatore con la copia del Kindle in CHECKPOINT; la resa vera si vede solo sul Colorsoft |
+| «Correzione colori» (4.10.28, D90) | da provare | T, E | Media di partenza (scelta dell'utente); misure nell'emulatore con la copia del Kindle in CHECKPOINT; la resa vera si vede solo sul Colorsoft |
 | Modalità notte | supportata | E | Home, Libreria, Controlli (`ui-audit/after/emu-A09x`) |
 | Kindle Paperwhite 5 (1236×1648) | supportata come risoluzione | E | Home, Libreria, Altro, Cerca; schermo in bianco e nero **non** provato |
 | Altri dispositivi KOReader (Kobo, PocketBook, Android) | non provati | — | nessun codice specifico del Kindle tranne l'aggiornamento di KOReader in *Altro › Aggiornamenti* |
