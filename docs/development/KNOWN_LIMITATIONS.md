@@ -30,6 +30,7 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | L-01 | La Libreria legge al massimo 10 000 file e 8 livelli di cartelle | tempo e memoria su E-Ink; oltre il limite lo dice in una riga (dal G3) | i tempi del Kindle lo permettono (K-07) |
 | L-02 | Nessun indice persistente della Libreria | non giustificato dalle misure su PC (D73); non eviterebbe la lettura delle cartelle, perché i libri arrivano anche via USB o Calibre con KOReader chiuso; un indice guasto o indietro nasconderebbe libri | i tempi sul Kindle (K-07) superano circa 1 s |
 | L-03 | Interfaccia solo in italiano | progetto personale in italiano | richiesta di un'altra lingua |
+| L-04 | Chi usava SimpleUI può avere ancora `start_with = "homescreen_simpleui"` in `settings.reader.lua`; LibriMela non lo tocca | KOReader (2026.07.2, letto in `reader.lua` e `filemanagermenu.lua`) tratta un valore sconosciuto come «filemanager»: all'avvio apre il file manager e LibriMela mostra la sua Home, senza errori (provato il 13/12/2026 sulla copia del Kindle, avvio senza percorso come sul Kindle). Unico effetto: in Impostazioni › Avvia con il titolo dice «file browser» ma nessuna voce è spuntata; sceglierne una lo sistema | KOReader cambia la lettura di `start_with` e il valore dà un errore o un ripiego diverso |
 
 ## 3. Sicurezza degli aggiornamenti
 
