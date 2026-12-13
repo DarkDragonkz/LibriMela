@@ -321,19 +321,21 @@ riuscito» nella riga, mai un crash. LibriMela non legge file né database di Ta
 
 ## Tascabile
 
-Ramo `main` di Tascabile, `tascabile/ui/librimela.lua`. Senza
-LibriMela, con LibriMela spento o con un'altra versione dell'API non cambia nulla.
+Ramo `main` di Tascabile, `tascabile/ui/librimela.lua` e `App:hub()` in `tascabile/ui/app.lua`
+(stato della 0.40.4). Senza LibriMela, con LibriMela spento o con un'altra versione dell'API
+Tascabile resta com'è: si apre su Esplora, con Novità, la ricerca e le fonti, e Altro.
 
-Con LibriMela attivo, la finestra di Tascabile:
-- si apre con le barre di LibriMela (scheda accesa: Home, Libreria o Esplora, secondo da
-  dove si arriva);
-- ha le sezioni come schede nel titolo (Libreria · Novità · Esplora · Altro), senza una
-  Home propria;
-- usa lo stile interno `librimela`: titoli serif, pulsanti a pillola, bordi sottili,
-  niente ombre;
+Con LibriMela attivo Tascabile è la scheda Esplora di LibriMela. Dalla 0.40.0 non ha più Home,
+Libreria, Cronologia, stili né temi propri: serie, letture e cronologia stanno nella Home, nella
+Libreria e in Altro › Cronologia di LibriMela (Content API). La finestra di Tascabile:
+- si apre con le barre di LibriMela; la scheda accesa è quella da cui si arriva (`M.tab_for`:
+  Home, Libreria o Cerca, altrimenti Esplora);
+- non ha schede proprie nel titolo: Novità, Download e le impostazioni si aprono come pagine,
+  con «indietro»; le impostazioni si chiamano «Impostazioni Tascabile» (rotella in Esplora);
+- prende colori, caratteri e misure dai `tokens()` (`M.palette`), con il solo stile Mela;
 - mostra i menu come fogli d'azioni;
-- in «Altro», chiama le impostazioni di stile e tema «Stile senza LibriMela» e «Tema senza
-  LibriMela».
+- segue la Correzione colori di LibriMela (`colorFix`, `saturate`, `refreshMode`) per le
+  copertine e il cambio pagina delle sue schermate.
 
 Il fornitore della Content API passa a Tascabile l'origine di LibriMela (`host_origin`).
 Con quella si sceglie la scheda da accendere.

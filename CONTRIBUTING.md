@@ -66,7 +66,10 @@ separato dal tuo, con libri di prova.
 
 ## Rilasci
 
-Solo il manutentore pubblica le release: versione in `_meta.lua`, `main.lua` e `tools/build.py`,
+Le release le pubblica solo il manutentore del repository, cioè chi ha i permessi di scrittura
+su `main` e sui tag: chi contribuisce con una pull request non crea tag e non cambia versione.
+Le release intermedie su `main` con la CI verde non aspettano un'approvazione per ogni tag: la
+revisione si fa dopo, e una correzione è una versione nuova. Per pubblicare: versione in `_meta.lua`, `main.lua` e `tools/build.py`,
 sezione in `CHANGELOG.md`, tag `vX.Y.Z`. Il workflow `release.yml` costruisce i pacchetti, li
 verifica e li pubblica con i file `.sha256`. Un tag con «-» viene pubblicato come prerelease; per
 renderlo «Latest»: `gh release edit vX.Y.Z --prerelease=false --latest`. Una release pubblicata non

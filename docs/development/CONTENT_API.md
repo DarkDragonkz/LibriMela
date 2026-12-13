@@ -5,10 +5,10 @@ nella Libreria e in Cerca di LibriMela, **una voce per contenuto** (per esempio 
 serie con centinaia di capitoli), senza documenti finti sul disco e senza che LibriMela
 sappia nulla di quel plugin.
 
-Il contratto è **lo stesso** dell'estensione dei contenuti esterni della Library di
-SimpleUI (API 1, `features/library/sui_external_content`): un fornitore scritto per
-l'una funziona con l'altra, e un plugin può registrarsi presso entrambe con lo stesso
-oggetto.
+Il contratto è nato uguale a quello dell'estensione dei contenuti esterni della Library di
+SimpleUI (API 1, `features/library/sui_external_content`). Oggi conta solo per la storia:
+LibriMela non convive più con SimpleUI (D89, 4.10.23-4.10.28) e Tascabile dalla 0.37.0 si
+registra solo presso LibriMela. Il formato non è cambiato, ma con SimpleUI non si prova più.
 
 L'aspetto della finestra del fornitore dentro LibriMela (barre, stile, menu) è un'altra API:
 `UI_API.md` (UI Integration API, D4.5).
@@ -71,11 +71,23 @@ Nota storica: `describe` (D30, alpha.10), `source` e `new_count` (D66, D4.10) so
 `MINOR`: sono facoltativi, e un LibriMela che non li conosce li ignora. La versione resta quella
 indicata qui.
 
+`cover_dir` (4.10.30) è entrato apposta senza alzare la `MINOR`. La `MINOR` serve a un fornitore
+per sapere se può contare su qualcosa del registro: una funzione nuova, o un campo che cambia cosa
+mostra LibriMela e che il fornitore deve sapere se viene letto (come `updated_time` per
+l'ordinamento, MINOR 2). `cover_dir` è il contrario: lo dichiara il fornitore e serve solo a
+LibriMela, per scartare i `cover_file` fuori da quella cartella. Un LibriMela che non lo conosce
+lo ignora e un fornitore non ha niente da fare in modo diverso: senza `cover_dir` vale
+`<cartella delle impostazioni>/<id>`, che è dove Tascabile tiene già le copertine. Alzare la
+`MINOR` non darebbe al fornitore nessuna informazione utile. La regola, dalla 4.10.30: la
+`MINOR` sale per funzioni nuove del registro e per campi delle voci che il fornitore deve poter
+riconoscere; non sale per campi facoltativi del fornitore che servono solo ai controlli di
+LibriMela.
+
 ## Versione 1.1 (LibriMela 4.3.0)
 
 Solo aggiunte, con un'eccezione: dalla 4.10.25 le righe 1.0 di `actions()` non si mostrano più
 (D89); un fornitore 1.0 si registra e apre le sue voci, il menu offre solo «Apri». Un fornitore 1.1 funziona anche con
-SimpleUI e con LibriMela 4.2, che ignorano i campi nuovi. Per sapere se ci sono:
+LibriMela 4.2, che ignora i campi nuovi. Per sapere se ci sono:
 `(reg.MINOR or 0) >= 1`.
 
 ### Campi nuovi del fornitore (tutti facoltativi)
@@ -145,7 +157,7 @@ Compatibilità: `unread = true` vale `status = "unread"`; `offline = true/false`
 | `capabilities(p)` | insieme delle capacità |
 | `itemActions(p, key, origin)` | azioni normalizzate di una voce (mai vuoto: «Apri») |
 | `run(p, key, azione, origin, done)` | esegue un'azione, protetta |
-| `itemStatus(it)`, `storage(it)`, `isOffline(it)`, `progress(it)`, `uid(p, key)`, `errorText(err)` | normalizzazione dei campi |
+| `itemStatus(it)`, `storage(it)`, `isOffline(it)`, `onDevice(it)`, `progress(it)`, `uid(p, key)`, `errorText(err)` | normalizzazione dei campi (`onDevice`: capitoli scaricati o importati, non solo in cache) |
 
 Prova: plugin `tools/audit/lmcontent.koplugin`, da copiare solo nel profilo di prova
 dell'emulatore. Aggiunge tre serie «Prova …» con tutte le azioni, compresa una che fallisce
@@ -164,8 +176,9 @@ e uno scaricamento asincrono.
 `keepLibrary(widget)` è stata tolta nella 4.10.28 (D89): serviva solo con SimpleUI e Tascabile
 non l'ha mai chiamata.
 
-Ogni chiamata al fornitore è protetta: un errore in `items`, `open`, `owns` o `actions`
-finisce nel registro di KOReader e la voce o l'azione semplicemente non compare.
+Ogni chiamata al fornitore è protetta: un errore in `items`, `open`, `owns`, `describe`,
+`item_actions` o `run` finisce nel registro di KOReader e la voce o l'azione semplicemente non
+compare. `actions()` della 1.0 non si chiama più dalla 4.10.25 (D89).
 
 ## Percorsi interni
 
@@ -183,8 +196,8 @@ file normali.
 
 ## Tascabile
 
-Ramo `main` di Tascabile, `tascabile/ui/librimela_library.lua` (fino alla 0.36 `simpleui_library.lua`): si registra presso ogni ospite
-che parla l'API 1 (SimpleUI e/o LibriMela) con lo stesso fornitore. `owns` riconosce anche i file
+Ramo `main` di Tascabile, `tascabile/ui/librimela_library.lua` (fino alla 0.36 `simpleui_library.lua`): dalla 0.37.0 si registra solo
+presso LibriMela (prima anche presso SimpleUI, con lo stesso fornitore). `owns` riconosce anche i file
 temporanei della lettura online (`cache/online`). Dalla 0.28.0 esporta `updated_time`
 (`entry.updated_at`), le azioni `mark_read`, `mark_unread` e `x_delete` (dal commit 69c9d5b di Tascabile solo
 `x_delete` chiede conferma), `source`
