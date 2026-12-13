@@ -28,7 +28,7 @@ Una riga per ogni prova che l'utente comunica in chat («provata la X, ok» oppu
 | release 4.x successive (versioni esatte non registrate) | fino all'08/12/2026 | ok: l'utente riferisce di averle provate senza problemi da segnalare |
 | non indicata | 08/12/2026 | foto della Libreria: «tutto un po' sfocato con una patina». Nell'emulatore le miniature in cache erano 90×135 px, ingrandite fino a 353 px: corretto nella 4.10.12. Il resto (grigi chiari) è lo stile Mela: punto 6 di `NEXT_TASKS.md` |
 | non indicata | 08/12/2026 | problema: Altro › «Spegni, riavvia, sospendi» › «Esci da KOReader» non fa nulla. Riprodotto nell'emulatore; corretto nella 4.10.11 (`Controls.finishExit`), non ancora riprovato sul Kindle |
-| 4.10.22 (con Tascabile 0.36.1) | 13/12/2026 | nessun problema rilevato dall'utente. Punti provati: tutti quelli «Da provare sul Kindle» delle release dalla 4.10.14 alla 4.10.22 (`CHANGELOG.md`). Dispositivo non specificato. L'utente: «Punto da provare su Kindle è tutto ok non ho rilevato particolari problemi» |
+| 4.10.22 (con Tascabile 0.36.1) | 13/12/2026 | nessun problema rilevato dall'utente. Dispositivo: Kindle Colorsoft (l'utente non ha un Paperwhite). Punti provati: quelli «Da provare sul Kindle» delle release dalla 4.10.14 alla 4.10.22 (`CHANGELOG.md`), compreso quello solo per il Colorsoft (lampi con «Colori pieni», 4.10.14). Non provato sul dispositivo: il profilo tipografico su un Paperwhite più vecchio (4.10.19), limite noto K-13. L'utente: «Punto da provare su Kindle è tutto ok non ho rilevato particolari problemi» |
 
 **SimpleUI.** Dal 13/12/2026 l'utente non usa più SimpleUI. Il codice d'integrazione resta com'è;
 le prove «con SimpleUI vero» (K-11) non sono più un punto aperto.

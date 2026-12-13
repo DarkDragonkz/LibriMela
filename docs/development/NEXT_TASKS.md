@@ -8,10 +8,14 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
 
 1. **Prove sul Kindle.** L'utente le comunica in chat; registrarle nella tabella «Prove sul Kindle»
    di `CHECKPOINT.md`. Il 13/12/2026, con la 4.10.22, l'utente ha provato tutti i punti «Da provare
-   sul Kindle» delle release dalla 4.10.14 alla 4.10.22: nessun problema rilevato (dispositivo non
-   specificato). Alcuni punti erano solo per un modello (il Colorsoft nella 4.10.14, un Paperwhite
-   più vecchio nella 4.10.19): l'utente non ha detto quale ha usato. Restano da guardare, perché
-   nell'emulatore non si provano:
+   sul Kindle» delle release dalla 4.10.14 alla 4.10.22 su un Kindle Colorsoft: nessun problema
+   rilevato. Il punto solo per il Colorsoft (lampi con «Colori pieni», 4.10.14) è provato. Quello
+   su un Paperwhite più vecchio (4.10.19) no: l'utente non ha un Paperwhite, il Paperwhite si prova
+   solo nell'emulatore (limite noto K-13 in `KNOWN_LIMITATIONS.md`). Prova possibile sul Colorsoft
+   per il bianco e nero (K-05, in parte): Impostazioni di KOReader › Schermo › «Resa dei colori»
+   spenta, poi Home, Libreria, Altro e un fumetto: LibriMela disegna come su uno schermo in bianco
+   e nero (niente arancione, `UI.colorOn` falso) e tutto resta leggibile. Restano da guardare,
+   perché nell'emulatore non si provano:
    - Altro › Aggiornamenti, compresa la riga KOReader (K-04);
    - tempi della Libreria con la libreria reale (K-07): in parte coperto dal punto della 4.10.19
      (Libreria e Home con molti libri, ok);

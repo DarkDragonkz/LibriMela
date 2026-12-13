@@ -47,13 +47,14 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 | K-02 | Luce, calore e Wi-Fi veri (X-17); slider del calore sul Colorsoft | hardware non emulabile | utente |
 | K-03 | Sospensione e ripresa, batteria, rete assente o lenta (LM-128, X-07 offline) | l'emulatore resta online e non sospende | utente |
 | K-04 | Aggiornamento OTA di KOReader nella riga di *Altro › Aggiornamenti* | non c'è OTA nell'emulatore | utente |
-| K-05 | Schermo in bianco e nero del Paperwhite | provata solo la risoluzione | utente con Paperwhite |
+| K-05 | Schermo in bianco e nero del Paperwhite | provata solo la risoluzione nell'emulatore; l'utente ha solo un Colorsoft. In parte si prova sul Colorsoft con Impostazioni › Schermo › «Resa dei colori» spenta: LibriMela disegna come in bianco e nero (`UI.colorOn` falso), ma il pannello resta quello del Colorsoft | utente, sul Colorsoft con i colori spenti (in parte) |
 | K-06 | Altre lingue di KOReader, altri dispositivi (Kobo, PocketBook, Android) | fuori dal dispositivo di riferimento | — |
 | K-07 | Tempi della Libreria sul Kindle; scansione «a freddo» vera | misure solo su PC, senza permessi di root per svuotare la cache | utente: aprire la Libreria due volte (la prima dopo un riavvio) e copiare da `koreader/crash.log` le righe «LibriMela: Libreria, scansione di N titoli in X ms» e «…filtri e ordine … in Y ms» (scritte da `Data.LOG_MIN_ITEMS` titoli in su) |
 | K-08 | Dizionario (LM-101) | nessun dizionario nel profilo di prova | utente |
 | K-09 | Anello dell'obiettivo (LM-113) e Home dopo il riavvio (X-15) | segnalati sul Kindle, non riprodotti nell'emulatore. Home e Statistiche rileggono `statistics.sqlite3` a ogni apertura, senza cache; KOReader vi scrive il tempo di lettura alla chiusura del libro e in sospensione, con i suoi limiti per pagina | utente |
 | K-10 | Timeout totale del download con un server lento | serve un server lento; provato solo nei test automatici | — |
-| K-11 | Ripristino della Home di SimpleUI con SimpleUI vero nella 4.10 | provato con i test automatici | — |
+| K-11 | Ripristino della Home di SimpleUI con SimpleUI vero nella 4.10 | provato con i test automatici; dal 13/12/2026 l'utente non usa più SimpleUI, quindi non è più un punto aperto (il codice resta) | — |
+| K-13 | Velocità sui Paperwhite (per esempio il profilo tipografico su un Paperwhite più vecchio, 4.10.19) | l'utente non ha un Paperwhite: provato solo nell'emulatore e nei test, che non riproducono la velocità del processore | — |
 | K-12 | Due «Esplora» nella barra (INV-060) | visto una volta con Tascabile caricato due volte; impossibile nel codice della 4.x (`Nav.tabs` inserisce «Esplora» una volta sola, test della 4.10.10), non riprodotto né da LibriMela né da Tascabile 0.28.0 | — |
 
 ## 5. Voci condivise con Tascabile E-Ink (riconciliate con la 0.28.0)
