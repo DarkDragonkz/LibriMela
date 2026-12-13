@@ -696,13 +696,13 @@ do
     paint(r, page(240, 240, all))
     check("colour comic at Leggera: saturation 1.2 in memory", r.view.state.saturation == 1.2, tostring(r.view.state.saturation))
     check("Leggera: no colour waveform", r.ui.document.hw_dithering == false and r.view.dialog.dithered ~= true)
-    -- 4.10.30 (N4, and no second flash when a book opens): judged on 1.0, drawn again on
-    -- 1.2 in the same paint, nothing asked to UIManager
-    check("Leggera: the page is drawn again with 1.2 in the same paint, no redraw asked, no flash",
-        #drawn_sat == 2 and drawn_sat[1] == 1.0 and drawn_sat[2] == 1.2 and #dirty == 0 and fulls() == 0,
+    -- 4.10.31 (review of 4.10.30, R1): the first page is drawn once, with the level's
+    -- saturation, and judged on its colours divided by it; nothing asked to UIManager
+    check("Leggera: the first colour page is drawn once, with 1.2, no redraw asked, no flash",
+        #drawn_sat == 1 and drawn_sat[1] == 1.2 and #dirty == 0 and fulls() == 0,
         table.concat(drawn_sat, ",") .. " / " .. table.concat(dirty, ","))
     paint(r, page(240, 240, all))
-    check("guard: the same page again: drawn once, with 1.2", #drawn_sat == 3 and drawn_sat[3] == 1.2)
+    check("guard: the same page again: drawn once, with 1.2", #drawn_sat == 2 and drawn_sat[2] == 1.2)
     check("the sidecar value is not changed", r.ui.document.configurable.saturation == 1.0)
 
     saveLevel("medium"); dirty = {}
@@ -807,6 +807,74 @@ do
         return bb
     end
     check("N1: grey screentone on strong sepia paper is not colour", not CF.isColorBB(toned({ r = 230, g = 200, b = 160 }), 0, 0, 240, 240))
+    -- 4.10.31 (review of 4.10.30, R2): a light colour over most of the page is not paper
+    local function pastel(colour, share)
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px, py)
+            local c = py < 240 * share and colour or { r = 250, g = 250, b = 248 }
+            if (px + py) % 7 == 0 then c = { r = 30, g = 28, b = 25 } end
+            return { getColorRGB32 = function() return c end }
+        end
+        return bb
+    end
+    for _, c in ipairs({ { "azzurro", { r = 150, g = 200, b = 240 } }, { "rosa", { r = 255, g = 205, b = 215 } },
+        { "menta", { r = 200, g = 235, b = 210 } }, { "lavanda", { r = 220, g = 210, b = 240 } } }) do
+        for _, share in ipairs({ 0.5, 0.7, 0.9, 1.0 }) do
+            check("R2: " .. c[1] .. " over " .. math.floor(share * 100) .. "% of the page is colour",
+                CF.isColorBB(pastel(c[2], share), 0, 0, 240, 240))
+        end
+    end
+    check("R2: peach over 70% with white margins is colour (the paper is read at the edges)", (function()
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px, py)
+            local inside = px > 20 and px < 220 and py > 20 and py < 220
+            local c = inside and { r = 250, g = 215, b = 185 } or { r = 250, g = 250, b = 248 }
+            return { getColorRGB32 = function() return c end }
+        end
+        return CF.isColorBB(bb, 0, 0, 240, 240)
+    end)())
+    check("R2: four light panels (blue, pink, green, cream) are colour", (function()
+        local bb = page(240, 240, none)
+        local cols = { { r = 170, g = 210, b = 240 }, { r = 250, g = 200, b = 210 }, { r = 200, g = 235, b = 200 }, { r = 250, g = 240, b = 210 } }
+        bb.getPixel = function(_, px, py)
+            local c = cols[(px < 120 and 1 or 2) + (py < 120 and 0 or 2)]
+            if px < 8 or py < 8 or px > 232 or py > 232 then c = { r = 250, g = 250, b = 248 } end
+            return { getColorRGB32 = function() return c end }
+        end
+        return CF.isColorBB(bb, 0, 0, 240, 240)
+    end)())
+    -- R3: thin colour fringes along the ink (scanner channels misaligned) are not colour
+    check("R3: red and cyan fringes along black lines on white paper are not colour", (function()
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px)
+            local m = px % 7 -- not a multiple of the sampling step (10 px here)
+            local c = { r = 250, g = 250, b = 248 }
+            if m == 3 then c = { r = 25, g = 25, b = 25 } elseif m == 2 then c = { r = 200, g = 120, b = 110 }
+            elseif m == 4 then c = { r = 120, g = 190, b = 200 } end
+            return { getColorRGB32 = function() return c end }
+        end
+        return not CF.isColorBB(bb, 0, 0, 240, 240)
+    end)())
+    check("R3: the same colours in areas wider than the fringe are colour", (function()
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px)
+            local m = px % 40
+            local c = { r = 250, g = 250, b = 248 }
+            if m < 10 then c = { r = 200, g = 120, b = 110 } elseif m < 20 then c = { r = 120, g = 190, b = 200 } end
+            return { getColorRGB32 = function() return c end }
+        end
+        return CF.isColorBB(bb, 0, 0, 240, 240)
+    end)())
+    -- R1: judged on the original colours: yellowed paper drawn at 1.35 or 1.5 stays grey,
+    -- a colour page drawn at 1.35 stays colour
+    check("R1: the saturation the page was drawn with is divided out", (function()
+        local v = { state = { saturation = 1.35 } }
+        local g1 = CF.isColorBB(scan(v, inkf), 0, 0, 240, 240, 1.35)
+        v.state.saturation = 1.5
+        local g2 = CF.isColorBB(scan(v, inkf, { r = 230, g = 200, b = 160 }), 0, 0, 240, 240, 1.5)
+        local c1 = CF.isColorBB(scan(v, inkf, nil, function(px, py) return px < 60 and py < 60 end), 0, 0, 240, 240, 1.5)
+        return not g1 and not g2 and c1
+    end)())
     check("N1: grey screentone on yellowed paper is not colour", not CF.isColorBB(toned(), 0, 0, 240, 240))
     check("N1: a red patch on strong sepia paper is colour", CF.isColorBB(scan(nil, inkf, { r = 230, g = 200, b = 160 },
         function(px, py) return px < 60 and py < 60 end), 0, 0, 240, 240))
@@ -834,22 +902,70 @@ do
     for pg = 2, 7 do paint(r, scan(r.view, inkf), pg); sats[#sats + 1] = r.view.state.saturation end
     check("N1: colour cover, then yellowed scans: no flash after the cover", fulls() == cover_fulls, table.concat(dirty, ","))
     check("N1: yellowed scans after a colour cover: no colour waveform", r.view.dialog.dithered ~= true)
+    -- 4.10.31 (R1): the page after a colour one is drawn with the level's saturation (the
+    -- one KOReader prepared it with) and judged dividing it out: strong sepia at Forte
+    Settings.save("color_fix", "strong")
+    local fr = reader(); CF.install({ ui = fr.ui })
+    paint(fr, page(240, 240, all), 1)
+    local f0 = fulls()
+    local sep_sat = {}
+    for pg = 2, 5 do
+        paint(fr, scan(fr.view, inkf, { r = 230, g = 200, b = 160 }), pg)
+        sep_sat[#sep_sat + 1] = fr.view.state.saturation
+    end
+    check("R1: Forte, colour cover then strong sepia drawn at 1.5: no flash, back to the book's saturation",
+        fulls() == f0 and fr.view.dialog.dithered ~= true and sep_sat[1] == 1.0, table.concat(sep_sat, ","))
+    Settings.save("color_fix", "medium")
     check("N1: yellowed scans keep the book's saturation (only colour pages get the level's)",
         (function() for _, v in ipairs(sats) do if v ~= 1.0 then return false end end; return true end)(), table.concat(sats, ","))
     paint(r, page(240, 240, all), 1)
     check("N1: back on the colour cover: the level's saturation before drawing", r.view.state.saturation == 1.35)
-    -- N4: the first look at a colour page: drawn on the book's saturation, then again on
-    -- the level's, asked after the paint (not dropped)
+    -- N4: the first colour page is shown with the level's saturation at once, and no
+    -- redraw is asked to UIManager (4.10.31: drawn once, with it)
     dirty, dropped = {}, 0
     r = reader(); CF.install({ ui = r.ui })
-    local seen_sat = {}
-    local pb = page(240, 240, all)
-    local gp0 = pb.getPixel
-    pb.getPixel = function(...) seen_sat[r.view.state.saturation] = true; return gp0(...) end
-    paint(r, pb, 3)
-    check("N4: the page is judged on the book's saturation", seen_sat[1.0] == true and seen_sat[1.35] == nil)
-    check("N4: the redraw with the level's saturation is not lost", dropped == 0 and r.view.state.saturation == 1.35
-        and fulls() == 1, table.concat(dirty, ",") .. " dropped " .. dropped)
+    paint(r, page(240, 240, all), 3)
+    check("N4: the first colour page is shown with the level's saturation, nothing dropped",
+        dropped == 0 and r.view.state.saturation == 1.35 and fulls() == 1, table.concat(dirty, ",") .. " dropped " .. dropped)
+    -- 4.10.31 (review of 4.10.30, R1): KOReader prepares the next pages (hint) with the
+    -- saturation in force after a paint; a page drawn with another one is a render more.
+    -- Model: a page cache by page and saturation, filled by the paint and by the hint.
+    local function renders(level, kinds)
+        local before = Settings.read("color_fix")
+        Settings.save("color_fix", level)
+        local rr = reader()
+        local cache, n, draws = {}, 0, {}
+        local cls1 = rr.view.paintTo
+        rr.view.paintTo = function(this, ...)
+            local k = this.state.page .. "@" .. tostring(this.state.saturation or 1.0)
+            if not cache[k] then cache[k] = true; n = n + 1 end
+            draws[this.state.page] = (draws[this.state.page] or 0) + 1
+            return cls1(this, ...)
+        end
+        CF.install({ ui = rr.ui })
+        for pg, kind in ipairs(kinds) do
+            local bb = kind == "c" and page(240, 240, all) or scan(rr.view, inkf)
+            paint(rr, bb, pg)
+            cache[(pg + 1) .. "@" .. tostring(rr.view.state.saturation or 1.0)] = true -- ReaderHinting
+        end
+        Settings.save("color_fix", before)
+        return n, draws
+    end
+    local colour8 = { "c", "c", "c", "c", "c", "c", "c", "c" }
+    local scans = { "c", "g", "g", "g", "g", "g", "g" }
+    local mixed = { "c", "g", "g", "g", "c", "g", "g" }
+    local n_off = renders("off", colour8)
+    local n_med = renders("medium", colour8)
+    check("R1: colour comic at Media: one render per page, as at Spenta (the hint is used)",
+        n_med == n_off and n_med == 1, n_med .. " vs " .. n_off)
+    local n_scan = renders("medium", scans)
+    check("R1: colour cover then yellowed scans at Media: no render more than at Spenta", n_scan == renders("off", scans), tostring(n_scan))
+    local n_mix, draws = renders("medium", mixed)
+    check("R1: a colour page after grey ones: the only page drawn twice (one render more)",
+        n_mix == renders("off", mixed) + 1 and draws[5] == 2 and draws[2] == 1 and draws[6] == 1, tostring(n_mix))
+    for _, lv in ipairs({ "light", "strong" }) do
+        check("R1: " .. lv .. ": colour comic, one render per page", (renders(lv, colour8)) == 1)
+    end
     -- N5: continuous view: the verdict is on the pages shown, not on KOReader's page number
     dirty = {}
     r = reader(); CF.install({ ui = r.ui }); r.view.page_scroll = true
@@ -859,7 +975,8 @@ do
     r.view.page_states = { { page = 4, visible_area = { x = 0, y = 300 } } }
     paint(r, page(240, 240, none), 4)
     check("N5: continuous view, same page number, other part on screen: judged again",
-        d1 == true and r.view.dialog.dithered ~= true and fulls() == 0)
+        d1 == true and r.view.dialog.dithered ~= true and fulls() == 0,
+        tostring(d1) .. " " .. tostring(r.view.dialog.dithered) .. " " .. table.concat(dirty, ","))
     -- N7: the cache of verdicts has a ceiling
     local cmax = CF.CACHE_MAX
     CF.CACHE_MAX = 3

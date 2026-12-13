@@ -44,6 +44,8 @@ CF.MIN_SHARE = 0.03   -- share of coloured points for a colour page
 CF.VIVID_TINT = 0.5   -- tint of the whole page (share of its lightness) that is colour by itself;
                       -- yellowed paper is ~0.07, strong sepia ~0.3, a blue cover >1
 CF.CACHE_MAX = 2000   -- verdicts kept per document (review of 4.10.29, N7)
+CF.PAPER_MAX_TINT = 0.35 -- warm tint (share of the luma) still taken for paper (4.10.31, R2)
+CF.FRINGE_PX = 2      -- neighbours looked at to tell a colour area from a fringe (4.10.31, R3)
 
 local function byId(id)
     for _, l in ipairs(CF.LEVELS) do
@@ -106,54 +108,89 @@ function CF.saturate(bb)
 end
 
 --- Is the area x, y, w, h of bb in colour? A grid of CF.GRID x CF.GRID points,
--- read only (well under a millisecond). 4.10.30 (review of 4.10.29, N1): an even tint
--- of the whole page (yellowed or sepia paper of a scan) is not colour. Opponent axes
--- r-g and (r+g)/2-b; the page's tint is a share of the lightness. A point between
--- neutral grey and that tint (black ink, grey screentone, the paper) is not colour; one
--- of another hue, or more saturated than the paper, is. A page whose dominant tint is
--- itself vivid (a cover in one strong colour) counts as colour.
-function CF.isColorBB(bb, x, y, w, h)
+-- read only (about a millisecond). `sat` is the saturation bb was drawn with (KOReader
+-- moves each colour away from its luma by that factor): the colour of each point is
+-- divided by it, so the verdict is the one of the original pixels (4.10.31, review of
+-- 4.10.30, R1: the page is not drawn again to be judged).
+-- 4.10.30 (review of 4.10.29, N1): the tint of the paper (yellowed or sepia scans) is
+-- not colour. Opponent axes r-g and (r+g)/2-b, as a share of the luma. 4.10.31 (R2): the
+-- paper is read from the light points near the edges (the whole page when there are
+-- few), and only a weak warm tint (yellow to orange, under CF.PAPER_MAX_TINT) is paper:
+-- a light pink, blue, green or lavender page is in colour. A point between neutral grey
+-- and the paper's tint (ink, screentone, paper) is not colour; one of another hue, or
+-- more saturated than the paper, is. 4.10.31 (R3): a coloured point counts only when it
+-- has a neighbour of the same colour CF.FRINGE_PX away both across and along (a scanner's
+-- misaligned channels leave thin colour fringes along the ink: red on one side, cyan on
+-- the other). Colour lines thinner than that are not seen. A page whose average tint is vivid counts as colour.
+function CF.isColorBB(bb, x, y, w, h, sat)
     if not (isRGB(bb) and type(bb.getPixel) == "function") then return false end
     w, h = math.min(w, bb:getWidth() - x), math.min(h, bb:getHeight() - y)
     if w <= 0 or h <= 0 then return false end
-    local A, B, Lt = {}, {}, {}
-    local sa, sb, sl = 0, 0, 0
-    for j = 0, CF.GRID - 1 do
-        local py = y + math.floor((j + 0.5) * h / CF.GRID)
-        for i = 0, CF.GRID - 1 do
-            local px = x + math.floor((i + 0.5) * w / CF.GRID)
-            local ok, c = pcall(function() return bb:getPixel(px, py):getColorRGB32() end)
-            if ok and c then
-                local r, g, bl = c.r, c.g, c.b
-                local ca, cb, l = r - g, (r + g) / 2 - bl, (r + g + bl) / 3
+    sat = tonumber(sat) or 1.0
+    if sat <= 0 then sat = 1.0 end
+    local W, H = bb:getWidth(), bb:getHeight()
+    local function read(px, py)
+        if px < 0 or py < 0 or px >= W or py >= H then return nil end
+        local ok, c = pcall(function() return bb:getPixel(px, py):getColorRGB32() end)
+        if not (ok and c) then return nil end
+        local r, g, bl = c.r, c.g, c.b
+        return (r - g) / sat, ((r + g) / 2 - bl) / sat, (4898 * r + 9618 * g + 1869 * bl) / 16384
+    end
+    local G = CF.GRID
+    local A, B, Lt, PX, PY, ring = {}, {}, {}, {}, {}, {}
+    local sa, sb, sl, lmax = 0, 0, 0, 0
+    for j = 0, G - 1 do
+        local py = y + math.floor((j + 0.5) * h / G)
+        for i = 0, G - 1 do
+            local px = x + math.floor((i + 0.5) * w / G)
+            local ca, cb, l = read(px, py)
+            if ca then
                 local n = #A + 1
-                A[n], B[n], Lt[n] = ca, cb, l
+                A[n], B[n], Lt[n], PX[n], PY[n] = ca, cb, l, px, py
+                ring[n] = i < 3 or j < 3 or i >= G - 3 or j >= G - 3
                 sa, sb, sl = sa + ca, sb + cb, sl + l
+                if l > lmax then lmax = l end
             end
         end
     end
     local n = #A
     if n == 0 then return false end
-    local ta, tb = 0, 0 -- the page's tint per unit of lightness
-    if sl > 0 then ta, tb = sa / sl, sb / sl end
-    if ta * ta + tb * tb >= CF.VIVID_TINT * CF.VIVID_TINT then return true end
-    -- a point is colour when it leaves the segment from neutral grey to the paper's tint
-    -- at its lightness: another hue (across the tint), or the tint's hue more saturated
-    -- than the paper, or the opposite hue. Ink, screentone and paper of any tint stay grey.
-    local need, hits, S = CF.MIN_SHARE * n, 0, CF.MIN_SPREAD
-    local tn = math.sqrt(ta * ta + tb * tb)
-    local ua, ub = 0, 0
-    if tn >= 0.02 then ua, ub = ta / tn, tb / tn end
-    for k = 1, n do
-        local ca, cb = A[k], B[k]
-        local hit
-        if ua == 0 and ub == 0 then
-            hit = ca * ca + cb * cb >= S * S
-        else
-            local along, across = ca * ua + cb * ub, ca * ub - cb * ua
-            hit = math.abs(across) >= S or along <= -S or along >= tn * Lt[k] + S
+    if sl > 0 and (sa * sa + sb * sb) / (sl * sl) >= CF.VIVID_TINT * CF.VIVID_TINT then return true end
+    -- the paper: light points of the edges, else of the whole page
+    local function paper(only_ring)
+        local pa, pb, pl, m = 0, 0, 0, 0
+        for k = 1, n do
+            if Lt[k] >= 0.8 * lmax and (not only_ring or ring[k]) then
+                pa, pb, pl, m = pa + A[k], pb + B[k], pl + Lt[k], m + 1
+            end
         end
-        if hit then
+        return pa, pb, pl, m
+    end
+    local pa, pb, pl, m = paper(true)
+    if m < 20 then pa, pb, pl, m = paper(false) end
+    local ta, tb = 0, 0
+    if m > 0 and pl > 0 then ta, tb = pa / pl, pb / pl end
+    local tn = math.sqrt(ta * ta + tb * tb)
+    -- only a weak warm tint is paper; anything else is measured against white paper
+    if not (tb > 0 and math.abs(ta) <= tb and tn <= CF.PAPER_MAX_TINT) or tn < 0.02 then ta, tb, tn = 0, 0, 0 end
+    local ua, ub = 0, 0
+    if tn > 0 then ua, ub = ta / tn, tb / tn end
+    local S = CF.MIN_SPREAD
+    local function hit(ca, cb, l)
+        if tn == 0 then return ca * ca + cb * cb >= S * S end
+        local along, across = ca * ua + cb * ub, ca * ub - cb * ua
+        return math.abs(across) >= S or along <= -S or along >= tn * l + S
+    end
+    -- a neighbour of the same colour (its distance from the paper points the same way)
+    local function alike(k, ox, oy)
+        local ca, cb, l = read(PX[k] + ox, PY[k] + oy)
+        if not (ca and hit(ca, cb, l)) then return false end
+        return (A[k] - ta * Lt[k]) * (ca - ta * l) + (B[k] - tb * Lt[k]) * (cb - tb * l) > 0
+    end
+    local need, hits, d = CF.MIN_SHARE * n, 0, CF.FRINGE_PX
+    for k = 1, n do
+        -- a colour area goes on across both axes; a fringe along a line is thin across it
+        if hit(A[k], B[k], Lt[k]) and (alike(k, d, 0) or alike(k, -d, 0)) and (alike(k, 0, d) or alike(k, 0, -d)) then
             hits = hits + 1
             if hits >= need then return true end
         end
@@ -223,24 +260,24 @@ local function frameKey(view)
 end
 
 --- Paint hook for documents with pages (comics, PDF), decided page by page (4.10.29,
--- review of 4.10.28 A1/M1). 4.10.30 (review of 4.10.29):
--- - N1: a page not seen yet is drawn with the book's own saturation and judged on those
---   pixels, with a check that ignores an even paper tint; the level's saturation then
---   applies to colour pages only (set before drawing a page already judged).
--- - N4: a page judged in colour is drawn again with the level's saturation in the same
---   paint (a redraw asked to UIManager inside paintTo is dropped, and one asked after it
---   added a second flash when a book opens on a colour cover).
--- - N6: a colour page (or frame) gets its full refresh (one flash, GCC16 on the
---   Colorsoft) every time you arrive on it, as Comics did; grey pages never.
--- - N7: at most CF.CACHE_MAX verdicts, then the cache starts again.
--- The document's own dithering is never forced, so neither KOReader nor Comics flash
--- the grey pages. The level is read at every paint (a level changed while reading
--- applies at once); a choice made by hand in the book stops the correction.
+-- review of 4.10.28 A1/M1). 4.10.30 (review of 4.10.29): the verdict ignores an even
+-- paper tint (N1); the level's saturation goes to colour pages (N1); a colour page is
+-- drawn with it at once, in the same paint (N4); continuous view keys on what is on the
+-- screen (N5); a colour page or frame flashes every time you arrive on it (N6); at most
+-- CF.CACHE_MAX verdicts (N7).
+-- 4.10.31 (review of 4.10.30, R1): a page not judged yet is drawn with the saturation
+-- in force, the one KOReader prepared it with (hint), and judged dividing its colour by
+-- it: no render more than KOReader's own. Only the first colour page after grey ones is
+-- drawn a second time (with the level's saturation). After a grey page the book's
+-- saturation is set again for the next ones; that grey page itself stays as drawn (grey
+-- pages do not change with the saturation, a yellowed paper a little).
+-- The document's own dithering is never forced. The level is read at every paint; a
+-- choice made by hand in the book stops the correction.
 function CF.install(plugin)
     local ui = plugin and plugin.ui
     local view = ui and ui.view
     if not (ui and ui.paging and view and view.paintTo) or rawget(view, "_abx_colorfix") then return end
-    local st = { pages = {}, count = 0, sat = nil, last_key = nil }
+    local st = { pages = {}, count = 0, sat = nil, started = false, last_key = nil }
     view._abx_colorfix = st
     local cls_paint = view.paintTo
     view.paintTo = function(this, bb, x, y)
@@ -255,8 +292,15 @@ function CF.install(plugin)
         local color = nil
         if p.id ~= "off" then color = st.pages[key] end
         -- saturation before drawing: the level's on a page known to be in colour, the
-        -- book's otherwise (a page not judged yet is judged on its own pixels)
-        local want = color == true and level_sat or nil
+        -- book's on a page known to be grey; a page not judged yet keeps the one in force
+        -- (at the first page of the book: the level's, as for a colour page)
+        local want = st.sat
+        if p.id == "off" or color == false then
+            want = nil
+        elseif color == true or not st.started then
+            want = level_sat
+        end
+        st.started = true
         if want ~= st.sat then
             setSaturation(this, want or bookSaturation(ui))
             st.sat = want
@@ -267,16 +311,20 @@ function CF.install(plugin)
             local d = this.dimen
             local w = d and d.w or (bb.getWidth and bb:getWidth()) or 0
             local h = d and d.h or (bb.getHeight and bb:getHeight()) or 0
-            color = CF.isColorBB(bb, d and d.x or x or 0, d and d.y or y or 0, w, h)
+            color = CF.isColorBB(bb, d and d.x or x or 0, d and d.y or y or 0, w, h, st.sat or bookSaturation(ui))
             if st.count >= CF.CACHE_MAX then st.pages, st.count = {}, 0 end
             st.pages[key] = color
             st.count = st.count + 1
             if color and level_sat and st.sat ~= level_sat then
-                -- judged in colour on the book's saturation: drawn again at once with the
-                -- level's, in this same paint (no second refresh, nothing asked to UIManager)
+                -- the first colour page after grey ones: drawn again at once with the
+                -- level's saturation, in this same paint (nothing asked to UIManager)
                 setSaturation(this, level_sat)
                 st.sat = level_sat
                 cls_paint(this, bb, x, y)
+            elseif not color and st.sat ~= nil then
+                -- a grey page: the next pages are prepared with the book's saturation
+                setSaturation(this, bookSaturation(ui))
+                st.sat = nil
             end
         end
         local wave = color and p.doc_waveform and canWaveform()
