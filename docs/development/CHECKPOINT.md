@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 13/12/2026. Ultima release: **4.10.30** (tag `v4.10.30` su `main`, sezione più sotto). Prima, 4.10.28: «Correzione colori»
+Aggiornato: 13/12/2026. Ultima release: **4.10.34** (tag `v4.10.34` su `main`, sezione più sotto). Prima, 4.10.28: «Correzione colori»
 (D90), un'impostazione sola per fumetti, PDF, copertine e schermate, di partenza a «Media» per scelta
 dell'utente; UI API MINOR 7 per Tascabile; «Ripristina griglia precedente» voce per voce (revisione
 della 4.10.27); via `R.keepLibrary`. La 4.10.27 aveva tolto la griglia
@@ -82,6 +82,18 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 ## Dove riprendere
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
+
+## 4.10.34 (13/12/2026)
+
+Revisione della 4.10.33 (T1 alta, T2 e T3 medie); l'utente ha scelto «Semplificare».
+- Correzione colori prudente: nel dubbio una pagina è in bianco e nero. È a colori solo con un colore vivo lontano da ogni carta possibile, o con due tinte di tonalità lontane almeno 75°, su almeno il 3 % dei punti; una tinta sola è una carta. Si giudica solo la pagina sullo schermo (senza le bande dello zoom) e senza il 4 % di ogni bordo; niente dipende dai punti più chiari. Tolte stima della carta, carta uniforme, regola dell'1 % e canali tagliati presi per 255 o 0 (T1-T3).
+- Nuovo «Questo libro: automatico / a colori / bianco e nero» nel menu della Correzione colori (impostazione del libro `librimela_color_book`), con un fumetto o PDF aperto e un livello diverso da Spenta. L-05 riscritto: i colori tenui possono restare grigi.
+- Test 751/751 e 1312/1312 (nuovo: la copertina oltre il tetto non si copia, M5 della revisione), simulazione 44/44, luacheck 0. Mutazioni: 12 su 12 prese, più M5.
+- Simulazione (72 prove: zoom di partenza, «Pagina intera» e «Larghezza», Media e Forte; libri nuovi con le bande e con i bordi dello scanner): carte con bande o bordi GCC16 0 a ogni zoom e livello; fumetti a colori tutte le pagine a colori, anche con le bande; manga-pastello GCC16 da 23 a 11 (restano a colori copertina, pagina azzurra e quattro riquadri); rendering come a Spenta salvo le 3 pagine a colori dopo una grigia del libro alternato; 0 ERROR. Misure in `correzioni/simula-colorsoft/misure-41034.md` delle note.
+- CI verde su a94f42b; tag v4.10.34, 4 asset, SHA-256 uguali alla build pulita in WSL (zip c1a0d9e6…, update 2c735649…).
+- E-3 nell'emulatore: 4.10.22 → 4.10.34 con Tascabile 0.37.5, SHA verificato, uscita 85, 0 ERROR, impostazioni conservate, color_fix non salvato, Media spuntata. Nel PDF di prova il menu mostra «Questo libro: automatico»; «A colori» si salva nel sidecar e riaprendo il libro il menu dice «Questo libro: a colori». Uscita pulita, statistiche 2→4 righe, integrità ok; istanza cancellata.
+- Emulatore con copia del Kindle (aggiornamento 4.10.22 → 4.10.34, Tascabile 0.37.5): SHA verificato, uscita 85, 0 ERROR; Cronologia e Più letti ok; uscita pulita, statistiche 626 → 626, integrità ok; copia cancellata.
+- Non provato sul Kindle fisico.
 
 ## 4.10.33 (13/12/2026)
 
