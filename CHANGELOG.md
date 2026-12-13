@@ -2,7 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non rilasciato
+## 4.10.28 — 13/12/2026
+Correzione colori, di partenza a Media: sul Colorsoft fumetti, PDF e copertine hanno colori più vivi e il waveform a colori, con un breve lampo sulle pagine nuove a colori. Si cambia in LibriMela › Schermo e refresh › Correzione colori (Spenta, Leggera, Media, Forte).
+
+Da provare sul Kindle:
+- Un fumetto a colori (CBZ): colori più vivi e un breve lampo a ogni pagina nuova; un manga in bianco e nero resta come prima, senza lampi in più.
+- Un libro (EPUB) con illustrazioni: le immagini a colori con il refresh a colori; guarda se torna il lampo azzurro/rosa delle vecchie versioni e se ti dà fastidio.
+- Libreria e Home: copertine un po' più sature; cambiando livello (Leggera, Forte, Spenta) la differenza si vede.
+- Se avevi applicato la griglia di Cover Browser: «Ripristina griglia precedente» lascia le voci che avevi cambiato tu e le elenca.
 
 - Correzione colori. Nuova voce in LibriMela › Schermo e refresh, solo su schermo a colori: Spenta, Leggera, Media (di partenza, scelta da te), Forte. Media rende più vivi i colori di fumetti, PDF e copertine e usa il waveform a colori del Colorsoft, con un breve lampo sulle pagine nuove a colori; Leggera non aggiunge lampi, Forte ridisegna a colori anche le schermate con copertine quando cambi pagina. I libri a cui hai cambiato i colori a mano restano come sono. Tascabile potrà usare la stessa impostazione.
 - Content API: tolta `keepLibrary`, che serviva solo con SimpleUI.
