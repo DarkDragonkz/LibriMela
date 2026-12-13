@@ -4343,6 +4343,56 @@ do
             local src = io.open(PLUGIN .. "/librimela/" .. f):read("*a")
             check("R3: " .. f .. " frees the scroller it replaces", src:find("UI.releaseScroller(", 1, true) ~= nil)
         end
+        -- review of 4.10.19-21 (open point): Sheet:rebuild and More:refresh themselves, run on a
+        -- fake screen: the old scroller's canvas is freed and its place goes to the new one
+        if type(rawget(UIm, "releaseScroller")) == "function" then
+            local uiFake = setmetatable({ releaseScroller = UIm.releaseScroller, restoreScroll = UIm.restoreScroll,
+                refresh = function() end }, { __index = function() return function() return {} end end })
+            local real_require = require
+            require = function(m)
+                if m == "librimela/ui" then return uiFake end
+                if m:find("^librimela/") then return real_require(m) end
+                local ok, mod = pcall(real_require, m)
+                if ok and type(mod) == "table" then return mod end
+                return stub()
+            end
+            local okS, SheetM = pcall(function() return assert(loadfile(PLUGIN .. "/librimela/sheet.lua"))() end)
+            local okM, MoreM = pcall(function() return assert(loadfile(PLUGIN .. "/librimela/standalone/more.lua"))() end)
+            require = real_require
+            local freed = 0
+            local function sc(y)
+                return { _bb = {}, dimen = { h = 800 }, _y = y or 0,
+                    { getSize = function() return { w = 10, h = 2000 } end },
+                    onCloseWidget = function(self) if self._bb then freed = freed + 1; self._bb = nil end end,
+                    getScrolledOffset = function(self) return { x = 0, y = self._y } end,
+                    setScrolledOffset = function(self, p) self._y = p.y end }
+            end
+            if okS and type(SheetM) == "table" and type(SheetM.rebuild) == "function" then
+                local old = sc(450)
+                local fake = { scroller = old, free = function() end, init = function() end, area = function() return nil end }
+                local UIMt = package.loaded["ui/uimanager"]
+                local had = type(UIMt) == "table" and rawget(UIMt, "setDirty")
+                if type(UIMt) == "table" and not had then UIMt.setDirty = function() end end
+                SheetM.rebuild(fake)
+                if type(UIMt) == "table" and not had then UIMt.setDirty = nil end
+                check("A1: Sheet:rebuild frees the old scroller's canvas and keeps its place for the new one",
+                    freed == 1 and old._bb == nil and fake.scroller == nil and fake._scroll_offset
+                    and fake._scroll_offset.y == 450)
+            else
+                check("A1: sheet.lua loads for the rebuild test", false, tostring(SheetM))
+            end
+            if okM and type(MoreM) == "table" and type(MoreM.refresh) == "function" then
+                freed = 0
+                local old, new = sc(300), sc(0)
+                local fake = { cropping_widget = old, free = function() end }
+                fake.build = function(self) self.cropping_widget = new end
+                MoreM.refresh(fake)
+                check("A1: More:refresh frees the old scroller's canvas, the new one starts at its place",
+                    freed == 1 and old._bb == nil and fake.cropping_widget == new and new._y == 300)
+            else
+                check("A1: more.lua loads for the refresh test", false, tostring(MoreM))
+            end
+        end
         local home = io.open(PLUGIN .. "/librimela/standalone/home.lua"):read("*a")
         check("R4: the Home keeps its scroll position on refresh", home:find("UI.restoreScroll(", 1, true) ~= nil)
     end
