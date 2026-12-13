@@ -815,6 +815,32 @@ do
     saveLevel("light")
     fv:paintTo(page(240, 240, all), 0, 0)
     check("Leggera: book pictures stay calm", fv.dialog.dithered == nil)
+    -- 4.10.29: KOReader asks the first full refresh of a picture page from inside its paint,
+    -- while the hint is still set: UIManager reads it there, so the hint must go before
+    -- (otherwise GCC16, the colour flash, even at Spenta)
+    local UIMc = package.loaded["ui/uimanager"]
+    local odc, at_call = UIMc.setDirty, {}
+    local capture = function(_, w, mode) if w == nil and mode == "full" then table.insert(at_call, fv.dialog.dithered == true) end end
+    UIMc.setDirty = capture
+    local fv2 = { dialog = {}, dimen = fv.dimen, paintTo = function(self)
+        self.dialog.dithered = true
+        UIMc:setDirty(nil, "full")
+    end }
+    ui.view = fv2
+    plug_extras.installCalmImages(plugin)
+    fv = fv2
+    saveLevel("off")
+    fv2:paintTo(page(240, 240, all), 0, 0)
+    saveLevel("medium")
+    fv2:paintTo(page(240, 240, none), 0, 0)
+    fv2:paintTo(page(240, 240, all), 0, 0)
+    local given_back = UIMc.setDirty == capture
+    UIMc.setDirty = odc
+    check("calm pictures: the full refresh asked in the paint has no colour hint (Spenta)", at_call[1] == false, tostring(at_call[1]))
+    check("M5: a black and white picture at Media: its full refresh has no colour hint", at_call[2] == false, tostring(at_call[2]))
+    check("Media: a colour picture keeps the hint in its full refresh", at_call[3] == true, tostring(at_call[3]))
+    check("calm pictures: UIManager.setDirty is given back after the paint", given_back)
+    saveLevel("light")
     ui.view = saved
 
     -- main.lua: a colour set by hand in the book is a choice; KOReader's own at opening is not

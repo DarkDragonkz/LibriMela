@@ -119,8 +119,8 @@ end
 -- (koreader-base framebuffer_mxcfb.lua "Handle promotion to Kaleido
 -- waveform modes"), whose flash cycles through the complementary colours
 -- of the page: cyan then pink on a warm sepia page (seen on the user's
--- video). We clear the hint AFTER the page is painted, for reflowable
--- books only: refreshes stay the normal black/white ones, pictures are
+-- video). We clear the hint as soon as KOReader sets it (4.10.29: before
+-- the full refresh it asks while painting), for reflowable books only: refreshes stay the normal black/white ones, pictures are
 -- still shown in colour. Comics/PDF keep the full colour waveform.
 -- NOTE (v2.0.0): v1.7.1-1.7.4 also tried to make TINTED theme pages refresh
 -- without flashing (colour waveform GLRC16, then GL16 page turns). Device
@@ -134,20 +134,46 @@ function X.installCalmImages(plugin)
     if not (view and view.paintTo) or rawget(view, "_abx_calm") then return end
     local cls_paint = view.paintTo
     view.paintTo = function(this, bb, x, y)
-        cls_paint(this, bb, x, y)
-        if not (this.dialog and this.dialog.dithered and Settings.feature("calm_images")
-                and not Settings.isOn("kaleido_image_flash")
-                and ui.document and ui.document.provider == "crengine") then return end
-        -- 4.10.28: from «Correzione colori» Media up, pictures keep the colour refresh;
-        -- 4.10.29 (review of 4.10.28, M5): only pictures with colour, as for comics
-        local CF = require("librimela/colorfix")
-        if CF.params().doc_waveform then
-            local d = this.dimen
-            local w = d and d.w or (bb and bb.getWidth and bb:getWidth()) or 0
-            local h = d and d.h or (bb and bb.getHeight and bb:getHeight()) or 0
-            if CF.isColorBB(bb, d and d.x or x or 0, d and d.y or y or 0, w, h) then return end
+        if not (this.dialog and Settings.feature("calm_images") and not Settings.isOn("kaleido_image_flash")
+                and ui.document and ui.document.provider == "crengine") then
+            return cls_paint(this, bb, x, y)
         end
-        this.dialog.dithered = nil -- pictures: no colour-waveform flash
+        -- 4.10.28: from «Correzione colori» Media up, pictures keep the colour refresh;
+        -- 4.10.29 (review of 4.10.28, M5): only pictures with colour, as for comics.
+        -- Decided once per paint, on the page already drawn in bb.
+        local calm
+        local function isCalm()
+            if calm == nil then
+                calm = true
+                local CF = require("librimela/colorfix")
+                if CF.params().doc_waveform then
+                    local d = this.dimen
+                    local w = d and d.w or (bb and bb.getWidth and bb:getWidth()) or 0
+                    local h = d and d.h or (bb and bb.getHeight and bb:getHeight()) or 0
+                    calm = not CF.isColorBB(bb, d and d.x or x or 0, d and d.y or y or 0, w, h)
+                end
+            end
+            return calm
+        end
+        -- 4.10.29: KOReader asks the first full refresh of a picture page inside its paint,
+        -- right after setting the hint, and UIManager reads the hint at that call: cleared
+        -- only after the paint, the full refresh stayed dithered (GCC16, the colour flash).
+        -- So the hint goes away just before that call.
+        local UIManager = require("ui/uimanager")
+        local own = rawget(UIManager, "setDirty")
+        local orig = UIManager.setDirty
+        UIManager.setDirty = function(uim, widget, mode, ...)
+            if widget == nil and mode == "full" and this.dialog.dithered and isCalm() then
+                this.dialog.dithered = nil
+            end
+            return orig(uim, widget, mode, ...)
+        end
+        local ok, err = pcall(cls_paint, this, bb, x, y)
+        UIManager.setDirty = own
+        if not ok then error(err, 0) end
+        if this.dialog.dithered and isCalm() then
+            this.dialog.dithered = nil -- pictures: no colour-waveform flash
+        end
     end
     view._abx_calm = true
 end

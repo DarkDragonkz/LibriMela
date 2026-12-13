@@ -6,6 +6,7 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 - Correzione colori, decisa pagina per pagina. A Media il lampo a colori arriva solo sulle pagine che hanno colore: un manga o un capitolo con la copertina a colori non lampeggia più a ogni pagina in bianco e nero. Una pagina a colori viene riconosciuta anche se arriva dopo le prime (prima si guardavano solo le prime tre viste). Nei libri il refresh a colori vale solo per le immagini a colori.
 - Correzione colori, scelte a mano. I libri messi a «Colori pieni» o con una saturazione propria prima della 4.10.28 restano come sono. Se cambi livello o spegni i colori a libro aperto, il libro si aggiorna subito.
+- Libri con immagini: il primo refresh di una pagina con immagini non lampeggia più a colori quando il lampo a colori è spento (a Spenta e Leggera; da Media solo per le immagini in bianco e nero). KOReader chiede quel refresh mentre disegna la pagina e LibriMela toglieva il colore troppo tardi: il difetto c'era anche prima della 4.10.28.
 - Correzione colori a Forte: le schermate con copertine lampeggiano solo quando ne cambi pagina, non a ogni ridisegno (risveglio, filtri, download finiti).
 - Ripristina griglia precedente: messaggi più precisi quando la scrittura non riesce e per le voci lasciate come sono.
 
