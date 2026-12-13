@@ -1,9 +1,9 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 13/12/2026. Ultima release: **4.10.23** (tag `v4.10.23` su `main`): primo gruppo
-della pulizia decisa dall'utente il 13/12 (D89), via la Home di SimpleUI; un `ui_mode = "simpleui"`
-vale come interfaccia nativa. Prossimi gruppi: migrazione dalla 2.x, parti della 3.x, ripieghi per
-Tascabile prima della 0.36. La 4.10.22 erano i ritocchi della
+Aggiornato: 13/12/2026. Ultima release: **4.10.24** (tag `v4.10.24` su `main`): secondo gruppo
+della pulizia decisa dall'utente il 13/12 (D89), via la migrazione dalla 2.x. La 4.10.23 era il
+primo, via la Home di SimpleUI (un `ui_mode = "simpleui"` vale come interfaccia nativa). Prossimo
+gruppo: parti della 3.x e ripieghi per Tascabile prima della 0.36. La 4.10.22 erano i ritocchi della
 revisione delle 4.10.19-4.10.21 («Ripristina tutto» con griglia o gesti spenti, store in memoria
 condiviso per i file illeggibili, hash esteso dell'intestazione, elenco parziale dei moduli,
 prefissi «guard:»). Chiude il gruppo 5. La 4.10.21 era il blocco C della
@@ -38,12 +38,13 @@ le prove «con SimpleUI vero» (K-11) non sono più un punto aperto. La 4.10.23 
 
 ## Test
 
-| Suite | Risultato alla 4.10.23 |
+| Suite | Risultato alla 4.10.24 |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 484/484 (38 in meno: via i controlli della Home in SimpleUI, aggiunti quelli sul modo tolto) |
+| 3.x (`tools/test_librimela.lua`) | 481/481 (4.10.23: 484, via i controlli della Home in SimpleUI; 4.10.24: via quelli della migrazione 2.x) |
 | 4.x (`tools/test_standalone.lua`) | 1239/1239 |
 | Sintassi e globali (`tools/luacheck_syntax.py`) | 49 file, 0 errori |
 | luacheck (`src`, `tools`) | 0 avvisi |
+| Emulatore, aggiornamento in-app 4.10.22 → 4.10.24 (E-3), dal modo SimpleUI e con residui della 2.x | ok il 13/12: la 4.10.22 con `ui_mode = "simpleui"`, `day_theme = "quiet"` senza `theme`, `night_suspended` e un `applebooks_experience.lua`. Trovata la 4.10.24 con le note (senza asterischi), SHA-256 verificato, riavvio (exit code 85). La 4.10.24 parte sulla libreria nativa senza errori; `applebooks_experience.lua` intatto, `day_theme` resta e si legge con `Themes.LEGACY` (nessun «unknown theme» nel log). `night_suspended` l'aveva già consumato la 4.10.22 all'avvio. Aperto un libro: statistiche da 2 a 6 righe, `integrity_check` ok, nessun ERROR. Installazione temporanea, cancellata dopo |
 | Emulatore, aggiornamento in-app 4.10.22 → 4.10.23 (E-3), dal modo SimpleUI | ok il 13/12: la 4.10.22 con `ui_mode = "simpleui"`, `backup_simpleui` e `simpleui_home_offered` partiva sulla libreria nativa con «Home di SimpleUI con i moduli LibriMela» segnato. Da LibriMela › Avanzate › Aggiornamenti: trovata la 4.10.23 con le note, SHA-256 verificato, riavvio (exit code 85). La 4.10.23 parte sulla libreria nativa, senza domande né errori; «Home e interfaccia» mostra due scelte con «Interfaccia nativa» segnata, in «Salvaschermo e libreria» non c'è più la voce SimpleUI. Il file conserva `ui_mode` e `backup_simpleui` (non letti); `last_start.mode` diventa «native». Aperto un libro: statistiche da 2 a 6 righe, `integrity_check` ok, nessun ERROR. Installazione temporanea, cancellata dopo |
 | Emulatore, aggiornamento in-app 4.10.21 → 4.10.22 (E-3) | ok il 13/12: trovata la 4.10.22 con le note, SHA-256 verificato, riavvio (exit code 85); l'installazione l'ha fatta la 4.10.21, quindi con l'elenco dei moduli letto dal disco. Dopo il riavvio cambia solo `librimela.lua`; aperto un libro, statistiche da 2 a 4 righe, `integrity_check` ok, nessun ERROR. Installazione temporanea, cancellata dopo |
 | Emulatore, aggiornamento in-app 4.10.20 → 4.10.21 (E-3) | ok il 12/12: trovata la 4.10.21 con le note, SHA-256 verificato, riavvio (exit code 85). Dopo il riavvio cambia solo `librimela.lua`; aperto un libro, statistiche da 2 a 4 righe, `integrity_check` ok, nessun ERROR. Con `twelve_hour_clock` acceso l'orologio della Home mostra «11:48 PM». Installazione temporanea, cancellata dopo |
@@ -52,7 +53,7 @@ le prove «con SimpleUI vero» (K-11) non sono più un punto aperto. La 4.10.23 
 | Emulatore, profilo tipografico (4.10.19) | ok il 12/12 nel libro di calibrazione: «Arioso» applicato dal menu, il log di crengine riporta un solo «rendering hash changed» (una sola impaginazione), pagine da 13 a 18 |
 | Misure del blocco B (4.10.19), nei test | profilo «Classico»: impaginazioni da 6 a 1 (modello di `ReaderRolling`: un'impaginazione per evento di layout fuori da `BatchedUpdate`). 500 serie finte, 3 × `arrange("manga","title")`: letture di chiavi da 564000 a 500, tempo da 316 a 2 ms (lupa sul PC). 500 fumetti finti, 3 × `arrange("manga")`: aperture di sidecar da 1500 a 500. Tempi sul Kindle da provare |
 | Emulatore, «Da leggere» (4.10.17) | ok il 12/12 su una copia di prova con un'evidenziazione: nel sidecar cambia solo `status` («reading» → «new»), il libro passa nello scaffale «Da leggere» della Home, riaperto ha pagina ed evidenziazione e torna «reading» |
-| Pacchetto riproducibile 4.10.23 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`3fe7d623…`, `dc60acb2…`) |
+| Pacchetto riproducibile 4.10.24 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`b9220d88…`, `b06017ca…`) |
 | Emulatore, schermate del gruppo 4 | prima (4.10.15) e dopo su Colorsoft e Paperwhite, verticale e orizzontale; «Da leggere» ed «Elimina…» provati su copie di libri di prova. Non provato sul Kindle fisico |
 
 A ogni push la CI (`ci.yml`) esegue luacheck, sintassi, i due test, il pacchetto e il controllo
