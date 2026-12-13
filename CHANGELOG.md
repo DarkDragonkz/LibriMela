@@ -2,7 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non rilasciato
+## 4.10.31 — 13/12/2026
+Correzione colori più leggera e più giusta: una pagina nuova di un fumetto a colori non si disegna più due volte, e le pagine con un fondo pastello restano a colori. Copertine dei fornitori più sicure e meno pesanti in memoria.
+
+Da provare sul Kindle:
+- Un fumetto a colori a Media: le pagine girano veloci come a Spenta (nella 4.10.30 c'era un attimo in più a ogni pagina nuova).
+- Un manga con pagine dal fondo azzurro, rosa o verde chiaro, a Media: colori vivi e lampo a colori su quelle pagine.
+- Un manga scansionato con la carta ingiallita: nessun lampo a colori sulle pagine in bianco e nero, come nella 4.10.30.
+
 - Correzione colori più leggera: una pagina nuova di un fumetto a colori non si disegna più due volte (la 4.10.30 la ridisegnava per giudicarla, un attimo in più a ogni pagina). Si usa la pagina che KOReader ha già preparato.
 - Correzione colori: le pagine con un fondo chiaro colorato (azzurro, rosa, menta, lavanda, pesca) restano a colori. Nella 4.10.30 un fondo pastello su più di metà pagina poteva essere preso per carta ingiallita, e la pagina restava senza colori vivi. Ora è carta solo una tinta calda e debole letta ai bordi della pagina.
 - Correzione colori: le sottili frange rosse e azzurre lungo i tratti neri di alcune scansioni non fanno più lampeggiare una pagina in bianco e nero.
@@ -10,6 +17,8 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 - Cronologia e Più letti: le copertine tenute in memoria non superano 4 MB in tutto e si liberano quando apri un libro.
 - Tascabile: una serie rinominata da Tascabile si aggiorna anche se Tascabile, all'avvio, non aveva ancora pronta la sua libreria.
 - Aiuto di «Media»: dice che un fondo chiaro colorato conta come pagina a colori.
+- Limiti noti: un fondo pesca o limone pallido senza altri colori, con poca carta ai bordi dello schermo, si vede come carta seppia (L-05).
+- Test e simulazione: rendering contati per pagina, manga sintetici con pagine pastello e un fumetto a colori.
 
 ## 4.10.30 — 13/12/2026
 Correzione colori e manga scansionati: dopo una copertina a colori le pagine con la carta ingiallita o seppia non lampeggiano più a colori, e la saturazione più viva va solo alle pagine a colori. Cronologia e Più letti più leggere con i capitoli di Tascabile.

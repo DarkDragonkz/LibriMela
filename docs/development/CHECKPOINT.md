@@ -83,6 +83,13 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
 
+## 4.10.31 (13/12/2026)
+
+Revisione della 4.10.30 (R1 e R2 medie, R3-R7 basse).
+- Correzione colori: una pagina nuova si disegna con la saturazione con cui KOReader l'ha preparata (hint) e si giudica dividendo il colore per quella saturazione: nessun rendering in più (R1). Carta = terzo meno colorato dei punti chiari ai bordi, solo se tinta calda e debole; un punto è colore se dista almeno 24 dal segmento grigio-carta: fondi pastello a colori (R2). Frange sottili dello scanner ignorate (R3).
+- Copertine dei fornitori: link seguiti con realpath, `cover_dir` relativo o «/» nel log (R4); memoria delle copertine fino a 4 MB, liberata all'apertura di un libro (R5); test della data del file (R6); D90, commenti, aiuto e CHANGELOG (R7); alias rinnovati solo quando il fornitore risponde.
+- Simulazione Colorsoft con rendering contati (`correzioni/simula-colorsoft/misure-41031.md` delle note): fumetto a colori a Media 8 rendering per 8 pagine come a Spenta (4.10.30: 16), anche in vista continua; manga-pastello 23 GCC16 (4.10.30: 7), pesca e limone grigi nei riquadri (L-05); carta gialla 4 GCC16 (copertina), misto 8, seppia forte a Forte come Spenta; 0 ERROR.
+
 ## 4.10.30 (13/12/2026)
 
 Revisione della 4.10.29 (N1 alta, N2-N10, B5) e nota di Tascabile 0.38.0 su `on_refresh`.
