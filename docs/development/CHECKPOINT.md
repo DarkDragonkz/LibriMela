@@ -1,9 +1,12 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 13/12/2026. Ultima release: **4.10.27** (tag `v4.10.27` su `main`): via la griglia
+Aggiornato: 13/12/2026. Ultima release: **4.10.28** (tag `v4.10.28` su `main`): «Correzione colori»
+(D90), un'impostazione sola per fumetti, PDF, copertine e schermate, di partenza a «Media» per scelta
+dell'utente; UI API MINOR 7 per Tascabile; «Ripristina griglia precedente» voce per voce (revisione
+della 4.10.27); via `R.keepLibrary`. La 4.10.27 aveva tolto la griglia
 «LibriMela» di Cover Browser con «Stato dei plugin libreria», le copertine arrotondate e il tema
 Bookshelf (decisione dell'utente del 13/12, D89); resta «Ripristina griglia precedente». Con questa
-la pulizia D89 è finita; `R.keepLibrary` è tolta su main per la 4.10.28 (Tascabile non la usava). La 4.10.26 aveva tolto
+la pulizia D89 è finita (nella 4.10.28 anche `R.keepLibrary`). La 4.10.26 aveva tolto
 la convivenza con SimpleUI (decisione dell'utente del 13/12, D89): se SimpleUI è caricato, LibriMela
 si comporta come se non ci fosse. Corretti anche i testi segnalati dalla revisione della 4.10.23.
 La 4.10.25 aveva tolto i ripieghi per Tascabile prima della 0.36, la 4.10.24 aveva tolto la migrazione dalla 2.x, la 4.10.23 la Home di SimpleUI (un
@@ -42,13 +45,16 @@ le prove «con SimpleUI vero» (K-11) non sono più un punto aperto. La 4.10.23 
 
 ## Test
 
-| Suite | Risultato alla 4.10.27 |
+| Suite | Risultato alla 4.10.28 |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 484/484 (4.10.27: controlli della griglia sostituiti da quelli del ripristino con la copia vera); prima 481/481 (4.10.23: 484, via i controlli della Home in SimpleUI; 4.10.24: via quelli della migrazione 2.x) |
-| 4.x (`tools/test_standalone.lua`) | 1228/1228 (4.10.27: via i 10 controlli del vecchio elenco Aggiornamenti di Nav; 4.10.26: 1237) |
+| 3.x (`tools/test_librimela.lua`) | 545/545 (4.10.28: correzione colori e ripristino della griglia voce per voce); 4.10.27: 484/484 ( controlli della griglia sostituiti da quelli del ripristino con la copia vera); prima 481/481 (4.10.23: 484, via i controlli della Home in SimpleUI; 4.10.24: via quelli della migrazione 2.x) |
+| 4.x (`tools/test_standalone.lua`) | 1248/1248 (4.10.28: P5 più largo, UI API 7, cablaggio dei colori, keepLibrary, log del fornitore rifiutato); 4.10.27: 1228/1228 ( via i 10 controlli del vecchio elenco Aggiornamenti di Nav; 4.10.26: 1237) |
 | Sintassi e globali (`tools/luacheck_syntax.py`) | 49 file, 0 errori |
 | luacheck (`src`, `tools`) | 0 avvisi |
+| Emulatore con copia del Kindle, aggiornamento in-app 4.10.22 → 4.10.28 | ok il 13/12, su una copia nuova (percorsi riscritti, schermo :79): trovata la 4.10.28 con le note, SHA-256 verificato, exit code 85, 0 ERROR. Home, Libreria (109 titoli), Cronologia, Statistiche e Dune come prima; «Correzione colori: Media» di partenza, nessun valore salvato. Uscita dal menu: statistiche 626 → 629, integrità ok su statistiche e bookinfo. Restano i nomi a hash e «Senza titolo» (correzione in Tascabile 0.37.1). Copia e istanza cancellate |
+| Emulatore con copia del Kindle, «Correzione colori» prima della release (main 9334c47) | ok il 13/12: fumetto sintetico a colori riconosciuto e saturato (Spenta ~51 ms per pagina nuova, Leggera ~61-66 ms), Libreria a Forte con `flashui` e dither al cambio pagina, 2.5-3.9 ms per schermata di copertine; fumetto in bianco e nero a Media invariato. Misure in `correzioni/colori-studio.md` delle note |
 | Emulatore con copia del Kindle, aggiornamento in-app 4.10.22 → 4.10.27, con «Ripristina griglia precedente» | ok il 13/12, su una copia nuova del profilo vero (percorsi riscritti, schermo :79). Trovata la 4.10.27, SHA-256 verificato, exit code 85, nessun ERROR. Il `backup_coverbrowser` vero (formato prima di `v = 2`) è tornato: da Altro › Impostazioni di KOReader › LibriMela › Salvaschermo e libreria (lì non ci sono più griglia, stato dei plugin e copertine arrotondate), messaggio «Impostazioni originali di Cover Browser ripristinate». In `bookinfo_cache.sqlite3` `nb_rows_portrait` passa da 3 a 2, `unified_display_mode`, `show_progress_in_mosaic`, `hide_file_info` e le colonne e righe orizzontali tornano vuote, `files_per_page` e i modi `mosaic_image` restano; la copia sparisce da `librimela.lua`. Dopo il riavvio Home e Libreria come prima, il file manager di KOReader in 3×2. Un libro aperto e uscita da Exit: statistiche da 626 a 631, `integrity_check` ok su statistiche e cache delle copertine. Questa non è una prova sul Kindle |
+| Emulatore, aggiornamento in-app 4.10.22 → 4.10.28 (E-3), dal modo SimpleUI, con Tascabile 0.37.1 | ok il 13/12: note della 4.10.28 nel dialogo, SHA-256 verificato, exit code 85, 0 ERROR; dopo il riavvio Schermo e refresh mostra «Correzione colori: Media» con «Media (consigliato)» selezionato e `color_fix` non salvato; un libro aperto, statistiche 2 → 4 righe, integrità ok |
 | Emulatore, aggiornamento in-app 4.10.22 → 4.10.27 (E-3), dal modo SimpleUI, con Tascabile 0.36.1 | ok il 13/12: SHA-256 verificato, exit code 85, dopo il riavvio cambia solo `librimela.lua`. LibriMela › Salvaschermo e libreria: le voci del salvaschermo e «Ripristina griglia precedente», che senza copia dice «Nessun backup della griglia da ripristinare.». Aperto un libro: statistiche da 2 a 5, `integrity_check` ok, nessun ERROR |
 | Emulatore con copia del Kindle, aggiornamento in-app 4.10.22 → 4.10.26 | ok il 13/12, sul profilo vero copiato dal Kindle (in una copia mia, con i percorsi riscritti; AniList in sola lettura e sincronizzazioni spente come nella copia di riferimento). Altro › Aggiornamenti: «Installata 4.10.22», Tascabile 0.36.2. Trovata la 4.10.26 con le note, SHA-256 verificato, riavvio (exit code 85). La 4.10.26 apre la Home vera senza errori: Continua a leggere, Recenti, Libreria (108 titoli, copertine), Cronologia, Statistiche. Aperto un libro dalla Home: pagine girate, tendina del lettore. Uscita da KOReader con Exit: statistiche da 626 a 631 righe, `integrity_check` ok, sidecar del libro salvato, nessun ERROR. Questa non è una prova sul Kindle. |
 | Emulatore, aggiornamento in-app 4.10.22 → 4.10.26 (E-3), dal modo SimpleUI, con Tascabile 0.36.1 | ok il 13/12: trovata la 4.10.26, SHA-256 verificato, exit code 85; dopo il riavvio cambia solo `librimela.lua`. La 4.10.26 parte sulla libreria nativa senza errori; scelta la Home LibriMela, aperto un libro, tendina del lettore come prima. Statistiche da 2 a 7 righe, `integrity_check` ok, nessun ERROR. SimpleUI vero non provato |
@@ -62,6 +68,7 @@ le prove «con SimpleUI vero» (K-11) non sono più un punto aperto. La 4.10.23 
 | Emulatore, profilo tipografico (4.10.19) | ok il 12/12 nel libro di calibrazione: «Arioso» applicato dal menu, il log di crengine riporta un solo «rendering hash changed» (una sola impaginazione), pagine da 13 a 18 |
 | Misure del blocco B (4.10.19), nei test | profilo «Classico»: impaginazioni da 6 a 1 (modello di `ReaderRolling`: un'impaginazione per evento di layout fuori da `BatchedUpdate`). 500 serie finte, 3 × `arrange("manga","title")`: letture di chiavi da 564000 a 500, tempo da 316 a 2 ms (lupa sul PC). 500 fumetti finti, 3 × `arrange("manga")`: aperture di sidecar da 1500 a 500. Tempi sul Kindle da provare |
 | Emulatore, «Da leggere» (4.10.17) | ok il 12/12 su una copia di prova con un'evidenziazione: nel sidecar cambia solo `status` («reading» → «new»), il libro passa nello scaffale «Da leggere» della Home, riaperto ha pagina ed evidenziazione e torna «reading» |
+| Pacchetto riproducibile 4.10.28 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`d66f4d12…`, `f7d151b2…`) |
 | Pacchetto riproducibile 4.10.27 | ok: lo ZIP costruito da un clone LF in WSL ha gli stessi SHA-256 degli asset della release (`3563ef40…`, `be9feae8…`) |
 | Emulatore, schermate del gruppo 4 | prima (4.10.15) e dopo su Colorsoft e Paperwhite, verticale e orizzontale; «Da leggere» ed «Elimina…» provati su copie di libri di prova. Non provato sul Kindle fisico |
 
