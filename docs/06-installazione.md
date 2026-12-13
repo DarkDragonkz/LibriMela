@@ -48,7 +48,8 @@ koreader/fonts/applebooks/
 3. Espelli il Kindle e scollegalo.
 
 **Chi aveva «Apple Books Experience» (fino alla 2.2):** cancella
-`koreader/plugins/applebooks-experience.koplugin`; LibriMela riprende da solo le sue impostazioni.
+`koreader/plugins/applebooks-experience.koplugin`. Dalla 4.10.24 LibriMela non riprende più le sue
+impostazioni: si parte dai valori predefiniti, e il file `applebooks_experience.lua` resta com'è.
 
 ## 4. Primo avvio
 

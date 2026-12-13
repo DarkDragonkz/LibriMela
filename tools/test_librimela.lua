@@ -374,7 +374,6 @@ end
 print("== Lazy loading (library start)")
 do
     local fm0 = { menu = { registerToMainMenu = function() end } }
-    require("librimela/settings").save("migrated_v3", true) -- v2.x migration has its own test
     local p0 = newPlugin(fm0)
     local loaded = {}
     for _, m in ipairs({ "panel", "comics", "library", "typography", "footer", "header", "ribbon", "highlights", "sleepscreen", "extras", "updater" }) do
@@ -1418,13 +1417,16 @@ newPlugin(pui2):onReaderReady()
 check("PDF: real colours with protect_pdf", pui2.document.configurable.nightmode_document == 1)
 Settings.save("protect_pdf", nil)
 
-print("== Legacy night pause (v2.1) resumed once")
+print("== v2.1 night pause: no longer resumed (4.10.24, D89)")
 Screen.night_mode = false; G_reader_settings:saveSetting("night_mode", false)
 Settings.save("night_suspended", true)
 calls = {}
 local lui = makeReader("/mnt/us/books/Dopo.epub", "crengine")
 newPlugin(lui)
-check("night mode given back and flag cleared", Screen.night_mode and Settings.read("night_suspended") == nil)
+check("4.10.24: a v2.1 night_suspended flag no longer turns night mode on", not Screen.night_mode)
+Settings.save("night_suspended", nil)
+-- the next tests start in night mode (as the old resume left them)
+Screen.night_mode = true; G_reader_settings:saveSetting("night_mode", true)
 
 print("== Comics: colour refresh (Kaleido)")
 do
@@ -1694,15 +1696,12 @@ do -- 4.10.7 (S-14): Cover Browser values set to false come back as false, absen
     package.loaded["bookinfomanager"] = nil
 end
 
-print("== Migration from Apple Books Experience 2.x")
+print("== Settings file: no 2.x import (4.10.24, D89); unreadable files kept aside")
 do
     local S = require("librimela/settings")
-    local old = LuaSettings:open(S.OLD_FILE)
+    local old = LuaSettings:open(require("datastorage"):getSettingsDir() .. "/applebooks_experience.lua")
     old.data = { day_theme = "quiet", comic_footer = "show", backup_footer = { footer = { a = 1 } } }
-    local fresh = LuaSettings:open("./settings/fresh-librimela.lua")
-    check("settings copied once from applebooks_experience.lua", S.migrate(fresh) and fresh.data.day_theme == "quiet"
-        and fresh.data.comic_footer == "show" and fresh.data.backup_footer.footer.a == 1 and fresh.data.migrated_from == "applebooks_experience")
-    check("deep copy (old file untouched)", fresh.data.backup_footer ~= old.data.backup_footer)
+    check("4.10.24: no 2.x import code left", S.migrate == nil and S.OLD_FILE == nil)
     do -- 4.10.7 (S-12): an existing but unreadable librimela.lua is kept aside, never replaced by the 2.x values
         local kept = {}
         local function fs(exists, readable)
@@ -1716,7 +1715,8 @@ do
         local s2 = S.openStore("./settings/empty-librimela.lua", fs(true, true))
         check("valid but empty settings: nothing copied, nothing imported", #kept == 1 and s2.data.migrated_from == nil)
         local s3 = S.openStore("./settings/new-librimela.lua", fs(false, false))
-        check("no settings file yet: 2.x values imported", #kept == 1 and s3.data.migrated_from == "applebooks_experience")
+        check("4.10.24: no settings file yet, a 2.x file present: nothing imported, the new file starts empty",
+            #kept == 1 and s3.data.migrated_from == nil and s3.data.day_theme == nil and s3.data.comic_footer == nil)
         -- the real checks on real files
         local tmp = os.tmpname()
         local f = io.open(tmp, "w"); f:write("return {"); f:close()
@@ -1821,14 +1821,14 @@ do
         os.remove(tmpm); if dm then os.remove(dm) end
     end
     old.data = {}
-    check("nothing to migrate: false", S.migrate(LuaSettings:open("./settings/empty.lua")) == false)
+    -- 4.10.24 (D89): the 2.x status-bar presets are no longer renamed at the first start
     local F = require("librimela/footer")
     G_reader_settings:saveSetting("footer_presets", { ["Apple Books"] = { x = 1 }, ["Prima di Apple Books"] = { y = 2 } })
-    check("status-bar presets renamed", F.migratePresetNames() == 2 and G_reader_settings:readSetting("footer_presets")["LibriMela"].x == 1
-        and G_reader_settings:readSetting("footer_presets")["Prima di LibriMela"].y == 2 and G_reader_settings:readSetting("footer_presets")["Apple Books"] == nil)
-    G_reader_settings:saveSetting("footer_presets", { ["Apple Books"] = { x = 1 }, ["LibriMela"] = { x = 9 } })
-    F.migratePresetNames()
-    check("an existing LibriMela preset is never overwritten", G_reader_settings:readSetting("footer_presets")["LibriMela"].x == 9)
+    S.save("migrated_v3", nil)
+    newPlugin(makeReader("/mnt/us/books/Preset.epub", "crengine"))
+    local pr = G_reader_settings:readSetting("footer_presets")
+    check("4.10.24: the 2.x presets are left as they are at start", F.migratePresetNames == nil and F.OLD_PRESET_NAMES == nil
+        and pr["Apple Books"] and pr["Apple Books"].x == 1 and pr["Prima di LibriMela"] == nil)
     G_reader_settings:delSetting("footer_presets")
 end
 

@@ -103,7 +103,8 @@ end
 -- Current theme and its customisation
 --------------------------------------------------------------------------
 
---- Id of the selected theme (v2 settings converted on the fly).
+--- Id of the selected theme. A `day_theme` written by 2.x (still in some librimela.lua
+--- files) is read through Themes.LEGACY, which also serves gestures saved with 2.x ids.
 function Themes.currentId()
     local id = Settings.read("theme")
     if id and by_id[id] then return id end

@@ -20,7 +20,6 @@ local util = require("util")
 local Footer = {}
 
 Footer.PRESET_NAME = "LibriMela"
-Footer.OLD_PRESET_NAMES = { ["Apple Books"] = "LibriMela", ["Prima di Apple Books"] = "Prima di LibriMela" }
 Footer.BACKUP_PRESET_NAME = "Prima di LibriMela"
 
 -- v2.1.0: pages to the end of the chapter (the user asked for pages, not
@@ -260,26 +259,6 @@ function Footer.restorePreset(plugin)
     end
     UIManager:show(Notification:new{ text = "Nessun backup della barra di stato trovato." })
     return false
-end
-
---- v2.x saved the presets as "Apple Books" / "Prima di Apple Books": rename
--- them once (an existing new name is never overwritten). Returns the count.
-function Footer.migratePresetNames()
-    local presets = G_reader_settings:readSetting("footer_presets")
-    if type(presets) ~= "table" then return 0 end
-    local n = 0
-    for old, new in pairs(Footer.OLD_PRESET_NAMES) do
-        if presets[old] ~= nil and presets[new] == nil then
-            presets[new] = presets[old]
-            presets[old] = nil
-            n = n + 1
-        end
-    end
-    if n > 0 then
-        G_reader_settings:saveSetting("footer_presets", presets)
-        G_reader_settings:flush()
-    end
-    return n
 end
 
 return Footer

@@ -26,8 +26,6 @@ M.DEFAULTS = {
     feature_center_controls = true, -- tap in the middle: reading controls as on iPhone (librimela/controls)
 
     -- Themes
-    day_theme = "sepia",            -- v2.x slot, read once and converted (librimela/themes currentId)
-    night_theme = "night",          -- v2.x, unused since 3.2 (each theme has its night look)
     sepia_level = 3,                -- warm light level 1..5 for Rilassante
     sepia_warm_light = true,        -- Rilassante sets the front-light warmth
     text_color_scope = "body",      -- "body" (respect book colours) | "all" (force everywhere)
@@ -95,25 +93,9 @@ do
     end
 end
 
--- v2.x (Apple Books Experience) kept its settings here: copied once into
--- librimela.lua the first time LibriMela runs; the old file is left untouched.
-M.OLD_FILE = DataStorage:getSettingsDir() .. "/applebooks_experience.lua"
-
+-- 4.10.24 (D89): the settings of Apple Books Experience 2.x (applebooks_experience.lua)
+-- are no longer imported into a new librimela.lua; the old file is never touched.
 local store
-
---- Copy every key of the old settings into an EMPTY new store. true if done.
-function M.migrate(new)
-    local ok, old = pcall(LuaSettings.open, LuaSettings, M.OLD_FILE)
-    if not ok or type(old) ~= "table" or type(old.data) ~= "table" or next(old.data) == nil then
-        return false
-    end
-    for k, v in pairs(old.data) do
-        new:saveSetting(k, type(v) == "table" and util.tableDeepCopy(v) or v)
-    end
-    new:saveSetting("migrated_from", "applebooks_experience")
-    new:flush()
-    return true
-end
 
 --- File checks used when the store opens (tests pass their own).
 M.fs = {
@@ -168,11 +150,10 @@ local function tellUser(path, text)
     end
 end
 
---- Open librimela.lua. 4.10.7 (S-12): the 2.x settings are imported only when the file
---- does not exist yet. A file that exists but cannot be read (KOReader's LuaSettings
+--- Open librimela.lua. A file that exists but cannot be read (KOReader's LuaSettings
 --- then gives an empty store, its .old copy too) is copied to librimela.lua.corrupt-<date>
 --- before anything is written again: the snapshots of KOReader's original values it
---- holds stay recoverable, and old 2.x values do not replace the user's.
+--- holds stay recoverable.
 M._kept = {}
 
 --- LuaSettings:open(path), keeping a copy of the file first when it exists but cannot be
@@ -232,9 +213,7 @@ function M.openSafe(path, fs)
 end
 
 function M.openStore(path, fs)
-    local s, existed = M.openSafe(path, fs)
-    if not existed and type(s.data) == "table" and next(s.data) == nil then pcall(M.migrate, s) end
-    return s
+    return (M.openSafe(path, fs))
 end
 
 function M.get()

@@ -120,17 +120,6 @@ function LibriMela.moduleNames(root, lfs)
     return out, incomplete
 end
 
---- v2.1 and older paused night mode while a comic was open; a flag left
--- behind (KOReader closed on a comic) gives night mode back once.
-function LibriMela:resumeLegacyNight()
-    if not Settings.read("night_suspended") then return end
-    Settings.save("night_suspended", nil)
-    Settings.flush()
-    self._abx_switching = true -- no extra re-render: the first render is still to come
-    Themes.ensureNightMode(self.ui, true)
-    self._abx_switching = nil
-end
-
 --- Hooks that only draw in the standalone interface. Every one of them is switched off at
 --- run time outside it (touch_menu/dialogs/annotations/reader_tab/config_panel .enabled),
 --- so in the native interface they are not installed at all (4.10.7, ARCHITECTURE
@@ -193,16 +182,6 @@ function LibriMela:init()
     -- palette applied in memory (stable) or moved to native colours (nightly)
     local rp = Settings.read("runtime_palette")
     if rp then HL.syncRuntime(rp) end
-
-    self:resumeLegacyNight()
-
-    -- v3.0: first run after Apple Books Experience 2.x (settings already copied
-    -- by librimela/settings): rename its status-bar presets once
-    if not Settings.read("migrated_v3") then
-        pcall(Footer.migratePresetNames)
-        Settings.save("migrated_v3", true)
-        Settings.flush()
-    end
 
     -- class hooks of the standalone interface (menus, Indice e annotazioni, windows);
     -- 4.10.7: none in the native interface, see installStandaloneHooks
