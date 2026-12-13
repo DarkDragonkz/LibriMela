@@ -302,6 +302,9 @@ end
 -- drawn with it at once, in the same paint (N4); continuous view keys on what is on the
 -- screen (N5); a colour page or frame flashes every time you arrive on it (N6); at most
 -- CF.CACHE_MAX verdicts (N7).
+-- 4.10.32 (review of 4.10.31, S3): in view by page, another frame of a page already drawn,
+-- and a grey page seen again, keep the saturation the page was first drawn with (it is
+-- rendered already): only a colour page after grey ones is drawn twice.
 -- 4.10.31 (review of 4.10.30, R1): a page not judged yet is drawn with the saturation
 -- in force, the one KOReader prepared it with (hint), and judged dividing its colour by
 -- it: no render more than KOReader's own. Only the first colour page after grey ones is
@@ -314,7 +317,7 @@ function CF.install(plugin)
     local ui = plugin and plugin.ui
     local view = ui and ui.view
     if not (ui and ui.paging and view and view.paintTo) or rawget(view, "_abx_colorfix") then return end
-    local st = { pages = {}, count = 0, sat = nil, started = false, last_key = nil }
+    local st = { pages = {}, count = 0, sat = nil, started = false, last_key = nil, page_sat = {} }
     view._abx_colorfix = st
     local cls_paint = view.paintTo
     view.paintTo = function(this, bb, x, y)
@@ -328,14 +331,24 @@ function CF.install(plugin)
         local level_sat = (p.id ~= "off" and p.saturation ~= 1.0) and p.saturation or nil
         local color = nil
         if p.id ~= "off" then color = st.pages[key] end
-        -- saturation before drawing: the level's on a page known to be in colour, the
-        -- book's on a page known to be grey; a page not judged yet keeps the one in force
-        -- (at the first page of the book: the level's, as for a colour page)
+        -- 4.10.32 (review of 4.10.31, S3): the saturation each page (not frame) was first
+        -- drawn with, in view by page: KOReader has it rendered
+        local pk = not this.page_scroll and this.state and this.state.page or nil
+        local drawn = nil -- false: the book's saturation
+        if pk ~= nil then drawn = st.page_sat[pk] end
+        -- saturation before drawing: the level's on a page known to be in colour; on a
+        -- grey page, or another frame of a page already drawn, the one the page was drawn
+        -- with (the book's when unknown); a page not drawn yet keeps the one in force (at
+        -- the first page of the book: the level's, as for a colour page)
         local want = st.sat
-        if p.id == "off" or color == false then
+        if p.id == "off" then
             want = nil
-        elseif color == true or not st.started then
+        elseif color == true or (color == nil and drawn == nil and not st.started) then
             want = level_sat
+        elseif drawn ~= nil then
+            want = drawn or nil
+        elseif color == false then
+            want = nil
         end
         st.started = true
         if want ~= st.sat then
@@ -343,13 +356,14 @@ function CF.install(plugin)
             st.sat = want
         end
         cls_paint(this, bb, x, y)
+        if pk ~= nil and drawn == nil then st.page_sat[pk] = st.sat or false end
         if p.id == "off" then return end
         if color == nil then
             local d = this.dimen
             local w = d and d.w or (bb.getWidth and bb:getWidth()) or 0
             local h = d and d.h or (bb.getHeight and bb:getHeight()) or 0
             color = CF.isColorBB(bb, d and d.x or x or 0, d and d.y or y or 0, w, h, st.sat or bookSaturation(ui))
-            if st.count >= CF.CACHE_MAX then st.pages, st.count = {}, 0 end
+            if st.count >= CF.CACHE_MAX then st.pages, st.count, st.page_sat = {}, 0, {} end
             st.pages[key] = color
             st.count = st.count + 1
             if color and level_sat and st.sat ~= level_sat then
@@ -358,11 +372,13 @@ function CF.install(plugin)
                 setSaturation(this, level_sat)
                 st.sat = level_sat
                 cls_paint(this, bb, x, y)
-            elseif not color and st.sat ~= nil then
-                -- a grey page: the next pages are prepared with the book's saturation
-                setSaturation(this, bookSaturation(ui))
-                st.sat = nil
+                if pk ~= nil then st.page_sat[pk] = level_sat end
             end
+        end
+        if color == false and st.sat ~= nil then
+            -- a grey page: the next pages are prepared with the book's saturation
+            setSaturation(this, bookSaturation(ui))
+            st.sat = nil
         end
         local wave = color and p.doc_waveform and canWaveform()
         if wave then this.dialog.dithered = true end

@@ -1033,7 +1033,7 @@ do
     -- 4.10.31 (review of 4.10.30, R1): KOReader prepares the next pages (hint) with the
     -- saturation in force after a paint; a page drawn with another one is a render more.
     -- Model: a page cache by page and saturation, filled by the paint and by the hint.
-    local function renders(level, kinds)
+    local function renders(level, kinds, frames, back)
         local before = Settings.read("color_fix")
         Settings.save("color_fix", level)
         local rr = reader()
@@ -1046,10 +1046,22 @@ do
             return cls1(this, ...)
         end
         CF.install({ ui = rr.ui })
-        for pg, kind in ipairs(kinds) do
+        local function show(pg, y)
+            if frames then rr.view.visible_area = { x = 0, y = y } end
+            local kind = kinds[pg]
             local bb = kind == "c" and page(240, 240, all) or scan(rr.view, inkf)
             paint(rr, bb, pg)
             cache[(pg + 1) .. "@" .. tostring(rr.view.state.saturation or 1.0)] = true -- ReaderHinting
+        end
+        for pg = 1, #kinds do
+            show(pg, 0)
+            if frames then show(pg, 900) end
+        end
+        if back then
+            for pg = #kinds, 1, -1 do
+                if frames then show(pg, 900) end
+                show(pg, 0)
+            end
         end
         Settings.save("color_fix", before)
         return n, draws
@@ -1069,6 +1081,19 @@ do
     for _, lv in ipairs({ "light", "strong" }) do
         check("R1: " .. lv .. ": colour comic, one render per page", (renders(lv, colour8)) == 1)
     end
+    -- 4.10.32 (review of 4.10.31, S3): two frames per page (zoom «Larghezza»): the second
+    -- frame of a page is drawn with the saturation of the first (already rendered), and a
+    -- grey page seen again keeps it; only a colour page after grey ones costs a render more
+    local alt = { "c", "g", "c", "g", "c", "g", "c", "g" }
+    local off_f = renders("off", alt, true, true)
+    local med_f = renders("medium", alt, true, true)
+    check("S3: alternating colour and grey pages, two frames each, forward and back: one render more per colour page after a grey one",
+        med_f == off_f + 3, med_f .. " vs " .. off_f)
+    local _, dr = renders("medium", alt, true, false)
+    check("S3: a colour page after a grey one: its first frame is drawn twice, its second once", dr[3] == 3, tostring(dr[3]))
+    check("S3: colour comic with frames, forward and back: as at Spenta", renders("medium", colour8, true, true) == renders("off", colour8, true, true))
+    check("S3: colour cover then grey scans with frames, forward and back: as at Spenta",
+        renders("medium", { "c", "g", "g", "g", "g", "g" }, true, true) == renders("off", { "c", "g", "g", "g", "g", "g" }, true, true))
     -- N5: continuous view: the verdict is on the pages shown, not on KOReader's page number
     dirty = {}
     r = reader(); CF.install({ ui = r.ui }); r.view.page_scroll = true
