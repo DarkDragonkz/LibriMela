@@ -116,9 +116,9 @@ end
 -- not colour. Opponent axes r-g and (r+g)/2-b, as a share of the luma. 4.10.31 (R2): the
 -- paper is the least coloured third of the light points near the edges (of the whole
 -- page when there are few), and only a weak warm tint (yellow to orange, under CF.PAPER_MAX_TINT) is paper:
--- a light pink, blue, green or lavender page is in colour. A point between neutral grey
--- and the paper's tint (ink, screentone, paper) is not colour; one of another hue, or
--- more saturated than the paper, is. 4.10.31 (R3): a coloured point counts only when it
+-- a light pink, blue, green or lavender page is in colour. A point near the segment from
+-- neutral grey to the paper's tint (ink, screentone, paper) is not colour; one at least
+-- CF.MIN_SPREAD away from it (another hue, or more saturated than the paper) is. 4.10.31 (R3): a coloured point counts only when it
 -- has a neighbour of the same colour CF.FRINGE_PX away both across and along (a scanner's
 -- misaligned channels leave thin colour fringes along the ink: red on one side, cyan on
 -- the other). Colour lines thinner than that are not seen. A page whose average tint is vivid counts as colour.
@@ -182,10 +182,15 @@ function CF.isColorBB(bb, x, y, w, h, sat)
     local ua, ub = 0, 0
     if tn > 0 then ua, ub = ta / tn, tb / tn end
     local S = CF.MIN_SPREAD
+    -- colour: at least S away from the segment that goes from neutral grey to the paper's
+    -- tint at the point's lightness (a light lavender on yellowed paper is on the cool
+    -- side of grey: close to both axes, far from the segment)
     local function hit(ca, cb, l)
         if tn == 0 then return ca * ca + cb * cb >= S * S end
         local along, across = ca * ua + cb * ub, ca * ub - cb * ua
-        return math.abs(across) >= S or along <= -S or along >= tn * l + S
+        local top = tn * l
+        local over = along < 0 and -along or (along > top and along - top or 0)
+        return over * over + across * across >= S * S
     end
     -- a neighbour of the same colour (its distance from the paper points the same way)
     local function alike(k, ox, oy)

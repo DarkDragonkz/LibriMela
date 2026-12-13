@@ -843,6 +843,16 @@ do
         end
         return CF.isColorBB(bb, 0, 0, 240, 240)
     end)())
+    check("R2: lavender panels on yellowed paper are colour (manga-pastello, page 5)", (function()
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px, py)
+            local inside = px > 12 and px < 228 and py > 12 and py < 228
+            local c = inside and { r = 220, g = 210, b = 240 } or { r = 236, g = 229, b = 218 }
+            if (px + 3 * py) % 11 == 0 then c = { r = 28, g = 26, b = 24 } end
+            return { getColorRGB32 = function() return c end }
+        end
+        return CF.isColorBB(bb, 0, 0, 240, 240)
+    end)())
     check("R2: four light panels (blue, pink, green, cream) are colour", (function()
         local bb = page(240, 240, none)
         local cols = { { r = 170, g = 210, b = 240 }, { r = 250, g = 200, b = 210 }, { r = 200, g = 235, b = 200 }, { r = 250, g = 240, b = 210 } }
