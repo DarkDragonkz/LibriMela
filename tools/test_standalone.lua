@@ -721,11 +721,15 @@ do
         local src = fh and fh:read("*a") or ""; if fh then fh:close() end
         return src
     end
-    for _, f in ipairs({ "standalone/widgets.lua", "standalone/data.lua", "reader_tab.lua", "comics.lua" }) do
+    for _, f in ipairs({ "standalone/widgets.lua", "standalone/data.lua", "reader_tab.lua", "comics.lua", "colorfix.lua" }) do
         check("B3: " .. f .. " asks UI.colorOn, no copy of the screen check", not read(f):find("isColorEnabled", 1, true))
     end
     check("B3: ui.lua's UI.colorOn is the check the test stub mirrors",
         read("ui.lua"):find("return (Screen.isColorEnabled ~= nil and Screen:isColorEnabled()) and true or false", 1, true) ~= nil)
+    -- 4.10.28: «Correzione colori» reaches every screen and every cover
+    check("colori: UI.refresh asks colorfix.refreshMode", (read("ui.lua"):match("function UI%.refresh.-\nend") or ""):find("refreshMode(mode, w.has_images)", 1, true) ~= nil)
+    check("colori: Data.cover saturates the covers", (read("standalone/data.lua"):match("function Data%.cover%(.-\nend") or ""):find("CF.saturate(bb)", 1, true) ~= nil)
+    check("colori: the drawer cover from a provider file too", read("reader_tab.lua"):find('require("librimela/colorfix").saturate(cb)', 1, true) ~= nil)
     check("B3: the drawer uses UI.colorOn", read("reader_tab.lua"):find("UI.colorOn()", 1, true) ~= nil
         and not read("reader_tab.lua"):find("Data.colorOn()", 1, true))
 end
@@ -1795,7 +1799,19 @@ do
     end
     -- review B2: in a book (FileManager closed) the Home is not on screen, but the
     -- building blocks (menu, tokens, icons) are still LibriMela's: available() (MINOR 6)
-    check("UI API: MINOR 6", API.MINOR == 6)
+    check("UI API: MINOR 7", API.MINOR == 7)
+    -- 4.10.28: «Correzione colori» for Tascabile (MINOR 7)
+    do
+        local CF = require("librimela/colorfix")
+        local cfi = API.colorFix()
+        local want = CF.info()
+        check("UI API 7: colorFix() = LibriMela's level", type(cfi) == "table" and cfi.level == want.level
+            and cfi.saturation == want.saturation and cfi.screen_refresh == want.screen_refresh, tostring(cfi and cfi.level))
+        check("UI API 7: refreshMode() follows the level", API.refreshMode("flashui", true) == "flashui"
+            and API.refreshMode("ui", true) == CF.refreshMode("ui", true))
+        check("UI API 7: saturate(nil) and a bb without type do not fail",
+            API.saturate(nil) == nil and type(API.saturate({})) == "table")
+    end
     check("UI API: available() with the FileManager open", type(API.available) == "function" and API.available() == true)
     FMclass.instance = nil
     check("UI API: in a book: not active, blocks still available",

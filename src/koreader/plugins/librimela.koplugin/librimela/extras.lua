@@ -135,7 +135,9 @@ function X.installCalmImages(plugin)
     local cls_paint = view.paintTo
     view.paintTo = function(this, bb, x, y)
         cls_paint(this, bb, x, y)
+        -- 4.10.28: from «Correzione colori» Media up, pictures keep the colour refresh
         if Settings.feature("calm_images") and not Settings.isOn("kaleido_image_flash")
+                and not require("librimela/colorfix").params().doc_waveform
                 and ui.document and ui.document.provider == "crengine" and this.dialog then
             this.dialog.dithered = nil -- pictures: no colour-waveform flash
         end

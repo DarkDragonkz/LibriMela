@@ -107,9 +107,12 @@ function UI.dither(w)
 end
 
 --- Refresh a whole screen ("ui" or "flashui") with UI.dither. The function form
--- is read after the paint, so covers drawn while painting count.
+-- is read after the paint, so covers drawn while painting count. 4.10.28: at
+-- «Correzione colori» Forte a page change of a screen with covers is a flashui.
 function UI.refresh(w, mode)
-    require("ui/uimanager"):setDirty(w, function() return mode, w.dimen, UI.dither(w) end)
+    require("ui/uimanager"):setDirty(w, function()
+        return require("librimela/colorfix").refreshMode(mode, w.has_images), w.dimen, UI.dither(w)
+    end)
 end
 
 function UI.nightMode()

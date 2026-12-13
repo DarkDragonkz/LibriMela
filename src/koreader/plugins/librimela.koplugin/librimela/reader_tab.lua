@@ -485,8 +485,11 @@ function RT.buildPanel(menu, plugin)
     -- with a copy (the ImageWidget frees its own image when the panel goes)
     local color = UI.colorOn()
     local cache = RT.coverCache(menu, file, cover_w, color, function()
-        return d.cover_file and Data.grayCover(Data.imageFile(d.cover_file, cover_w, cover_h), color)
-            or (file and Data.cover(file, cover_w, cover_h))
+        if d.cover_file then -- 4.10.28: «Correzione colori» as for the other covers
+            local cb = Data.grayCover(Data.imageFile(d.cover_file, cover_w, cover_h), color)
+            return color and require("librimela/colorfix").saturate(cb) or cb
+        end
+        return file and Data.cover(file, cover_w, cover_h)
     end)
     local bb = cache.bb and cache.bb:copy() or nil
     local cover = W.cover(bb, d.title, d.authors, cover_w, cover_h)

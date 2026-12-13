@@ -22,13 +22,14 @@ inside its own pcall (UI_API.md, review LM-core B9).
 
 local API = {
     API_VERSION = 1,
-    MINOR = 6,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+    MINOR = 7,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
                       -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input;
                       -- 4: global top drawer (isTopDrawerGesture, openTopDrawer, enableTopDrawer, automatic in attach),
                       --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette;
                       -- 5: tokens colors.highlight + highlight_on, roundButton badge_outside,
                       --    menu items `checked`, numeric strings as counts;
-                      -- 6: available() - the building blocks also inside a book, where active() is false)
+                      -- 6: available() - the building blocks also inside a book, where active() is false;
+                      -- 7: «Correzione colori» - colorFix, saturate, refreshMode)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -84,6 +85,34 @@ function API.highlightOn()
     if not (UI and type(UI.colorOn) == "function") then return false end
     local ok, on = pcall(UI.colorOn)
     return ok and on == true
+end
+
+--- MINOR 7 (4.10.28): «Correzione colori» of LibriMela, one setting for both
+-- plugins. { level = "off"|"light"|"medium"|"strong", saturation = number,
+-- screen_refresh = "ui"|"flashui" }; level "off" on a grey screen.
+function API.colorFix()
+    local CF = req("librimela/colorfix")
+    if not CF then return { level = "off", saturation = 1.0, screen_refresh = "ui" } end
+    local ok, i = pcall(CF.info)
+    return ok and i or { level = "off", saturation = 1.0, screen_refresh = "ui" }
+end
+
+--- MINOR 7: saturate a colour cover (blitbuffer) in place before drawing it; a
+-- grey one, or level "off", is left as it is. Returns bb.
+function API.saturate(bb)
+    local CF = req("librimela/colorfix")
+    if not (CF and bb) then return bb end
+    pcall(CF.saturate, bb)
+    return bb
+end
+
+--- MINOR 7: the refresh for a whole screen ("ui" or "flashui"): at Forte a page
+-- change ("ui") of a screen with covers becomes "flashui" (keep dither true).
+function API.refreshMode(mode, has_images)
+    local CF = req("librimela/colorfix")
+    if not CF then return mode end
+    local ok, m = pcall(CF.refreshMode, mode, has_images)
+    return ok and m or mode
 end
 
 function API.tokens()

@@ -53,6 +53,7 @@ end
 local Backup = lazy("librimela/backup")
 local Comics = lazy("librimela/comics")
 local Extras = lazy("librimela/extras")
+local ColorFix = lazy("librimela/colorfix")
 local Footer = lazy("librimela/footer")
 local Header = lazy("librimela/header")
 local HL = lazy("librimela/highlights")
@@ -209,6 +210,7 @@ function LibriMela:initReader()
         if Settings.feature("calm_images") then Extras.installCalmImages(self) end
     else
         Comics.installRefresh(self)
+        ColorFix.install(self) -- 4.10.28: «Correzione colori» on colour pages
     end
     if Settings.feature("footer") then Footer.install(self) end
     if Settings.feature("ribbon") then Ribbon.install(self) end
@@ -577,6 +579,17 @@ function LibriMela:onAutoNightModeActivated()
             Themes.refresh(self.ui)
         end
     end)
+end
+
+--- 4.10.28: colours set by hand in a book (Dithering, Saturation, «Colori pieni»
+-- or «Colori normali») win over «Correzione colori» for that book. KOReader sends
+-- SaturationUpdate with no_notification when it opens a document: not a choice.
+function LibriMela:onHWDitheringUpdate()
+    if self.ui and self.ui.document then ColorFix.noteChoice(self.ui) end
+end
+
+function LibriMela:onSaturationUpdate(_, no_notification)
+    if not no_notification and self.ui and self.ui.document then ColorFix.noteChoice(self.ui) end
 end
 
 function LibriMela:onFlushSettings()
@@ -1109,6 +1122,49 @@ function LibriMela:comicsMenu()
     }
 end
 
+--- 4.10.28: «Correzione colori» (librimela/colorfix), only on a colour screen.
+LibriMela.COLOR_FIX_HELP = {
+    off = "Nessuna correzione: colori come li disegna KOReader.",
+    light = "Colori un po' più vivi (saturazione 1.2) nelle pagine a colori di fumetti e PDF e nelle copertine di LibriMela. Nessun lampo in più.",
+    medium = "Saturazione 1.35 e waveform a colori Kaleido: i fumetti e i PDF a colori usano «Colori pieni», le immagini dei libri il refresh a colori. Un breve lampo a ogni pagina a colori.",
+    strong = "Saturazione 1.5, e in più le schermate con copertine si ridisegnano a colori anche quando cambi pagina (un lampo). Con troppa saturazione il contrasto cala.",
+}
+
+function LibriMela:colorFixMenu()
+    local sub = {}
+    for _, l in ipairs(ColorFix.LEVELS) do
+        table.insert(sub, {
+            text = l.name .. (l.id == ColorFix.DEFAULT and "  (consigliato)" or ""),
+            help_text = LibriMela.COLOR_FIX_HELP[l.id],
+            radio = true,
+            checked_func = function() return ColorFix.level() == l.id end,
+            callback = function()
+                Settings.save(ColorFix.KEY, l.id)
+                Settings.flush()
+            end,
+        })
+    end
+    sub[#sub].separator = true
+    table.insert(sub, {
+        text = "Consiglio: la luce frontale",
+        keep_menu_open = true,
+        callback = function()
+            UIManager:show(InfoMessage:new{ text = "La luce frontale calda spegne blu e verdi. Per vedere i colori com'erano pensati, abbassa il calore della luce mentre leggi fumetti o guardi copertine.\n\nI libri a cui hai già cambiato colori a mano («Colori pieni», «Colori normali», Dithering o Saturazione di KOReader) restano come li hai impostati." })
+        end,
+    })
+    return {
+        text_func = function()
+            local p = ColorFix.LEVELS
+            local name = ColorFix.level()
+            for _, l in ipairs(p) do if l.id == name then name = l.name end end
+            return "Correzione colori: " .. name
+        end,
+        help_text = "Per gli schermi a colori (Kindle Colorsoft). Vale per fumetti, PDF, copertine e, da «Media», per le immagini dei libri. I libri a cui hai già cambiato colori a mano restano come sono.",
+        enabled_func = function() return require("librimela/ui").colorOn() end,
+        sub_item_table = sub,
+    }
+end
+
 function LibriMela:screenMenu()
     local t = {}
     for _, p in ipairs(Extras.SCREEN_PROFILES) do
@@ -1120,6 +1176,7 @@ function LibriMela:screenMenu()
         })
     end
     t[#t].separator = true
+    table.insert(t, self:colorFixMenu())
     table.insert(t, featureToggle("Libri: lampo a colori sulle pagine con immagini", "kaleido_image_flash", nil,
         "Spento (consigliato): nei libri le pagine con immagini si aggiornano come le altre, senza il lampo azzurro/rosa del pannello Kaleido. Acceso: colori delle immagini più saturi, con lampo colorato. Per fumetti e manga vedi «Fumetti e manga»."))
     t[#t].separator = true
@@ -1383,6 +1440,7 @@ function LibriMela:showDiagnostics()
         "Refresh sulle pagine con immagini (KOReader): " .. yn(G_reader_settings:nilOrTrue("refresh_on_pages_with_images")),
         "Libri: lampo a colori sulle immagini: " .. yn(Settings.isOn("kaleido_image_flash") or not Settings.feature("calm_images")),
         "Fumetti con colori pieni: refresh completo: " .. yn(Settings.isOn("comic_color_refresh")),
+        "Correzione colori: " .. ColorFix.level() .. (ColorFix.active() and "" or " (schermo in grigi: spenta)"),
         "Colori delle evidenziazioni: " .. (HL.mode() == "native" and "nativi di KOReader (modificabili da KOReader)" or "in memoria (KOReader stabile)"),
         "",
     }) do table.insert(lines, l) end

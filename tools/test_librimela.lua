@@ -550,6 +550,186 @@ do
     ui.view = saved
 end
 
+print("== Correzione colori (4.10.28)")
+do
+    Blitbuffer.TYPE_BB8, Blitbuffer.TYPE_BBRGB32 = "bb8", "rgb32"
+    local CF = require("librimela/colorfix")
+    -- a page w x h: coloured pixels where colored(x, y) is true, grey elsewhere
+    local function page(w, h, colored, bbtype)
+        local bb = { sat = {} }
+        function bb.getType() return bbtype or "rgb32" end
+        function bb.getWidth() return w end
+        function bb.getHeight() return h end
+        function bb.getPixel(_, x, y)
+            local c = colored(x, y) and { r = 200, g = 60, b = 40 } or { r = 128, g = 128, b = 128 }
+            return { getColorRGB32 = function() return c end }
+        end
+        function bb.adjustSaturation(self, s) table.insert(self.sat, s) end
+        return bb
+    end
+    local none = function() return false end
+    local all = function() return true end
+    local saveLevel = function(l) Settings.save("color_fix", l) end
+
+    check("default level: Leggera", CF.level() == "light", tostring(CF.level()))
+    local i = CF.info()
+    check("info at Leggera: saturation 1.2, screens unchanged",
+        i.level == "light" and i.saturation == 1.2 and i.screen_refresh == "ui", i.level .. " " .. tostring(i.saturation))
+    for _, c in ipairs({ { "medium", 1.35, "ui" }, { "strong", 1.5, "flashui" }, { "off", 1.0, "ui" } }) do
+        saveLevel(c[1]); i = CF.info()
+        check("info at " .. c[1], i.level == c[1] and i.saturation == c[2] and i.screen_refresh == c[3],
+            i.level .. " " .. tostring(i.saturation) .. " " .. i.screen_refresh)
+    end
+    saveLevel("strong")
+    local colorOn = Screen.isColorEnabled
+    Screen.isColorEnabled = function() return false end
+    i = CF.info()
+    check("grey screen: always off", i.level == "off" and i.saturation == 1.0 and not CF.active(), i.level)
+    check("grey screen: a cover is not touched", (function() local b = page(10, 10, all); CF.saturate(b); return #b.sat == 0 end)())
+    Screen.isColorEnabled = colorOn
+    saveLevel("unknown")
+    check("an unknown value is Leggera", CF.level() == "light")
+    saveLevel(nil)
+
+    -- colour detection: a 24 x 24 grid, at least 3% of the points with max-min >= 24
+    check("grey page: not colour", not CF.isColorBB(page(240, 240, none), 0, 0, 240, 240))
+    check("colour page: colour", CF.isColorBB(page(240, 240, all), 0, 0, 240, 240))
+    check("2% coloured: not colour (a small logo)",
+        not CF.isColorBB(page(1000, 1000, function(x, y) return x < 20 and y < 1000 end), 0, 0, 1000, 1000))
+    check("6% coloured: colour",
+        CF.isColorBB(page(1000, 1000, function(x) return x < 60 end), 0, 0, 1000, 1000))
+    check("8-bit grey page: never colour", not CF.isColorBB(page(240, 240, all, "bb8"), 0, 0, 240, 240))
+    local faint = { getType = function() return "rgb32" end, getWidth = function() return 99 end, getHeight = function() return 99 end,
+        getPixel = function() return { getColorRGB32 = function() return { r = 140, g = 128, b = 125 } end } end }
+    check("faint tint (max-min 15, sepia paper): not colour", not CF.isColorBB(faint, 0, 0, 99, 99))
+
+    -- covers
+    local b = page(10, 10, all); CF.saturate(b)
+    check("cover at Leggera: saturation 1.2", b.sat[1] == 1.2 and #b.sat == 1, tostring(b.sat[1]))
+    b = page(10, 10, all, "bb8"); CF.saturate(b)
+    check("grey cover: untouched", #b.sat == 0)
+    saveLevel("off"); b = page(10, 10, all); CF.saturate(b)
+    check("Spenta: cover untouched", #b.sat == 0)
+    saveLevel(nil)
+    check("nil cover: no error", CF.saturate(nil) == nil)
+
+    -- screens
+    saveLevel("strong")
+    check("Forte: a page change of a screen with covers flashes in colour", CF.refreshMode("ui", true) == "flashui")
+    check("Forte: a screen without covers keeps ui", CF.refreshMode("ui", false) == "ui")
+    saveLevel("medium")
+    check("Media: screens unchanged", CF.refreshMode("ui", true) == "ui")
+    saveLevel(nil)
+    check("Leggera: screens unchanged", CF.refreshMode("ui", true) == "ui")
+    check("an opening flashui stays flashui", CF.refreshMode("flashui", false) == "flashui")
+
+    -- documents with pages (comics, PDF): the paint hook
+    local function reader(conf, choice)
+        local r = { dirty = {} }
+        r.view = { state = { drawn = false, page = 1, saturation = 1.0 }, dialog = {},
+            paintTo = function(this) this.state.drawn = true end }
+        function r.view:onSaturationUpdate(s) self.state.saturation = s end
+        r.ui = { paging = {}, view = r.view, document = { hw_dithering = false,
+            configurable = conf or { saturation = 1.0, hw_dithering = 0 } },
+            doc_settings = { readSetting = function(_, k) if k == "librimela_color_choice" then return choice end end } }
+        return r
+    end
+    local function paint(r, bb, pg)
+        r.view.state.page = pg or r.view.state.page
+        r.view.state.drawn = false
+        r.view:paintTo(bb, 0, 0)
+    end
+    local UIM = package.loaded["ui/uimanager"]
+    local origDirty = UIM.setDirty
+    local dirty = {}
+    UIM.setDirty = function(_, w, mode) table.insert(dirty, mode) end
+
+    local r = reader()
+    CF.install({ ui = r.ui })
+    paint(r, page(240, 240, all))
+    check("colour comic at Leggera: saturation 1.2 in memory", r.view.state.saturation == 1.2, tostring(r.view.state.saturation))
+    check("Leggera: no colour waveform", r.ui.document.hw_dithering == false and r.view.dialog.dithered ~= true)
+    check("Leggera: the page is redrawn without a flash", dirty[#dirty] == "ui", tostring(dirty[#dirty]))
+    check("the sidecar value is not changed", r.ui.document.configurable.saturation == 1.0)
+
+    saveLevel("medium"); dirty = {}
+    r = reader(); CF.install({ ui = r.ui })
+    paint(r, page(240, 240, all))
+    check("Media: colour waveform in memory", r.ui.document.hw_dithering == true and r.view.dialog.dithered == true)
+    check("Media: saturation 1.35", r.view.state.saturation == 1.35)
+    check("Media: the page is redrawn with the colour waveform", dirty[#dirty] == "full", tostring(dirty[#dirty]))
+    check("Media: the sidecar keeps Colori normali", r.ui.document.configurable.hw_dithering == 0)
+    r.ui.document.hw_dithering = false -- KOReader's DitheringUpdate puts it back from the sidecar
+    paint(r, page(240, 240, all), 2)
+    check("Media: the colour waveform is kept on the next pages", r.ui.document.hw_dithering == true)
+
+    dirty = {}
+    r = reader(); CF.install({ ui = r.ui })
+    for p = 1, 4 do paint(r, page(240, 240, none), p) end
+    check("black and white manga: nothing changes", r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == false and #dirty == 0)
+    paint(r, page(240, 240, all), 5)
+    check("only the first 3 pages are looked at", r.view.state.saturation == 1.0)
+
+    r = reader({ saturation = 1.4, hw_dithering = 0 }); CF.install({ ui = r.ui })
+    paint(r, page(240, 240, all))
+    check("a saturation chosen in the book stays", r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == true)
+    r = reader(nil, true); CF.install({ ui = r.ui })
+    paint(r, page(240, 240, all))
+    check("a colour choice made in the book: the book is left alone",
+        r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == false)
+
+    saveLevel("off")
+    r = reader(); CF.install({ ui = r.ui })
+    paint(r, page(240, 240, all))
+    check("Spenta: nothing changes", r.view.state.saturation == 1.0 and r.ui.document.hw_dithering == false)
+    saveLevel(nil)
+
+    local saved_s = {}
+    r = reader()
+    r.ui.doc_settings.saveSetting = function(_, k, v) saved_s[k] = v end
+    CF.noteChoice(r.ui)
+    check("a choice of Colori pieni / normali or saturation is remembered in the book", saved_s.librimela_color_choice == true)
+    UIM.setDirty = origDirty
+
+    -- books (EPUB): pictures keep the colour waveform from Media
+    local plug_extras = require("librimela/extras")
+    local fv = { dialog = {}, paintTo = function(self) self.dialog.dithered = true end }
+    local saved = ui.view
+    ui.view = fv
+    plug_extras.installCalmImages(plugin)
+    saveLevel("medium")
+    fv:paintTo({}, 0, 0)
+    check("Media: book pictures keep the colour waveform", fv.dialog.dithered == true)
+    saveLevel(nil)
+    fv:paintTo({}, 0, 0)
+    check("Leggera: book pictures stay calm", fv.dialog.dithered == nil)
+    ui.view = saved
+
+    -- main.lua: a colour set by hand in the book is a choice; KOReader's own at opening is not
+    local ds_saved, marks = ui.doc_settings, {}
+    ui.doc_settings = { saveSetting = function(_, k, v) marks[k] = v end, readSetting = function() end }
+    plugin:onSaturationUpdate(1.0, true)
+    check("SaturationUpdate sent by KOReader at opening: not a choice", marks.librimela_color_choice == nil)
+    plugin:onSaturationUpdate(1.4)
+    check("Saturation changed in the book: a choice", marks.librimela_color_choice == true)
+    marks = {}
+    plugin:onHWDitheringUpdate(false)
+    check("«Colori normali» / Dithering changed in the book: a choice", marks.librimela_color_choice == true)
+    ui.doc_settings = ds_saved
+
+    local m = plugin:colorFixMenu()
+    local radios, names = 0, {}
+    for _, it in ipairs(m.sub_item_table) do
+        if it.radio then radios = radios + 1; table.insert(names, it.text) end
+    end
+    check("menu: four levels, Leggera recommended", radios == 4 and names[2]:find("Leggera", 1, true) ~= nil
+        and names[2]:find("consigliato", 1, true) ~= nil, table.concat(names, "|"))
+    check("menu: the title shows the level", m.text_func() == "Correzione colori: Leggera", m.text_func())
+    m.sub_item_table[4].callback()
+    check("menu: choosing Forte saves it", CF.level() == "strong")
+    Settings.save("color_fix", nil)
+end
+
 print("== Ribbon bookmark")
 local dg = ui.view.dogear
 check("dog-ear replaced by the ribbon icon", dg.icon._abx_ribbon == true and dg.vgroup[2] == dg.icon and dg.icon.file:find("ribbon.svg", 1, true) ~= nil)

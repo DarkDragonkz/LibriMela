@@ -229,7 +229,14 @@ end
 -- (Data.coverStale). Only the Cover Browser cache is used: no document is opened here.
 function Data.cover(fp, w, h)
     local bb, stale = Data.colorCover(fp, w, h)
-    return Data.grayCover(bb, Data.colorOn()), stale
+    local color = Data.colorOn()
+    bb = Data.grayCover(bb, color)
+    -- 4.10.28: «Correzione colori» (the thumbnail is a fresh copy scaled for this cell)
+    if bb and color then
+        local CF = req("librimela/colorfix")
+        if CF then CF.saturate(bb) end
+    end
+    return bb, stale
 end
 
 -- 4.10.12: a thumbnail cached for a smaller place (Cover Browser's list view keeps
