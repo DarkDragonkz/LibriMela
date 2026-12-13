@@ -83,6 +83,16 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
 
+## 4.10.33 (13/12/2026)
+
+Correzione della 4.10.32, trovata con la simulazione dopo il rilascio.
+- Correzione colori: una tinta uniforme non è carta se almeno l'1 % dei punti è chiaro, lontano dalla tinta e meno colorato di lei. Le pagine menta e lavanda di manga-pastello (carta solo nei margini sottili e fra le vignette, 9 punti chiari su 490) tornano a colori. Trovato con una patch di misura nell'emulatore che salva le regioni giudicate grigie; la prova senza emulatore sui PNG interi non lo vedeva, perché KOReader taglia i margini.
+- Simulazione (dopo lo spostamento di WSL su E:), 8 pagine avanti e indietro, Media: manga-pastello GCC16 23, 9 rendering (4.10.31: 23, 10; 4.10.32: 15); manga-carte GC16 7, GCC16 0; rosa pallido 9 rendering; libro alternato 11; fumetto a colori 8; seppia 4 GCC16, misto 8; seppia forte a Forte GC16 7 come a Spenta; 0 ERROR.
+- Test 667/667 e 1311/1311, simulazione 44/44, luacheck 0, CI verde su 9b706d6; tag v4.10.33, 4 asset, SHA-256 uguali alla build pulita in WSL (zip 758618ca…, update 83fc4734…).
+- E-3 nell'emulatore: 4.10.22 → 4.10.33 con Tascabile 0.37.5, SHA verificato, uscita 85, 0 ERROR, impostazioni conservate, color_fix non salvato, Media spuntata nel menu, libro aperto e pagine girate, uscita pulita, statistiche 2→3 righe, integrità ok; istanza cancellata.
+- Emulatore con copia del Kindle (aggiornamento 4.10.22 → 4.10.33, Tascabile 0.37.5): SHA verificato, uscita 85, 0 ERROR; Cronologia e Più letti con le copertine delle serie ok; uscita pulita, statistiche 626 → 626, integrità ok; copia cancellata.
+- Non provato sul Kindle fisico.
+
 ## 4.10.32 (13/12/2026)
 
 Revisione della 4.10.31 (S1 e S2 medie, S3-S6 basse).
