@@ -47,6 +47,7 @@ CF.CACHE_MAX = 2000   -- verdicts kept per document (review of 4.10.29, N7)
 CF.PAPER_MAX_TINT = 0.35 -- warm tint (share of the luma) still taken for paper (4.10.31, R2)
 CF.FRINGE_PX = 1      -- neighbours looked at to tell a colour area from a fringe (4.10.31, R3; 1 px since 4.10.32, S5)
 CF.PAPER_UNIFORM = 0.85 -- share of the light points with the paper's tint: an even paper of any hue (4.10.32, S2)
+CF.PAPER_PALER = 0.01 -- light points less coloured than an even tint: then it is a fill (4.10.32)
 CF.PAPER_MAX_COOL = 0.2 -- strongest even tint, not warm, still taken for paper (4.10.32, S2)
 
 local function byId(id)
@@ -193,14 +194,22 @@ function CF.isColorBB(bb, x, y, w, h, sat)
     if pl > 0 then ta, tb = pa / pl, pb / pl end
     local tn = math.sqrt(ta * ta + tb * tb)
     local S = CF.MIN_SPREAD
-    -- the paper's tint covers nearly all the light points of the page
+    -- the paper's tint covers nearly all the light points of the page, and nothing light is
+    -- less coloured than it (a pastel fill with the paper only in the gutters and a thin
+    -- border, as KOReader shows a page with its margins cropped, is not paper; ink mixed
+    -- with the paper keeps its tint, a drawing is more coloured)
     local function uniform()
-        local all, near = light(false), 0
+        local all, near, paler = light(false), 0, 0
         for _, k in ipairs(all) do
             local da, db = A[k] - ta * Lt[k], B[k] - tb * Lt[k]
-            if da * da + db * db < S * S / 4 then near = near + 1 end
+            local dd = da * da + db * db
+            if dd < S * S / 4 then
+                near = near + 1
+            elseif dd >= S * S and chroma(k) < tn * tn then
+                paler = paler + 1
+            end
         end
-        return #all > 0 and near >= CF.PAPER_UNIFORM * #all
+        return #all > 0 and near >= CF.PAPER_UNIFORM * #all and paler < CF.PAPER_PALER * n
     end
     local warm = tb > 0 and math.abs(ta) <= tb
     local paper = tn >= 0.02 and ((warm and tn <= CF.PAPER_MAX_TINT)

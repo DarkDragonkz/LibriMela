@@ -890,6 +890,43 @@ do
             return mix(pc[2], 1.0, pc[2])(px, py)
         end, 1.0), 0, 0, 240, 240))
     end
+    -- 4.10.32 (simulation): a pastel fill behind the panels with paper only in a thin border
+    -- and the gutters (KOReader crops the page margins: about 8-11 % of the light points)
+    -- is not paper
+    for _, c in ipairs({ { "mint", { r = 200, g = 235, b = 210 } }, { "lavender", { r = 220, g = 210, b = 240 } },
+        { "sky blue", { r = 150, g = 200, b = 240 } }, { "pink", { r = 255, g = 205, b = 215 } } }) do
+        for _, pp in ipairs({ { "yellowed", YELLOW }, { "white", WHITE } }) do
+            local v = {}
+            for _, sv in ipairs({ 1.0, 1.35, 1.5 }) do
+                v[#v + 1] = CF.isColorBB(drawn(function(px, py)
+                    if (px + py) % 7 == 0 then return INK end
+                    -- a border under the grid's first samples, the gutters between the panels on them
+                    if px < 3 or px >= 237 or py < 3 or py >= 237 or (px >= 112 and px < 118) or (py >= 112 and py < 118) then
+                        return pp[2]
+                    end
+                    return c[2]
+                end, sv), 0, 0, 240, 240, sv)
+            end
+            check("S2: " .. c[1] .. " fill with a thin " .. pp[1] .. " paper border is colour at 1.0, 1.35 and 1.5",
+                v[1] and v[2] and v[3], tostring(v[1]) .. tostring(v[2]) .. tostring(v[3]))
+        end
+    end
+    check("S2: bluish paper with scattered specks more coloured than it (noise) is not colour", not CF.isColorBB(drawn(function(px, py)
+        if (px + py) % 7 == 0 then return INK end
+        if px % 40 == 5 and py % 40 == 5 then return { r = 170, g = 200, b = 255 } end
+        return { r = 205, g = 218, b = 240 }
+    end, 1.0), 0, 0, 240, 240))
+    check("S2: bluish paper with paler unevenness close to its tint is not colour", not CF.isColorBB(drawn(function(px, py)
+        if (px + py) % 7 == 0 then return INK end
+        if px % 80 == 45 then return { r = 218, g = 225, b = 234 } end -- about 18 from the tint, on 12 % of the samples, off the edges
+        return { r = 205, g = 218, b = 240 }
+    end, 1.0), 0, 0, 240, 240))
+    check("S2: mint fill with the paper on about 2 % of the samples (as in the simulation: 9 of 490) is colour",
+        CF.isColorBB(drawn(function(px, py)
+            if (px + py) % 7 == 0 then return INK end
+            if py >= 112 and py < 118 and px < 120 then return YELLOW end
+            return { r = 200, g = 235, b = 210 }
+        end, 1.35), 0, 0, 240, 240, 1.35))
     check("R2: peach over 70% with white margins is colour (the paper is read at the edges)", (function()
         local bb = page(240, 240, none)
         bb.getPixel = function(_, px, py)
