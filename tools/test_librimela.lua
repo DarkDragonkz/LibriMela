@@ -689,11 +689,20 @@ do
     local function fulls() local n = 0; for _, m in ipairs(dirty) do if m == "full" then n = n + 1 end end; return n end
 
     local r = reader()
+    local drawn_sat = {}
+    local cls0 = r.view.paintTo
+    r.view.paintTo = function(this, ...) drawn_sat[#drawn_sat + 1] = this.state.saturation or 1.0; return cls0(this, ...) end
     CF.install({ ui = r.ui })
     paint(r, page(240, 240, all))
     check("colour comic at Leggera: saturation 1.2 in memory", r.view.state.saturation == 1.2, tostring(r.view.state.saturation))
     check("Leggera: no colour waveform", r.ui.document.hw_dithering == false and r.view.dialog.dithered ~= true)
-    check("Leggera: the page is redrawn without a flash", dirty[#dirty] == "ui" and fulls() == 0, tostring(dirty[#dirty]))
+    -- 4.10.30 (N4, and no second flash when a book opens): judged on 1.0, drawn again on
+    -- 1.2 in the same paint, nothing asked to UIManager
+    check("Leggera: the page is drawn again with 1.2 in the same paint, no redraw asked, no flash",
+        #drawn_sat == 2 and drawn_sat[1] == 1.0 and drawn_sat[2] == 1.2 and #dirty == 0 and fulls() == 0,
+        table.concat(drawn_sat, ",") .. " / " .. table.concat(dirty, ","))
+    paint(r, page(240, 240, all))
+    check("guard: the same page again: drawn once, with 1.2", #drawn_sat == 3 and drawn_sat[3] == 1.2)
     check("the sidecar value is not changed", r.ui.document.configurable.saturation == 1.0)
 
     saveLevel("medium"); dirty = {}
@@ -784,6 +793,33 @@ do
         return not a and not CF.isColorBB(scan(v, inkf), 0, 0, 240, 240)
     end)())
     check("N1: strong sepia paper is not colour", not CF.isColorBB(scan(nil, inkf, { r = 230, g = 200, b = 160 }), 0, 0, 240, 240))
+    -- the simulation of 4.10.30: a neutral grey screentone on strong sepia paper is not colour
+    local function toned(paper)
+        local bb = scan(nil, inkf, paper)
+        local gp = bb.getPixel
+        bb.getPixel = function(self, px, py)
+            if py < 120 and (px + py) % 3 == 0 then
+                local c = { r = 120, g = 116, b = 110 }
+                return { getColorRGB32 = function() return c end }
+            end
+            return gp(self, px, py)
+        end
+        return bb
+    end
+    check("N1: grey screentone on strong sepia paper is not colour", not CF.isColorBB(toned({ r = 230, g = 200, b = 160 }), 0, 0, 240, 240))
+    check("N1: grey screentone on yellowed paper is not colour", not CF.isColorBB(toned(), 0, 0, 240, 240))
+    check("N1: a red patch on strong sepia paper is colour", CF.isColorBB(scan(nil, inkf, { r = 230, g = 200, b = 160 },
+        function(px, py) return px < 60 and py < 60 end), 0, 0, 240, 240))
+    check("N1: a page of paper more saturated than its own tint in places is colour (an orange patch on sepia)",
+        (function()
+            local bb = scan(nil, inkf, { r = 230, g = 200, b = 160 })
+            local gp = bb.getPixel
+            bb.getPixel = function(self, px, py)
+                if px < 60 and py < 60 then local c = { r = 250, g = 150, b = 30 }; return { getColorRGB32 = function() return c end } end
+                return gp(self, px, py)
+            end
+            return CF.isColorBB(bb, 0, 0, 240, 240)
+        end)())
     check("N1: a red patch on yellowed paper is colour",
         CF.isColorBB(scan(nil, inkf, nil, function(px, py) return px < 60 and py < 60 end), 0, 0, 240, 240))
     check("N1: a page in one vivid colour (a blue cover) is colour",

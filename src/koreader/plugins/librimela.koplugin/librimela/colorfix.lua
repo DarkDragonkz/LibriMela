@@ -107,11 +107,11 @@ end
 
 --- Is the area x, y, w, h of bb in colour? A grid of CF.GRID x CF.GRID points,
 -- read only (well under a millisecond). 4.10.30 (review of 4.10.29, N1): an even tint
--- of the whole page (yellowed or sepia paper of a scan) is not colour. Each point is
--- measured against the page's own tint at its lightness (opponent axes r-g and
--- (r+g)/2-b, the tint as a share of the lightness, so dark ink on yellow paper stays
--- grey); a page whose dominant tint is itself vivid (a cover in one strong colour)
--- counts as colour.
+-- of the whole page (yellowed or sepia paper of a scan) is not colour. Opponent axes
+-- r-g and (r+g)/2-b; the page's tint is a share of the lightness. A point between
+-- neutral grey and that tint (black ink, grey screentone, the paper) is not colour; one
+-- of another hue, or more saturated than the paper, is. A page whose dominant tint is
+-- itself vivid (a cover in one strong colour) counts as colour.
 function CF.isColorBB(bb, x, y, w, h)
     if not (isRGB(bb) and type(bb.getPixel) == "function") then return false end
     w, h = math.min(w, bb:getWidth() - x), math.min(h, bb:getHeight() - y)
@@ -137,10 +137,23 @@ function CF.isColorBB(bb, x, y, w, h)
     local ta, tb = 0, 0 -- the page's tint per unit of lightness
     if sl > 0 then ta, tb = sa / sl, sb / sl end
     if ta * ta + tb * tb >= CF.VIVID_TINT * CF.VIVID_TINT then return true end
-    local need, hits, lim = CF.MIN_SHARE * n, 0, CF.MIN_SPREAD * CF.MIN_SPREAD
+    -- a point is colour when it leaves the segment from neutral grey to the paper's tint
+    -- at its lightness: another hue (across the tint), or the tint's hue more saturated
+    -- than the paper, or the opposite hue. Ink, screentone and paper of any tint stay grey.
+    local need, hits, S = CF.MIN_SHARE * n, 0, CF.MIN_SPREAD
+    local tn = math.sqrt(ta * ta + tb * tb)
+    local ua, ub = 0, 0
+    if tn >= 0.02 then ua, ub = ta / tn, tb / tn end
     for k = 1, n do
-        local da, db = A[k] - ta * Lt[k], B[k] - tb * Lt[k]
-        if da * da + db * db >= lim then
+        local ca, cb = A[k], B[k]
+        local hit
+        if ua == 0 and ub == 0 then
+            hit = ca * ca + cb * cb >= S * S
+        else
+            local along, across = ca * ua + cb * ub, ca * ub - cb * ua
+            hit = math.abs(across) >= S or along <= -S or along >= tn * Lt[k] + S
+        end
+        if hit then
             hits = hits + 1
             if hits >= need then return true end
         end
@@ -214,8 +227,9 @@ end
 -- - N1: a page not seen yet is drawn with the book's own saturation and judged on those
 --   pixels, with a check that ignores an even paper tint; the level's saturation then
 --   applies to colour pages only (set before drawing a page already judged).
--- - N4: the redraw with the level's saturation is asked after the paint (UIManager drops
---   a redraw of the widget it is painting).
+-- - N4: a page judged in colour is drawn again with the level's saturation in the same
+--   paint (a redraw asked to UIManager inside paintTo is dropped, and one asked after it
+--   added a second flash when a book opens on a colour cover).
 -- - N6: a colour page (or frame) gets its full refresh (one flash, GCC16 on the
 --   Colorsoft) every time you arrive on it, as Comics did; grey pages never.
 -- - N7: at most CF.CACHE_MAX verdicts, then the cache starts again.
@@ -257,17 +271,17 @@ function CF.install(plugin)
             if st.count >= CF.CACHE_MAX then st.pages, st.count = {}, 0 end
             st.pages[key] = color
             st.count = st.count + 1
+            if color and level_sat and st.sat ~= level_sat then
+                -- judged in colour on the book's saturation: drawn again at once with the
+                -- level's, in this same paint (no second refresh, nothing asked to UIManager)
+                setSaturation(this, level_sat)
+                st.sat = level_sat
+                cls_paint(this, bb, x, y)
+            end
         end
         local wave = color and p.doc_waveform and canWaveform()
         if wave then this.dialog.dithered = true end
         local flash = wave and first and not this.page_scroll and Settings.isOn("comic_color_refresh")
-        local dialog = this.dialog
-        if color and level_sat and st.sat ~= level_sat then
-            -- judged in colour on the book's saturation: drawn again with the level's,
-            -- and that redraw is the colour page's full refresh
-            UIManager:nextTick(function() UIManager:setDirty(dialog, flash and "full" or "ui") end)
-            return
-        end
         if flash then UIManager:setDirty(nil, "full") end
     end
 end
