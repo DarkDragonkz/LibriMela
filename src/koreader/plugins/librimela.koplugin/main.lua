@@ -490,6 +490,9 @@ function LibriMela:onCloseDocument()
 end
 
 function LibriMela:onReaderReady()
+    -- 4.10.31 (review of 4.10.30, R5): the provider covers kept for the screens go back
+    -- to the reader's memory
+    pcall(function() require("librimela/standalone/data").freeImages() end)
     -- D87 (4.10.17): a book marked «Da leggere» (summary.status "new") is being read
     -- again: «reading», as KOReader does for a book without status. ReaderUI keeps
     -- "new" (a status it knows). Done even with LibriMela off: LibriMela wrote "new".

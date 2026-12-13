@@ -329,7 +329,35 @@ end
 -- size and file date), so the rows of one series decode its cover once.
 Data.IMAGE_MAX_BYTES = 4 * 1024 * 1024 -- Tascabile keeps covers up to 2 MB
 Data.IMAGE_CACHE_MAX = 24
-Data._images = {} -- list, most recent last: { key, bb }
+Data.IMAGE_CACHE_BYTES = 4 * 1024 * 1024 -- 4.10.31 (review of 4.10.30, R5): memory of the kept covers
+Data._images = {} -- list, most recent last: { key, bb, bytes }
+
+local function bbBytes(bb)
+    if not bb then return 0 end
+    local ok, n = pcall(function() return tonumber(bb.stride) * bb:getHeight() end)
+    if ok and n and n > 0 then return n end
+    local okw, w = pcall(bb.getWidth, bb)
+    local okh, h = pcall(bb.getHeight, bb)
+    return (okw and okh and tonumber(w) and tonumber(h)) and w * h * 4 or 0
+end
+
+local function imagesTrim()
+    local total = 0
+    for _, c in ipairs(Data._images) do total = total + (c.bytes or 0) end
+    while #Data._images > 0 and (#Data._images > Data.IMAGE_CACHE_MAX or total > Data.IMAGE_CACHE_BYTES) do
+        local old = table.remove(Data._images, 1)
+        total = total - (old.bytes or 0)
+        if old.bb and type(old.bb.free) == "function" then pcall(old.bb.free, old.bb) end
+    end
+end
+
+--- 4.10.31 (R5): free the kept covers (a book opens: the memory goes to the reader).
+function Data.freeImages()
+    for _, c in ipairs(Data._images) do
+        if c.bb and type(c.bb.free) == "function" then pcall(c.bb.free, c.bb) end
+    end
+    Data._images = {}
+end
 
 local function imageCached(key)
     for i, c in ipairs(Data._images) do
@@ -343,11 +371,10 @@ end
 
 local function imageKeep(key, bb)
     if not (bb and type(bb.copy) == "function") then return end
-    table.insert(Data._images, { key = key, bb = bb })
-    while #Data._images > Data.IMAGE_CACHE_MAX do
-        local old = table.remove(Data._images, 1)
-        if old.bb and type(old.bb.free) == "function" then pcall(old.bb.free, old.bb) end
-    end
+    local bytes = bbBytes(bb)
+    if bytes > Data.IMAGE_CACHE_BYTES then return end -- bigger than the whole memory: not kept
+    table.insert(Data._images, { key = key, bb = bb, bytes = bytes })
+    imagesTrim()
 end
 
 local function imageDecode(path, w, h)
@@ -376,9 +403,10 @@ function Data.imageFile(path, w, h)
         if ok and copy then return copy end
     end
     local bb = imageDecode(path, w, h)
+    if bb and type(bb.copy) == "function" and bbBytes(bb) > Data.IMAGE_CACHE_BYTES then return bb end
     if not bb then
-        table.insert(Data._images, { key = key, bb = false }) -- unreadable: not decoded again
-        while #Data._images > Data.IMAGE_CACHE_MAX do table.remove(Data._images, 1) end
+        table.insert(Data._images, { key = key, bb = false, bytes = 0 }) -- unreadable: not decoded again
+        imagesTrim()
         return nil
     end
     imageKeep(key, bb)
@@ -1466,8 +1494,10 @@ function Data.renewAliases(stored, found)
         if not found[md5] and not Data._renewed[md5] and type(a) == "table" and type(a.file) == "string"
             and type(a.title) == "string" then
             local p = R.owner(a.file)
-            if p then Data._renewed[md5] = true end -- a provider not loaded now: looked at when it is
             local d = p and Data.describe(a.file)
+            -- looked at once it answers (4.10.31, review of 4.10.30: a provider whose library
+            -- is not ready yet is asked again later; one not loaded is asked when it is)
+            if d then Data._renewed[md5] = true end
             if d and d.series and d.series ~= a.title then
                 local source = d.source or a.source
                 found[md5] = { key = tostring(p.id) .. "\n" .. d.series .. "\n" .. (source or ""),

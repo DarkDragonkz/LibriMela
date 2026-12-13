@@ -78,6 +78,13 @@ function R.register(provider)
             .. "): its files show as ordinary books until it registers")
         return nil, err
     end
+    -- 4.10.31 (review of 4.10.30, R4): a cover folder that is relative or "/" holds no
+    -- cover LibriMela uses; the provider is kept, the log says why its covers are missing
+    local cd = provider.cover_dir
+    if type(cd) == "string" and (cd:sub(1, 1) ~= "/" or cd:gsub("/+$", "") == "") then
+        logger.warn("LibriMela: content provider " .. provider.id .. ": cover_dir " .. cd
+            .. " is not an absolute folder other than /: its covers are not used")
+    end
     for i, p in ipairs(providers) do
         if p.id == provider.id then table.remove(providers, i); break end
     end
@@ -121,15 +128,38 @@ function R.coverDir(p)
     return (dir:gsub("/+$", ""))
 end
 
+-- 4.10.31 (review of 4.10.30, R4): the real path, links followed (KOReader's
+-- ffi/util.realpath). A file not there yet (a cover still to download): its folder's
+-- real path and its name. nil when the folder is not there either. Without realpath,
+-- the path as written.
+local function realPath(path)
+    local ok, util = pcall(require, "ffi/util")
+    if not (ok and type(util) == "table" and type(util.realpath) == "function") then return path end
+    local function rp(p)
+        local okr, r = pcall(util.realpath, p)
+        if okr and type(r) == "string" and r ~= "" then return r end
+    end
+    local r = rp(path)
+    if r then return r end
+    local dir, name = path:match("^(.*)/([^/]+)$")
+    local rd = dir and dir ~= "" and rp(dir)
+    return rd and (rd:gsub("/+$", "") .. "/" .. name) or nil
+end
+
 --- A cover_file of provider p that LibriMela uses: an absolute path inside its
--- cover folder, without "." or ".." parts. Other paths are dropped.
+-- cover folder, without "." or ".." parts, and (4.10.31, R4) still inside it once links
+-- are followed. Other paths are dropped.
 function R.coverOk(p, path)
     if type(path) ~= "string" or path:sub(1, 1) ~= "/" then return false end
     for part in path:gmatch("[^/]+") do
         if part == "." or part == ".." then return false end
     end
     local dir = R.coverDir(p)
-    return dir ~= nil and dir ~= "" and path:sub(1, #dir + 1) == dir .. "/"
+    if not (dir ~= nil and dir ~= "" and path:sub(1, #dir + 1) == dir .. "/") then return false end
+    local rdir, rpath = realPath(dir), realPath(path)
+    if not (rdir and rpath) then return false end
+    rdir = rdir:gsub("/+$", "")
+    return rdir ~= "" and rpath:sub(1, #rdir + 1) == rdir .. "/"
 end
 
 --- Items of one provider (cached; a failing provider gives an empty list).

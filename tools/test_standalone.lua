@@ -1397,6 +1397,36 @@ check("N8: coverDir: declared cover_dir wins, trailing / removed",
     R.coverDir({ id = "x", cover_dir = "/mnt/us/c/" }) == "/mnt/us/c" and R.coverDir({ id = "x" }) == "/tmp/ko/x")
 check("N8: a cover_dir that is not a string is refused", R.register({ id = "x", items = function() return {} end,
     open = function() end, cover_dir = 3 }) == nil)
+-- 4.10.31 (review of 4.10.30, R4): links are followed before the check
+do
+    local saved_u = package.loaded["ffi/util"]
+    local real = { ["/tmp/ko/tasc/covers/ok.jpg"] = "/tmp/ko/tasc/covers/ok.jpg",
+        ["/tmp/ko/tasc/covers/link.jpg"] = "/etc/hostname", ["/tmp/ko/tasc/root/etc/x"] = "/etc/x",
+        ["/tmp/ko/tasc"] = "/tmp/ko/tasc" }
+    package.loaded["ffi/util"] = { realpath = function(p) return real[p] end }
+    local pt = { id = "tasc" }
+    check("R4: a cover file inside the folder is accepted", R.coverOk(pt, "/tmp/ko/tasc/covers/ok.jpg"))
+    check("R4: a link inside the folder to a file outside is refused", not R.coverOk(pt, "/tmp/ko/tasc/covers/link.jpg"))
+    check("R4: a folder link to / is refused", not R.coverOk(pt, "/tmp/ko/tasc/root/etc/x"))
+    check("R4: a cover not downloaded yet: refused while its folder is not there", not R.coverOk(pt, "/tmp/ko/tasc/covers/none.jpg"))
+    real["/tmp/ko/tasc/covers"] = "/tmp/ko/tasc/covers"; real["/tmp/ko/tasc/out"] = "/etc"
+    check("R4: a cover not downloaded yet, in the folder: accepted", R.coverOk(pt, "/tmp/ko/tasc/covers/none.jpg"))
+    check("R4: a cover not downloaded yet, in a folder linked outside: refused", not R.coverOk(pt, "/tmp/ko/tasc/out/none.jpg"))
+    real["/link/c/a.jpg"] = "/data/real/a.jpg"; real["/link/c"] = "/data/real"
+    check("R4: a cover folder that is itself a link works", R.coverOk({ id = "y", cover_dir = "/link/c" }, "/link/c/a.jpg"))
+    package.loaded["ffi/util"] = saved_u
+    local warned = 0
+    local lg = package.loaded["logger"]
+    local ow = lg.warn
+    lg.warn = function(...) local m = table.concat({ ... }, " "); if m:find("cover_dir", 1, true) then warned = warned + 1 end end
+    local okr = R.register({ id = "rootdir", items = function() return {} end, open = function() end, cover_dir = "/" })
+    local okr2 = R.register({ id = "reldir", items = function() return {} end, open = function() end, cover_dir = "covers" })
+    lg.warn = ow
+    check("R4: cover_dir «/» or relative: the provider is kept, the log says its covers are not used",
+        okr == true and okr2 == true and warned == 2, tostring(warned))
+    check("R4: and its covers are dropped", not R.coverOk(R.get("rootdir"), "/etc/x") and not R.coverOk(R.get("reldir"), "covers/a.jpg"))
+    R.unregister("rootdir"); R.unregister("reldir")
+end
 check("describe: not owned -> nil", R.describe("/books/x.epub") == nil)
 check("describe: provider error -> nil", R.describe("/tasc/bad.cbz") == nil)
 check("describe must be a function", R.register({ id = "x", items = function() end, open = function() end, describe = 1 }) == nil)
@@ -3931,8 +3961,9 @@ do
         renderImageFile = function(_, path) decoded = decoded + 1; if path:find("bad") then return nil end; return fakeBB(1500, 2100) end,
         scaleBlitBuffer = function(_, bb, w, h) return fakeBB(w, h) end,
     }
+    local mtimes = {}
     package.loaded["libs/libkoreader-lfs"] = { attributes = function(path, what)
-        local a = { mode = "file", size = sizes[path] or 300000, modification = 7 }
+        local a = { mode = "file", size = sizes[path] or 300000, modification = mtimes[path] or 7 }
         if what then return a[what] end
         return a
     end }
@@ -3948,14 +3979,38 @@ do
     sizes["/s/tasc/covers/op.jpg"] = 300001
     Data.imageFile("/s/tasc/covers/op.jpg", 100, 150)
     check("N2: a cover changed on disk is decoded again", decoded == 3)
+    -- 4.10.31 (review of 4.10.30, R6): rewritten with the same size, a new date
+    mtimes["/s/tasc/covers/op.jpg"] = 8
+    Data.imageFile("/s/tasc/covers/op.jpg", 100, 150)
+    check("R6: a cover rewritten with the same size (new date) is decoded again", decoded == 4, tostring(decoded))
     Data.imageFile("/s/tasc/covers/bad.jpg", 100, 150); Data.imageFile("/s/tasc/covers/bad.jpg", 100, 150)
-    check("N2: an unreadable file is not decoded at every row", decoded == 4)
+    check("N2: an unreadable file is not decoded at every row", decoded == 5)
     local cmax = Data.IMAGE_CACHE_MAX
     Data.IMAGE_CACHE_MAX = 3
     for i = 1, 6 do Data.imageFile("/s/tasc/covers/" .. i .. ".jpg", 100, 150) end
     check("N2: at most IMAGE_CACHE_MAX covers kept, the old ones freed", #Data._images == 3 and freed >= 3, #Data._images .. " " .. freed)
     Data.IMAGE_CACHE_MAX = cmax
     check("N2: default: 24 covers", Data.IMAGE_CACHE_MAX == 24)
+    -- 4.10.31 (R5): a ceiling in bytes too, and the covers are freed when a book opens
+    Data._images = {}
+    local cbytes = Data.IMAGE_CACHE_BYTES
+    Data.IMAGE_CACHE_BYTES = 100 * 150 * 4 * 2 + 10 -- two covers of 100x150 (fake: 4 bytes a pixel)
+    local f0 = freed
+    for i = 1, 4 do Data.imageFile("/s/tasc/covers/b" .. i .. ".jpg", 100, 150) end
+    check("R5: the kept covers stay under IMAGE_CACHE_BYTES, the old ones freed", #Data._images == 2 and freed - f0 == 2,
+        #Data._images .. " " .. (freed - f0))
+    local d0 = decoded
+    local big = Data.imageFile("/s/tasc/covers/huge2.jpg", 300, 450)
+    check("R5: a cover bigger than the whole memory is given, not kept", big and big.w == 300 and #Data._images == 2
+        and decoded == d0 + 1)
+    Data.IMAGE_CACHE_BYTES = cbytes
+    check("R5: default: 4 MB", Data.IMAGE_CACHE_BYTES == 4 * 1024 * 1024)
+    f0 = freed
+    Data.freeImages()
+    check("R5: freeImages frees every kept cover", #Data._images == 0 and freed - f0 == 2)
+    local mf = io.open(PLUGIN .. "/main.lua"); local msrc = mf:read("*a"); mf:close()
+    local ready_body = msrc:match("function LibriMela:onReaderReady%(%)(.-)\nend\n") or ""
+    check("R5: opening a book frees them", ready_body:find('require("librimela/standalone/data").freeImages()', 1, true) ~= nil)
     -- N8: a file too big is not decoded
     local before = decoded
     sizes["/s/tasc/covers/huge.jpg"] = Data.IMAGE_MAX_BYTES + 1
@@ -3988,6 +4043,20 @@ do
     Data.newScreen(); Data.renewAliases(stored, {})
     Data.newScreen(); Data.renewAliases(stored, {})
     check("N3: a stored alias is looked at once per session, not at every calculation", asked["/u/9.cbz"] == 1, tostring(asked["/u/9.cbz"]))
+    -- 4.10.31 (review of 4.10.30): a provider that does not describe the file yet (its
+    -- library not ready) is asked again at the next calculation
+    Data._renewed = {}
+    local stored2 = { m2 = { key = "tasc41030\nOld\nM", title = "Old", file = "/u/late.cbz" } }
+    local ready = false
+    local prov = R.get("tasc41030")
+    local d0 = prov.describe
+    prov.describe = function(f) if f == "/u/late.cbz" and not ready then return nil end; return d0(f) end
+    Data.newScreen(); local f2 = Data.renewAliases(stored2, {})
+    ready = true
+    Data.newScreen(); local f3 = Data.renewAliases(stored2, {})
+    prov.describe = d0
+    check("renewAliases: not ready at first, renewed when the provider answers",
+        f2.m2 == nil and f3.m2 and f3.m2.title == "S/u/late.cbz")
     -- N3: Più letti: the series cover only for rows drawn, at most two files asked
     asked = {}
     Data.newScreen()
