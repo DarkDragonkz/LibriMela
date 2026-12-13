@@ -339,7 +339,7 @@ function Controls:onTapClose()
 end
 
 --------------------------------------------------------------------------
--- ⏻ on its own (library / SimpleUI tab / gesture, no book open)
+-- ⏻ on its own (library / gesture, no book open)
 --------------------------------------------------------------------------
 local PowerSheet = InputContainer:extend{ above_bar = false }
 

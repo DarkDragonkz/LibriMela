@@ -63,14 +63,13 @@ function Router.consumeReturn()
 end
 
 --- Should a freshly created FileManager show the Home on top?
--- @param simpleui_active  SimpleUI is loaded in this FileManager (it owns the start screen)
+-- 4.10.26 (D89): another plugin's Home (SimpleUI) is no longer looked for.
 -- @return show (bool), reason (string), screen ("home" | "library")
-function Router.decideOnFileManager(simpleui_active)
+function Router.decideOnFileManager()
     local first = not Router.state.started
     Router.state.started = true
     local ret = Router.consumeReturn()
     if not Router.isStandalone() then return false, "mode" end
-    if simpleui_active then return false, "simpleui" end
     if ret then return true, "return", ret end
     if first then
         -- 4.1.1: one interrupted start (KOReader closed or killed while the Home was
@@ -129,7 +128,7 @@ end
 
 Router.START_REASONS = {
     start = "Home di LibriMela", mode = "interfaccia nativa scelta nel menu",
-    simpleui = "SimpleUI attivo", guard = "la Home non si era aperta due volte di fila",
+    guard = "la Home non si era aperta due volte di fila",
     none = "«Avvia KOReader nella Home» spento",
     resume = "ritorno da un libro o dal file manager",
 }

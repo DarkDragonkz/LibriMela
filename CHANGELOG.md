@@ -4,6 +4,17 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.26 — 13/12/2026
+Plugin più leggero, quarto passo: LibriMela non controlla più se SimpleUI è acceso. Se è ancora installato, LibriMela si comporta come se non ci fosse, senza avvisi. Per chi non ha SimpleUI non cambia nulla.
+
+Da provare sul Kindle:
+- Aggiorna dalla 4.10.25: KOReader si riavvia senza errori; Home, Libreria, Cronologia e un libro aperto come prima.
+- Nel libro: la tendina di LibriMela e il menu inferiore come prima.
+
+- Convivenza con SimpleUI. Tolti il controllo di SimpleUI all'avvio, l'avviso «SimpleUI è ancora acceso», la notifica nel cambio di modo e il blocco della tendina quando c'è la scheda di SimpleUI. Se SimpleUI è caricato, la Home, l'icona casa, la tendina e i blocchi per Tascabile funzionano come senza; non è provato con SimpleUI vero.
+- Testi. LEGGIMI-PRIMA.txt, il modulo per segnalare un problema e lo script dell'emulatore non citano più il modo SimpleUI, tolto nella 4.10.23.
+- Test. Un controllo nuovo verifica che ogni modulo librimela richiesto nel codice esista davvero e che nessun file di codice cerchi SimpleUI.
+
 ## 4.10.25 — 13/12/2026
 Plugin più leggero, terzo passo: via i ripieghi per le versioni di Tascabile precedenti alla 0.36. Con Tascabile 0.36 o successive non cambia nulla.
 
@@ -30,7 +41,7 @@ Da provare sul Kindle:
 - Aggiorna dalla 4.10.22: KOReader si riavvia senza errori e senza domande. *LibriMela › Home e interfaccia* mostra due scelte, «Home LibriMela (autonoma)» e «Interfaccia nativa di KOReader», con quella che usavi già segnata.
 - *LibriMela › Salvaschermo e libreria*: non c'è più «Home in stile Apple Books (SimpleUI)»; le altre voci ci sono e funzionano.
 
-- **Home di SimpleUI.** Tolti il modo «Home di SimpleUI con i moduli LibriMela», la voce «Home in stile Apple Books (SimpleUI)» con la sua copia e il suo ripristino, la domanda all'avvio e l'icona per la barra di SimpleUI: circa 650 righe di codice e 230 di test. Chi usava quel modo passa all'interfaccia nativa, il valore predefinito. Se avevi applicato quella Home, SimpleUI la tiene com'è: per tornare alla Home di prima, ripristinala con la 4.10.22 prima di aggiornare.
+- **Home di SimpleUI.** Tolti il modo «Home di SimpleUI con i moduli LibriMela», la voce «Home in stile Apple Books (SimpleUI)» con la sua copia e il suo ripristino, la domanda all'avvio e l'icona per la barra di SimpleUI: circa 650 righe di codice e 230 di test. Chi usava quel modo passa all'interfaccia nativa, il valore predefinito. Se avevi applicato quella Home, SimpleUI tiene la sua disposizione ma i moduli LibriMela spariscono (correzione del 13/12: prima qui c'era scritto che la teneva com'era): per tornare alla Home di prima, ripristinala con la 4.10.22 prima di aggiornare.
 - **Restano** le serie di Tascabile dentro LibriMela e la convivenza: con SimpleUI acceso la Home di LibriMela non parte e un avviso dice di spegnerlo.
 
 ## 4.10.22 — 13/12/2026

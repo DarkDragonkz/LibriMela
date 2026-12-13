@@ -105,8 +105,8 @@ check("book opened from the Home: back to the Home", show and why == "return", w
 show, why = Router.decideOnFileManager(false)
 check("return mark consumed once", why ~= "return", why)
 Router.markReturnHome()
-show, why = Router.decideOnFileManager(true)
-check("SimpleUI loaded: never our Home", not show and why == "simpleui", why)
+show, why = Router.decideOnFileManager(true) -- 4.10.26 (D89): the old "SimpleUI loaded" flag is ignored
+check("4.10.26: SimpleUI loaded changes nothing (book closed -> back to the Home)", show and why == "return", why)
 Router._reset()
 Router.setMode("native")
 show, why = Router.decideOnFileManager(false)
@@ -531,12 +531,12 @@ check("start: reason saved for the diagnostics", type(Settings.read("last_start"
 Settings.save("home_boot_pending", nil)
 Router._reset(); shown = {}
 local fm3 = setmetatable({ simpleui = {} }, FMClass)
-home_opens = 0
+home_opens = 0; Glue._current = nil
 Glue.onFileManager({ ui = fm3 })
-check("with SimpleUI loaded: no Home, no hook, one warning", home_opens == 0 and rawget(fm3, "_lm_orig_onHome") == nil and #shown == 1)
-Router._reset(); shown = {}
-Glue.onFileManager({ ui = setmetatable({ simpleui = {} }, FMClass) })
-check("warning shown only once", #shown == 0)
+check("4.10.26: with SimpleUI loaded: Home and house icon as always, no warning",
+    home_opens == 1 and rawget(fm3, "_lm_orig_onHome") ~= nil and #shown == 0,
+    home_opens .. "|" .. tostring(rawget(fm3, "_lm_orig_onHome")) .. "|" .. #shown)
+Settings.save("home_boot_pending", nil); Glue._current = nil
 
 do -- D4.6: switches for the reader drawer and the redesigned bottom menu
     Router.setMode("standalone")
@@ -591,10 +591,10 @@ do
     Glue.homeAction({ ui = { document = {}, handleEvent = function() end } })
     local show, reason = Router.decideOnFileManager(false)
     check("from a book in native mode: saved, Home on return", Router.mode() == "standalone" and show and reason == "return")
-    -- SimpleUI loaded: one-off Home, the mode is not changed
+    -- 4.10.26 (D89): SimpleUI loaded changes nothing: the gesture saves the choice as always
     Router.setMode("native"); Router._reset(); Glue._current = nil
     Glue.homeAction({ ui = setmetatable({ simpleui = {} }, FMClass) })
-    check("with SimpleUI: mode left alone", Router.mode() == "native")
+    check("4.10.26: with SimpleUI loaded the gesture chooses the Home as always", Router.mode() == "standalone")
     Glue._current = nil
     Router.setMode("standalone"); Router._reset()
 end
@@ -1064,7 +1064,7 @@ check("disabled: tab removed", #m.tab_item_table == 5 and not m.tab_item_table[1
 check("disabled: index back to KOReader's", m.last_tab_index == 3)
 local ms = menuWith(5, 2); table.insert(ms.tab_item_table, 1, { _sui_qs_panel = true })
 RT.prepare(ms, true, ".")
-check("SimpleUI panel tab present: ours not added", not RT.tabIndex(ms) and #ms.tab_item_table == 6)
+check("4.10.26: a SimpleUI tab present: ours added as always", RT.tabIndex(ms) == 1 and #ms.tab_item_table == 7)
 check("icon fallback when the plugin folder is unknown", RT.tabIcon(nil) == "book.opened")
 
 m = menuWith(5, 3); RT.prepare(m, true, ".")
@@ -1729,7 +1729,7 @@ do
     local sui_ui = { simpleui = {} }
     FMclass.instance = sui_ui
     API._setPlugin({ ui = sui_ui })
-    check("UI API: SimpleUI in charge -> not active", API.active() == false)
+    check("4.10.26: UI API: SimpleUI loaded -> active as always", API.active() == true)
     FMclass.instance = fm_ui
     API._setPlugin({ ui = fm_ui })
     Router.setMode("native")
@@ -1808,7 +1808,7 @@ do
     Settings.save("enabled", true)
     local sui2 = { simpleui = {} }
     API._setPlugin({ ui = sui2 })
-    check("UI API: SimpleUI in charge -> blocks not available", type(API.available) == "function" and API.available() == false)
+    check("4.10.26: UI API: SimpleUI loaded -> blocks available as always", type(API.available) == "function" and API.available() == true)
     FMclass.instance = fm_ui
     API._setPlugin({ ui = fm_ui })
     local o = { tab = "explore" }
@@ -4608,6 +4608,30 @@ do
     check("guard: B9: the contract lists the unprotected functions", in_doc ~= "", in_doc)
     check("B9: the header names the same ones (no promise of protection everywhere)", in_header == in_doc
         and not header:find("Every entry point", 1, true), in_header)
+end
+
+print("== Sources: every librimela module required exists; no SimpleUI code (4.10.26, D89)")
+if type(PLUGIN_FILES) == "table" then
+    local have, missing, sui = {}, {}, {}
+    local OPTIONAL = { ["librimela/defaults_override"] = true } -- loaded in pcall only when a build ships it
+    for _, f in ipairs(PLUGIN_FILES) do have[f] = true end
+    for _, f in ipairs(PLUGIN_FILES) do
+        local h = io.open(PLUGIN .. "/" .. f, "r")
+        local src = h and h:read("*a") or ""
+        if h then h:close() end
+        for m in src:gmatch("[%(%s]\"(librimela/[%w_/]+)\"") do
+            if not have[m .. ".lua"] and not have[m .. "/init.lua"] and not OPTIONAL[m] then table.insert(missing, f .. ": " .. m) end
+        end
+        local code = src:gsub("%-%-%[%[.-%]%]", ""):gsub("%-%-[^\n]*", "")
+        local low = code:lower()
+        if low:find("simpleui", 1, true) or low:find("_sui_", 1, true) or low:find("sui_warned", 1, true) then
+            table.insert(sui, f)
+        end
+    end
+    check("P5: every require/lazy of a librimela module has its file", #missing == 0, table.concat(missing, ", "))
+    check("4.10.26: no code looks for SimpleUI (comments aside)", #sui == 0, table.concat(sui, ", "))
+else
+    check("PLUGIN_FILES given by run_tests.py", false)
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

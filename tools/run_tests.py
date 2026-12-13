@@ -16,6 +16,13 @@ here = os.path.dirname(os.path.abspath(__file__))
 L = lupa.LuaRuntime(unpack_returned_tuples=True)
 L.globals().PLUGIN_DIR = plugin
 L.globals().arg = L.table(plugin)
+# the plugin's .lua files (relative paths), for the checks that read every source file
+files = []
+for root, _dirs, names in os.walk(plugin):
+    for n in names:
+        if n.endswith(".lua"):
+            files.append(os.path.relpath(os.path.join(root, n), plugin).replace(os.sep, "/"))
+L.globals().PLUGIN_FILES = L.table(*sorted(files))
 test = sys.argv[3] if len(sys.argv) > 3 else "test_librimela.lua"
 with open(os.path.join(here, os.path.basename(test)), encoding="utf-8") as f:
     src = f.read()

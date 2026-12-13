@@ -26,7 +26,7 @@ files["src/koreader/plugins/librimela.koplugin/_meta.lua"] = { ignore = { "631" 
 
 files["tools/*.lua"] = {
     -- the tests install their own G_reader_settings and wrap require
-    globals = { "PLUGIN_DIR", "G_reader_settings", "require" },
+    globals = { "PLUGIN_DIR", "PLUGIN_FILES", "G_reader_settings", "require" },
     -- the tests replace fields of package.loaded and of their stubs, and keep long tables
     ignore = { "122", "142", "143", "211", "212", "213", "231", "311", "411", "421", "431", "432", "631" },
 }

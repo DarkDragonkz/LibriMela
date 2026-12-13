@@ -41,7 +41,7 @@ local function req(name)
 end
 
 --- MINOR 6: is LibriMela the interface the user chose? (plugin enabled, standalone
--- mode, SimpleUI not in charge). True inside a book too: there LibriMela's Home is
+-- mode; 4.10.26, D89: SimpleUI is no longer looked for). True inside a book too: there LibriMela's Home is
 -- not on screen (active() is false) but its look is still the one in use, so a guest
 -- may use the building blocks (menu, tokens, iconFile, confirm, alert...) for the
 -- sheets it shows over the reader. Bars and screens (attach) still need active().
@@ -49,18 +49,7 @@ function API.available()
     local Settings = req("librimela/settings")
     if not (Settings and Settings.read("enabled")) then return false end
     local Router = req("librimela/standalone/router")
-    if not (Router and Router.isStandalone()) then return false end
-    -- SimpleUI is a FileManager plugin: the last FileManager tells (the reader's own
-    -- instance when KOReader opened a book first)
-    local p = API._plugin
-    local ui = p and p.ui
-    if type(ui) ~= "table" then
-        local RU = package.loaded["apps/reader/readerui"]
-        ui = type(RU) == "table" and RU.instance or nil
-    end
-    local Glue = req("librimela/standalone/glue")
-    if Glue and Glue.simpleUIActive(ui) then return false end
-    return true
+    return (Router and Router.isStandalone()) and true or false
 end
 
 --- Is LibriMela's interface the one on screen? (available(), and its FileManager is

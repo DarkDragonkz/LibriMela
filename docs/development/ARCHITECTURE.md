@@ -34,7 +34,7 @@ Tocco = `open` del fornitore sopra la schermata; pressione = `actions`.
 ## Ciclo di vita
 
 1. KOReader crea il FileManager → `LibriMela:initFileManager` → `nextTick` →
-   `Glue.onFileManager` → `Router.decideOnFileManager(simpleui_attivo)`.
+   `Glue.onFileManager` → `Router.decideOnFileManager()`.
 2. Se la Home va mostrata: `Home.open` (pcall; in errore InfoMessage e libreria nativa).
    All'avvio `Router.bootBegin()`; `Home:onShow` → `bootDone()`.
 3. Apertura libro da Home/Libreria: `Router.markReturn("home"|"library")`, chiusura Home,
@@ -58,8 +58,7 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   LibriMela (`Glue.addTopDrawer`, sull'istanza della schermata) apre questo menu.
 - `fm.onHome` **sull'istanza** del FileManager (icona casa → Home LibriMela).
   Originale in `fm._lm_orig_onHome`; rimosso da `Glue.unhookHomeIcon` (cambio modalità);
-  sparisce comunque con l'istanza. Mai installato con SimpleUI caricato o fuori da
-  `standalone`.
+  sparisce comunque con l'istanza. Mai installato fuori da `standalone`.
 - Tendina del lettore (`librimela/reader_tab.lua`, D4.1): hook **di classe** installati
   una volta da `LibriMela:initReader` su `ReaderMenu` (`setUpdateItemTable`,
   `onShowMenu`, `_getTabIndexFromLocation`, `onReadSettings`, `onSaveSettings`,
@@ -67,8 +66,7 @@ prima di `tascabile`; la pagina di Tascabile riaperta dopo un capitolo resta sop
   `TouchMenu.updateItems` e `ConfigDialog.update` (riga di azioni nel menu inferiore e,
   da D4.4, menu inferiore ridisegnato da `librimela/config_panel.lua`, in `pcall` con
   ripiego al pannello nativo; vedi `NATIVE_MENUS.md`). Originali in `reader_tab._orig`; `uninstall()` rimette solo
-  quelli ancora nostri. La scheda compare solo in modalità standalone e senza la scheda
-  di SimpleUI; un errore nel pannello mostra la scheda nativa successiva (D27–D29).
+  quelli ancora nostri. La scheda compare solo in modalità standalone; un errore nel pannello mostra la scheda nativa successiva (D27–D29).
 - Menu di KOReader ridisegnati (`librimela/touch_menu.lua`, D4.7): hook **di classe**
   installati una volta da `LibriMela:init` (libreria e lettore): `TouchMenu.updateItems`
   (dopo il metodo di KOReader cambia solo l'interno delle righe, la barra e le linee, in
@@ -110,8 +108,8 @@ Nessuna modifica ai file di KOReader.
 - `standalone`: Home LibriMela.
 - Il modo `simpleui` della 3.x (moduli LibriMela dentro la Home di SimpleUI, `librimela/simpleui.lua`)
   è stato tolto nella 4.10.23 (D89): un `ui_mode = "simpleui"` rimasto nelle impostazioni vale come
-  `native` (`Router.mode`), senza domande. Resta solo la convivenza: con SimpleUI caricato la Home
-  autonoma non parte (D4) e la tendina non si aggiunge se c'è la scheda di SimpleUI.
+  `native` (`Router.mode`), senza domande. Dalla 4.10.26 è tolta anche la convivenza (D4): LibriMela
+  non cerca più SimpleUI, e se è caricato si comporta come se non ci fosse.
 
 ## Recupero
 

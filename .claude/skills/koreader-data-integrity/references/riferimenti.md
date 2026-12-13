@@ -58,7 +58,7 @@ percorso `/mnt/us/koreader` sul Kindle è da verificare). `settings/` è `DataSt
 | Copia di un file illeggibile prima di riscriverlo | `librimela/settings.lua:132`, `M.fs.keepCorrupt`; `:157`, `M.openSafe` |
 | Segnare e scrivere | `librimela/settings.lua:207`, `M.save`; `:217`, `M.flush` |
 | Bandiera di migrazione dei preset della barra | `main.lua:203`, `migrated_v3` |
-| Istantanee versionate (`v = 2`) | `librimela/library.lua:92`, `:129`; `librimela/simpleui.lua:431-474` |
+| Istantanee versionate (`v = 2`) | `librimela/library.lua:92`, `:129` |
 | Stato del libro con l'API di KOReader | `librimela/standalone/data.lua:593`, `Data.setBookStatus` |
 | Categoria scelta a mano, salvata in `librimela.lua` | `librimela/standalone/data.lua:476`, `Data.setCategory` |
 | Registro dei libri terminati, identità per impronta MD5 | `librimela/standalone/data.lua:1593`, `Data.FINISHED_FILE`; `:1599`, `Data.finishedKey` |

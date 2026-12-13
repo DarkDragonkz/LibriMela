@@ -37,8 +37,9 @@ tendina, gli interruttori in *Home e interfaccia*.
    *Ripristina* › *Riavvia*.
 
 Fino alla 4.10.22 c'era anche la «Home in stile Apple Books (SimpleUI)», con il suo ripristino. Dalla
-4.10.23 non c'è più: se l'avevi applicata, la Home di SimpleUI resta com'era; per tornare a quella di
-prima ripristinala con la 4.10.22 prima di aggiornare, oppure ricomponila in SimpleUI.
+4.10.23 non c'è più: se l'avevi applicata, SimpleUI tiene la sua disposizione, ma i moduli
+LibriMela che la riempivano spariscono. Per tornare alla Home di prima ripristinala con la 4.10.22
+prima di aggiornare, oppure ricomponila in SimpleUI.
 
 Il ripristino rimette i valori originali delle impostazioni di KOReader che LibriMela aveva
 cambiato (profilo predefinito, colori delle evidenziazioni, barra di stato, griglia di Cover

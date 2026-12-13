@@ -58,7 +58,7 @@ RT.STATUS_LABEL = { reading = "In lettura", abandoned = "In pausa", complete = "
 --------------------------------------------------------------------------
 local function Settings() return require("librimela/settings") end
 
---- The drawer is part of the standalone interface (SimpleUI mode keeps SimpleUI's).
+--- The drawer is part of the standalone interface.
 function RT.enabled()
     return Settings().standaloneSwitch("reader_tab")
 end
@@ -305,20 +305,13 @@ local function tabIndex(menu)
 end
 RT.tabIndex = tabIndex
 
-local function hasSimpleUITab(t)
-    for _, tab in ipairs(t) do
-        if type(tab) == "table" and tab._sui_qs_panel then return true end
-    end
-    return false
-end
-
 --- Insert (enabled) or remove (disabled) the drawer tab; idempotent.
 -- Keeps last_tab_index pointing at the same native tab.
 function RT.prepare(menu, enabled, plugin_path, fm)
     local t = menu and menu.tab_item_table
     if type(t) ~= "table" then return end
     local idx = tabIndex(menu)
-    local want = enabled and not hasSimpleUITab(t)
+    local want = enabled and true or false
     if want and not idx then
         table.insert(t, 1, RT.newTab(plugin_path, fm))
         if not menu._lm_rt_shifted then

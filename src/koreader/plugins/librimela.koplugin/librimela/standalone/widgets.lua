@@ -3,8 +3,8 @@ LibriMela 4 - components of the standalone Home (Apple Books look, E-Ink rules:
 neutral greys, thin borders, no shadows/blur/animation). Built only from
 KOReader's native widgets and librimela/ui (Tap, face, icon).
 
-The "Continua a leggere" card is the one of the 3.x SimpleUI Home
-(librimela/simpleui.lua), made independent of SimpleUI's ctx: it takes plain
+The "Continua a leggere" card comes from the 3.x Home (removed in 4.10.23),
+made independent of any host plugin: it takes plain
 values (title, authors, percent, cover widget, callbacks).
 --]]
 local Blitbuffer = require("ffi/blitbuffer")

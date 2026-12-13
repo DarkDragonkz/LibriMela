@@ -10,7 +10,6 @@ PRIMA INSTALLAZIONE (Windows)
 4. Scegli l'aspetto: menu in alto > Impostazioni (ingranaggio) > LibriMela >
    Home e interfaccia:
    - "Home LibriMela (autonoma)": Home, Libreria, Cerca e Altro;
-   - "Home di SimpleUI con i moduli LibriMela": come la 3.x, serve SimpleUI;
    - "Interfaccia nativa di KOReader": nessuna Home (è la scelta iniziale).
 
 AGGIORNAMENTI: non serve più copiare i file.

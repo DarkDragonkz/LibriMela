@@ -1,8 +1,7 @@
 --[[
 LibriMela 4 - glue between main.lua and the standalone interface.
 
-Hooks (only in "standalone" mode and only when SimpleUI is not loaded, so the
-two Homes never compete):
+Hooks (only in "standalone" mode; 4.10.26, D89: SimpleUI is no longer looked for):
   * the house icon of the FileManager title bar (FileManager:onHome, an
     INSTANCE override: it disappears with that FileManager and the original is
     kept as fm._lm_orig_onHome) opens the LibriMela Home. Long-press on the
@@ -18,10 +17,6 @@ local Glue = {}
 local function notify(text)
     local Notification = require("ui/widget/notification")
     UIManager:show(Notification:new{ text = text })
-end
-
-function Glue.simpleUIActive(fm)
-    return type(fm) == "table" and type(fm.simpleui) == "table"
 end
 
 --- Install (once per FileManager instance) the house-icon override.
@@ -40,7 +35,7 @@ function Glue.hookHomeIcon(plugin)
     fm._lm_prev_onHome = rawget(fm, "onHome") or false
     local orig = fm.onHome
     local wrapper = function(this, ...)
-        if this._lm_home_on and Router.isStandalone() and not Glue.simpleUIActive(this) then
+        if this._lm_home_on and Router.isStandalone() then
             Glue.openHome(plugin)
             return true
         end
@@ -181,11 +176,9 @@ function Glue.openHome(plugin) return Glue.openScreen(plugin, "home") end
 
 --- Called by LibriMela:initFileManager (nextTick) for every new FileManager.
 function Glue.onFileManager(plugin)
-    local fm = plugin.ui
-    local sui = Glue.simpleUIActive(fm)
-    if Router.isStandalone() and not sui then Glue.hookHomeIcon(plugin) end
+    if Router.isStandalone() then Glue.hookHomeIcon(plugin) end
     local first = not Router.state.started
-    local show, reason, screen = Router.decideOnFileManager(sui)
+    local show, reason, screen = Router.decideOnFileManager()
     if first then pcall(Router.noteStart, show, reason) end
     if show then
         if reason == "start" then Router.bootBegin() end
@@ -199,14 +192,6 @@ function Glue.onFileManager(plugin)
         end
     elseif reason == "guard" then
         notify("La Home di LibriMela non si era aperta due volte: questa volta la libreria di KOReader.")
-    elseif reason == "simpleui" and not Settings.read("standalone_sui_warned") then
-        Settings.save("standalone_sui_warned", true)
-        Settings.flush()
-        local InfoMessage = require("ui/widget/infomessage")
-        UIManager:show(InfoMessage:new{
-            text = "Home autonoma di LibriMela attiva, ma SimpleUI è ancora acceso e gestisce la schermata iniziale.\n\n"
-                .. "Per usare la Home di LibriMela: Strumenti > Gestione plugin > togli la spunta a SimpleUI e riavvia KOReader.",
-        })
     end
     return show, reason
 end
@@ -214,11 +199,10 @@ end
 --- Gesture / menu "LibriMela: Home".
 -- Opening the Home is a choice of interface (4.1.1): it is saved, so the next start of
 -- KOReader opens the Home too. Before, the gesture worked in the native mode as well and
--- a restart went back to the native library. With SimpleUI loaded it stays a one-off.
+-- a restart went back to the native library.
 function Glue.homeAction(plugin)
-    if not Router.isStandalone() and not Glue.simpleUIActive(plugin.ui) then
+    if not Router.isStandalone() then
         Router.setMode("standalone")
-        Settings.save("standalone_sui_warned", nil)
         Settings.flush()
         Glue.installHooks(plugin)
         if not (plugin.ui and plugin.ui.document) then Glue.hookHomeIcon(plugin) end
@@ -246,16 +230,10 @@ end
 function Glue.setMode(plugin, mode)
     Router.setMode(mode)
     if mode == "standalone" then
-        Settings.save("standalone_sui_warned", nil)
-        Settings.flush()
         Glue.installHooks(plugin)
         if not (plugin.ui and plugin.ui.document) then
-            if Glue.simpleUIActive(plugin.ui) then
-                notify("Disattiva SimpleUI in Gestione plugin e riavvia per usare la Home di LibriMela.")
-            else
-                Glue.hookHomeIcon(plugin)
-                Glue.openHome(plugin)
-            end
+            Glue.hookHomeIcon(plugin)
+            Glue.openHome(plugin)
         end
     else
         Glue.unhookHomeIcon(plugin)

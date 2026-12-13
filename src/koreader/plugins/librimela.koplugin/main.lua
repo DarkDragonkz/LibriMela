@@ -284,8 +284,7 @@ function LibriMela:initFileManager()
     -- 4.1.1: the drawer also first in the library's top menu (standalone only, see reader_tab)
     self:installDrawer()
     UIManager:nextTick(function()
-        -- LibriMela 4: standalone Home (librimela/standalone); it stays off while SimpleUI
-        -- is loaded, so two Homes never compete (4.10.23: no SimpleUI mode any more, D89)
+        -- LibriMela 4: standalone Home (librimela/standalone)
         local ok, err = pcall(function() require("librimela/standalone/glue").onFileManager(self) end)
         if not ok then logger.warn("LibriMela: standalone Home", err) end
         if not Settings.read("welcome_shown") then self:showWelcome() end

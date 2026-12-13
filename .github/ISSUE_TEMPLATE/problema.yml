@@ -28,7 +28,6 @@ body:
       label: Modo dell'interfaccia
       options:
         - Home LibriMela (autonoma)
-        - Home di SimpleUI con i moduli LibriMela
         - Interfaccia nativa di KOReader
     validations:
       required: true

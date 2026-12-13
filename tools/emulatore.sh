@@ -19,16 +19,17 @@
 #   emulatore.sh reset             cancella il profilo di prova (riparte da zero)
 #   emulatore.sh kindle DIR        importa una copia del Kindle: DIR/ko = cartella koreader
 #                                  (settings, styletweaks, settings.reader.lua, history.lua,
-#                                  fonts/applebooks, plugins/simpleui e tascabile, git-rev),
+#                                  fonts/applebooks, plugins/tascabile, git-rev),
 #                                  DIR/Books = libri con le cartelle .sdr
 #   KINDLE=1 emulatore.sh start    usa la copia del Kindle: stesse impostazioni, stessi font,
-#                                  stessi SimpleUI e Tascabile, stessi libri e posizioni
+#                                  stesso Tascabile, stessi libri e posizioni
 #   SEP=1 emulatore.sh ...         istanza separata (schermo :79, installazione a specchio
 #                                  in $KODEV/lm-inst con plugin propri): non tocca e non
 #                                  chiude le altre istanze (es. Tascabile su :77)
 #
 # Profilo separato ($KO_HOME_LM): Apple Books Experience 2.x, TachiKindle e kindlemtp
-# disattivati; SimpleUI e Tascabile restano attivi per provare l'integrazione.
+# disattivati; Tascabile resta attivo per provare l'integrazione. SimpleUI non si
+# collega più: dalla 4.10.26 LibriMela non lo considera (D89).
 # Il profilo del Kindle e gli altri profili dell'emulatore non vengono toccati.
 set -u
 source "$HOME/koreader-dev/env.sh"
@@ -80,7 +81,7 @@ inst_tree() {
         case "$n" in librimela.koplugin|simpleui.koplugin|tascabile.koplugin) continue ;; esac
         [ -e "$dst/plugins/$n" ] || ln -s "$(readlink -f "$e")" "$dst/plugins/$n"
     done
-    for n in simpleui tascabile; do
+    for n in tascabile; do
         [ -e "$dst/plugins/$n.koplugin" ] || [ ! -d "$PLUGINS_DIR/$n.koplugin" ] ||
             ln -s "$PLUGINS_DIR/$n.koplugin" "$dst/plugins/$n.koplugin"
     done
@@ -153,10 +154,10 @@ kindle_rev() {
     fi
 }
 
-# the Kindle's own SimpleUI and Tascabile instead of the development copies
+# the Kindle's own Tascabile instead of the development copy
 kindle_plugins() {
     local p
-    for p in simpleui tascabile; do
+    for p in tascabile; do
         [ -d "$KINDLE_US/koreader/plugins/$p.koplugin" ] && ln -sfn "$KINDLE_US/koreader/plugins/$p.koplugin" "$PLUGDST/$p.koplugin"
     done
 }
