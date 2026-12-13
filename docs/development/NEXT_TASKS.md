@@ -1,18 +1,25 @@
 # Prossimi task
 
-Aggiornato al 09/12/2026 (4.10.13; in «Non rilasciato» solo un test e documenti). Priorità dell'utente: stabilità sul Kindle, estetica e
+Aggiornato al 13/12/2026 (4.10.22). Priorità dell'utente: stabilità sul Kindle, estetica e
 rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumulano correzioni
 (decisioni dell'08/12/2026 in `DECISIONS.md`). Limiti accettati: `KNOWN_LIMITATIONS.md`.
 
 ## Aperti, in ordine
 
 1. **Prove sul Kindle.** L'utente le comunica in chat; registrarle nella tabella «Prove sul Kindle»
-   di `CHECKPOINT.md`. Da guardare per prime, perché nell'emulatore non si provano:
+   di `CHECKPOINT.md`. Il 13/12/2026, con la 4.10.22, l'utente ha provato tutti i punti «Da provare
+   sul Kindle» delle release dalla 4.10.14 alla 4.10.22: nessun problema rilevato (dispositivo non
+   specificato). Alcuni punti erano solo per un modello (il Colorsoft nella 4.10.14, un Paperwhite
+   più vecchio nella 4.10.19): l'utente non ha detto quale ha usato. Restano da guardare, perché
+   nell'emulatore non si provano:
    - Altro › Aggiornamenti, compresa la riga KOReader (K-04);
-   - tempi della Libreria con la libreria reale (K-07);
-   - anello dell'obiettivo e minuti di oggi dopo una lettura (K-09);
-   - sospensione con la Home aperta, rete assente o lenta (K-03);
-   - «Ripristina la Home di prima» con SimpleUI vero (K-11).
+   - tempi della Libreria con la libreria reale (K-07): in parte coperto dal punto della 4.10.19
+     (Libreria e Home con molti libri, ok);
+   - anello dell'obiettivo e minuti di oggi dopo una lettura (K-09): in parte coperto dal punto
+     della 4.10.16 («min oggi» uguale a «oggi» di Lettura, ok);
+   - sospensione con la Home aperta, rete assente o lenta (K-03).
+   Non più aperto: «Ripristina la Home di prima» con SimpleUI vero (K-11), perché dal 13/12/2026
+   l'utente non usa più SimpleUI (il codice resta).
    Correzioni delle release 4.10.11–4.10.13, provate solo nei test e nell'emulatore:
    - «Esci da KOReader» in Altro › Spegni, riavvia, sospendi (4.10.11);
    - copertine nitide nella Libreria (4.10.12);
