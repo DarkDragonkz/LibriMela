@@ -2460,6 +2460,14 @@ do
     check("excerpt: notes without a list of things to try -> first lines as before",
         U.excerpt("Uno\n\n- **A.** a\n- b") == "Uno\n- A. a\n- b")
     local long = "Riassunto.\n\nDa provare sul Kindle:\n- 1\n- 2\n- 3\n- 4\n- 5\n- 6\n- 7\n- 8\n\n- **X.** x"
+    -- 4.10.31 (Tascabile's updater cut its dialog at a «## [» in the middle of a line):
+    -- LibriMela never looks for headings, a «#» in a line is text
+    check("guard: excerpt: «## » or «### [4.10.29]» in the middle of a line does not cut the notes",
+        U.excerpt("Corretto il difetto della ### [4.10.29] e del ## titolo.\nDa provare sul Kindle:\n- Uno ## due.\n- Tre.\n\nAltro")
+            == "Corretto il difetto della ### [4.10.29] e del ## titolo.\nDa provare sul Kindle:\n- Uno ## due.\n- Tre.")
+    check("guard: excerpt: a heading line inside the notes is kept as text, the list goes on",
+        U.excerpt("Sintesi.\n### [4.10.29]\n- Uno.\n## Altro\n- Due.\n\nFine")
+            == "Sintesi.\n[4.10.29]\n- Uno.\nAltro\n- Due.")
     local e = U.excerpt(long)
     check("excerpt: a long list is cut at max_lines, then «…»",
         select(2, e:gsub("\n", "")) == 8 and e:sub(-3) == "…")
