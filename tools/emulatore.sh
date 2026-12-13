@@ -220,6 +220,23 @@ case "${1:-}" in
         exec ./kodev run -b -W $W -H $H -D $DPI "${2:-$BOOKS}" > "$OUT/emulator.log" 2>&1 < /dev/null
         ;;
     stop)
+        # 13/12/2026 (request of the analysis session): rows of the statistics before and
+        # after, and whether KOReader quit by itself (its log says «Tearing down UIManager»);
+        # a forced stop is said, as it loses the session's statistics and sidecars.
+        STATS="$KO_HOME_LM/settings/statistics.sqlite3"
+        stats_rows() {
+            [ -e "$STATS" ] || { echo "-"; return; }
+            python3 -I -c 'import sqlite3,sys
+c=sqlite3.connect("file:"+sys.argv[1]+"?mode=ro",uri=True)
+print(c.execute("select count(*) from page_stat_data").fetchone()[0])' "$STATS" 2>/dev/null || echo "?"
+        }
+        stop_report() {
+            local after clean=no
+            after="$(stats_rows)"
+            grep -aq "Tearing down UIManager" "$OUT/emulator.log" 2>/dev/null && clean=sì
+            echo "statistiche: $rows_before → $after righe; uscita pulita di KOReader: $clean"
+        }
+        rows_before="$(stats_rows)"
         # KOReader turns SIGTERM into a normal quit and then writes history.lua,
         # settings and sidecars: wait for it before killing anything else
         # (killing it or the X server mid-write left a 0-byte history.lua, 06/12/2026)
@@ -245,20 +262,32 @@ case "${1:-}" in
             if [ -e "$H" ] && [ ! -s "$H" ] && [ -s "$OUT/history.lua.before-stop" ]; then
                 cp "$OUT/history.lua.before-stop" "$H"; echo "history.lua vuoto: ripristinato dalla copia"
             fi
+            stop_report
             exit 0
         fi
-        pkill -TERM -f "KO_HOME=$KO_HOME_LM" 2>/dev/null
-        pkill -TERM -f "luajit.*reader" 2>/dev/null
-        for _ in $(seq 1 30); do
-            pgrep -f "luajit.*reader" >/dev/null 2>&1 || break
+        # only the KOReader of this profile (KO_HOME in its environment): other sessions'
+        # emulators keep running
+        own_ko() {
+            local q
+            for q in $(pgrep -f "luajit.*reader"); do
+                tr '\0' '\n' < "/proc/$q/environ" 2>/dev/null | grep -qx "KO_HOME=$KO_HOME_LM" && echo "$q"
+            done
+        }
+        for q in $(own_ko); do kill -TERM "$q" 2>/dev/null; done
+        for _ in $(seq 1 60); do
+            [ -z "$(own_ko)" ] && break
             sleep 0.5
         done
-        pkill -KILL -f "luajit.*reader" 2>/dev/null
+        if [ -n "$(own_ko)" ]; then
+            echo "KOReader non si è chiuso in 30 s: fermato a forza (statistiche e sidecar della sessione possono mancare)"
+            for q in $(own_ko); do kill -KILL "$q" 2>/dev/null; done
+        fi
         [ -e "$OUT/xvfb.pid" ] && kill "$(cat "$OUT/xvfb.pid")" 2>/dev/null
         pkill -f "Xvfb $DISP" 2>/dev/null
         if [ -e "$H" ] && [ ! -s "$H" ] && [ -s "$OUT/history.lua.before-stop" ]; then
             cp "$OUT/history.lua.before-stop" "$H"; echo "history.lua vuoto: ripristinato dalla copia"
         fi
+        stop_report
         true ;;
     reset) rm -rf "$KO_HOME_LM" ;;
     kindle) kindle_import "${2:?cartella con ko/ e Books/}" ;;
