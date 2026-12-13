@@ -40,7 +40,7 @@ le prove «con SimpleUI vero» (K-11) non sono più un punto aperto. La 4.10.23 
 
 | Suite | Risultato alla 4.10.23 |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 484/484 (tolti i 38 controlli della Home in SimpleUI) |
+| 3.x (`tools/test_librimela.lua`) | 484/484 (38 in meno: via i controlli della Home in SimpleUI, aggiunti quelli sul modo tolto) |
 | 4.x (`tools/test_standalone.lua`) | 1239/1239 |
 | Sintassi e globali (`tools/luacheck_syntax.py`) | 49 file, 0 errori |
 | luacheck (`src`, `tools`) | 0 avvisi |
