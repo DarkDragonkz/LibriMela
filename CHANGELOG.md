@@ -4,6 +4,15 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.10.25 — 13/12/2026
+Plugin più leggero, terzo passo: via i ripieghi per le versioni di Tascabile precedenti alla 0.36. Con Tascabile 0.36 o successive non cambia nulla.
+
+Da provare sul Kindle:
+- Con Tascabile 0.36: Home e Libreria mostrano le serie di Tascabile come prima, senza i file dei singoli capitoli; pressione lunga su una serie: le azioni di sempre.
+- Altro › Aggiornamenti: la riga «Tascabile E-Ink» controlla e aggiorna come prima.
+
+- **Tascabile prima della 0.36.** LibriMela non riconosce più i capitoli dalla cartella dei download di Tascabile, non mostra più le righe del vecchio formato nella pressione lunga e non offre più «Apri Tascabile» in Aggiornamenti per la 0.13. Tascabile 0.36 si registra come fornitore, dichiara le sue azioni e ha il suo controllo degli aggiornamenti.
+
 ## 4.10.24 — 13/12/2026
 Plugin più leggero, secondo passo: via il codice che serviva solo a chi arrivava da «Apple Books Experience» 2.x. Per chi usa LibriMela 3 o 4 non cambia nulla.
 
