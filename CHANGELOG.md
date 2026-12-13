@@ -2,6 +2,19 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.34 — 13/12/2026
+Correzione colori più prudente: nel dubbio una pagina è in bianco e nero, e un interruttore per libro.
+
+Da provare sul Kindle:
+- un manga scansionato su carta seppia, ingiallita, azzurrina o rosata, con lo zoom «Pagina intera» e con lo zoom di partenza, a Media: nessun lampo a colori;
+- un fumetto a colori a Media: pagine a colori, con il lampo;
+- nel menu della Correzione colori, con un fumetto aperto: «Questo libro: a colori» e «bianco e nero», poi riaprire il libro per vedere che la scelta resta.
+
+- Correzione colori: il colore si riconosce solo da un segnale forte, cioè un colore vivo lontano da ogni carta o due colori ben diversi. Una carta tinta (seppia, invecchiata, azzurrina, rosata, seppia scura) non fa più lampi a colori, anche con le bande bianche dello zoom «Pagina intera», i bordi dello scanner o un punto di polvere (con la 4.10.31-4.10.33 succedeva). Si guarda solo la pagina, non le bande intorno né i bordi.
+- Correzione colori: le pagine con un solo colore chiaro (un fondo pastello) possono restare grigie. Per un libro così c'è «Questo libro: a colori».
+- Nuovo nel menu della Correzione colori, con un fumetto o un PDF aperto e un livello diverso da Spenta: «Questo libro: automatico / a colori / bianco e nero». La scelta resta salvata per quel libro.
+- Limiti noti: L-05 riscritto (colori tenui grigi, si corregge con «Questo libro»).
+
 ## 4.10.33 — 13/12/2026
 Correzione della 4.10.32: i fondi pastello tornano a colori.
 
