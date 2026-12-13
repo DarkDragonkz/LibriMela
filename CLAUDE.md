@@ -30,8 +30,11 @@ prestazioni), `koreader-plugin-integration` (contratti tra i due plugin), `korea
   legge soltanto.
 - Widget nativi di KOReader; regole E-Ink: grigi neutri, nessun blur né animazione.
 - Git: solo `main`, commit piccoli e push automatico senza chiedere; la cronologia pubblicata resta
-  com'è (push normali). Meno release, che accumulano correzioni; il lavoro solo sui documenti non
-  ha tag. Procedura di release: `CONTRIBUTING.md`.
+  com'è (push normali). `git` si lancia solo da Windows, mai dentro WSL su `/mnt/c` o `/mnt/d`
+  (per una build in WSL: `git archive` da Windows passato a `tar` in WSL).
+- Release: meno release, che accumulano correzioni. Le release intermedie su `main` con la CI
+  verde si pubblicano dopo i test senza chiedere un sì per ogni tag: la revisione la fa dopo la
+  sessione coordinatrice. Il lavoro solo sui documenti non ha tag. Procedura: `CONTRIBUTING.md`.
 - Ogni prova dice dove è stata fatta: test automatici, emulatore o Kindle. Le prove sul Kindle le
   fa l'utente e le comunica in chat: registrarle in `CHECKPOINT.md`, «Prove sul Kindle».
 - Aggiornare `CHECKPOINT.md` dopo ogni incremento.
@@ -47,6 +50,8 @@ python -I tools/build.py                       # dist/LibriMela-v<ver>.zip
 ```
 
 Emulatore (WSL `Ubuntu-24.04`): `tools/emulatore.sh`, comandi nell'intestazione dello script.
-L'ambiente `~/koreader-dev` che lo script richiede va ricreato (`NEXT_TASKS.md`). `stop` usa
-`pkill -f`: lanciarlo da solo. Copiando un profilo di prova, controllare `home_dir` in
+L'ambiente (`$KODEV`, predefinito `~/koreader-dev`) è dell'utente: per le prove usare
+un'istanza propria (`SEP=1` con `INST`, `OUT` e `DISP` propri) e non toccare cartelle e schermi
+di altre sessioni. `stop` manda TERM solo a KOReader, aspetta che salvi, poi chiude Xvfb, e dice
+le righe delle statistiche prima e dopo e se l'uscita è stata pulita. Copiando un profilo di prova, controllare `home_dir` in
 `settings.reader.lua`: deve puntare ai libri di quel profilo.
