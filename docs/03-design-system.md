@@ -45,7 +45,7 @@ In alto, centrato: **titolo del libro · capitolo** (Inter 14, #333), nascosto s
 Arancione, oliva, ciano e grigio restano quelli di KOReader. La sottolineatura Apple corrisponde allo stile nativo "Sottolineato".
 
 ## 3. Colori dell'interfaccia (accenti)
-Accento Apple Books: arancio **#FF9500** (notte #FF9F0A), usato *solo* per avanzamento e segnalibri nel theme pack Bookshelf.
+Accento Apple Books: arancio **#FF9500** (notte #FF9F0A), usato *solo* per l'avanzamento e la scheda attiva della barra in basso.
 
 **Punto aperto (08/12/2026):** il codice della 4.x usa un altro arancio, `UI.ACCENT = "#E8590C"` (`librimela/ui.lua`), che è anche `tokens().colors.highlight` della UI API e il colore dei grafici (`W.CHART_COLOR`). Quale valore adottare non è deciso: si sceglie con la palette unica (vedi `docs/development/DECISIONS.md`, decisioni dell'08/12/2026: accento solo sul Colorsoft). Testo primario #1C1C1C, secondario #8E8E93 (in E-Ink: grigio scuro KOReader), separatori #D1D1D6/#E5E5EA, superfici #F2F2F7.
 
@@ -66,7 +66,7 @@ Griglia base 4 px non scalati (KOReader moltiplica per ≈ 1,875 a 300 dpi): 4 �
 | Campione tema | rettangolo arrotondato con "Aa" nei colori del tema, nome sotto, bordo spesso se attivo | colori pre-invertiti in modalità notte |
 | Righe di pulsanti | `ButtonTable` nativa | stile coerente con KOReader |
 | Barra di stato | testo unico centrato, nessuna barra di progresso, nessuna icona | aggiornata solo al cambio pagina |
-| Copertine | raggio 6, filo grigio chiaro, nessuna ombra | patch opzionale |
+| Copertine | filo grigio chiaro, nessuna ombra; a colori con «Correzione colori» (4.10.28) | la patch delle copertine arrotondate è stata tolta nella 4.10.27 (D89) |
 | Segnalibro | nastro grigio scuro #3A3A3A con coda a V (disegno originale `icons/ribbon.svg`) | neutro: nessun lampo sul Colorsoft |
 | Icone | quelle di KOReader o disegnate per LibriMela, tratto 2 px; nessun asset Apple | |
 

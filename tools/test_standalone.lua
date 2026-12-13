@@ -655,6 +655,19 @@ local R = require("librimela/content/registry")
 R._reset()
 -- 4.10.28 (D89): keepLibrary was for SimpleUI and Tascabile never called it
 check("registry: no keepLibrary (SimpleUI compatibility gone)", R.keepLibrary == nil)
+-- point 3 of the 4.10.24-25 review: a refused registration leaves a clear line in the log
+do
+    local Lg = package.loaded["logger"]
+    local orig, lines = Lg.warn, {}
+    Lg.warn = function(...) table.insert(lines, table.concat((function(...) local t = {} for i = 1, select("#", ...) do t[i] = tostring(select(i, ...)) end return t end)(...), " ")) end
+    R.register({ id = "tascabile", items = function() return {} end })
+    Lg.warn = orig
+    local l = lines[#lines] or ""
+    check("refused provider: the log names it, the reason and the effect",
+        l:find("tascabile", 1, true) ~= nil and l:find("open must be a function", 1, true) ~= nil
+        and l:find("ordinary books", 1, true) ~= nil, l)
+    R._reset()
+end
 check("API version 1", R.API_VERSION == 1)
 check("refused: no id", R.register({ items = function() return {} end, open = function() end }) == nil)
 check("refused: bad id", R.register({ id = "a b", items = function() return {} end, open = function() end }) == nil)

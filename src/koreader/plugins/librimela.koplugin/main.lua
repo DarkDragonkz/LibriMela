@@ -1212,7 +1212,15 @@ function LibriMela:sleepLibraryMenu()
     local items = sleep_rows
     -- 4.10.27 (D89): the LibriMela grid is gone; the way back stays for whoever applied it
     table.insert(items, { text = "Ripristina griglia precedente", enabled_func = function() return not in_reader end,
-        callback = function() Library.restoreCoverGrid(self) end })
+        callback = function()
+            -- 4.10.28 (review of 4.10.27, P2): a busy or damaged database must not crash
+            -- the menu; the copy stays, a second try completes
+            local ok, err = pcall(Library.restoreCoverGrid, self)
+            if not ok then
+                logger.warn("LibriMela: cover grid not restored:", err)
+                UIManager:show(InfoMessage:new{ text = "Griglia non ripristinata: il database di Cover Browser non risponde. Riprova tra poco." })
+            end
+        end })
     return items
 end
 

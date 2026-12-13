@@ -155,7 +155,7 @@ Modelli puri, senza widget, testati da soli: `booklist_model`, `history_model`,
 
 | File (`koreader/settings/`) | Contenuto | Scrittura |
 |---|---|---|
-| `librimela.lua` | impostazioni, stato delle schermate, istantanea della griglia di Cover Browser (`v = 2`). Le istantanee di SimpleUI (`backup_simpleui`) scritte fino alla 4.10.22 restano nel file ma non si leggono più (D89) | `Settings.openStore` → `LuaSettings`; dalla 4.10.24 nessuna importazione dalla 2.x (D89) |
+| `librimela.lua` | impostazioni, stato delle schermate, istantanea della griglia di Cover Browser, `v = 2` o nel formato più vecchio (`false` = chiave assente), che dalla 4.10.27 nessuno scrive più: si legge solo per «Ripristina griglia precedente», che rimette una chiave solo se ha ancora il valore della griglia (4.10.28). Le istantanee di SimpleUI (`backup_simpleui`) scritte fino alla 4.10.22 restano nel file ma non si leggono più (D89) | `Settings.openStore` → `LuaSettings`; dalla 4.10.24 nessuna importazione dalla 2.x (D89) |
 | `librimela_finished.lua` | libri terminati (percorso, impronta, titolo, data) | `Settings.openSafe` |
 | `librimela_stats_aliases.lua` | capitoli dei fornitori → serie, per le statistiche | `Settings.openSafe` |
 | `librimela_backup/<data>/` | copie di `settings.reader.lua`, `gestures.lua`, `profiles.lua` | `Backup.copyChecked`: copia valida solo se riuscita e della stessa dimensione |

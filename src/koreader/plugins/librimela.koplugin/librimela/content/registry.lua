@@ -69,7 +69,10 @@ end
 function R.register(provider)
     local err = validate(provider)
     if err then
-        logger.warn("LibriMela: provider refused:", err)
+        -- 4.10.28: one clear line; the provider's files then show as ordinary books (D89: no fallback)
+        local id = type(provider) == "table" and tostring(provider.id) or "?"
+        logger.warn("LibriMela: content provider " .. id .. " refused (" .. err
+            .. "): its files show as ordinary books until it registers")
         return nil, err
     end
     for i, p in ipairs(providers) do

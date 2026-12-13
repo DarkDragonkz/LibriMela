@@ -1877,28 +1877,116 @@ do
     check("guard: the sources path is right (the calibration book is there)", present("opzionali/Calibrazione Apple Books.epub")
         or present("../tools/build.py"))
 
-    local cbdata = { nb_cols_portrait = 3, unified_display_mode = true, hide_file_info = true }
-    local BIM = { getSetting = function(_, k) return cbdata[k] end, saveSetting = function(_, k, v) cbdata[k] = v end }
+    -- a Cover Browser with KOReader's own semantics (bookinfomanager.lua): true is stored
+    -- as "Y", false and nil as NULL, numbers come back through tonumber
+    local cbdata, fail_at, writes = {}, nil, 0
+    local BIM = {
+        getSetting = function(_, k) local v = cbdata[k]; return tonumber(v) or v end,
+        saveSetting = function(_, k, v)
+            writes = writes + 1
+            if fail_at and writes == fail_at then error("database is locked") end
+            if v == false then v = nil elseif v == true then v = "Y" end
+            cbdata[k] = v ~= nil and tostring(v) or nil
+        end,
+    }
     package.loaded["bookinfomanager"] = BIM
+    -- what applyCoverGrid wrote, from 4.0 (9cf47db) to 4.10.26
+    local function gridApplied()
+        for k in pairs(cbdata) do cbdata[k] = nil end
+        for _, k in ipairs({ "unified_display_mode", "show_progress_in_mosaic", "hide_file_info" }) do cbdata[k] = "Y" end
+        cbdata.nb_cols_portrait, cbdata.nb_rows_portrait = "3", "3"
+        cbdata.nb_cols_landscape, cbdata.nb_rows_landscape = "5", "2"
+        for _, k in ipairs({ "history_display_mode", "collection_display_mode", "filemanager_display_mode" }) do cbdata[k] = "mosaic_image" end
+        cbdata.series_mode = "series_in_separate_line" -- not a grid key: never touched
+    end
     -- the shape of a real copy saved by an older LibriMela (13/12/2026, copy of the user's Kindle):
     -- false = the key was absent
-    Settings.save("backup_coverbrowser", {
-        collection_display_mode = "mosaic_image", filemanager_display_mode = "mosaic_image",
-        hide_file_info = false, history_display_mode = "mosaic_image", nb_cols_landscape = false,
-        nb_cols_portrait = 3, nb_rows_landscape = false, nb_rows_portrait = 2,
-        show_progress_in_mosaic = false, unified_display_mode = false })
-    check("guard: older copy restored", Library.restoreCoverGrid({ ui = {} }, true) == true)
-    check("guard: older copy: values back, false keys absent, copy removed",
-        cbdata.filemanager_display_mode == "mosaic_image" and cbdata.history_display_mode == "mosaic_image"
-        and cbdata.nb_cols_portrait == 3 and cbdata.nb_rows_portrait == 2 and cbdata.hide_file_info == nil
-        and cbdata.unified_display_mode == nil and cbdata.nb_cols_landscape == nil
-        and Settings.read("backup_coverbrowser") == nil)
-    -- 4.10.7 (S-14): a v = 2 copy keeps a false as false
+    local function oldCopy()
+        Settings.save("backup_coverbrowser", {
+            collection_display_mode = "mosaic_image", filemanager_display_mode = "mosaic_image",
+            hide_file_info = false, history_display_mode = "mosaic_image", nb_cols_landscape = false,
+            nb_cols_portrait = 3, nb_rows_landscape = false, nb_rows_portrait = 2,
+            show_progress_in_mosaic = false, unified_display_mode = false })
+    end
+    gridApplied(); oldCopy()
+    local okr, kept = Library.restoreCoverGrid({ ui = {} }, true)
+    check("guard: older copy restored", okr == true)
+    check("guard: older copy: values back, false keys absent, copy removed, other keys untouched",
+        BIM:getSetting("filemanager_display_mode") == "mosaic_image" and BIM:getSetting("nb_cols_portrait") == 3
+        and BIM:getSetting("nb_rows_portrait") == 2 and BIM:getSetting("hide_file_info") == nil
+        and BIM:getSetting("unified_display_mode") == nil and BIM:getSetting("nb_cols_landscape") == nil
+        and cbdata.series_mode == "series_in_separate_line" and Settings.read("backup_coverbrowser") == nil)
+    check("nothing changed by hand: nothing kept", type(kept) == "table" and #kept == 0)
+
+    -- P1 (review of 4.10.27): what the user changed in Cover Browser after the grid stays
+    gridApplied(); oldCopy()
+    cbdata.nb_cols_portrait = "4"   -- 4 columns chosen after the grid
+    cbdata.hide_file_info = nil     -- file info shown again
+    okr, kept = Library.restoreCoverGrid({ ui = {} }, true)
+    check("P1: a value changed after the grid stays (4 columns, file info shown)",
+        BIM:getSetting("nb_cols_portrait") == 4 and BIM:getSetting("hide_file_info") == nil, tostring(BIM:getSetting("nb_cols_portrait")))
+    check("P1: the keys still at the grid value go back", BIM:getSetting("nb_rows_portrait") == 2
+        and BIM:getSetting("unified_display_mode") == nil and BIM:getSetting("nb_rows_landscape") == nil)
+    check("P1: the kept keys are reported, the copy is removed", okr == true and #kept == 2
+        and Settings.read("backup_coverbrowser") == nil, table.concat(kept or {}, ","))
+    shown = {}
+    gridApplied(); oldCopy(); cbdata.nb_cols_portrait = "4"
+    Library.restoreCoverGrid({ ui = {} })
+    local msg = shown[#shown] and shown[#shown].text or ""
+    check("P1: the message says what was left as the user set it", msg:find("Lasciat", 1, true) ~= nil
+        and msg:find("colonne", 1, true) ~= nil, msg)
+
+    -- 4.10.7 (S-14): a v = 2 copy: absent stays absent, numbers back
+    gridApplied()
     Settings.save("backup_coverbrowser", { v = 2, values = { hide_file_info = false, nb_cols_portrait = 4 },
         absent = { unified_display_mode = true } })
     Library.restoreCoverGrid({ ui = {} }, true)
-    check("guard: v = 2 copy: false stays false, absent stays absent, numbers back",
-        cbdata.hide_file_info == false and cbdata.nb_cols_portrait == 4 and cbdata.unified_display_mode == nil)
+    check("guard: v = 2 copy: false back as off, absent stays absent, numbers back",
+        BIM:getSetting("hide_file_info") == nil and BIM:getSetting("nb_cols_portrait") == 4
+        and BIM:getSetting("unified_display_mode") == nil)
+
+    -- P3: a damaged copy touches nothing
+    for _, bad in ipairs({ "rotta", 7, true }) do
+        gridApplied(); writes = 0
+        Settings.save("backup_coverbrowser", bad)
+        local okb, rb = pcall(Library.restoreCoverGrid, { ui = {} }, true)
+        check("P3: a damaged copy (" .. type(bad) .. "): no error, nothing written, copy left",
+            okb and rb == nil and writes == 0 and Settings.read("backup_coverbrowser") == bad, tostring(rb))
+    end
+
+    -- P4: an error halfway (database busy) keeps the copy; a second try completes
+    gridApplied(); oldCopy(); writes = 0; fail_at = 4
+    local okf = pcall(Library.restoreCoverGrid, { ui = {} }, true)
+    check("P4: error at the 4th key: the error comes out, the copy stays",
+        not okf and type(Settings.read("backup_coverbrowser")) == "table")
+    fail_at = nil
+    check("P4: a second try completes", Library.restoreCoverGrid({ ui = {} }, true) == true
+        and BIM:getSetting("nb_rows_portrait") == 2 and Settings.read("backup_coverbrowser") == nil)
+
+    -- P2: the menu item does not let an error out
+    local items2 = {}
+    fplugin:addToMainMenu(items2)
+    local function find(t, text, depth)
+        for _, it in ipairs(t or {}) do
+            if type(it) == "table" then
+                if it.text == text then return it end
+                local sub = it.sub_item_table
+                if not sub and type(it.sub_item_table_func) == "function" then
+                    local okf2, r = pcall(it.sub_item_table_func); sub = okf2 and r or nil
+                end
+                if depth < 4 then local f = find(sub, text, depth + 1); if f then return f end end
+            end
+        end
+    end
+    local item = find(items2.librimela.sub_item_table_func(), "Ripristina griglia precedente", 0)
+    local orig = Library.restoreCoverGrid
+    Library.restoreCoverGrid = function() error("database is locked") end
+    shown = {}
+    local okm = item and pcall(item.callback)
+    Library.restoreCoverGrid = orig
+    local mmsg = shown[#shown] and shown[#shown].text or ""
+    check("P2: «Ripristina griglia precedente» with a database error: no crash, a message",
+        okm == true and mmsg:find("non ripristinata", 1, true) ~= nil, mmsg)
     package.loaded["bookinfomanager"] = nil
 end
 
