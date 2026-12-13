@@ -657,8 +657,9 @@ do
         function r.view:onSaturationUpdate(s) self.state.saturation = s end
         r.ui = { paging = {}, view = r.view, document = { hw_dithering = false,
             configurable = conf or { saturation = 1.0, hw_dithering = 0 } },
-            doc_settings = { readSetting = function(_, k) if k == "librimela_color_choice" then return choice end end,
-                             saveSetting = function(_, k, v) r.saved[k] = v end } }
+            doc_settings = { readSetting = function(_, k) if k == "librimela_color_choice" then return choice end; return r.saved[k] end,
+                             saveSetting = function(_, k, v) r.saved[k] = v end,
+                             delSetting = function(_, k) r.saved[k] = nil end } }
         return r
     end
     -- 4.10.30 (review of 4.10.29, N4): as UIManager, a redraw of the widget being painted
@@ -817,21 +818,20 @@ do
         end
         return bb
     end
-    for _, c in ipairs({ { "azzurro", { r = 150, g = 200, b = 240 } }, { "rosa", { r = 255, g = 205, b = 215 } },
-        { "menta", { r = 200, g = 235, b = 210 } }, { "lavanda", { r = 220, g = 210, b = 240 } } }) do
-        for _, share in ipairs({ 0.5, 0.7, 0.9 }) do
-            check("R2: " .. c[1] .. " over " .. math.floor(share * 100) .. "% of the page is colour",
-                CF.isColorBB(pastel(c[2], share), 0, 0, 240, 240))
+    -- 4.10.34 (review of 4.10.33, the user's choice «Semplificare»): in doubt a page is black
+    -- and white. One light colour alone looks like a tinted paper, whatever its share: grey
+    -- (L-05; «Questo libro: a colori» fixes such a book). A colour far from every paper is colour.
+    for _, share in ipairs({ 0.5, 0.7, 0.9, 1.0 }) do
+        check("sky blue (far from every paper) over " .. math.floor(share * 100) .. "% of the page is colour",
+            CF.isColorBB(pastel({ r = 150, g = 200, b = 240 }, share), 0, 0, 240, 240))
+    end
+    for _, c in ipairs({ { "pink", { r = 255, g = 205, b = 215 } }, { "mint", { r = 200, g = 235, b = 210 } },
+        { "lavender", { r = 220, g = 210, b = 240 } } }) do
+        for _, share in ipairs({ 0.5, 0.7, 0.9, 1.0 }) do
+            check("prudent: " .. c[1] .. " alone over " .. math.floor(share * 100) .. "% of the page is grey (a tinted paper)",
+                not CF.isColorBB(pastel(c[2], share), 0, 0, 240, 240))
         end
     end
-    -- 4.10.32 (review of 4.10.31, S2): over the whole page, with nothing but ink, a light
-    -- colour has the pixels of a coloured paper. Sky blue and pink (tint over 0.2) stay
-    -- colour; mint and lavender (weaker) are paper, as a bluish or pink scan is.
-    check("S2: sky blue over the whole page is colour", CF.isColorBB(pastel({ r = 150, g = 200, b = 240 }, 1.0), 0, 0, 240, 240))
-    check("S2: pink over the whole page is colour", CF.isColorBB(pastel({ r = 255, g = 205, b = 215 }, 1.0), 0, 0, 240, 240))
-    check("S2: mint or lavender over the whole page, only ink: taken for paper",
-        not CF.isColorBB(pastel({ r = 200, g = 235, b = 210 }, 1.0), 0, 0, 240, 240)
-        and not CF.isColorBB(pastel({ r = 220, g = 210, b = 240 }, 1.0), 0, 0, 240, 240))
     -- S1: KOReader's saturation (luma weights, clipped to 0-255, rounded)
     local function kosat(c, s)
         if s == 1.0 then return c end
@@ -855,12 +855,19 @@ do
         end
     end
     local cases = {
-        { "pale pink 70% on white", mix({ r = 255, g = 228, b = 232 }, 0.7, WHITE), true },
-        { "pale pink 30% on yellowed paper (about 20 from the paper: the verdict only has to be stable)",
-            mix({ r = 255, g = 228, b = 232 }, 0.3, YELLOW), nil },
-        { "pale sky blue 50% on white", mix({ r = 215, g = 232, b = 250 }, 0.5, WHITE), true },
-        { "lavender 70% on white", mix({ r = 220, g = 210, b = 240 }, 0.7, WHITE), true },
+        { "pale pink 70% on white (one light tint: grey)", mix({ r = 255, g = 228, b = 232 }, 0.7, WHITE), false },
+        { "pale pink 30% on yellowed paper", mix({ r = 255, g = 228, b = 232 }, 0.3, YELLOW), false },
+        { "pale sky blue 50% on white", mix({ r = 215, g = 232, b = 250 }, 0.5, WHITE), false },
+        { "lavender 70% on white", mix({ r = 220, g = 210, b = 240 }, 0.7, WHITE), false },
         { "yellow 40% on white", mix({ r = 250, g = 230, b = 0 }, 0.4, WHITE), true },
+        { "dark blue 40% on white (a channel clipped to 0)", mix({ r = 10, g = 20, b = 200 }, 0.4, WHITE), true },
+        { "sky blue 40% on white", mix({ r = 150, g = 200, b = 240 }, 0.4, WHITE), true },
+        { "mint and pink, 40% each, on white (two tints)", function(px, py)
+            if (px + py) % 7 == 0 then return INK end
+            if py < 96 then return { r = 200, g = 235, b = 210 } end
+            if py >= 144 then return { r = 255, g = 205, b = 215 } end
+            return WHITE
+        end, true },
         { "yellowed paper", mix(YELLOW, 1.0, YELLOW), false },
         { "strong sepia paper", mix({ r = 230, g = 200, b = 160 }, 1.0, WHITE), false },
         { "white paper", mix(WHITE, 1.0, WHITE), false },
@@ -874,8 +881,13 @@ do
             v[1] == want and v[2] == want and v[3] == want and v[4] == want, tostring(v[1]) .. tostring(v[2]) .. tostring(v[3]) .. tostring(v[4]))
     end
     -- S2: a coloured paper covering the page evenly is paper, whatever its hue
-    for _, pc in ipairs({ { "bluish", { r = 205, g = 218, b = 240 } }, { "grey-blue", { r = 215, g = 225, b = 242 } },
-        { "pinkish old", { r = 245, g = 222, b = 212 } }, { "dark sepia", { r = 220, g = 180, b = 130 } } }) do
+    local PAPERS = { { "bluish", { r = 205, g = 218, b = 240 } }, { "grey-blue", { r = 215, g = 225, b = 242 } },
+        { "pinkish old", { r = 245, g = 222, b = 212 } }, { "dark sepia", { r = 220, g = 180, b = 130 } },
+        { "aged", { r = 235, g = 225, b = 205 } }, { "sepia", { r = 230, g = 200, b = 160 } },
+        { "yellowed", YELLOW }, { "white", WHITE }, { "pale pink", { r = 255, g = 228, b = 232 } },
+        { "blue near the old limit", { r = 204, g = 214, b = 248 } }, { "lavender near the old limit", { r = 210, g = 210, b = 250 } },
+        { "cool light", { r = 228, g = 234, b = 245 } } }
+    for _, pc in ipairs(PAPERS) do
         for _, sv in ipairs({ 1.0, 1.35 }) do
             check("S2: manga on " .. pc[1] .. " paper, drawn at " .. sv .. ", is not colour",
                 not CF.isColorBB(drawn(mix(pc[2], 1.0, pc[2]), sv), 0, 0, 240, 240, sv))
@@ -907,8 +919,10 @@ do
                     return c[2]
                 end, sv), 0, 0, 240, 240, sv)
             end
-            check("S2: " .. c[1] .. " fill with a thin " .. pp[1] .. " paper border is colour at 1.0, 1.35 and 1.5",
-                v[1] and v[2] and v[3], tostring(v[1]) .. tostring(v[2]) .. tostring(v[3]))
+            -- 4.10.34: only sky blue is far from every paper; the others are one light tint
+            local want = c[1] == "sky blue"
+            check(c[1] .. " fill with a thin " .. pp[1] .. " paper border: " .. (want and "colour" or "grey") .. " at 1.0, 1.35 and 1.5",
+                v[1] == want and v[2] == want and v[3] == want, tostring(v[1]) .. tostring(v[2]) .. tostring(v[3]))
         end
     end
     check("S2: bluish paper with scattered specks more coloured than it (noise) is not colour", not CF.isColorBB(drawn(function(px, py)
@@ -921,13 +935,13 @@ do
         if px % 80 == 45 then return { r = 218, g = 225, b = 234 } end -- about 18 from the tint, on 12 % of the samples, off the edges
         return { r = 205, g = 218, b = 240 }
     end, 1.0), 0, 0, 240, 240))
-    check("S2: mint fill with the paper on about 2 % of the samples (as in the simulation: 9 of 490) is colour",
-        CF.isColorBB(drawn(function(px, py)
+    check("prudent: mint fill with the paper on about 2 % of the samples is grey (one light tint)",
+        not CF.isColorBB(drawn(function(px, py)
             if (px + py) % 7 == 0 then return INK end
             if py >= 112 and py < 118 and px < 120 then return YELLOW end
             return { r = 200, g = 235, b = 210 }
         end, 1.35), 0, 0, 240, 240, 1.35))
-    check("R2: peach over 70% with white margins is colour (the paper is read at the edges)", (function()
+    check("prudent: peach over 70% with white margins is grey (the tint of a paper)", not (function()
         local bb = page(240, 240, none)
         bb.getPixel = function(_, px, py)
             local inside = px > 20 and px < 220 and py > 20 and py < 220
@@ -936,7 +950,7 @@ do
         end
         return CF.isColorBB(bb, 0, 0, 240, 240)
     end)())
-    check("R2: peach panels with a narrow margin of yellowed paper are colour", (function()
+    check("prudent: peach panels with a narrow margin of yellowed paper are grey", not (function()
         local bb = page(240, 240, none)
         bb.getPixel = function(_, px, py)
             local inside = px > 12 and px < 228 and py > 12 and py < 228
@@ -946,7 +960,7 @@ do
         end
         return CF.isColorBB(bb, 0, 0, 240, 240)
     end)())
-    check("R2: lavender panels on yellowed paper are colour (manga-pastello, page 5)", (function()
+    check("prudent: lavender panels on yellowed paper are grey (manga-pastello, page 5)", not (function()
         local bb = page(240, 240, none)
         bb.getPixel = function(_, px, py)
             local inside = px > 12 and px < 228 and py > 12 and py < 228
@@ -966,6 +980,78 @@ do
         end
         return CF.isColorBB(bb, 0, 0, 240, 240)
     end)())
+    -- 4.10.34 (review of 4.10.33, T1): white bands of the zoom «Pagina intera» (wider than
+    -- the edge left out) and white or black scanner borders never make a paper colour
+    local function framed(paper, band, border, sides)
+        return function(px, py)
+            if px < band or px >= 240 - band then return WHITE end
+            local right, bottom = px >= 240 - band - border, py >= 240 - border
+            local all4 = sides == 4 and (px < band + border or py < border)
+            if border > 0 and (right or (sides >= 2 and bottom) or all4) then
+                return sides == -1 and { r = 15, g = 15, b = 15 } or WHITE
+            end
+            if (px + py) % 7 == 0 then return INK end
+            return paper
+        end
+    end
+    for _, pc in ipairs(PAPERS) do
+        local v = {}
+        for _, geo in ipairs({ { 14, 0, 0 }, { 14, 12, 1 }, { 0, 12, 2 }, { 0, 12, 4 }, { 14, 8, 4 }, { 0, 12, -1 } }) do
+            for _, sv in ipairs({ 1.0, 1.2, 1.35, 1.5 }) do
+                if CF.isColorBB(drawn(framed(pc[2], geo[1], geo[2], geo[3]), sv), 0, 0, 240, 240, sv) then
+                    v[#v + 1] = table.concat(geo, "/") .. "@" .. sv
+                end
+            end
+        end
+        check("T1: " .. pc[1] .. " paper with white bands or scanner borders: grey at every saturation", #v == 0, table.concat(v, " "))
+    end
+    -- T2: one white point of the grid (dust, a retouch) does not change a dark sepia page
+    check("T2: dark sepia with white specks on the grid is grey", not CF.isColorBB(drawn(function(px, py)
+        if (px + py) % 7 == 0 then return INK end
+        if (px == 120 or px == 121) and (py == 120 or py == 121) then return WHITE end
+        if px % 50 == 25 and py % 50 == 25 then return WHITE end
+        return { r = 220, g = 180, b = 130 }
+    end, 1.0), 0, 0, 240, 240))
+    -- T3: noisy cool papers near the old limit keep their verdict at every saturation
+    for _, pc in ipairs({ { r = 205, g = 218, b = 240 }, { r = 204, g = 214, b = 248 }, { r = 210, g = 210, b = 250 }, { r = 205, g = 214, b = 244 } }) do
+        local v = {}
+        for _, sv in ipairs({ 1.0, 1.2, 1.35, 1.5 }) do
+            v[#v + 1] = tostring(CF.isColorBB(drawn(function(px, py)
+                if (px + py) % 7 == 0 then return INK end
+                local e = (px * 7 + py * 13) % 9 - 4
+                return { r = pc.r + e, g = pc.g - e, b = math.min(255, pc.b + e) }
+            end, sv), 0, 0, 240, 240, sv))
+        end
+        check("T3: noisy paper " .. pc.r .. "," .. pc.g .. "," .. pc.b .. ": grey at 1.0, 1.2, 1.35 and 1.5",
+            table.concat(v, " ") == "false false false false", table.concat(v, " "))
+    end
+    -- the edges of the page are not judged (a scanner's colour strip or a tab at the border)
+    check("edges: a red strip along the border, 3% of the page, is not judged", not CF.isColorBB(drawn(function(px, py)
+        if px >= 233 then return { r = 200, g = 40, b = 40 } end
+        if (px + py) % 7 == 0 then return INK end
+        return YELLOW
+    end, 1.0), 0, 0, 240, 240))
+    -- two tints of near hues (a pale pink stain on dark sepia paper, about 40° apart) are one paper
+    check("two tints: pale pink areas on dark sepia paper are grey", not CF.isColorBB(drawn(function(px, py)
+        if (px + py) % 7 == 0 then return INK end
+        if py < 80 then return { r = 255, g = 228, b = 232 } end
+        return { r = 220, g = 180, b = 130 }
+    end, 1.0), 0, 0, 240, 240))
+    -- a normal colour comic stays colour at every saturation, with the bands and a border too
+    local function comic(px, py)
+        if (px + py) % 7 == 0 then return INK end
+        if px < 120 and py < 120 then return { r = 200, g = 40, b = 40 } end
+        if px >= 120 and py < 120 then return { r = 40, g = 90, b = 200 } end
+        if py >= 120 and py < 180 then return { r = 250, g = 215, b = 185 } end
+        return YELLOW
+    end
+    for _, sv in ipairs({ 1.0, 1.2, 1.35, 1.5 }) do
+        check("colour comic drawn at " .. sv .. " is colour", CF.isColorBB(drawn(comic, sv), 0, 0, 240, 240, sv))
+        check("colour comic with white bands drawn at " .. sv .. " is colour", CF.isColorBB(drawn(function(px, py)
+            if px < 14 or px >= 226 then return WHITE end
+            return comic(px, py)
+        end, sv), 0, 0, 240, 240, sv))
+    end
     -- R3: thin colour fringes along the ink (scanner channels misaligned) are not colour
     check("R3: red and cyan fringes along black lines on white paper are not colour", (function()
         local bb = page(240, 240, none)
@@ -982,7 +1068,7 @@ do
     check("S5: red lines 2 px wide on white paper are colour", (function()
         local bb = page(240, 240, none)
         bb.getPixel = function(_, px)
-            local c = (px % 14 <= 1) and { r = 200, g = 40, b = 40 } or ((px % 14 == 7) and { r = 25, g = 25, b = 25 } or { r = 250, g = 250, b = 248 })
+            local c = (px % 9 <= 1) and { r = 200, g = 40, b = 40 } or ((px % 9 == 5) and { r = 25, g = 25, b = 25 } or { r = 250, g = 250, b = 248 })
             return { getColorRGB32 = function() return c end }
         end
         return CF.isColorBB(bb, 0, 0, 240, 240)
@@ -1142,6 +1228,78 @@ do
     check("N5: continuous view, same page number, other part on screen: judged again",
         d1 == true and r.view.dialog.dithered ~= true and fulls() == 0,
         tostring(d1) .. " " .. tostring(r.view.dialog.dithered) .. " " .. table.concat(dirty, ","))
+    -- 4.10.34 (review of 4.10.33, T1): the verdict is on the page as KOReader places it on
+    -- the screen (state.offset, visible_area), not on the bands around it
+    local function banded(inside)
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px, py)
+            local c = (px < 30 or px >= 210) and { r = 200, g = 40, b = 40 } or (inside and inside(px, py) or { r = 236, g = 229, b = 218 })
+            return { getColorRGB32 = function() return c end }
+        end
+        return bb
+    end
+    dirty = {}
+    r = reader(); CF.install({ ui = r.ui })
+    r.view.dimen = { x = 0, y = 0, w = 240, h = 240 }
+    r.view.state.offset = { x = 30, y = 0 }
+    r.view.visible_area = { x = 0, y = 0, w = 180, h = 240 }
+    paint(r, banded(), 1)
+    check("T1: only the page on screen is judged: coloured bands around a grey page change nothing",
+        r.view.dialog.dithered ~= true and r.view.state.saturation == 1.0 and fulls() == 0, table.concat(dirty, ","))
+    paint(r, banded(function() return { r = 40, g = 90, b = 200 } end), 2)
+    check("T1: a colour page between the bands is colour", r.view.dialog.dithered == true and fulls() == 1, table.concat(dirty, ","))
+    dirty = {}
+    r = reader(); CF.install({ ui = r.ui }); r.view.page_scroll = true
+    r.view.dimen = { x = 0, y = 0, w = 240, h = 240 }
+    r.view.page_states = { { page = 1, offset = { x = 30, y = 0 }, visible_area = { x = 0, y = 0, w = 180, h = 240 } } }
+    paint(r, banded(), 1)
+    check("T1: continuous view: the bands beside the pages are not judged", r.view.dialog.dithered ~= true, tostring(r.view.dialog.dithered))
+
+    -- 4.10.34 (the user's choice): «Questo libro: automatico / a colori / bianco e nero»,
+    -- kept in the book's settings
+    r = reader(); CF.install({ ui = r.ui })
+    check("book switch: automatico by default", CF.bookMode(r.ui) == "auto")
+    check("book switch: a colori is saved in the book", CF.setBookMode(r.ui, "color") and r.saved.librimela_color_book == "color"
+        and CF.bookMode(r.ui) == "color", tostring(r.saved.librimela_color_book))
+    dirty = {}
+    looked = 0
+    local gb = scan(r.view, inkf)
+    local ggp = gb.getPixel
+    gb.getPixel = function(...) looked = looked + 1; return ggp(...) end
+    paint(r, gb, 1)
+    check("book switch a colori: a grey page gets the level's saturation and the colour waveform, no pixel read",
+        r.view.state.saturation == 1.35 and r.view.dialog.dithered == true and fulls() == 1 and looked == 0,
+        tostring(r.view.state.saturation) .. " " .. table.concat(dirty, ",") .. " looked " .. looked)
+    for pg = 2, 3 do paint(r, scan(r.view, inkf), pg) end
+    check("book switch a colori: every page", r.view.state.saturation == 1.35 and r.view.dialog.dithered == true and fulls() == 3)
+    CF.setBookMode(r.ui, "grey"); dirty = {}
+    paint(r, page(240, 240, all), 4)
+    check("book switch bianco e nero: a colour page gets nothing",
+        r.saved.librimela_color_book == "grey" and r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true and fulls() == 0,
+        tostring(r.view.state.saturation))
+    paint(r, scan(r.view, inkf), 2)
+    check("book switch bianco e nero: a page drawn before with the level's saturation goes back to the book's",
+        r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true, tostring(r.view.state.saturation))
+    CF.setBookMode(r.ui, "auto"); dirty = {}
+    paint(r, page(240, 240, all), 4)
+    check("book switch automatico: the setting goes and the page is judged again",
+        r.saved.librimela_color_book == nil and CF.bookMode(r.ui) == "auto" and r.view.dialog.dithered == true and fulls() == 1)
+    -- kept per book: a book opened again with the switch on a colori
+    r = reader(); r.saved.librimela_color_book = "color"; CF.install({ ui = r.ui }); dirty = {}
+    paint(r, scan(r.view, inkf), 1)
+    check("book switch: kept in the book's settings, applied from the first page", r.view.state.saturation == 1.35 and r.view.dialog.dithered == true)
+    r = reader(); r.saved.librimela_color_book = "rubbish"
+    check("book switch: an unknown value is automatico", CF.bookMode(r.ui) == "auto")
+    saveLevel("off")
+    r = reader(); r.saved.librimela_color_book = "color"; CF.install({ ui = r.ui }); dirty = {}
+    paint(r, scan(r.view, inkf), 1)
+    check("book switch a colori at Spenta: nothing changes", r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true and #dirty == 0)
+    saveLevel("medium")
+    r = reader(nil, true); r.saved.librimela_color_book = "color"; CF.install({ ui = r.ui }); dirty = {}
+    paint(r, scan(r.view, inkf), 1)
+    check("book switch: colours set by hand in the book still win", r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true)
+    check("book switch: no book settings, nothing saved", CF.setBookMode({}, "color") == false and CF.bookMode({}) == "auto")
+
     -- N7: the cache of verdicts has a ceiling
     local cmax = CF.CACHE_MAX
     CF.CACHE_MAX = 3
@@ -1264,7 +1422,7 @@ do
 
     local m = plugin:colorFixMenu()
     local radios, names = 0, {}
-    for _, it in ipairs(m.sub_item_table) do
+    for _, it in ipairs(m.sub_item_table_func()) do
         if it.radio then radios = radios + 1; table.insert(names, it.text) end
     end
     check("menu: four levels, Media recommended", radios == 4 and names[3]:find("Media", 1, true) ~= nil
@@ -1281,7 +1439,7 @@ do
     local dlg0, doc0 = plugin.ui.dialog, plugin.ui.document
     plugin.ui.dialog = plugin.ui.dialog or {}
     plugin.ui.document = plugin.ui.document or {}
-    m.sub_item_table[4].callback()
+    m.sub_item_table_func()[4].callback()
     UIMm.setDirty = odm
     plugin.ui.dialog, plugin.ui.document = dlg0, doc0
     check("M3: a level chosen with a book open redraws the book", redrawn == "partial", tostring(redrawn))
@@ -1294,11 +1452,42 @@ do
     local guest = { _lm_ui = { on_refresh = function() got[#got + 1] = CF.level() end } }
     local oldGuest = APIu._guest
     APIu._watch(guest)
-    m.sub_item_table[2].callback()
-    m.sub_item_table[1].callback()
+    m.sub_item_table_func()[2].callback()
+    m.sub_item_table_func()[1].callback()
     APIu._guest = oldGuest
     check("guard: changing level, the open guest receives on_refresh with the new level already saved",
         #got == 2 and got[1] == "light" and got[2] == "off", table.concat(got, ","))
+    -- 4.10.34: «Questo libro» in the menu, only in a book with pages and with a level on
+    local function bookItem()
+        for _, it in ipairs(m.sub_item_table_func()) do
+            if it.text_func and it.sub_item_table and it.text_func():find("Questo libro", 1, true) then return it end
+        end
+    end
+    local pg0, ds0, dlg1, doc1 = plugin.ui.paging, plugin.ui.doc_settings, plugin.ui.dialog, plugin.ui.document
+    local bs = {}
+    plugin.ui.paging, plugin.ui.dialog, plugin.ui.document = {}, {}, {}
+    plugin.ui.doc_settings = { readSetting = function(_, k) return bs[k] end, saveSetting = function(_, k, v) bs[k] = v end,
+        delSetting = function(_, k) bs[k] = nil end }
+    Settings.save("color_fix", "off")
+    check("menu: Spenta: no «Questo libro»", bookItem() == nil)
+    Settings.save("color_fix", "medium")
+    local bi = bookItem()
+    check("menu: Media, comic open: «Questo libro: automatico» with three choices",
+        bi ~= nil and bi.text_func() == "Questo libro: automatico" and #bi.sub_item_table == 3, bi and bi.text_func())
+    local redrawn2
+    local odm2 = UIMm.setDirty
+    UIMm.setDirty = function(_, w, mode) if w == plugin.ui.dialog then redrawn2 = mode end end
+    bi.sub_item_table[2].callback()
+    UIMm.setDirty = odm2
+    check("menu: «A colori» is saved in the book and redraws it", bs.librimela_color_book == "color" and redrawn2 == "partial"
+        and bi.text_func() == "Questo libro: a colori" and bi.sub_item_table[2].checked_func(), tostring(redrawn2))
+    bi.sub_item_table[3].callback()
+    check("menu: «Bianco e nero»", bs.librimela_color_book == "grey" and bi.text_func() == "Questo libro: bianco e nero")
+    bi.sub_item_table[1].callback()
+    check("menu: «Automatico» takes the setting away", bs.librimela_color_book == nil and bi.sub_item_table[1].checked_func())
+    plugin.ui.paging = nil
+    check("menu: a book without pages (EPUB): no «Questo libro»", bookItem() == nil)
+    plugin.ui.paging, plugin.ui.doc_settings, plugin.ui.dialog, plugin.ui.document = pg0, ds0, dlg1, doc1
     Settings.save("color_fix", nil)
 end
 

@@ -1139,9 +1139,44 @@ end
 LibriMela.COLOR_FIX_HELP = {
     off = "Nessuna correzione: colori come li disegna KOReader.",
     light = "Colori un po' più vivi (saturazione 1.2) nelle pagine a colori di fumetti e PDF e nelle copertine di LibriMela. Nessun lampo in più.",
-    medium = "Saturazione 1.35 e waveform a colori Kaleido, solo sulle pagine che hanno colore: nei fumetti e nei PDF un breve lampo ogni volta che arrivi su una pagina (o un riquadro) a colori, nessuno sulle pagine in bianco e nero, anche con la carta ingiallita o seppia delle scansioni (e anche una carta azzurrina o rosata uniforme; una pagina con un fondo chiaro colorato, come azzurro o rosa, con la carta o altri colori intorno conta invece come pagina a colori); nei libri il refresh a colori vale solo per le immagini a colori.",
+    medium = "Saturazione 1.35 e waveform a colori Kaleido, solo sulle pagine che hanno colore: nei fumetti e nei PDF un breve lampo ogni volta che arrivi su una pagina (o un riquadro) a colori, nessuno sulle pagine in bianco e nero. Nel dubbio una pagina è in bianco e nero: la carta ingiallita, seppia, azzurrina o rosata delle scansioni, anche con i bordi bianchi, non fa lampi; una pagina con un solo colore chiaro (un fondo pastello) può restare grigia. Per un libro riconosciuto male: «Questo libro» (a colori / bianco e nero). Nei libri il refresh a colori vale solo per le immagini a colori.",
     strong = "Saturazione 1.5, e in più le schermate con copertine (Libreria, Cronologia, elenchi) si ridisegnano a colori quando ne cambi pagina (un lampo). Con troppa saturazione il contrasto cala.",
 }
+
+-- 4.10.34 (review of 4.10.33, the user's choice): «Questo libro», in a comic or PDF open
+-- and with a level on: automatico / a colori / bianco e nero, kept in the book's settings.
+LibriMela.COLOR_BOOK = {
+    { id = "auto", name = "automatico", text = "Automatico" },
+    { id = "color", name = "a colori", text = "A colori" },
+    { id = "grey", name = "bianco e nero", text = "Bianco e nero" },
+}
+
+function LibriMela:colorBookMenu()
+    local ui = self.ui
+    local sub = {}
+    for _, b in ipairs(LibriMela.COLOR_BOOK) do
+        table.insert(sub, {
+            text = b.text,
+            radio = true,
+            enabled_func = function() return not ColorFix.handChosen(ui) end,
+            checked_func = function() return ColorFix.bookMode(ui) == b.id end,
+            callback = function()
+                if ColorFix.setBookMode(ui, b.id) and ui.dialog then UIManager:setDirty(ui.dialog, "partial") end
+            end,
+        })
+    end
+    return {
+        text_func = function()
+            local mode = ColorFix.bookMode(ui)
+            for _, b in ipairs(LibriMela.COLOR_BOOK) do
+                if b.id == mode then return "Questo libro: " .. b.name end
+            end
+            return "Questo libro"
+        end,
+        help_text = "Automatico: LibriMela riconosce le pagine a colori e, nel dubbio, le tratta come pagine in bianco e nero (una carta ingiallita, seppia, azzurrina o rosata, anche con i bordi bianchi, non fa lampi; i colori molto tenui possono restare grigi). A colori: la correzione vale per tutte le pagine di questo libro. Bianco e nero: per nessuna. La scelta resta salvata per questo libro. Non vale nei libri a cui hai già cambiato i colori a mano.",
+        sub_item_table = sub,
+    }
+end
 
 function LibriMela:colorFixMenu()
     local sub = {}
@@ -1178,7 +1213,18 @@ function LibriMela:colorFixMenu()
         end,
         help_text = "Per gli schermi a colori (Kindle Colorsoft). Vale per fumetti, PDF, copertine e, da «Media», per le immagini dei libri. I libri a cui hai già cambiato colori a mano restano come sono.",
         enabled_func = function() return require("librimela/ui").colorOn() end,
-        sub_item_table = sub,
+        -- 4.10.34: «Questo libro» only in a comic or PDF open, with a level other than Spenta
+        sub_item_table_func = function()
+            local t = {}
+            for i = 1, #ColorFix.LEVELS do t[i] = sub[i] end
+            if ColorFix.level() ~= "off" and self.ui and self.ui.paging and self.ui.document then
+                local book = self:colorBookMenu()
+                book.separator = true
+                t[#t + 1] = book
+            end
+            t[#t + 1] = sub[#sub]
+            return t
+        end,
     }
 end
 
