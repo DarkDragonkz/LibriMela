@@ -94,7 +94,7 @@ nulla si rompe.
 | `tab` | no | scheda da accendere: `"home"`, `"library"`, `"explore"` (predefinita), `"search"`, `"more"` |
 | `on_tab(id)` | no | l'ospite gestisce da sé quella scheda e restituisce `true` (Tascabile: «Esplora») |
 | `on_reselect()` | no | tocco sulla scheda già accesa |
-| `on_refresh()` | no | (MINOR 1) LibriMela ha cambiato qualcosa con cui l'ospite disegna (modalità notte dal pannello rapido): l'ospite rilegge `tokens()`, ricarica il tema e si ridisegna |
+| `on_refresh()` | no | (MINOR 1) LibriMela ha cambiato qualcosa con cui l'ospite disegna (modalità notte dal pannello rapido; dalla 4.10.28, MINOR 7, anche il livello della «Correzione colori» dal menu): l'ospite rilegge `tokens()`, ricarica il tema e si ridisegna |
 
 `attach` sostituisce `window[1]` con le barre più `root`. Un ospite che ricostruisce la
 schermata deve riempire `root`, non sostituire `window[1]`.

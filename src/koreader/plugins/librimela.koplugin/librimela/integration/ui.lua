@@ -360,8 +360,9 @@ function API._watch(window)
     end
 end
 
---- LibriMela changed something the guest draws with (night mode from its quick
--- panel, MINOR 1): the open guest rebuilds itself through `on_refresh`.
+--- LibriMela changed something the guest draws with (MINOR 1): the night mode from
+-- the quick panel, and (MINOR 7, 4.10.28) the level of «Correzione colori» from the
+-- menu. The open guest rebuilds itself through `on_refresh`.
 function API._hostChanged()
     local g = API._guest
     local o = g and g._lm_ui

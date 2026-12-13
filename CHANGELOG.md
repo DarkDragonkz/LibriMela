@@ -12,6 +12,7 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 - «Ripristina tutto» con un backup della griglia rovinato non dice più «completato», e quando lascia voci della griglia come le hai cambiate le elenca.
 - Statistiche: due serie con nomi simili (per esempio «One Piece» e «One Piece - Digital Colored Comics») restano separate anche nei test.
 - Emulatore di sviluppo: `tools/emulatore.sh stop` dice quante righe di statistiche c'erano prima e dopo e se KOReader è uscito in modo pulito; senza `SEP=1` chiude solo il proprio KOReader.
+- Ospiti della UI API (Tascabile): `on_refresh` arriva anche quando cambi il livello della «Correzione colori» dal menu (già dalla 4.10.28); ora lo dicono anche il commento del codice e UI_API, con un test da capo a fondo.
 - Limiti noti: `start_with = "homescreen_simpleui"` lasciato da SimpleUI (L-04), KOReader lo gestisce da solo.
 
 ## 4.10.29 — 13/12/2026

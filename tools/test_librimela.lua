@@ -970,6 +970,17 @@ do
     APIu._hostChanged = origHC
     check("menu: choosing Forte saves it", CF.level() == "strong")
     check("menu: the open guest (Tascabile) is told, as for the tokens (on_refresh)", told == 1, tostring(told))
+    -- 4.10.30 (Tascabile 0.38.0's note): end to end, the open guest receives on_refresh
+    -- at every change of level (not only for the night mode)
+    local got = {}
+    local guest = { _lm_ui = { on_refresh = function() got[#got + 1] = CF.level() end } }
+    local oldGuest = APIu._guest
+    APIu._watch(guest)
+    m.sub_item_table[2].callback()
+    m.sub_item_table[1].callback()
+    APIu._guest = oldGuest
+    check("guard: changing level, the open guest receives on_refresh with the new level already saved",
+        #got == 2 and got[1] == "light" and got[2] == "off", table.concat(got, ","))
     Settings.save("color_fix", nil)
 end
 
