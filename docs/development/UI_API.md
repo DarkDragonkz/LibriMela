@@ -265,6 +265,29 @@ local blocks = type(api) == "table" and api.API_VERSION == 1
 -- api.active(): in più, barre e schede intorno alla propria finestra
 ```
 
+## Aggiunte della MINOR 7 (LibriMela 4.10.28)
+
+Solo aggiunte: `(api.MINOR or 0) >= 7`. «Correzione colori» è un'impostazione di LibriMela
+(Schermo e refresh, D90) che vale per i due plugin: l'ospite la legge, non ne ha una sua.
+
+| Funzione | Cosa fa |
+|---|---|
+| `colorFix()` | `{ level, saturation, screen_refresh }`: `level` è `"off"`, `"light"`, `"medium"` o `"strong"` (`"off"` sempre su schermo in grigi); `saturation` 1.0 / 1.2 / 1.35 / 1.5; `screen_refresh` `"flashui"` solo a Forte, altrimenti `"ui"` |
+| `saturate(bb)` | satura in posto una copertina a colori (blitbuffer RGB) con il valore del livello, prima di disegnarla; una in grigi, o il livello `"off"`, resta com'è. Restituisce `bb`. Chi tiene una cache di copertine mette il livello nella chiave |
+| `refreshMode(mode, has_images)` | il refresh di una schermata intera: a Forte un cambio pagina (`"ui"`) di una schermata con copertine diventa `"flashui"` (il dither resta `true`); ogni altro modo, `"full"` compreso, torna uguale |
+
+Quando l'utente cambia livello, LibriMela chiama `on_refresh` dell'ospite aperto (lo stesso
+avviso della modalità notte, MINOR 1). Nei documenti la correzione la fa LibriMela, anche nei
+capitoli che apre Tascabile: non serve niente nel lettore.
+
+```lua
+local fix = (tonumber(api.MINOR) or 0) >= 7
+if fix then api.saturate(cover_bb) end
+UIManager:setDirty(self, function()
+    return fix and api.refreshMode("ui", self.has_covers) or "ui", self.dimen, true
+end)
+```
+
 ## Ciclo di vita e ripiego
 
 - La finestra, i mattoni e le callback sono dell'ospite. I mattoni diventano figli di `root` e

@@ -4,6 +4,8 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+- Correzione colori. Nuova voce in LibriMela › Schermo e refresh, solo su schermo a colori: Spenta, Leggera (di partenza), Media, Forte. Leggera rende un po' più vivi i colori delle pagine a colori di fumetti e PDF e delle copertine, senza lampi in più. Media usa anche il waveform a colori del Colorsoft nei fumetti e nelle immagini dei libri, con un breve lampo. Forte ridisegna a colori anche le schermate con copertine quando cambi pagina. I libri a cui hai cambiato i colori a mano restano come sono. Tascabile potrà usare la stessa impostazione.
+- Content API: tolta `keepLibrary`, che serviva solo con SimpleUI.
 - Documenti. Installazione, UI API, D27 e NEXT_TASKS non dicono più che con SimpleUI acceso la Home di LibriMela non parte (superato dalla 4.10.26).
 - Test. Il controllo dei moduli richiesti vede anche apici singoli, punti, trattini, require senza parentesi e nomi concatenati, e legge le liste degli hook di main.lua.
 

@@ -725,8 +725,13 @@ do
     check("menu: four levels, Leggera recommended", radios == 4 and names[2]:find("Leggera", 1, true) ~= nil
         and names[2]:find("consigliato", 1, true) ~= nil, table.concat(names, "|"))
     check("menu: the title shows the level", m.text_func() == "Correzione colori: Leggera", m.text_func())
+    local APIu = require("librimela/integration/ui")
+    local origHC, told = APIu._hostChanged, 0
+    APIu._hostChanged = function() told = told + 1; return true end
     m.sub_item_table[4].callback()
+    APIu._hostChanged = origHC
     check("menu: choosing Forte saves it", CF.level() == "strong")
+    check("menu: the open guest (Tascabile) is told, as for the tokens (on_refresh)", told == 1, tostring(told))
     Settings.save("color_fix", nil)
 end
 

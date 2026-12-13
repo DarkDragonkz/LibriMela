@@ -1141,6 +1141,8 @@ function LibriMela:colorFixMenu()
             callback = function()
                 Settings.save(ColorFix.KEY, l.id)
                 Settings.flush()
+                -- an open guest (Tascabile) redraws with the new level, as for the tokens
+                pcall(function() require("librimela/integration/ui")._hostChanged() end)
             end,
         })
     end

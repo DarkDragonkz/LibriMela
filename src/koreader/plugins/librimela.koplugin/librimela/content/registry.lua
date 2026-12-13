@@ -177,11 +177,6 @@ function R.onChange(fn)
     end
 end
 
---- SimpleUI compatibility: a fullscreen widget a provider opens from the
--- Libreria. LibriMela keeps its screen underneath, so closing the widget
--- already returns there: nothing to do.
-function R.keepLibrary(_widget) end
-
 --- Open an item / run a provider action, never letting an error escape.
 function R.open(p, key, origin)
     local ok, err = pcall(p.open, key, { origin = origin })

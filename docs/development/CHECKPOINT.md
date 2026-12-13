@@ -3,7 +3,7 @@
 Aggiornato: 13/12/2026. Ultima release: **4.10.27** (tag `v4.10.27` su `main`): via la griglia
 «LibriMela» di Cover Browser con «Stato dei plugin libreria», le copertine arrotondate e il tema
 Bookshelf (decisione dell'utente del 13/12, D89); resta «Ripristina griglia precedente». Con questa
-la pulizia D89 è finita, salvo `R.keepLibrary` dopo la release di Tascabile. La 4.10.26 aveva tolto
+la pulizia D89 è finita; `R.keepLibrary` è tolta su main per la 4.10.28 (Tascabile non la usava). La 4.10.26 aveva tolto
 la convivenza con SimpleUI (decisione dell'utente del 13/12, D89): se SimpleUI è caricato, LibriMela
 si comporta come se non ci fosse. Corretti anche i testi segnalati dalla revisione della 4.10.23.
 La 4.10.25 aveva tolto i ripieghi per Tascabile prima della 0.36, la 4.10.24 aveva tolto la migrazione dalla 2.x, la 4.10.23 la Home di SimpleUI (un

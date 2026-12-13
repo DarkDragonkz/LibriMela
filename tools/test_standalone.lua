@@ -653,6 +653,8 @@ end
 print("== Content Provider API: registry")
 local R = require("librimela/content/registry")
 R._reset()
+-- 4.10.28 (D89): keepLibrary was for SimpleUI and Tascabile never called it
+check("registry: no keepLibrary (SimpleUI compatibility gone)", R.keepLibrary == nil)
 check("API version 1", R.API_VERSION == 1)
 check("refused: no id", R.register({ items = function() return {} end, open = function() end }) == nil)
 check("refused: bad id", R.register({ id = "a b", items = function() return {} end, open = function() end }) == nil)

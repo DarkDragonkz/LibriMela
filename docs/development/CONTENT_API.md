@@ -158,8 +158,10 @@ e uno scaricamento asincrono.
 | `register(p)` | `true`, oppure `nil, errore` (id, `items`, `open` mancanti o campi non funzione) |
 | `unregister(id)` | toglie il fornitore |
 | `changed(id?)` | le voci sono cambiate (download, lettura, libreria): svuota la cache; le schermate aperte si ridisegnano una volta |
-| `keepLibrary(widget)` | compatibilità con SimpleUI: in LibriMela non serve (la schermata resta sotto) |
 | `hasProviders()`, `providers()`, `get(id)`, `items(id)`, `allItems()`, `owner(path)`, `owns(path)`, `describe(path)`, `onChange(fn)`, `onlineSearches(q)` | uso interno di LibriMela e test |
+
+`keepLibrary(widget)` è stata tolta nella 4.10.28 (D89): serviva solo con SimpleUI e Tascabile
+non l'ha mai chiamata.
 
 Ogni chiamata al fornitore è protetta: un errore in `items`, `open`, `owns` o `actions`
 finisce nel registro di KOReader e la voce o l'azione semplicemente non compare.
