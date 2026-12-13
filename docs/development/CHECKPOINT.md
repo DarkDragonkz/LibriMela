@@ -82,3 +82,12 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 ## Dove riprendere
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
+
+## 4.10.29 (13/12/2026)
+
+- Test 573/573 e 1265/1265, simulazione 44/44, luacheck 0, CI verde su 43fb710; tag v4.10.29, 4 asset, SHA-256 uguali alla build pulita in WSL (zip 5ea5da35…, update c8d6d5f2…).
+- Simulazione Colorsoft (manga sintetico con copertina a colori, vista a pagina): pagine in bianco e nero con gli stessi lampi di Spenta, GCC16 solo sulla copertina; EPUB: a Spenta 0 GCC16 (prima 3). Misure nelle note, `correzioni/simula-colorsoft/misure-41029.md`.
+- E-3 nell'emulatore: 4.10.22 → 4.10.29 con Tascabile 0.37.5, SHA verificato, uscita 85, 0 ERROR, impostazioni conservate, color_fix non salvato, statistiche 2→4 righe, integrità ok.
+- Emulatore con copia del Kindle (main prima del rilascio e aggiornamento 4.10.22 → 4.10.29, Tascabile 0.37.5): uscita 85, 0 ERROR; Home, Libreria, Cronologia, Lettura, Più letti e Dune ok; copertine della serie in Cronologia e Più letti; uscita dal menu (0); statistiche integre, libri 25 = 25. Copia cancellata.
+- Non provato sul Kindle fisico.
+
