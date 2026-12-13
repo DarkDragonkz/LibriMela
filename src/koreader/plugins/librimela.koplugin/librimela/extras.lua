@@ -159,7 +159,6 @@ function X.installCalmImages(plugin)
         -- right after setting the hint, and UIManager reads the hint at that call: cleared
         -- only after the paint, the full refresh stayed dithered (GCC16, the colour flash).
         -- So the hint goes away just before that call.
-        local UIManager = require("ui/uimanager")
         local own = rawget(UIManager, "setDirty")
         local orig = UIManager.setDirty
         UIManager.setDirty = function(uim, widget, mode, ...)
