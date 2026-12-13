@@ -29,7 +29,7 @@ disegnati per LibriMela e distribuiti con la sua licenza. Non contengono materia
 | Componente | Uso | Licenza |
 |---|---|---|
 | [KOReader](https://github.com/koreader/koreader) | piattaforma su cui gira il plugin; LibriMela usa le sue API e i suoi widget | AGPL-3.0 |
-| SimpleUI | facoltativo: LibriMela registra moduli nella sua Home; nessun file di SimpleUI è incluso | del suo autore |
+| SimpleUI | non più integrato dalla 4.10.23 (D89): se è caricato, LibriMela non apre la sua Home; nessun file di SimpleUI è incluso | del suo autore |
 | Tascabile E-Ink | facoltativo: contenuti tramite le API di integrazione; nessun file di Tascabile è incluso | del suo repository |
 | Bookshelf | facoltativo: il tema in `opzionali/bookshelf-theme/` è un file di configurazione di LibriMela | del suo autore |
 

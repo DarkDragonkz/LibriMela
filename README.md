@@ -38,7 +38,6 @@ Si sceglie in *menu in alto › Impostazioni (ingranaggio) › LibriMela › Hom
 | Modo | Cosa cambia |
 |---|---|
 | Home LibriMela (autonoma) | Home, Libreria, Cerca e Altro con la barra in basso; menu e finestre di KOReader con l'aspetto di LibriMela (ogni parte si può spegnere). |
-| Home di SimpleUI con i moduli LibriMela | Come la 3.x: serve il plugin SimpleUI installato. |
 | Interfaccia nativa di KOReader | Nessuna Home; LibriMela non tocca menu, finestre ed elenchi di KOReader e lascia attive solo le funzioni di lettura (temi, barra di stato, segnalibro) e le traduzioni. |
 
 Dopo l'installazione resta l'interfaccia nativa finché non ne scegli un'altra.

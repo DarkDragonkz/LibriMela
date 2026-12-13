@@ -45,7 +45,7 @@ LuaSec di KOReader fino a 2026.07 non controlla il nome host del certificato: ve
 | Tascabile E-Ink | 0.28.0 | supportato | T, E | Libreria con «Aggiornati», azioni «Segna tutto come letto / non letto» ed «Elimina capitoli», Esplora; aggiornamenti dall'app nei due ordini con LibriMela 4.10.10 (`ui-audit/d7/emu-D7-aggiorna-41010-*`) |
 | Tascabile E-Ink | 0.22.1 | supportato | T, E | Libreria, filtri «Scaricati» e «Solo offline», statistiche, Esplora, aggiornamenti (G1, `ui-audit/g1/`) |
 | Tascabile E-Ink | 0.13.0 | supportato (funzioni ridotte) | T, E | le novità delle API successive restano spente |
-| SimpleUI | 3.1.1 | supportato nel modo «Home di SimpleUI» | T, E (3.x) | il ripristino della Home di prima non è stato riprovato con SimpleUI vero nella 4.10 |
+| SimpleUI | — | non più integrato dalla 4.10.23 (D89) | T | se è caricato, la Home di LibriMela non parte e un avviso dice di spegnerlo; un `ui_mode = "simpleui"` lasciato dalla 4.10.22 vale come interfaccia nativa |
 | Bookshelf | 6.6.1 | tema facoltativo (`opzionali/`) | E (3.x) | non va usato insieme alla Home di LibriMela |
 | ProjectTitle | — | non supportato insieme a Cover Browser | — | |
 

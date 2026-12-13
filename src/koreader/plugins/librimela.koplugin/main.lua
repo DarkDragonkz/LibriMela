@@ -304,54 +304,14 @@ function LibriMela:initFileManager()
     pcall(function() require("librimela/integration/ui")._setPlugin(self) end)
     -- 4.1.1: the drawer also first in the library's top menu (standalone only, see reader_tab)
     self:installDrawer()
-    -- Home LibriMela modules inside SimpleUI (registry kept in memory: every start)
-    pcall(function() require("librimela/simpleui").register() end)
     UIManager:nextTick(function()
-        self:installSimpleUIIcon()
-        -- LibriMela 4: standalone Home (librimela/standalone), never with SimpleUI's at the same time
+        -- LibriMela 4: standalone Home (librimela/standalone); it stays off while SimpleUI
+        -- is loaded, so two Homes never compete (4.10.23: no SimpleUI mode any more, D89)
         local ok, err = pcall(function() require("librimela/standalone/glue").onFileManager(self) end)
         if not ok then logger.warn("LibriMela: standalone Home", err) end
-        local offer = function() pcall(self.offerSimpleUIHome, self) end
-        -- one dialog at a time: the Home offer comes after the welcome
-        if not Settings.read("welcome_shown") then self:showWelcome(offer) else offer() end
+        if not Settings.read("welcome_shown") then self:showWelcome() end
         pcall(self.autoCheckUpdates, self)
     end)
-end
-
---------------------------------------------------------------------------
--- Home in Apple Books style inside SimpleUI (librimela/simpleui.lua)
---------------------------------------------------------------------------
-
---- Asked once, the first time the library opens with SimpleUI installed.
-function LibriMela:offerSimpleUIHome()
-    local SUI = require("librimela/simpleui")
-    if Settings.read("simpleui_home_offered") or SUI.isApplied() or not SUI.available() then return end
-    if require("librimela/standalone/router").isStandalone() then return end -- one Home at a time
-    Settings.save("simpleui_home_offered", true)
-    Settings.flush()
-    UIManager:show(ConfirmBox:new{
-        text = "Home di SimpleUI in stile Apple Books?\n\n"
-            .. "• «Home» con l'obiettivo del giorno e i giorni di fila\n"
-            .. "• «Continua a leggere» con copertina e avanzamento\n"
-            .. "• «Da leggere»\n"
-            .. "• barra: Home · Libreria · le tue schede · Cerca · ⏻\n\n"
-            .. "La Home attuale viene salvata: per tornarci, LibriMela > Salvaschermo e libreria > togli la spunta a «Home in stile Apple Books (SimpleUI)».",
-        ok_text = "Applica",
-        cancel_text = "Più tardi",
-        ok_callback = function() self:applySimpleUIHome() end,
-    })
-end
-
-function LibriMela:applySimpleUIHome()
-    local ok, err = require("librimela/simpleui").apply()
-    notify(ok and "Home LibriMela applicata." or ("Home non applicata: " .. tostring(err)))
-end
-
-function LibriMela:restoreSimpleUIHome()
-    local ok, res = require("librimela/simpleui").restore()
-    if not ok then return notify(tostring(res)) end
-    notify((tonumber(res) or 0) > 0 and "Home di prima ripristinata; le modifiche fatte dopo in SimpleUI restano."
-        or "Home di prima ripristinata.")
 end
 
 --------------------------------------------------------------------------
@@ -501,20 +461,6 @@ function LibriMela:installUpdate(rel)
     return true
 end
 
---- SimpleUI (if installed) looks for custom tab icons in
--- settings/simpleui/sui_icons/: offer ours there (copied once, never overwritten).
-function LibriMela:installSimpleUIIcon()
-    if not self.ui.simpleui or not self.path then return end
-    local DataStorage = require("datastorage")
-    local dir = DataStorage:getSettingsDir() .. "/simpleui/sui_icons"
-    local dest = dir .. "/applebooks.svg"
-    if util.fileExists(dest) then return end
-    pcall(function()
-        util.makePath(dir)
-        require("ffi/util").copyFile(self.path .. "/icons/applebooks.svg", dest)
-    end)
-end
-
 --- Wrap ReaderStyleTweak:getCssText() for THIS reader instance only.
 -- The class function is looked up at call time, so other plugins that patch
 -- the class (e.g. Appearance) keep working; our CSS is appended last, so for
@@ -660,7 +606,7 @@ function LibriMela:onFlushSettings()
 end
 
 --------------------------------------------------------------------------
--- Dispatcher (gestures, profiles, hotkeys, SimpleUI)
+-- Dispatcher (gestures, profiles, hotkeys)
 --------------------------------------------------------------------------
 
 function LibriMela:onDispatcherRegisterActions()
@@ -705,7 +651,7 @@ function LibriMela:onDispatcherRegisterActions()
         title = "LibriMela: Home",
         general = true,
     })
-    -- general: also from the library, e.g. as a tab of SimpleUI's bottom bar
+    -- general: also from the library
     Dispatcher:registerAction("librimela_power", {
         category = "none", event = "LibriMelaPower",
         title = "LibriMela: spegni e altre azioni (⏻)",
@@ -713,8 +659,7 @@ function LibriMela:onDispatcherRegisterActions()
     })
 end
 
---- One entry point for SimpleUI ("Plugin" quick action finds `open`) and the
--- "abx_open" gesture: in a book -> the "Aa" panel; in the library -> reopen
+--- One entry point for the "abx_open" gesture: in a book -> the "Aa" panel; in the library -> reopen
 -- the last book read (Apple Books' "Continua a leggere").
 function LibriMela:open()
     if self.ui.document then
@@ -1228,16 +1173,6 @@ function LibriMela:sleepLibraryMenu()
         { text = "Ripristina salvaschermo precedente", callback = function() Sleep.restore() end, separator = true },
     }
     local items = sleep_rows
-    table.insert(items, {
-        text = "Home in stile Apple Books (SimpleUI)",
-        checked_func = function() return require("librimela/simpleui").isApplied() end,
-        enabled_func = function() return require("librimela/simpleui").available() end,
-        callback = function()
-            if require("librimela/simpleui").isApplied() then self:restoreSimpleUIHome() else self:applySimpleUIHome() end
-        end,
-        help_text = "Home di SimpleUI con «Home», obiettivo del giorno, «Continua a leggere», «Da leggere» e la barra Home · Libreria · Cerca · ⏻. Spegnendo l'opzione torna la Home di prima.",
-        separator = true,
-    })
     table.insert(items, { text = "Stato dei plugin libreria", keep_menu_open = true, callback = function()
         UIManager:show(InfoMessage:new{ text = Library.describe(self.ui) })
     end })

@@ -111,10 +111,14 @@ Router._reset()
 Router.setMode("native")
 show, why = Router.decideOnFileManager(false)
 check("native mode: never", not show and why == "mode", why)
-Router.setMode("simpleui")
+Settings.save("ui_mode", "simpleui") -- the 3.x mode, still saved by 4.10.22 and older
 Router._reset()
+check("4.10.23: the «simpleui» mode of 4.10.22 reads as the default (native interface)",
+    Router.mode() == "native", Router.mode())
 show, why = Router.decideOnFileManager(false)
-check("simpleui mode: never our Home", not show and why == "mode", why)
+check("guard: 4.10.23: ...and the Home does not open", not show and why == "mode", why)
+check("4.10.23: no SimpleUI interface mode", not table.concat(Router.MODES, ","):find("simpleui", 1, true),
+    table.concat(Router.MODES, ","))
 
 print("== Router: crash guard")
 Router.setMode("standalone")
@@ -543,6 +547,11 @@ do -- D4.6: switches for the reader drawer and the redesigned bottom menu
     local items = Glue.menu({})
     local byText = {}
     for _, it in ipairs(items) do byText[it.text] = it end
+    local sui_item
+    for _, it in ipairs(items) do
+        if tostring(it.text):find("SimpleUI", 1, true) or tostring(it.help_text):find("SimpleUI", 1, true) then sui_item = it.text end
+    end
+    check("4.10.23: «Home e interfaccia» names SimpleUI nowhere", sui_item == nil, sui_item)
     local sub = byText["Tendina del libro"]
     local rt
     for _, it in ipairs(sub and sub.sub_item_table or {}) do
@@ -3973,9 +3982,9 @@ do
     a, b, c = all()
     check("switch: plugin disabled -> none acts", not a and not b and not c)
     Settings.save("enabled", true)
-    Router.setMode("simpleui")
+    Settings.save("ui_mode", "simpleui") -- left by 4.10.22: read as the native interface
     a, b, c = all()
-    check("switch: SimpleUI mode -> none acts", not a and not b and not c)
+    check("guard: switch: the old SimpleUI mode -> none acts", not a and not b and not c)
     Router.setMode("native")
     check("switch: native mode -> none acts", not RT.enabled() and not TMR.enabled() and not CP.enabled())
     check("switch: native mode -> a missing key is off too", Settings.standaloneSwitch("no_such_switch") == false)

@@ -9,7 +9,7 @@ Apri una [segnalazione](https://github.com/DarkDragonkz/LibriMela/issues/new/cho
 
 - versione di LibriMela (*LibriMela › Avanzate › Informazioni*) e di KOReader;
 - dispositivo e orientamento;
-- modo dell'interfaccia (Home LibriMela, Home di SimpleUI o interfaccia nativa);
+- modo dell'interfaccia (Home LibriMela o interfaccia nativa);
 - passi per riprodurre, cosa ti aspettavi, cosa è successo;
 - se KOReader si chiude o compare un errore: le righe di `koreader/crash.log` che contengono
   «LibriMela», senza percorsi o nomi personali.

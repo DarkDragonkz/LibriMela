@@ -107,8 +107,11 @@ Nessuna modifica ai file di KOReader.
   Scegliendo l'interfaccia autonoma (`Glue.setMode`, `Glue.homeAction`) gli hook si
   installano subito, senza riavvio (`LibriMela:installStandaloneHooks`, idempotente);
   tornando alla nativa restano installati ma spenti fino al riavvio.
-- `standalone`: Home LibriMela; l'offerta della Home SimpleUI 3.x è soppressa.
-- `simpleui`: moduli LibriMela dentro SimpleUI (3.x, `librimela/simpleui.lua`).
+- `standalone`: Home LibriMela.
+- Il modo `simpleui` della 3.x (moduli LibriMela dentro la Home di SimpleUI, `librimela/simpleui.lua`)
+  è stato tolto nella 4.10.23 (D89): un `ui_mode = "simpleui"` rimasto nelle impostazioni vale come
+  `native` (`Router.mode`), senza domande. Resta solo la convivenza: con SimpleUI caricato la Home
+  autonoma non parte (D4) e la tendina non si aggiunge se c'è la scheda di SimpleUI.
 
 ## Recupero
 
@@ -137,7 +140,6 @@ main.lua ─────────────── avvio, menu, versione, sc
   ├─ lettura (ogni modo): themes, typography, footer, header, ribbon, highlights,
   │     comics, panel, controls, personalize, sleepscreen, extras, library (3.x)
   ├─ l10n.lua (ogni modo: solo voci che mancano al catalogo italiano)
-  ├─ simpleui.lua (modo SimpleUI)
   └─ updater.lua ─────────── rete, SHA-256, ZIP, installazione, .old
 
 Dati, sotto tutto:
@@ -155,7 +157,7 @@ Modelli puri, senza widget, testati da soli: `booklist_model`, `history_model`,
 
 | File (`koreader/settings/`) | Contenuto | Scrittura |
 |---|---|---|
-| `librimela.lua` | impostazioni, stato delle schermate, istantanee SimpleUI (ogni chiave `simpleui_hs_*` cambiata; «Ripristina la Home di prima» rimette solo le chiavi ancora uguali al valore applicato) e Cover Browser (`v = 2`) | `Settings.openStore` → `LuaSettings`; migrazione dalla 2.x solo se il file non esiste |
+| `librimela.lua` | impostazioni, stato delle schermate, istantanea della griglia di Cover Browser (`v = 2`). Le istantanee di SimpleUI (`backup_simpleui`) scritte fino alla 4.10.22 restano nel file ma non si leggono più (D89) | `Settings.openStore` → `LuaSettings`; migrazione dalla 2.x solo se il file non esiste |
 | `librimela_finished.lua` | libri terminati (percorso, impronta, titolo, data) | `Settings.openSafe` |
 | `librimela_stats_aliases.lua` | capitoli dei fornitori → serie, per le statistiche | `Settings.openSafe` |
 | `librimela_backup/<data>/` | copie di `settings.reader.lua`, `gestures.lua`, `profiles.lua` | `Backup.copyChecked`: copia valida solo se riuscita e della stessa dimensione |

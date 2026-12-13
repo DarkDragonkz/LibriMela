@@ -33,11 +33,12 @@ tendina, gli interruttori in *Home e interfaccia*.
 
 ## Livello 2 — Ripristino completo dal menu (prima di disinstallare)
 
-1. Se usi la Home di SimpleUI con i moduli LibriMela: *LibriMela › Salvaschermo e libreria* › togli
-   la spunta a «Home in stile Apple Books (SimpleUI)». Torna la Home di SimpleUI di prima; restano
-   le modifiche che hai fatto dopo in SimpleUI.
-2. *LibriMela › Avanzate › Backup e ripristino › Ripristina tutto e disattiva il plugin…* ›
+1. *LibriMela › Avanzate › Backup e ripristino › Ripristina tutto e disattiva il plugin…* ›
    *Ripristina* › *Riavvia*.
+
+Fino alla 4.10.22 c'era anche la «Home in stile Apple Books (SimpleUI)», con il suo ripristino. Dalla
+4.10.23 non c'è più: se l'avevi applicata, la Home di SimpleUI resta com'era; per tornare a quella di
+prima ripristinala con la 4.10.22 prima di aggiornare, oppure ricomponila in SimpleUI.
 
 Il ripristino rimette i valori originali delle impostazioni di KOReader che LibriMela aveva
 cambiato (profilo predefinito, colori delle evidenziazioni, barra di stato, griglia di Cover
@@ -85,7 +86,7 @@ koreader/fonts/applebooks/
 koreader/settings/librimela.lua                        (e i file librimela.lua.old / .corrupt-*)
 koreader/settings/librimela_finished.lua               (libri terminati)
 koreader/settings/librimela_stats_aliases.lua          (nomi dei capitoli di Tascabile)
-koreader/settings/simpleui/sui_icons/applebooks.svg    (se usavi SimpleUI)
+koreader/settings/simpleui/sui_icons/applebooks.svg    (copiata fino alla 4.10.22, se usavi SimpleUI)
 koreader/patches/2-applebooks-covers.lua               (se l'avevi copiata)
 koreader/settings/bookshelf/ornaments/Apple Books/     (se usavi Bookshelf)
 ```

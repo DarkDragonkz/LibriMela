@@ -382,7 +382,7 @@ do
     end
     check("library start loads only settings, themes and backup", #loaded == 0, table.concat(loaded, ","))
     check("abx_open is a general action (library and reader)", dispatcher_actions.abx_open and dispatcher_actions.abx_open.general == true)
-    ticks = {} -- welcome / SimpleUI icon: tested later
+    ticks = {} -- welcome: tested later
     -- LM-007a: the first-start text speaks of the 4.x Home, not of the 3.x controls
     local wt = p0.welcomeText("9.9.9")
     check("LM-007a: welcome names the version and where to turn the Home on", wt:find("LibriMela 9.9.9 installato", 1, true) == 1
@@ -1588,7 +1588,7 @@ do
     G_reader_settings:delSetting("reader_footer_mode")
 end
 
-print("== SimpleUI and Continua a leggere")
+print("== Continua a leggere (open) and SimpleUI loaded")
 do
     calls = {}
     local fm1 = { menu = { registerToMainMenu = function() end }, simpleui = {} }
@@ -1597,9 +1597,10 @@ do
     check("library: open() reopens the last book", called("showReader /mnt/us/books/Ultimo libro.epub"))
     copied = {}
     runTicks()
-    check("SimpleUI installed: icon offered in sui_icons", (function()
-        for _, d in ipairs(copied) do if d:find("simpleui/sui_icons/applebooks.svg", 1, true) then return true end end
-        return false end)())
+    check("4.10.23: SimpleUI loaded -> no icon copied into its folder", (function()
+        for _, d in ipairs(copied) do if d:find("simpleui", 1, true) then return false end end
+        return true end)())
+    check("4.10.23: the SimpleUI module is gone from the plugin", io.open(PLUGIN .. "/librimela/simpleui.lua") == nil)
     shown = {}
     cplugin2:open()
     check("reader: open() shows the Aa panel", shown[#shown] and shown[#shown].plugin == cplugin2)
@@ -1614,6 +1615,22 @@ do
     check("in-memory palette moved once to highlight_custom_colors", G_reader_settings:readSetting("highlight_custom_colors").yellow.code == "#FFCC00" and Settings.read("runtime_palette") == nil)
 end
 
+-- every text and help of a menu tree (4.10.23: SimpleUI named nowhere)
+local function menuTexts(t, out, depth)
+    for _, it in ipairs(t or {}) do
+        if type(it) == "table" then
+            table.insert(out, tostring(it.text) .. " " .. tostring(it.help_text))
+            if depth < 4 then
+                local sub = it.sub_item_table
+                if not sub and type(it.sub_item_table_func) == "function" then
+                    local okf, r = pcall(it.sub_item_table_func); sub = okf and r or nil
+                end
+                menuTexts(sub, out, depth + 1)
+            end
+        end
+    end
+    return out
+end
 print("== Menu layout")
 do
     local items = {}
@@ -1622,6 +1639,9 @@ do
     local names = {}
     for _, it in ipairs(menu) do names[it.text] = true end
     check("reader menu: 13 grouped entries (with Home e interfaccia)", #menu == 13, #menu)
+    local all = table.concat(menuTexts(menu, {}, 0), "\n")
+    check("4.10.23: the LibriMela menu names SimpleUI nowhere", not all:find("SimpleUI", 1, true),
+        all:match("[^\n]*SimpleUI[^\n]*"))
     check("reader menu groups", names["Fumetti e manga"] and names["Schermo e refresh"] and names["Salvaschermo e libreria"] and names["Avanzate"] and names["Barra di stato e intestazione"])
     local citems = {}
     cplugin2:addToMainMenu(citems)
@@ -1641,6 +1661,13 @@ ok, perr = pcall(function()
     return items.librimela.sub_item_table_func()
 end)
 check("file manager menu builds", ok, perr)
+do
+    local items = {}
+    fplugin:addToMainMenu(items)
+    local all = table.concat(menuTexts(items.librimela.sub_item_table_func(), {}, 0), "\n")
+    check("4.10.23: the library's LibriMela menu names SimpleUI nowhere", not all:find("SimpleUI", 1, true),
+        all:match("[^\n]*SimpleUI[^\n]*"))
+end
 local Library = require("librimela/library")
 local d = Library.detect(fm)
 check("library: native coverbrowser detected", d.coverbrowser and not d.projecttitle)
@@ -2350,236 +2377,6 @@ do
     check("library: Esci da KOReader -> Exit broadcast", called("broadcast Exit"))
     runTicks(); runTicks()
     check("library: Esci da KOReader -> KOReader quits", called("quit"))
-end
-
-print("== Home LibriMela in SimpleUI (fake SimpleUI 3.1.1)")
-do
-    -- fake SimpleUI: store, module registry, books helper, homescreen
-    local sui_data = {
-        simpleui_bar_tabs = { "home", "sui_settings", "homescreen", "history", "power", "cqa_tascabile" },
-        simpleui_layout = { pages = { { id = 1, modules = { "currently", "reading_goals" } } } },
-        simpleui_hs_currently_enabled = true,
-        simpleui_daily_reading_goal_secs = 1800,
-    }
-    local store = { flushed = 0 }
-    function store:get(k) return sui_data[k] end
-    function store:set(k, v) sui_data[k] = v end
-    function store:setNoFlush(k, v) sui_data[k] = v end
-    function store:delNoFlush(k) sui_data[k] = nil end
-    function store:flush() self.flushed = self.flushed + 1 end
-    function store:iterateKeys() return next, sui_data, nil end
-    local registered = {}
-    local registry = { invalidated = 0 }
-    function registry.register(m) registered[m.id] = m end
-    function registry.invalidate() registry.invalidated = registry.invalidated + 1 end
-    function registry.list()
-        local l = {
-            { id = "currently", enabled_key = "currently_enabled" },
-            { id = "reading_goals", enabled_key = "reading_goals_enabled" },
-            { id = "tbr", enabled_key = "tbr_enabled" },
-        }
-        for _, m in pairs(registered) do table.insert(l, m) end
-        return l
-    end
-    local refreshed = 0
-    package.loaded["infra/sui_store"] = store
-    package.loaded["modules/moduleregistry"] = registry
-    package.loaded["screens/sui_homescreen"] = { refreshNow = function() refreshed = refreshed + 1 end }
-    package.loaded["modules/module_books_shared"] = {
-        getBookData = function(fp) return { title = fp:match("([^/]+)%.epub$") or "?", authors = "Autore", percent = 0.4 } end,
-        getBookCover = function(fp, w, h) return { cover = fp, w = w, h = h, getSize = function() return { w = w, h = h } end } end,
-    }
-    package.loaded["infra/sui_aa_paint"] = { ringMask = function() return {} end }
-    package.loaded["librimela/simpleui"] = nil
-    local S = require("librimela/simpleui")
-    check("SimpleUI detected", S.available())
-    S.register()
-    check("two external modules registered (Home + Continua a leggere)", registered.librimela_header and registered.librimela_continue)
-    local opened
-    local ctx = { current_fp = "/mnt/us/Books/The Steps.epub",
-                  recent_fps = { "/mnt/us/Books/Dune.epub", "/mnt/us/Books/The Steps.epub", "/mnt/us/Books/I baffi.epub" },
-                  stats = { today_secs = 720, streak = 2 }, open_fn = function(fp) opened = fp end, prefetched = {} }
-    local g = S.goalInfo(ctx)
-    check("goal ring: 12 of 30 min, 2 days streak", g.today_min == 12 and g.goal_min == 30 and math.abs(g.frac - 0.4) < 1e-6 and g.streak == 2)
-    local ok1, hw = pcall(S.Header.build, 600, ctx)
-    check("Home header builds", ok1 and hw ~= nil, hw)
-    if ok1 and hw then
-        local function hasText(w, t, depth)
-            if type(w) ~= "table" or (depth or 0) > 12 then return false end
-            if w.text == t then return true end
-            for _, c in ipairs(w) do if hasText(c, t, (depth or 0) + 1) then return true end end
-            return false
-        end
-        local old_right = hw[2]
-        local live = { stats = { today_secs = 45 * 60, streak = 3 } }
-        check("live stats after the stale first paint: updateStats refreshes ring + streak in place",
-            S.Header.updateStats(hw, live) == true and hw[2] ~= old_right and hasText(hw[2], "45") and hasText(hw[2], "3"))
-        local framed = { hw } -- SimpleUI may wrap it with the label (VerticalGroup{ label, widget })
-        check("updateStats also finds the header inside SimpleUI's label group",
-            S.Header.updateStats(framed, { stats = { today_secs = 60, streak = 1 } }) == true and hasText(hw[2], "1"))
-    end
-    local books = S.Continue.books(ctx)
-    check("Continua a leggere: current book first, no duplicates, 2 cards", #books == 2 and books[1]:find("The Steps", 1, true) and books[2]:find("Dune", 1, true))
-    local ok2, cw = pcall(S.Continue.build, 600, ctx)
-    check("Continua a leggere builds", ok2 and cw ~= nil, cw)
-    local card = ok2 and findTap(cw, "book:/mnt/us/Books/Dune.epub")
-    if card then card.callback() end
-    check("tap on a card opens the book (SimpleUI open_fn)", opened == "/mnt/us/Books/Dune.epub")
-    do -- released SimpleUI (the Kindle's 3.1.1) names the helper sui_module_books_shared
-        local function hasText(w, t, depth)
-            if type(w) ~= "table" or (depth or 0) > 14 then return false end
-            if w.text == t then return true end
-            for _, c in ipairs(w) do if hasText(c, t, (depth or 0) + 1) then return true end end
-            return false
-        end
-        local function hasCover(w, fp, depth)
-            if type(w) ~= "table" or (depth or 0) > 14 then return false end
-            if w.cover == fp then return true end
-            for _, c in ipairs(w) do if hasCover(c, fp, (depth or 0) + 1) then return true end end
-            return false
-        end
-        local dev = package.loaded["modules/module_books_shared"]
-        package.loaded["modules/sui_module_books_shared"], package.loaded["modules/module_books_shared"] = dev, nil
-        local fp = "/mnt/us/Books/Dune.epub"
-        local okc, card2 = pcall(S.Continue.card, fp, 300, 150, ctx)
-        check("Continua a leggere with the released SimpleUI: title, cover and progress (not the file name and 0 %)",
-            okc and hasText(card2, "Dune") and hasCover(card2, fp) and hasText(card2, "Libro · 40%"), card2)
-        package.loaded["modules/sui_module_books_shared"], package.loaded["modules/module_books_shared"] = nil, dev
-        okc, card2 = pcall(S.Continue.card, fp, 300, 150, ctx)
-        check("…and with the development name", okc and hasText(card2, "Dune") and hasCover(card2, fp))
-    end
-    check("no books yet: nothing drawn", S.Continue.build(600, { recent_fps = {} }) == nil)
-    local ok3, err3 = S.apply()
-    check("apply: done", ok3, err3)
-    local mods = sui_data.simpleui_layout.pages[1].modules
-    check("layout: Home, Continua a leggere, Da leggere", mods[1] == "librimela_header" and mods[2] == "librimela_continue" and mods[3] == "tbr")
-    check("modules on/off through their enabled keys", sui_data.simpleui_hs_librimela_header_enabled == true and sui_data.simpleui_hs_tbr_enabled == true
-        and sui_data.simpleui_hs_currently_enabled == false and sui_data.simpleui_hs_reading_goals_enabled == false)
-    check("module order starts with ours", sui_data.simpleui_hs_module_order[1] == "librimela_header")
-    local tabs = table.concat(sui_data.simpleui_bar_tabs, ",")
-    check("bar: Home · Libreria · own tabs kept · Cerca · ⏻ (max 6)", tabs == "homescreen,home,cqa_tascabile,search_library,power", tabs)
-    check("saved and Home refreshed", store.flushed > 0 and refreshed > 0 and S.isApplied())
-    local ok4 = S.restore()
-    check("restore: previous Home, modules and tabs back", ok4 and sui_data.simpleui_layout.pages[1].modules[1] == "currently"
-        and sui_data.simpleui_hs_currently_enabled == true and sui_data.simpleui_hs_librimela_header_enabled == nil
-        and sui_data.simpleui_bar_tabs[1] == "home" and #sui_data.simpleui_bar_tabs == 6 and not S.isApplied())
-    do -- 4.10.7 (S-10): what the user changes in SimpleUI after apply survives restore
-        sui_data.simpleui_daily_reading_goal_secs = 1800
-        check("apply again", S.apply())
-        local snap = Settings.read("backup_simpleui")
-        check("snapshot: only the keys LibriMela writes", snap.v == 2 and snap.keys.simpleui_layout
-            and snap.keys.simpleui_daily_reading_goal_secs == nil and snap.keys["simpleui_hs_librimela_header_enabled"].absent == true)
-        sui_data.simpleui_bar_tabs = { "home", "power" }          -- changed by the user later
-        sui_data.simpleui_hs_my_option = "mine"                     -- a SimpleUI option set later
-        sui_data.simpleui_daily_reading_goal_secs = 2400
-        local ok5, kept = S.restore()
-        check("restore keeps the user's later changes", ok5 and kept == 1 and table.concat(sui_data.simpleui_bar_tabs, ",") == "home,power"
-            and sui_data.simpleui_hs_my_option == "mine" and sui_data.simpleui_daily_reading_goal_secs == 2400
-            and sui_data.simpleui_layout.pages[1].modules[1] == "currently" and sui_data.simpleui_hs_librimela_header_enabled == nil)
-        -- snapshot of an older version: only LibriMela's keys come back, nothing else is deleted
-        Settings.save("backup_simpleui", { simpleui_layout = false, simpleui_bar_tabs = { "home" }, simpleui_hs_currently_enabled = true })
-        sui_data.simpleui_layout = { pages = { { id = 1, modules = { "librimela_header" } } } }
-        local ok6 = S.restore()
-        check("old snapshot: LibriMela's keys restored, other options kept", ok6 and sui_data.simpleui_layout == nil
-            and sui_data.simpleui_bar_tabs[1] == "home" and sui_data.simpleui_hs_my_option == "mine" and not S.isApplied())
-        -- 4.10.9: keys a module's setEnabled writes come back too (SimpleUI's clock module
-        -- turns off clock, date and battery when it leaves the layout)
-        local base_list = registry.list
-        registry.list = function()
-            local l = base_list()
-            table.insert(l, { id = "clock", setEnabled = function(pfx, on)
-                store:setNoFlush(pfx .. "clock_enabled", on)
-                if not on then store:setNoFlush(pfx .. "clock_date", false); store:setNoFlush(pfx .. "clock_battery", false) end
-            end })
-            return l
-        end
-        sui_data.simpleui_hs_clock_enabled, sui_data.simpleui_hs_clock_date, sui_data.simpleui_hs_clock_battery = true, true, nil
-        check("apply with a clock module", S.apply())
-        check("clock flags off while the Home is applied", sui_data.simpleui_hs_clock_enabled == false
-            and sui_data.simpleui_hs_clock_date == false and sui_data.simpleui_hs_clock_battery == false)
-        local snapc = Settings.read("backup_simpleui")
-        check("snapshot holds the keys the clock module wrote", snapc.keys.simpleui_hs_clock_enabled and snapc.keys.simpleui_hs_clock_date
-            and snapc.keys.simpleui_hs_clock_battery and snapc.keys.simpleui_hs_clock_battery.absent == true
-            and snapc.keys.simpleui_hs_my_option == nil)
-        local okc = S.restore()
-        check("restore: the user's clock, date and battery choices back", okc and sui_data.simpleui_hs_clock_enabled == true
-            and sui_data.simpleui_hs_clock_date == true and sui_data.simpleui_hs_clock_battery == nil)
-        -- a snapshot of 4.10.6 or earlier holds module flags too: they come back
-        Settings.save("backup_simpleui", { simpleui_layout = false, simpleui_bar_tabs = { "home", "x" }, simpleui_hs_clock_date = true })
-        sui_data.simpleui_hs_clock_date = false
-        check("old snapshot: module flags restored", S.restore() and sui_data.simpleui_hs_clock_date == true)
-        -- a Home applied by 4.10.6, applied again by 4.10.9: the first Home is what comes back
-        Settings.save("backup_simpleui", { simpleui_layout = false, simpleui_bar_tabs = { "home", "x" }, simpleui_hs_clock_date = true })
-        sui_data.simpleui_hs_clock_date = false
-        check("apply over an old snapshot", S.apply())
-        local okv = S.restore()
-        check("…restore gives the Home from before the first apply", okv and sui_data.simpleui_layout == nil
-            and table.concat(sui_data.simpleui_bar_tabs, ",") == "home,x" and sui_data.simpleui_hs_clock_date == true)
-        registry.list = base_list
-        -- a SimpleUI whose store fails: no error, no snapshot
-        local real_flush = store.flush
-        store.flush = function() error("disk full") end
-        local ok7, err7 = S.apply()
-        store.flush = real_flush
-        check("apply: a failing store gives a message and no snapshot", ok7 == nil and type(err7) == "string" and not S.isApplied())
-        -- review LM-core M4 (4.10.18): a failure half way puts the user's Home back
-        do
-            local before = util.tableDeepCopy(sui_data)
-            local list0 = registry.list
-            registry.list = function()
-                local l = list0()
-                table.insert(l, { id = "broken", setEnabled = function(pfx) store:setNoFlush(pfx .. "broken_x", 1); error("third-party module") end })
-                return l
-            end
-            local flushed0 = store.flushed
-            local okm, errm = S.apply()
-            registry.list = list0
-            -- 4.10.20 (review of block A): one check that fails without the M4 fix (the
-            -- message and the missing snapshot were already there before it)
-            check("M4: a module failing half way -> message, no snapshot, SimpleUI's Home keys as before",
-                okm == nil and type(errm) == "string" and not S.isApplied() and S._same(sui_data, before),
-                sui_data.simpleui_layout)
-            check("M4: …written back to disk", store.flushed > flushed0)
-            -- the rollback itself fails (keys cannot be put back): the user's Home is kept in a
-            -- snapshot, so switching the option off still brings it back, and the message says so
-            registry.list = function()
-                local l = list0()
-                table.insert(l, { id = "broken", setEnabled = function(pfx) store:setNoFlush(pfx .. "broken_x", 1); error("third-party module") end })
-                return l
-            end
-            local real_del = store.delNoFlush
-            store.delNoFlush = function() error("store broken") end
-            local okr, errr = S.apply()
-            store.delNoFlush = real_del
-            registry.list = list0
-            check("M4 (4.10.20): rollback failed -> snapshot of the Home from before, the message says how to get it back",
-                okr == nil and S.isApplied() and type(errr) == "string"
-                and errr:find("Home in stile Apple Books", 1, true) ~= nil, errr)
-            local okb = S.restore()
-            check("M4 (4.10.20): …and switching off puts the user's Home back", okb and S._same(sui_data, before)
-                and not S.isApplied(), sui_data.simpleui_layout)
-        end
-        local real_set = store.setNoFlush
-        store.setNoFlush = nil
-        local ok8 = S.apply()
-        store.setNoFlush = real_set
-        check("apply: a SimpleUI without setNoFlush is reported as not available", ok8 == nil and not S.isApplied())
-        check("same: deep comparison", S._same({ a = { 1, 2 } }, { a = { 1, 2 } }) and not S._same({ a = 1 }, { a = 1, b = 2 }))
-    end
-    Settings.save("simpleui_home_offered", nil)
-    local fmh = newPlugin({ menu = { registerToMainMenu = function() end } })
-    shown = {}
-    fmh:offerSimpleUIHome()
-    local box = shown[#shown]
-    check("library start: asked once to apply the Home", box and box.ok_text == "Applica")
-    shown = {}
-    fmh:offerSimpleUIHome()
-    check("not asked again", #shown == 0)
-    if box then box.ok_callback() end
-    check("'Applica' applies it", S.isApplied())
-    S.restore()
-    package.loaded["infra/sui_store"], package.loaded["modules/moduleregistry"] = nil, nil
-    check("without SimpleUI: unavailable, nothing applied", not S.available() and S.apply() == nil)
 end
 
 print("== UI pieces for API 1.3")

@@ -23,7 +23,7 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
      della 4.10.16 («min oggi» uguale a «oggi» di Lettura, ok);
    - sospensione con la Home aperta, rete assente o lenta (K-03).
    Non più aperto: «Ripristina la Home di prima» con SimpleUI vero (K-11), perché dal 13/12/2026
-   l'utente non usa più SimpleUI (il codice resta).
+   l'utente non usa più SimpleUI; la 4.10.23 ha tolto il modo SimpleUI (D89).
    Correzioni delle release 4.10.11–4.10.13, provate solo nei test e nell'emulatore:
    - «Esci da KOReader» in Altro › Spegni, riavvia, sospendi (4.10.11);
    - copertine nitide nella Libreria (4.10.12);

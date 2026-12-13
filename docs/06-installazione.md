@@ -9,8 +9,8 @@ KOReader.
 - I plugin di KOReader *Statistiche* e *Cover Browser* attivi (lo sono di serie): le statistiche
   servono alla schermata Lettura, Cover Browser alle copertine.
 - Per i colori: *Impostazioni (ingranaggio) › Schermo › Rendering a colori* attivo.
-- Facoltativi: SimpleUI (per il modo «Home di SimpleUI»), Tascabile E-Ink (serie e capitoli nella
-  Libreria).
+- Facoltativo: Tascabile E-Ink (serie e capitoli nella Libreria). SimpleUI non serve e va tenuto
+  spento con la Home LibriMela: se è acceso, la Home di LibriMela non parte.
 
 ## 1. Copia di sicurezza (consigliata)
 
@@ -57,7 +57,6 @@ koreader/fonts/applebooks/
    interfaccia*. Finché non scegli resta l'interfaccia nativa di KOReader.
    - **Home LibriMela (autonoma)**: Home, Libreria, Cerca e Altro con la barra in basso. Sotto,
      «Avvia KOReader nella Home» la apre a ogni avvio.
-   - **Home di SimpleUI con i moduli LibriMela**: come la 3.x.
    - **Interfaccia nativa di KOReader**: nessuna Home; restano le funzioni di lettura.
 3. Per tema, barra di stato e gesti in un colpo: apri un libro, *menu in alto › Tipografia ›
    LibriMela › Configurazione consigliata…*.

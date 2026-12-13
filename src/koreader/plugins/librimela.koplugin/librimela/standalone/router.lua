@@ -6,8 +6,9 @@ unit-tested on its own (tools/test_standalone.lua).
 Interface modes (setting "ui_mode"), mutually exclusive:
   "native"      KOReader's own file browser, LibriMela only adds reading features
                 (default: nothing changes until the user picks the Home)
-  "standalone"  LibriMela Home over the native file browser, without SimpleUI
-  "simpleui"    legacy: LibriMela modules inside SimpleUI's Home (3.x)
+  "standalone"  LibriMela Home over the native file browser
+4.10.23 (D89): the 3.x "simpleui" mode is gone; a "simpleui" left in the settings
+by 4.10.22 or older is read as "native" (Router.mode), with nothing to ask.
 
 State that must survive a FileManager <-> ReaderUI switch lives in this module
 (Lua modules stay loaded for the whole KOReader session); nothing is written to
@@ -17,7 +18,7 @@ local Settings = require("librimela/settings")
 
 local Router = {}
 
-Router.MODES = { "standalone", "simpleui", "native" }
+Router.MODES = { "standalone", "native" }
 Router.TABS = { "home", "library", "explore", "search", "more" }
 
 -- session state (reset only by a KOReader restart)
