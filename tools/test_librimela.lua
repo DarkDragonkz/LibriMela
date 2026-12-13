@@ -819,10 +819,76 @@ do
     end
     for _, c in ipairs({ { "azzurro", { r = 150, g = 200, b = 240 } }, { "rosa", { r = 255, g = 205, b = 215 } },
         { "menta", { r = 200, g = 235, b = 210 } }, { "lavanda", { r = 220, g = 210, b = 240 } } }) do
-        for _, share in ipairs({ 0.5, 0.7, 0.9, 1.0 }) do
+        for _, share in ipairs({ 0.5, 0.7, 0.9 }) do
             check("R2: " .. c[1] .. " over " .. math.floor(share * 100) .. "% of the page is colour",
                 CF.isColorBB(pastel(c[2], share), 0, 0, 240, 240))
         end
+    end
+    -- 4.10.32 (review of 4.10.31, S2): over the whole page, with nothing but ink, a light
+    -- colour has the pixels of a coloured paper. Sky blue and pink (tint over 0.2) stay
+    -- colour; mint and lavender (weaker) are paper, as a bluish or pink scan is.
+    check("S2: sky blue over the whole page is colour", CF.isColorBB(pastel({ r = 150, g = 200, b = 240 }, 1.0), 0, 0, 240, 240))
+    check("S2: pink over the whole page is colour", CF.isColorBB(pastel({ r = 255, g = 205, b = 215 }, 1.0), 0, 0, 240, 240))
+    check("S2: mint or lavender over the whole page, only ink: taken for paper",
+        not CF.isColorBB(pastel({ r = 200, g = 235, b = 210 }, 1.0), 0, 0, 240, 240)
+        and not CF.isColorBB(pastel({ r = 220, g = 210, b = 240 }, 1.0), 0, 0, 240, 240))
+    -- S1: KOReader's saturation (luma weights, clipped to 0-255, rounded)
+    local function kosat(c, s)
+        if s == 1.0 then return c end
+        local gray = (4898 * c.r + 9618 * c.g + 1869 * c.b) / 16384
+        local function ch(v) return math.max(0, math.min(255, math.floor(gray + (v - gray) * s + 0.5))) end
+        return { r = ch(c.r), g = ch(c.g), b = ch(c.b) }
+    end
+    local function drawn(fn, s) -- fn(px, py) -> original colour; the page as drawn with saturation s
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px, py)
+            local o = kosat(fn(px, py), s)
+            return { getColorRGB32 = function() return o end }
+        end
+        return bb
+    end
+    local INK, WHITE, YELLOW = { r = 30, g = 28, b = 25 }, { r = 250, g = 250, b = 248 }, { r = 236, g = 229, b = 218 }
+    local function mix(colour, share, paper)
+        return function(px, py)
+            if (px + py) % 7 == 0 then return INK end
+            return py < 240 * share and colour or paper
+        end
+    end
+    local cases = {
+        { "pale pink 70% on white", mix({ r = 255, g = 228, b = 232 }, 0.7, WHITE), true },
+        { "pale pink 30% on yellowed paper (about 20 from the paper: the verdict only has to be stable)",
+            mix({ r = 255, g = 228, b = 232 }, 0.3, YELLOW), nil },
+        { "pale sky blue 50% on white", mix({ r = 215, g = 232, b = 250 }, 0.5, WHITE), true },
+        { "lavender 70% on white", mix({ r = 220, g = 210, b = 240 }, 0.7, WHITE), true },
+        { "yellow 40% on white", mix({ r = 250, g = 230, b = 0 }, 0.4, WHITE), true },
+        { "yellowed paper", mix(YELLOW, 1.0, YELLOW), false },
+        { "strong sepia paper", mix({ r = 230, g = 200, b = 160 }, 1.0, WHITE), false },
+        { "white paper", mix(WHITE, 1.0, WHITE), false },
+    }
+    for _, cs in ipairs(cases) do
+        local v = {}
+        for _, sv in ipairs({ 1.0, 1.2, 1.35, 1.5 }) do v[#v + 1] = CF.isColorBB(drawn(cs[2], sv), 0, 0, 240, 240, sv) end
+        local want = cs[3]
+        if want == nil then want = v[1] end
+        check("S1: " .. cs[1] .. ": the same verdict drawn at 1.0, 1.2, 1.35 and 1.5",
+            v[1] == want and v[2] == want and v[3] == want and v[4] == want, tostring(v[1]) .. tostring(v[2]) .. tostring(v[3]) .. tostring(v[4]))
+    end
+    -- S2: a coloured paper covering the page evenly is paper, whatever its hue
+    for _, pc in ipairs({ { "bluish", { r = 205, g = 218, b = 240 } }, { "grey-blue", { r = 215, g = 225, b = 242 } },
+        { "pinkish old", { r = 245, g = 222, b = 212 } }, { "dark sepia", { r = 220, g = 180, b = 130 } } }) do
+        for _, sv in ipairs({ 1.0, 1.35 }) do
+            check("S2: manga on " .. pc[1] .. " paper, drawn at " .. sv .. ", is not colour",
+                not CF.isColorBB(drawn(mix(pc[2], 1.0, pc[2]), sv), 0, 0, 240, 240, sv))
+        end
+        check("S2: " .. pc[1] .. " paper with a grey screentone is not colour", not CF.isColorBB(drawn(function(px, py)
+            if (px + py) % 7 == 0 then return INK end
+            if py < 120 and (px + py) % 3 == 0 then return { r = 120, g = 116, b = 110 } end
+            return pc[2]
+        end, 1.0), 0, 0, 240, 240))
+        check("S2: " .. pc[1] .. " paper with a red picture is colour", CF.isColorBB(drawn(function(px, py)
+            if px < 70 and py < 70 then return { r = 200, g = 40, b = 40 } end
+            return mix(pc[2], 1.0, pc[2])(px, py)
+        end, 1.0), 0, 0, 240, 240))
     end
     check("R2: peach over 70% with white margins is colour (the paper is read at the edges)", (function()
         local bb = page(240, 240, none)
@@ -874,6 +940,23 @@ do
             return { getColorRGB32 = function() return c end }
         end
         return not CF.isColorBB(bb, 0, 0, 240, 240)
+    end)())
+    -- S5: coloured lines and strokes 2 px wide are colour (the neighbour is 1 px away)
+    check("S5: red lines 2 px wide on white paper are colour", (function()
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px)
+            local c = (px % 14 <= 1) and { r = 200, g = 40, b = 40 } or ((px % 14 == 7) and { r = 25, g = 25, b = 25 } or { r = 250, g = 250, b = 248 })
+            return { getColorRGB32 = function() return c end }
+        end
+        return CF.isColorBB(bb, 0, 0, 240, 240)
+    end)())
+    check("S5: blue horizontal strokes 2 px tall (text) are colour", (function()
+        local bb = page(240, 240, none)
+        bb.getPixel = function(_, px, py)
+            local c = (py % 10 >= 4 and py % 10 <= 5 and px % 9 ~= 0) and { r = 40, g = 70, b = 190 } or { r = 250, g = 250, b = 248 }
+            return { getColorRGB32 = function() return c end }
+        end
+        return CF.isColorBB(bb, 0, 0, 240, 240)
     end)())
     check("R3: the same colours in areas wider than the fringe are colour", (function()
         local bb = page(240, 240, none)

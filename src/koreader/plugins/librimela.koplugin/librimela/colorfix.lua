@@ -45,7 +45,9 @@ CF.VIVID_TINT = 0.5   -- tint of the whole page (share of its lightness) that is
                       -- yellowed paper is ~0.07, strong sepia ~0.3, a blue cover >1
 CF.CACHE_MAX = 2000   -- verdicts kept per document (review of 4.10.29, N7)
 CF.PAPER_MAX_TINT = 0.35 -- warm tint (share of the luma) still taken for paper (4.10.31, R2)
-CF.FRINGE_PX = 2      -- neighbours looked at to tell a colour area from a fringe (4.10.31, R3)
+CF.FRINGE_PX = 1      -- neighbours looked at to tell a colour area from a fringe (4.10.31, R3; 1 px since 4.10.32, S5)
+CF.PAPER_UNIFORM = 0.85 -- share of the light points with the paper's tint: an even paper of any hue (4.10.32, S2)
+CF.PAPER_MAX_COOL = 0.2 -- strongest even tint, not warm, still taken for paper (4.10.32, S2)
 
 local function byId(id)
     for _, l in ipairs(CF.LEVELS) do
@@ -108,20 +110,24 @@ function CF.saturate(bb)
 end
 
 --- Is the area x, y, w, h of bb in colour? A grid of CF.GRID x CF.GRID points,
--- read only (about a millisecond). `sat` is the saturation bb was drawn with (KOReader
--- moves each colour away from its luma by that factor): the colour of each point is
--- divided by it, so the verdict is the one of the original pixels (4.10.31, review of
--- 4.10.30, R1: the page is not drawn again to be judged).
--- 4.10.30 (review of 4.10.29, N1): the tint of the paper (yellowed or sepia scans) is
--- not colour. Opponent axes r-g and (r+g)/2-b, as a share of the luma. 4.10.31 (R2): the
--- paper is the least coloured third of the light points near the edges (of the whole
--- page when there are few), and only a weak warm tint (yellow to orange, under CF.PAPER_MAX_TINT) is paper:
--- a light pink, blue, green or lavender page is in colour. A point near the segment from
--- neutral grey to the paper's tint (ink, screentone, paper) is not colour; one at least
--- CF.MIN_SPREAD away from it (another hue, or more saturated than the paper) is. 4.10.31 (R3): a coloured point counts only when it
--- has a neighbour of the same colour CF.FRINGE_PX away both across and along (a scanner's
--- misaligned channels leave thin colour fringes along the ink: red on one side, cyan on
--- the other). Colour lines thinner than that are not seen. A page whose average tint is vivid counts as colour.
+-- read only (about a millisecond). Opponent axes r-g and (r+g)/2-b, compared with the luma.
+-- - The saturation bb was drawn with (`sat`) is undone point by point, so the verdict is
+--   the one of the original pixels and the page is not drawn again to be judged (4.10.31,
+--   R1). KOReader moves each channel away from the luma by `sat` and clips it to 0-255: a
+--   clipped channel is taken as 255 or 0, the value it had at most, so a light colour near
+--   white keeps its verdict at every saturation (4.10.32, review of 4.10.31, S1).
+-- - The tint of the paper is not colour (4.10.30, N1). The paper is the least coloured
+--   third of the light points near the edges (of the whole page when there are few). It
+--   is paper when it is a weak warm tint (4.10.31, R2), or when the same tint covers
+--   nearly all the light points (4.10.32, S2: bluish, pink, dark sepia scans): a warm one
+--   up to the vivid tint, any other up to CF.PAPER_MAX_COOL. A page with more tints, or
+--   with light colours on white or yellowed paper, is measured against its paper.
+-- - A point at least CF.MIN_SPREAD away from the segment that goes from neutral grey to
+--   the paper's tint is colour (ink, screentone and paper are near it).
+-- - A coloured point counts only with a neighbour of the same colour CF.FRINGE_PX away
+--   both across and along (4.10.31, R3: a scanner's misaligned channels leave thin fringes
+--   along the ink; 4.10.32, S5: 1 px, so lines and strokes of 2 px count).
+-- - A page whose average tint is vivid is colour.
 function CF.isColorBB(bb, x, y, w, h, sat)
     if not (isRGB(bb) and type(bb.getPixel) == "function") then return false end
     w, h = math.min(w, bb:getWidth() - x), math.min(h, bb:getHeight() - y)
@@ -134,7 +140,16 @@ function CF.isColorBB(bb, x, y, w, h, sat)
         local ok, c = pcall(function() return bb:getPixel(px, py):getColorRGB32() end)
         if not (ok and c) then return nil end
         local r, g, bl = c.r, c.g, c.b
-        return (r - g) / sat, ((r + g) / 2 - bl) / sat, (4898 * r + 9618 * g + 1869 * bl) / 16384
+        local l = (4898 * r + 9618 * g + 1869 * bl) / 16384
+        if sat ~= 1.0 then
+            local function undo(v)
+                if sat > 1 and v >= 255 then return 255 end
+                if sat > 1 and v <= 0 then return 0 end
+                return l + (v - l) / sat
+            end
+            r, g, bl = undo(r), undo(g), undo(bl)
+        end
+        return r - g, (r + g) / 2 - bl, l
     end
     local G = CF.GRID
     local A, B, Lt, PX, PY, ring = {}, {}, {}, {}, {}, {}
@@ -177,11 +192,22 @@ function CF.isColorBB(bb, x, y, w, h, sat)
     local ta, tb = 0, 0
     if pl > 0 then ta, tb = pa / pl, pb / pl end
     local tn = math.sqrt(ta * ta + tb * tb)
-    -- only a weak warm tint is paper; anything else is measured against white paper
-    if not (tb > 0 and math.abs(ta) <= tb and tn <= CF.PAPER_MAX_TINT) or tn < 0.02 then ta, tb, tn = 0, 0, 0 end
+    local S = CF.MIN_SPREAD
+    -- the paper's tint covers nearly all the light points of the page
+    local function uniform()
+        local all, near = light(false), 0
+        for _, k in ipairs(all) do
+            local da, db = A[k] - ta * Lt[k], B[k] - tb * Lt[k]
+            if da * da + db * db < S * S / 4 then near = near + 1 end
+        end
+        return #all > 0 and near >= CF.PAPER_UNIFORM * #all
+    end
+    local warm = tb > 0 and math.abs(ta) <= tb
+    local paper = tn >= 0.02 and ((warm and tn <= CF.PAPER_MAX_TINT)
+        or ((warm and tn < CF.VIVID_TINT or tn <= CF.PAPER_MAX_COOL) and uniform()))
+    if not paper then ta, tb, tn = 0, 0, 0 end
     local ua, ub = 0, 0
     if tn > 0 then ua, ub = ta / tn, tb / tn end
-    local S = CF.MIN_SPREAD
     -- colour: at least S away from the segment that goes from neutral grey to the paper's
     -- tint at the point's lightness (a light lavender on yellowed paper is on the cool
     -- side of grey: close to both axes, far from the segment)
