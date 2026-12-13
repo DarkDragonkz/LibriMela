@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+
+- Correzione colori e scansioni con la carta ingiallita. Dopo una copertina a colori le pagine in bianco e nero con la carta gialla o seppia non lampeggiano più a colori: una pagina si giudica sui suoi pixel, prima della saturazione, e una tinta uniforme della carta non conta come colore. La saturazione più viva va solo alle pagine a colori.
+- Correzione colori: la prima pagina a colori che incontri si vede subito con la saturazione del livello (prima arrivava alla pagina dopo). In vista continua il colore si giudica su quello che è sullo schermo.
+- Il lampo a colori arriva ogni volta che torni su una pagina o un riquadro a colori, come prima con Comics: l'aiuto ora lo dice.
+
 ## 4.10.29 — 13/12/2026
 Correzione colori decisa pagina per pagina: a Media il lampo a colori arriva solo sulle pagine che hanno colore, così un manga in bianco e nero con la copertina a colori non lampeggia più a ogni pagina. I capitoli di Tascabile mostrano la copertina della serie in Cronologia e in Più letti.
 

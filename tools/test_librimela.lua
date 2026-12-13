@@ -661,15 +661,31 @@ do
                              saveSetting = function(_, k, v) r.saved[k] = v end } }
         return r
     end
+    -- 4.10.30 (review of 4.10.29, N4): as UIManager, a redraw of the widget being painted
+    -- asked inside its paint is dropped; nextTick work runs after the paint, and a redraw of
+    -- the reader asked there paints it again
+    local in_paint, painting, dropped, redraw = false, nil, 0, false
     local function paint(r, bb, pg)
         r.view.state.page = pg or r.view.state.page
-        r.view.state.drawn = false
-        r.view:paintTo(bb, 0, 0)
+        for _ = 1, 3 do
+            r.view.state.drawn = false
+            in_paint, painting, redraw = true, r.view.dialog, false
+            r.view:paintTo(bb, 0, 0)
+            in_paint = false
+            while #ticks > 0 do table.remove(ticks, 1)() end
+            if not redraw then break end
+        end
     end
     local UIM = package.loaded["ui/uimanager"]
     local origDirty = UIM.setDirty
     local dirty = {}
-    UIM.setDirty = function(_, w, mode) table.insert(dirty, mode) end
+    UIM.setDirty = function(_, w, mode)
+        if w ~= nil and w == painting then
+            if in_paint then dropped = dropped + 1; return end
+            redraw = true
+        end
+        table.insert(dirty, mode)
+    end
     local function fulls() local n = 0; for _, m in ipairs(dirty) do if m == "full" then n = n + 1 end end; return n end
 
     local r = reader()
@@ -743,6 +759,79 @@ do
         Device.hasKaleidoWfm = k
         return r2.view.state.saturation == 1.35 and r2.view.dialog.dithered ~= true and fulls() == 0
     end)())
+
+    -- 4.10.30 (review of 4.10.29, N1): the verdict is on the page's own pixels and ignores
+    -- an even paper tint; the level's saturation goes to colour pages only
+    local function sat(v, c, s) local m = (c.r + c.g + c.b) / 3; return math.floor(m + (v - m) * s + 0.5) end
+    local function scan(view, ink, paper, colour)
+        paper = paper or { r = 236, g = 229, b = 218 } -- yellowed paper of a scanned manga
+        local bb = page(240, 240, none)
+        function bb.getPixel(_, px, py)
+            local c = (colour and colour(px, py)) and { r = 200, g = 60, b = 40 }
+                or ((ink and ink(px, py)) and { r = 30, g = 28, b = 25 } or paper)
+            local s = view and view.state.saturation or 1.0
+            local o = { r = sat(c.r, c, s), g = sat(c.g, c, s), b = sat(c.b, c, s) }
+            return { getColorRGB32 = function() return o end }
+        end
+        return bb
+    end
+    local inkf = function(px, py) return (px + py) % 7 == 0 end
+    check("N1: yellowed paper with ink is not colour", not CF.isColorBB(scan(nil, inkf), 0, 0, 240, 240))
+    check("N1: the same paper saturated 1.35 or 1.5 is not colour either", (function()
+        local v = { state = { saturation = 1.35 } }
+        local a = CF.isColorBB(scan(v, inkf), 0, 0, 240, 240)
+        v.state.saturation = 1.5
+        return not a and not CF.isColorBB(scan(v, inkf), 0, 0, 240, 240)
+    end)())
+    check("N1: strong sepia paper is not colour", not CF.isColorBB(scan(nil, inkf, { r = 230, g = 200, b = 160 }), 0, 0, 240, 240))
+    check("N1: a red patch on yellowed paper is colour",
+        CF.isColorBB(scan(nil, inkf, nil, function(px, py) return px < 60 and py < 60 end), 0, 0, 240, 240))
+    check("N1: a page in one vivid colour (a blue cover) is colour",
+        CF.isColorBB(scan(nil, nil, { r = 40, g = 80, b = 200 }), 0, 0, 240, 240))
+    check("guard: a grey page with a small colour picture is colour",
+        CF.isColorBB(page(240, 240, function(px, py) return px < 60 and py < 60 end), 0, 0, 240, 240))
+    dirty = {}
+    r = reader(); CF.install({ ui = r.ui })
+    paint(r, page(240, 240, all), 1)
+    local cover_fulls = fulls()
+    local sats = {}
+    for pg = 2, 7 do paint(r, scan(r.view, inkf), pg); sats[#sats + 1] = r.view.state.saturation end
+    check("N1: colour cover, then yellowed scans: no flash after the cover", fulls() == cover_fulls, table.concat(dirty, ","))
+    check("N1: yellowed scans after a colour cover: no colour waveform", r.view.dialog.dithered ~= true)
+    check("N1: yellowed scans keep the book's saturation (only colour pages get the level's)",
+        (function() for _, v in ipairs(sats) do if v ~= 1.0 then return false end end; return true end)(), table.concat(sats, ","))
+    paint(r, page(240, 240, all), 1)
+    check("N1: back on the colour cover: the level's saturation before drawing", r.view.state.saturation == 1.35)
+    -- N4: the first look at a colour page: drawn on the book's saturation, then again on
+    -- the level's, asked after the paint (not dropped)
+    dirty, dropped = {}, 0
+    r = reader(); CF.install({ ui = r.ui })
+    local seen_sat = {}
+    local pb = page(240, 240, all)
+    local gp0 = pb.getPixel
+    pb.getPixel = function(...) seen_sat[r.view.state.saturation] = true; return gp0(...) end
+    paint(r, pb, 3)
+    check("N4: the page is judged on the book's saturation", seen_sat[1.0] == true and seen_sat[1.35] == nil)
+    check("N4: the redraw with the level's saturation is not lost", dropped == 0 and r.view.state.saturation == 1.35
+        and fulls() == 1, table.concat(dirty, ",") .. " dropped " .. dropped)
+    -- N5: continuous view: the verdict is on the pages shown, not on KOReader's page number
+    dirty = {}
+    r = reader(); CF.install({ ui = r.ui }); r.view.page_scroll = true
+    r.view.page_states = { { page = 3, visible_area = { x = 0, y = 900 } }, { page = 4, visible_area = { x = 0, y = 0 } } }
+    paint(r, page(240, 240, all), 4)
+    local d1 = r.view.dialog.dithered
+    r.view.page_states = { { page = 4, visible_area = { x = 0, y = 300 } } }
+    paint(r, page(240, 240, none), 4)
+    check("N5: continuous view, same page number, other part on screen: judged again",
+        d1 == true and r.view.dialog.dithered ~= true and fulls() == 0)
+    -- N7: the cache of verdicts has a ceiling
+    local cmax = CF.CACHE_MAX
+    CF.CACHE_MAX = 3
+    r = reader(); CF.install({ ui = r.ui })
+    for pg = 1, 7 do paint(r, page(240, 240, none), pg) end
+    CF.CACHE_MAX = cmax
+    check("N7: at most CF.CACHE_MAX verdicts kept", r.view._abx_colorfix.count <= 3, tostring(r.view._abx_colorfix.count))
+    check("N7: default ceiling 2000", CF.CACHE_MAX == 2000)
 
     -- M2: a manual choice made before 4.10.28 (no doc key) is a choice too
     r = reader({ saturation = 1.4, hw_dithering = 0 }); CF.install({ ui = r.ui }); dirty = {}
