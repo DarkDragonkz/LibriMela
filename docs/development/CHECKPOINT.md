@@ -89,6 +89,9 @@ Revisione della 4.10.29 (N1 alta, N2-N10, B5) e nota di Tascabile 0.38.0 su `on_
 - Correzione colori: pagina giudicata sui pixel con la saturazione del libro; un punto fra grigio neutro e tinta della carta non è colore; saturazione del livello solo sulle pagine a colori, ridisegnate nello stesso disegno (N1, N4); chiave della vista continua dalle pagine sullo schermo (N5); lampo a ogni arrivo su una pagina a colori, documentato (N6); al massimo 2000 verdetti (N7).
 - Copertine dei fornitori: 24 copertine scalate in memoria (N2), `describe` una volta per file e schermata, alias rinnovati una volta per sessione, Più letti solo per le righe disegnate (N3), `cover_file` solo nella cartella del fornitore (`cover_dir`) e fino a 4 MB (N8); test di rinomina vero (N9); «Ripristina tutto» con backup della griglia rovinato (B5).
 - Simulazione Colorsoft (manga sintetici di `tools/colorsoft_sim/manga_sintetici.py`, vista a pagina, 15 tocchi avanti e indietro): carta gialla + copertina a colori a Media 4.10.29 GCC16 31, 4.10.30 GCC16 4 (solo la copertina, come con le pagine grigie); pagina 5 a colori vista; seppia forte a Forte come Spenta. Note: `correzioni/simula-colorsoft/misure-41030.md`.
+- Test 596/596 e 1293/1293, simulazione 44/44, luacheck 0, CI verde su 3e71afa; tag v4.10.30, 4 asset, SHA-256 uguali alla build pulita in WSL (zip 391adbfc…, update 23e61d82…).
+- E-3 nell'emulatore: 4.10.22 → 4.10.30 con Tascabile 0.37.5, SHA verificato, uscita 85, 0 ERROR, impostazioni conservate, color_fix non salvato, Media spuntata nel menu, statistiche 2→7 righe, integrità ok.
+- Emulatore con copia del Kindle (aggiornamento 4.10.22 → 4.10.30, Tascabile 0.37.5): uscita 85, 0 ERROR; Home, Cronologia (One Piece con la copertina della serie), Lettura e Più letti (copertine delle serie) ok; uscita pulita, statistiche 626 → 626, integrità ok; copia cancellata.
 - Non provato sul Kindle fisico.
 
 ## 4.10.29 (13/12/2026)
