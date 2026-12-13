@@ -2,7 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non rilasciato
+## 4.10.32 — 13/12/2026
+Correzione colori più stabile: le scansioni su carta azzurrina, rosata o seppia scura tornano senza lampi a colori, e una pagina ha lo stesso verdetto qualunque pagina venga prima. Con lo zoom a riquadri meno pagine ridisegnate.
+
+Da provare sul Kindle:
+- un manga scansionato su carta non bianca (azzurrina, grigia, rosata, seppia scura) a Media: niente lampi a colori sulle pagine in bianco e nero;
+- un fumetto a colori con lo zoom a riquadri, avanti e indietro: nessun ritardo in più sul secondo riquadro;
+- Cronologia o Più letti con la griglia a 3 colonne e le copertine dei fornitori: scorrere avanti e indietro senza attese.
+
 - Correzione colori: le scansioni con la carta azzurrina, grigio-azzurra, rosata o seppia scura non lampeggiano più a colori su ogni pagina (succedeva con la 4.10.31). Una carta di un solo colore tenue, uniforme su tutta la pagina, conta come carta qualunque sia la tinta.
 - Correzione colori: una pagina con un colore chiarissimo, vicino al bianco (per esempio un rosa appena accennato), ha lo stesso verdetto qualunque sia la pagina letta prima. Nella 4.10.31 i due riquadri della stessa pagina potevano contraddirsi e la pagina si disegnava due volte.
 - Correzione colori con lo zoom a riquadri: il secondo riquadro di una pagina, e una pagina grigia rivista, non si disegnano più una seconda volta.
