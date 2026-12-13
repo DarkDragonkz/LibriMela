@@ -35,8 +35,10 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
    `KOREADER=~/koreader`, `PLUGINS_DIR=~/koplugins`) e `link-plugins.sh`; `tools/emulatore.sh
    start` sul Colorsoft parte senza errori (profilo nuovo `ko_home_librimela`). Da ricreare quando
    servono: libri di prova (`books_librimela` è vuota), copia del Kindle (`emulatore.sh kindle
-   DIR`), SimpleUI e Tascabile in `~/koplugins` per le prove d'integrazione. `stop` usa `pkill -f`
-   su «luajit…reader»: lanciarlo da solo, mai con un emulatore di Tascabile acceso.
+   DIR`), Tascabile in `~/koplugins` per le prove d'integrazione (SimpleUI non serve più dalla
+   4.10.26). `stop` senza SEP usa `pkill -f` su «luajit…reader»: lanciarlo da solo, mai con un
+   emulatore di Tascabile acceso; con SEP=1 ferma solo la propria istanza e, dal 13/12/2026,
+   chiude KOReader prima dello schermo.
 4. **Matrice dei dispositivi unica**, condivisa con Tascabile: PW3 e PW4 (1072×1448), PW5
    (1236×1648), PW 2024 e Colorsoft. Incoerenza da chiudere: Colorsoft 1272×1696 in LibriMela
    (`tools/emulatore.sh`, dal `crash.log` del Kindle, e `docs/08-matrice-compatibilita.md`) contro

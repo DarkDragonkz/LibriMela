@@ -9,8 +9,9 @@ KOReader.
 - I plugin di KOReader *Statistiche* e *Cover Browser* attivi (lo sono di serie): le statistiche
   servono alla schermata Lettura, Cover Browser alle copertine.
 - Per i colori: *Impostazioni (ingranaggio) › Schermo › Rendering a colori* attivo.
-- Facoltativo: Tascabile E-Ink (serie e capitoli nella Libreria). SimpleUI non serve e va tenuto
-  spento con la Home LibriMela: se è acceso, la Home di LibriMela non parte.
+- Facoltativo: Tascabile E-Ink (serie e capitoli nella Libreria). SimpleUI non serve: dalla 4.10.26
+  LibriMela non lo considera, e se è acceso la Home di LibriMela parte lo stesso (due Home
+  insieme non sono provate).
 
 ## 1. Copia di sicurezza (consigliata)
 

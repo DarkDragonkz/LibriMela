@@ -4,6 +4,9 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+- Documenti. Installazione, UI API, D27 e NEXT_TASKS non dicono più che con SimpleUI acceso la Home di LibriMela non parte (superato dalla 4.10.26).
+- Test. Il controllo dei moduli richiesti vede anche apici singoli, punti, trattini, require senza parentesi e nomi concatenati, e legge le liste degli hook di main.lua.
+
 ## 4.10.27 — 13/12/2026
 Plugin più leggero, quinto passo: via la griglia «LibriMela» per la libreria di KOReader, le copertine arrotondate e il tema per Bookshelf. Resta «Ripristina griglia precedente», per chi l'aveva applicata.
 

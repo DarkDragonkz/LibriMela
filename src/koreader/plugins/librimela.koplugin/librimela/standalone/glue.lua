@@ -202,8 +202,7 @@ end
 -- a restart went back to the native library.
 function Glue.homeAction(plugin)
     if not Router.isStandalone() then
-        Router.setMode("standalone")
-        Settings.flush()
+        Router.setMode("standalone") -- saves and flushes
         Glue.installHooks(plugin)
         if not (plugin.ui and plugin.ui.document) then Glue.hookHomeIcon(plugin) end
     end

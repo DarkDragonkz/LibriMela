@@ -31,8 +31,10 @@ end
 - LibriMela è acceso, in modalità standalone, con un FileManager;
 - quel FileManager è ancora aperto: dentro un libro KOReader lo chiude, quindi `active()` è
   `false` (4.10.14; prima restava `true` e l'ospite si apriva sopra il libro con la barra di
-  LibriMela senza nessuna scheda accesa);
-- SimpleUI **non** gestisce la schermata.
+  LibriMela senza nessuna scheda accesa).
+
+Fino alla 4.10.25 serviva anche che SimpleUI non gestisse la schermata; dalla 4.10.26 SimpleUI
+non si controlla più (D89). Il contratto per gli ospiti non cambia.
 
 Negli altri casi l'ospite resta com'è: un ospite aperto da un libro usa la sua
 interfaccia, come con LibriMela spento.
@@ -60,7 +62,7 @@ nulla si rompe.
 | Funzione | Descrizione |
 |---|---|
 | `active()` | `true` se l'interfaccia di LibriMela è quella sullo schermo |
-| `available()` | MINOR 6: `true` se LibriMela è l'interfaccia scelta (acceso, standalone, senza SimpleUI), anche dentro un libro. Basta per i mattoni, non per `attach` |
+| `available()` | MINOR 6: `true` se LibriMela è l'interfaccia scelta (acceso, standalone), anche dentro un libro. Basta per i mattoni, non per `attach` |
 | `tokens()` | dati di stile, vedi sotto (solo dati, nessun widget) |
 | `area()` | `{ x, y, w, h }`: lo spazio dell'ospite tra le due barre |
 | `attach(window, o)` | mette le barre attorno a `window` e restituisce `area()`; `nil` se non attivo o se gli argomenti non vanno bene |
@@ -253,7 +255,7 @@ Solo aggiunte: `(api.MINOR or 0) >= 6`.
 
 | Dove | Aggiunta |
 |---|---|
-| `available()` | `true` se LibriMela è acceso, in modalità standalone e SimpleUI non gestisce la schermata, **anche dentro un libro** (FileManager chiuso). Vale per i mattoni (`menu`, `tokens`, `iconFile`, `confirm`, `alert`, `toast`, `input`…), che funzionano anche sopra il lettore. Barre e schede (`attach`, `openTopDrawer`) richiedono sempre `active()` |
+| `available()` | `true` se LibriMela è acceso e in modalità standalone (fino alla 4.10.25 anche senza SimpleUI che gestisse la schermata), **anche dentro un libro** (FileManager chiuso). Vale per i mattoni (`menu`, `tokens`, `iconFile`, `confirm`, `alert`, `toast`, `input`…), che funzionano anche sopra il lettore. Barre e schede (`attach`, `openTopDrawer`) richiedono sempre `active()` |
 
 ```lua
 local api = package.loaded["librimela/integration/ui"]
@@ -273,7 +275,7 @@ local blocks = type(api) == "table" and api.API_VERSION == 1
   errore lì resta dell'ospite.
 - Toccando un'altra scheda LibriMela chiama `o.close()`, poi mostra la sua schermata: l'ospite
   salva lì il suo stato.
-- Ripiego: con LibriMela assente o spento, `active() == false` (modo nativo, SimpleUI) o
+- Ripiego: con LibriMela assente o spento, `active() == false` (modo nativo, dentro un libro) o
   `API_VERSION ~= 1`, l'ospite resta com'è. Un mattone che restituisce `nil`, o una funzione
   assente per la sua `MINOR`, si sostituisce con il widget equivalente dell'ospite.
 

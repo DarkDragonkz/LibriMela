@@ -84,38 +84,38 @@ check("standalone mode", Router.isStandalone())
 
 print("== Router: start-up and return decisions")
 Router._reset()
-local show, why = Router.decideOnFileManager(false)
+local show, why = Router.decideOnFileManager()
 check("first FileManager in standalone with home_at_start: Home", show and why == "start", why)
 local scr
-show, why, scr = Router.decideOnFileManager(false)
+show, why, scr = Router.decideOnFileManager()
 check("D6.1 P-003: later FileManager without return mark: back to LibriMela", show and why == "resume" and scr == "home", why)
 Router.go("library")
-show, why, scr = Router.decideOnFileManager(false)
+show, why, scr = Router.decideOnFileManager()
 check("D6.1: resume on the last LibriMela tab", show and why == "resume" and scr == "library", tostring(scr))
 Router.go("explore")
-check("D6.1: Esplora is not a LibriMela screen: resume on the Home", select(3, Router.decideOnFileManager(false)) == "home")
+check("D6.1: Esplora is not a LibriMela screen: resume on the Home", select(3, Router.decideOnFileManager()) == "home")
 Router.go("home")
 Router.state.native_fm = true
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("D6.1: file manager chosen from Altro: books come back to it", not show and why == "none", why)
 Router.state.native_fm = false
 Router.markReturnHome()
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("book opened from the Home: back to the Home", show and why == "return", why)
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("return mark consumed once", why ~= "return", why)
 Router.markReturnHome()
 show, why = Router.decideOnFileManager(true) -- 4.10.26 (D89): the old "SimpleUI loaded" flag is ignored
 check("4.10.26: SimpleUI loaded changes nothing (book closed -> back to the Home)", show and why == "return", why)
 Router._reset()
 Router.setMode("native")
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("native mode: never", not show and why == "mode", why)
 Settings.save("ui_mode", "simpleui") -- the 3.x mode, still saved by 4.10.22 and older
 Router._reset()
 check("4.10.23: the «simpleui» mode of 4.10.22 reads as the default (native interface)",
     Router.mode() == "native", Router.mode())
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("guard: 4.10.23: ...and the Home does not open", not show and why == "mode", why)
 check("4.10.23: no SimpleUI interface mode", not table.concat(Router.MODES, ","):find("simpleui", 1, true),
     table.concat(Router.MODES, ","))
@@ -124,17 +124,17 @@ print("== Router: crash guard")
 Router.setMode("standalone")
 Router._reset()
 Router.bootBegin()
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("4.1.1: one interrupted start -> still the Home", show and why == "start", why)
 Router.bootBegin() -- second start in a row that does not reach the Home
 check("4.1.1: interrupted starts counted", Settings.read("home_boot_pending") == 2)
 Router._reset()
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("Home did not finish twice in a row: native library once", not show and why == "guard", why)
 check("guard cleared", Settings.read("home_boot_pending") == nil)
 Settings.save("home_boot_pending", true) -- flag written by LibriMela <= 4.1.0
 Router._reset()
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("4.1.1: old flag (true) counts as one start -> Home", show and why == "start", why)
 Settings.save("home_boot_pending", nil)
 check("start text: Home", Router.startText({ home = true, reason = "start", mode = "standalone" })
@@ -142,7 +142,7 @@ check("start text: Home", Router.startText({ home = true, reason = "start", mode
 check("start text: native mode / no data", Router.startText({ home = false, reason = "mode", mode = "native" })
     :find("libreria di KOReader (interfaccia nativa", 1, true) ~= nil and Router.startText(nil) == "nessun dato")
 Router._reset()
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("next start: Home again", show and why == "start", why)
 Router.bootBegin(); Router.bootDone()
 check("bootDone clears the flag", Settings.read("home_boot_pending") == nil)
@@ -162,7 +162,7 @@ do -- review LM-core B6 (4.10.18): librimela.lua is written once per start, not 
 end
 Settings.save("home_at_start", false)
 Router._reset()
-show, why = Router.decideOnFileManager(false)
+show, why = Router.decideOnFileManager()
 check("home_at_start off: native library at start", not show and why == "none", why)
 Settings.save("home_at_start", true)
 
@@ -399,9 +399,9 @@ end
 
 print("== Router: return to the Libreria")
 Router.setMode("standalone"); Router._reset()
-Router.decideOnFileManager(false)
+Router.decideOnFileManager()
 Router.markReturn("library")
-local s2, w2, scr = Router.decideOnFileManager(false)
+local s2, w2, scr = Router.decideOnFileManager()
 check("book opened from the Libreria: back to the Libreria", s2 and w2 == "return" and scr == "library", tostring(scr))
 check("library position kept across the reader", Router.state.library.page == 1 and Router.state.library.filter == "all")
 
@@ -589,7 +589,7 @@ do
     -- from a book in native mode: saved too, the Home comes back when the book closes
     Router.setMode("native"); Router._reset()
     Glue.homeAction({ ui = { document = {}, handleEvent = function() end } })
-    local show, reason = Router.decideOnFileManager(false)
+    local show, reason = Router.decideOnFileManager()
     check("from a book in native mode: saved, Home on return", Router.mode() == "standalone" and show and reason == "return")
     -- 4.10.26 (D89): SimpleUI loaded changes nothing: the gesture saves the choice as always
     Router.setMode("native"); Router._reset(); Glue._current = nil
@@ -4587,25 +4587,78 @@ do
         and not header:find("Every entry point", 1, true), in_header)
 end
 
-print("== Sources: every librimela module required exists; no SimpleUI code (4.10.26, D89)")
+print("== Sources: every librimela module required exists; no SimpleUI code (4.10.26-28, D89)")
+-- 4.10.28 (review of 4.10.26): single quotes, dots, hyphens, `require "x"` without
+-- brackets and concatenated names ("librimela/" .. m) are seen too
+local function strip(src) return (src:gsub("%-%-%[%[.-%]%]", ""):gsub("%-%-[^\n]*", "")) end
+local function scanRequires(src)
+    local found, dynamic = {}, 0
+    local code = strip(src)
+    local heads = { "require%s*%(?%s*", "lazy%s*%(%s*", "pcall%s*%(%s*require%s*,%s*" }
+    for _, h in ipairs(heads) do
+        for q, name in code:gmatch(h .. "([\"'])librimela[/.]([%w_%-%./]*)%1") do
+            local _ = q
+            if name == "" then dynamic = dynamic + 1
+            else found[#found + 1] = "librimela/" .. name:gsub("%.", "/") end
+        end
+    end
+    return found, dynamic
+end
+do
+    local function one(src) local f, d = scanRequires(src); return f[1], d end
+    check("P5 scanner: double quotes", one('local X = require("librimela/a_b")') == "librimela/a_b")
+    check("P5 scanner: single quotes", one("local X = require('librimela/a')") == "librimela/a")
+    check("P5 scanner: dot form", one('local X = require("librimela.content.registry")') == "librimela/content/registry")
+    check("P5 scanner: hyphen", one('local X = require("librimela/a-b")') == "librimela/a-b")
+    check("P5 scanner: no brackets", one('local X = require "librimela/a"') == "librimela/a")
+    check("P5 scanner: pcall(require, …)", one('local ok, X = pcall(require, "librimela/a")') == "librimela/a")
+    check("P5 scanner: lazy", one('local X = lazy("librimela/a")') == "librimela/a")
+    local _, d = one('pcall(require, "librimela/" .. name); require("librimela/" .. m)')
+    check("P5 scanner: concatenated names counted as dynamic", d == 2)
+    check("P5 scanner: comments ignored", one('-- require("librimela/gone")\nlocal y = 1') == nil)
+end
 if type(PLUGIN_FILES) == "table" then
-    local have, missing, sui = {}, {}, {}
+    local have, missing, sui, dynamic_sites = {}, {}, {}, {}
     local OPTIONAL = { ["librimela/defaults_override"] = true } -- loaded in pcall only when a build ships it
     for _, f in ipairs(PLUGIN_FILES) do have[f] = true end
+    local function exists(m) return have[m .. ".lua"] or have[m .. "/init.lua"] or OPTIONAL[m] end
+    local main_src
     for _, f in ipairs(PLUGIN_FILES) do
         local h = io.open(PLUGIN .. "/" .. f, "r")
         local src = h and h:read("*a") or ""
         if h then h:close() end
-        for m in src:gmatch("[%(%s]\"(librimela/[%w_/]+)\"") do
-            if not have[m .. ".lua"] and not have[m .. "/init.lua"] and not OPTIONAL[m] then table.insert(missing, f .. ": " .. m) end
+        if f == "main.lua" then main_src = src end
+        local found, dyn = scanRequires(src)
+        for _, m in ipairs(found) do
+            if not exists(m) then table.insert(missing, f .. ": " .. m) end
         end
-        local code = src:gsub("%-%-%[%[.-%]%]", ""):gsub("%-%-[^\n]*", "")
-        local low = code:lower()
+        if dyn > 0 then dynamic_sites[#dynamic_sites + 1] = f .. "×" .. dyn end
+        local low = strip(src):lower()
         if low:find("simpleui", 1, true) or low:find("_sui_", 1, true) or low:find("sui_warned", 1, true) then
             table.insert(sui, f)
         end
     end
+    -- the dynamic ones: the hook lists of main.lua (installClassHooks, hookStatusLines)
+    local lists = {}
+    if main_src then
+        local code = strip(main_src)
+        lists[#lists + 1] = code:match("HOOK_MODULES%s*=%s*(%b{})")
+        lists[#lists + 1] = code:match("ipairs%((%b{})%)%s*do%s*local ok, err = pcall%(function%(%) require%(\"librimela/\" %.%. m%)")
+    end
+    local listed = 0
+    for _, l in ipairs(lists) do
+        for name in l:gmatch("\"([%w_]+)\"") do
+            listed = listed + 1
+            local m = "librimela/" .. (name == "config_panel" and "reader_tab" or name)
+            if not exists(m) then table.insert(missing, "main.lua (list): " .. m) end
+        end
+    end
     check("P5: every require/lazy of a librimela module has its file", #missing == 0, table.concat(missing, ", "))
+    check("P5: both hook lists of main.lua read (dynamic requires)", #lists == 2 and listed >= 8, #lists .. "/" .. listed)
+    -- main.lua: the two hook lists above, plus the preload before an update, whose names
+    -- come from the plugin's own folder (LibriMela.moduleNames) and so always exist
+    check("P5: the only concatenated requires are the three in main.lua (a new one needs this test)",
+        #dynamic_sites == 1 and dynamic_sites[1] == "main.lua×3", table.concat(dynamic_sites, ", "))
     check("4.10.26: no code looks for SimpleUI (comments aside)", #sui == 0, table.concat(sui, ", "))
 else
     check("PLUGIN_FILES given by run_tests.py", false)
