@@ -2,6 +2,15 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+- Correzione colori: le scansioni con la carta azzurrina, grigio-azzurra, rosata o seppia scura non lampeggiano più a colori su ogni pagina (succedeva con la 4.10.31). Una carta di un solo colore tenue, uniforme su tutta la pagina, conta come carta qualunque sia la tinta.
+- Correzione colori: una pagina con un colore chiarissimo, vicino al bianco (per esempio un rosa appena accennato), ha lo stesso verdetto qualunque sia la pagina letta prima. Nella 4.10.31 i due riquadri della stessa pagina potevano contraddirsi e la pagina si disegnava due volte.
+- Correzione colori con lo zoom a riquadri: il secondo riquadro di una pagina, e una pagina grigia rivista, non si disegnano più una seconda volta.
+- Correzione colori: le linee e il testo colorati sottili (2 px) contano di nuovo come colore.
+- Cronologia, Più letti e Libreria dei fornitori: le copertine in memoria arrivano a 16 MB in tutto (3 MB l'una), così una schermata a 3 colonne con copertine WebP non le decodifica a ogni ridisegno.
+- Copertine dei fornitori: un link che punta a un file che non c'è si rifiuta.
+- Limiti noti: L-05 aggiornato (fondo tenue su tutta la pagina con solo inchiostro = carta).
+
 ## 4.10.31 — 13/12/2026
 Correzione colori più leggera e più giusta: una pagina nuova di un fumetto a colori non si disegna più due volte, e le pagine con un fondo pastello restano a colori. Copertine dei fornitori più sicure e meno pesanti in memoria.
 

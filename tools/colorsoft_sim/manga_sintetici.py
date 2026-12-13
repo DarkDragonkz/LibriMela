@@ -13,6 +13,12 @@ Plain Python (PNG written with zlib), no copyrighted content. Writes:
   light colour (sky blue, pink, mint, lavender, peach, lemon, then four different
   panels): every page must stay in colour;
 - fumetto-colori.cbz (R1): eight colour pages, to count the renders per page.
+4.10.32 (review of 4.10.31):
+- manga-carte.cbz (S2): manga pages on bluish, grey-blue, pinkish, dark sepia, white,
+  yellowed and two light cool papers: every page must stay grey;
+- manga-pallido.cbz (S1): pale pink panels (255,228,232) after colour and grey pages:
+  the same verdict on both frames of a page;
+- manga-alternato.cbz (S3): colour and grey pages one after the other.
 """
 import os
 import struct
@@ -27,6 +33,9 @@ INK = (28, 26, 24)
 TONE = (120, 116, 110)
 PASTELS = [(150, 200, 240), (255, 205, 215), (200, 235, 210), (220, 210, 240), (250, 215, 185), (250, 240, 170)]
 PANELS4 = [(170, 210, 240), (250, 200, 210), (200, 235, 200), (250, 240, 210)]
+PAPERS = [(205, 218, 240), (215, 225, 242), (245, 222, 212), (220, 180, 130), (252, 252, 250), PAPER,
+          (240, 244, 252), (228, 234, 245)]
+PALE = (255, 228, 232)
 
 
 class Img:
@@ -106,6 +115,10 @@ def main(out):
     write(os.path.join(out, "manga-seppia-forte.cbz"), [page(SEPIA, n) for n in range(1, 9)])
     write(os.path.join(out, "manga-pastello.cbz"), [cover()] + [page(PAPER, n, fills=[c]) for n, c in enumerate(PASTELS, 2)]
           + [page(PAPER, 8, fills=PANELS4)])
+    write(os.path.join(out, "manga-carte.cbz"), [page(pp, n) for n, pp in enumerate(PAPERS, 1)])
+    write(os.path.join(out, "manga-pallido.cbz"), [cover(), page(PAPER, 2, fills=[PALE]), page(PAPER, 3, colour=True),
+          page(PAPER, 4, fills=[PALE]), page(PAPER, 5), page(PAPER, 6), page(PAPER, 7, fills=[PALE]), page(PAPER, 8)])
+    write(os.path.join(out, "manga-alternato.cbz"), [cover() if n == 1 else page(PAPER, n, colour=(n % 2 == 1)) for n in range(1, 9)])
     write(os.path.join(out, "fumetto-colori.cbz"), [cover()] + [page(PAPER, n, colour=True, fills=[PASTELS[n % 6]]) for n in range(2, 9)])
 
 
