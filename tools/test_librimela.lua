@@ -3858,5 +3858,40 @@ do
         head:find('«Da leggere» = "new", set back to "reading"', 1, true) ~= nil)
 end
 
+print("== Back from a book: one full refresh (final test of 4.10.35, O2)")
+do
+    -- the reader closes with a "full" refresh and shows a new FileManager; LibriMela's Home
+    -- (or another screen) must be shown when the FileManager is (its Show event), so both
+    -- go in the same repaint, not one tick later with a second flash
+    local G = require("librimela/standalone/glue")
+    local APIu2 = require("librimela/integration/ui")
+    local orig, prev_plugin = G.onFileManager, APIu2._plugin
+    local n = 0
+    G.onFileManager = function() n = n + 1 end
+    local fm = setmetatable({ ui = {}, path = PLUGIN, installDrawer = function() end, autoCheckUpdates = function() end },
+        { __index = plugin })
+    local saved_welcome = Settings.read("welcome_shown")
+    Settings.save("welcome_shown", true)
+    ticks = {}
+    fm:initFileManager()
+    check("O2: nothing shown while the FileManager is being built", n == 0)
+    if fm.onShow then fm:onShow() end
+    check("O2: the screen is shown with the FileManager's Show event, in the same repaint", n == 1, tostring(n))
+    runTicks()
+    check("O2: ... and not a second time on the next tick", n == 1, tostring(n))
+    local fm2 = setmetatable({ ui = {}, path = PLUGIN, installDrawer = function() end, autoCheckUpdates = function() end },
+        { __index = plugin })
+    fm2:initFileManager()
+    runTicks()
+    check("O2: without a Show event, the next tick still shows it (as before)", n == 2, tostring(n))
+    if fm2.onShow then fm2:onShow() end
+    check("O2: a later Show event does not show it again", n == 2, tostring(n))
+    if plugin.onShow then plugin:onShow() end
+    check("O2: the reader's own Show event shows nothing", n == 2, tostring(n))
+    G.onFileManager = orig
+    APIu2._setPlugin(prev_plugin)
+    Settings.save("welcome_shown", saved_welcome)
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

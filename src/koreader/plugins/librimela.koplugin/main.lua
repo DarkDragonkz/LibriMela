@@ -285,13 +285,32 @@ function LibriMela:initFileManager()
     pcall(function() require("librimela/integration/ui")._setPlugin(self) end)
     -- 4.1.1: the drawer also first in the library's top menu (standalone only, see reader_tab)
     self:installDrawer()
+    -- LibriMela 4: standalone Home (librimela/standalone). 14/12/2026 (final test of 4.10.35,
+    -- O2): shown when the FileManager is (its Show event, onShow below), so that coming
+    -- back from a book the reader's "full" refresh and the Home's go in one repaint, with
+    -- one flash; before, on the next tick, the FileManager flashed first. The tick stays
+    -- as a fallback.
+    self._lm_fm_pending = true
     UIManager:nextTick(function()
-        -- LibriMela 4: standalone Home (librimela/standalone)
-        local ok, err = pcall(function() require("librimela/standalone/glue").onFileManager(self) end)
-        if not ok then logger.warn("LibriMela: standalone Home", err) end
+        self:showStandalone()
         if not Settings.read("welcome_shown") then self:showWelcome() end
         pcall(self.autoCheckUpdates, self)
     end)
+end
+
+--- The standalone screen for a new FileManager, once (initFileManager).
+function LibriMela:showStandalone()
+    if not self._lm_fm_pending then return end
+    self._lm_fm_pending = nil
+    local ok, err = pcall(function() require("librimela/standalone/glue").onFileManager(self) end)
+    if not ok then logger.warn("LibriMela: standalone Home", err) end
+end
+
+--- UIManager:show sends Show to the window, and the FileManager passes it to its modules:
+--- the FileManager is on screen now and not painted yet. Not consumed.
+function LibriMela:onShow()
+    if self._lm_fm_pending and not (self.ui and self.ui.document) then self:showStandalone() end
+    return false
 end
 
 --------------------------------------------------------------------------
