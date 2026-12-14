@@ -2,6 +2,17 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.35 — 14/12/2026
+«Questo libro» dice la verità anche dopo i colori scelti a mano, e si può ridare il libro a LibriMela.
+
+Da provare sul Kindle:
+- in un fumetto, toccare la Saturazione di KOReader, poi aprire LibriMela › Schermo e refresh › Correzione colori: «Questo libro: colori scelti a mano»; scegliere «Automatico» e girare pagina: la correzione torna;
+- nello stesso menu, scegliere «Spenta» e poi «Media»: «Questo libro» sparisce e ricompare subito.
+
+- Correzione colori: se hai cambiato i colori di un libro a mano in KOReader (Saturazione, Dithering, «Colori pieni» o «Colori normali»), «Questo libro» lo dice («colori scelti a mano») invece di mostrare una scelta che non vale. Scegliendo «Automatico», «A colori» o «Bianco e nero» ridai il libro a LibriMela.
+- Correzione colori: cambiando livello con il menu aperto, «Questo libro» compare o sparisce subito.
+- Limiti noti: L-05 elenca i casi in cui il riconoscimento sbaglia (carte azzurre o verdi sature, bordi colorati larghi, scansioni con i canali disallineati, fumetti con colori di una sola famiglia, poco colore, vista continua), ognuno con il rimedio «Questo libro».
+
 ## 4.10.34 — 13/12/2026
 Correzione colori più prudente: nel dubbio una pagina è in bianco e nero, e un interruttore per libro.
 
