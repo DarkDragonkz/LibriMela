@@ -607,6 +607,11 @@ do
         not CF.isColorBB(page(1000, 1000, function(x, y) return x < 20 and y < 1000 end), 0, 0, 1000, 1000))
     check("6% coloured: colour",
         CF.isColorBB(page(1000, 1000, function(x) return x < 60 end), 0, 0, 1000, 1000))
+    -- 4.10.35 (review of 4.10.34, D6/M4): the edge is left out at the top and bottom too
+    check("guard: a colour strip at the top, inside the edge: not colour",
+        not CF.isColorBB(page(1000, 1000, function(_, y) return y < 35 end), 0, 0, 1000, 1000))
+    check("guard: a colour strip at the bottom, inside the edge: not colour",
+        not CF.isColorBB(page(1000, 1000, function(_, y) return y >= 965 end), 0, 0, 1000, 1000))
     check("8-bit grey page: never colour", not CF.isColorBB(page(240, 240, all, "bb8"), 0, 0, 240, 240))
     local faint = { getType = function() return "rgb32" end, getWidth = function() return 99 end, getHeight = function() return 99 end,
         getPixel = function() return { getColorRGB32 = function() return { r = 140, g = 128, b = 125 } end } end }
@@ -653,11 +658,14 @@ do
     local function reader(conf, choice)
         local r = { dirty = {}, saved = {} }
         r.view = { state = { drawn = false, page = 1, saturation = 1.0 }, dialog = {},
-            paintTo = function(this) this.state.drawn = true; this.dialog.dithered = nil end }
+            paintTo = function(this) this.state.drawn = true; this.dialog.dithered = nil; r.drawn_sat = this.state.saturation end }
         function r.view:onSaturationUpdate(s) self.state.saturation = s end
         r.ui = { paging = {}, view = r.view, document = { hw_dithering = false,
             configurable = conf or { saturation = 1.0, hw_dithering = 0 } },
-            doc_settings = { readSetting = function(_, k) if k == "librimela_color_choice" then return choice end; return r.saved[k] end,
+            doc_settings = { readSetting = function(_, k)
+                if k == "librimela_color_choice" and r.saved[k] == nil then return choice end
+                return r.saved[k]
+            end,
                              saveSetting = function(_, k, v) r.saved[k] = v end,
                              delSetting = function(_, k) r.saved[k] = nil end } }
         return r
@@ -880,6 +888,17 @@ do
         check("S1: " .. cs[1] .. ": the same verdict drawn at 1.0, 1.2, 1.35 and 1.5",
             v[1] == want and v[2] == want and v[3] == want and v[4] == want, tostring(v[1]) .. tostring(v[2]) .. tostring(v[3]) .. tostring(v[4]))
     end
+    -- 4.10.35 (review of 4.10.34, D6/M2): the second tint counts over a group of three
+    -- 30° sectors: a green that spreads over 135°-195° is one tint, enough only as a group
+    check("guard: two tints: a soft pink and a green spread over three hue sectors is colour", CF.isColorBB(drawn(function(px, py)
+        if py < 100 then return { r = 220, g = 191, b = 197 } end
+        if py >= 148 and py < 158 then
+            if px < 80 then return { r = 189, g = 210, b = 178 } end
+            if px < 160 then return { r = 182, g = 211, b = 189 } end
+            return { r = 180, g = 209, b = 203 }
+        end
+        return WHITE
+    end, 1.0), 0, 0, 240, 240, 1.0))
     -- S2: a coloured paper covering the page evenly is paper, whatever its hue
     local PAPERS = { { "bluish", { r = 205, g = 218, b = 240 } }, { "grey-blue", { r = 215, g = 225, b = 242 } },
         { "pinkish old", { r = 245, g = 222, b = 212 } }, { "dark sepia", { r = 220, g = 180, b = 130 } },
@@ -1278,8 +1297,9 @@ do
         r.saved.librimela_color_book == "grey" and r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true and fulls() == 0,
         tostring(r.view.state.saturation))
     paint(r, scan(r.view, inkf), 2)
-    check("book switch bianco e nero: a page drawn before with the level's saturation goes back to the book's",
-        r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true, tostring(r.view.state.saturation))
+    check("guard: book switch bianco e nero: a page drawn before with the level's saturation is drawn with the book's",
+        r.drawn_sat == 1.0 and r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true,
+        tostring(r.drawn_sat) .. " " .. tostring(r.view.state.saturation))
     CF.setBookMode(r.ui, "auto"); dirty = {}
     paint(r, page(240, 240, all), 4)
     check("book switch automatico: the setting goes and the page is judged again",
@@ -1299,6 +1319,21 @@ do
     paint(r, scan(r.view, inkf), 1)
     check("book switch: colours set by hand in the book still win", r.view.state.saturation == 1.0 and r.view.dialog.dithered ~= true)
     check("book switch: no book settings, nothing saved", CF.setBookMode({}, "color") == false and CF.bookMode({}) == "auto")
+    -- 4.10.35 (review of 4.10.34, D2): a book with its colours set by hand can be given back
+    r = reader(nil, nil); CF.install({ ui = r.ui }); CF.noteChoice(r.ui); dirty = {}
+    check("give back: a choice made by hand is seen", CF.handChosen(r.ui) and r.saved.librimela_color_choice == true)
+    CF.giveBack(r.ui)
+    paint(r, page(240, 240, all), 1)
+    check("give back: the mark says so, and the correction works again",
+        r.saved.librimela_color_choice == false and not CF.handChosen(r.ui) and r.view.state.saturation == 1.35
+        and r.view.dialog.dithered == true, tostring(r.saved.librimela_color_choice) .. " " .. tostring(r.view.state.saturation))
+    CF.noteChoice(r.ui)
+    check("give back: a new choice by hand is seen again", CF.handChosen(r.ui) and r.saved.librimela_color_choice == true)
+    r = reader({ saturation = 1.2, hw_dithering = 0 }); CF.install({ ui = r.ui })
+    check("give back: a saturation set by hand before 4.10.28 is a choice", CF.handChosen(r.ui))
+    CF.giveBack(r.ui)
+    check("give back: ... and once given back it is not", not CF.handChosen(r.ui) and r.saved.librimela_color_choice == false)
+    check("give back: no book settings, false", CF.giveBack({}) == false)
 
     -- N7: the cache of verdicts has a ceiling
     local cmax = CF.CACHE_MAX
@@ -1485,6 +1520,36 @@ do
     check("menu: «Bianco e nero»", bs.librimela_color_book == "grey" and bi.text_func() == "Questo libro: bianco e nero")
     bi.sub_item_table[1].callback()
     check("menu: «Automatico» takes the setting away", bs.librimela_color_book == nil and bi.sub_item_table[1].checked_func())
+    -- 4.10.35 (review of 4.10.34, D2): colours set by hand in KOReader: the label says so,
+    -- the choices stay on and none is ticked; choosing one gives the book back to LibriMela
+    bs.librimela_color_book = "color"; bs.librimela_color_choice = true
+    bi = bookItem()
+    local on, ticked = 0, 0
+    for _, it in ipairs(bi.sub_item_table) do
+        if it.enabled_func == nil or it.enabled_func() then on = on + 1 end
+        if it.checked_func() then ticked = ticked + 1 end
+    end
+    check("menu: colours set by hand: the label says so, three choices on, none ticked",
+        bi.text_func() == "Questo libro: colori scelti a mano" and on == 3 and ticked == 0, bi.text_func() .. " " .. on .. " " .. ticked)
+    bi.sub_item_table[1].callback()
+    check("menu: «Automatico» after a choice by hand gives the book back",
+        bs.librimela_color_choice == false and bs.librimela_color_book == nil and bi.text_func() == "Questo libro: automatico"
+        and bi.sub_item_table[1].checked_func(), tostring(bs.librimela_color_choice) .. " " .. bi.text_func())
+    -- 4.10.35 (review of 4.10.34, D3): the open list follows a change of level
+    local list = m.sub_item_table_func()
+    local tm = { item_table = list }
+    local function hasBook()
+        for _, it in ipairs(list) do
+            if it.text_func and it.sub_item_table and it.text_func():find("Questo libro", 1, true) then return true end
+        end
+        return false
+    end
+    check("menu: open list at Media has «Questo libro»", hasBook())
+    list[1].callback(tm)
+    check("menu: Spenta chosen with the list open: «Questo libro» goes at once", not hasBook() and #list == 5, tostring(#list))
+    list[3].callback(tm)
+    check("menu: Media chosen with the list open: «Questo libro» comes back", hasBook() and #list == 6
+        and list[6].text == "Consiglio: la luce frontale", tostring(#list))
     plugin.ui.paging = nil
     check("menu: a book without pages (EPUB): no «Questo libro»", bookItem() == nil)
     plugin.ui.paging, plugin.ui.doc_settings, plugin.ui.dialog, plugin.ui.document = pg0, ds0, dlg1, doc1

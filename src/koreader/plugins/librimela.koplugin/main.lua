@@ -1158,37 +1158,45 @@ function LibriMela:colorBookMenu()
         table.insert(sub, {
             text = b.text,
             radio = true,
-            enabled_func = function() return not ColorFix.handChosen(ui) end,
-            checked_func = function() return ColorFix.bookMode(ui) == b.id end,
+            -- 4.10.35 (review of 4.10.34, D2): with colours set by hand in KOReader none is
+            -- ticked, and choosing one gives the book back to LibriMela
+            checked_func = function() return not ColorFix.handChosen(ui) and ColorFix.bookMode(ui) == b.id end,
             callback = function()
+                if ColorFix.handChosen(ui) then ColorFix.giveBack(ui) end
                 if ColorFix.setBookMode(ui, b.id) and ui.dialog then UIManager:setDirty(ui.dialog, "partial") end
             end,
         })
     end
     return {
         text_func = function()
+            if ColorFix.handChosen(ui) then return "Questo libro: colori scelti a mano" end
             local mode = ColorFix.bookMode(ui)
             for _, b in ipairs(LibriMela.COLOR_BOOK) do
                 if b.id == mode then return "Questo libro: " .. b.name end
             end
             return "Questo libro"
         end,
-        help_text = "Automatico: LibriMela riconosce le pagine a colori e, nel dubbio, le tratta come pagine in bianco e nero (una carta ingiallita, seppia, azzurrina o rosata, anche con i bordi bianchi, non fa lampi; i colori molto tenui possono restare grigi). A colori: la correzione vale per tutte le pagine di questo libro. Bianco e nero: per nessuna. La scelta resta salvata per questo libro. Non vale nei libri a cui hai già cambiato i colori a mano.",
+        help_text = "Automatico: LibriMela riconosce le pagine a colori e, nel dubbio, le tratta come pagine in bianco e nero (una carta ingiallita, seppia, azzurrina o rosata, anche con i bordi bianchi, non fa lampi; i colori molto tenui possono restare grigi). A colori: la correzione vale per tutte le pagine di questo libro. Bianco e nero: per nessuna. La scelta resta salvata per questo libro. «Colori scelti a mano»: hai cambiato i colori di questo libro in KOReader (Saturazione, Dithering, «Colori pieni» o «Colori normali») e LibriMela lo lascia com'è; scegliendo una delle tre voci lo ridai a LibriMela.",
         sub_item_table = sub,
     }
 end
 
 function LibriMela:colorFixMenu()
     local sub = {}
+    local fill -- fills a list of the submenu (below)
     for _, l in ipairs(ColorFix.LEVELS) do
         table.insert(sub, {
             text = l.name .. (l.id == ColorFix.DEFAULT and "  (consigliato)" or ""),
             help_text = LibriMela.COLOR_FIX_HELP[l.id],
             radio = true,
             checked_func = function() return ColorFix.level() == l.id end,
-            callback = function()
+            callback = function(touchmenu)
                 Settings.save(ColorFix.KEY, l.id)
                 Settings.flush()
+                -- 4.10.35 (review of 4.10.34, D3): the open list shows or hides «Questo libro»
+                -- now (TouchMenu redraws its items after the callback of a radio item)
+                local list = type(touchmenu) == "table" and touchmenu.item_table
+                if type(list) == "table" and list._lm_colorfix then fill(list) end
                 -- 4.10.29 (review of 4.10.28, M3): an open book is drawn again with the new level
                 if self.ui and self.ui.document and self.ui.dialog then UIManager:setDirty(self.ui.dialog, "partial") end
                 -- an open guest (Tascabile) redraws with the new level, as for the tokens
@@ -1204,6 +1212,18 @@ function LibriMela:colorFixMenu()
             UIManager:show(InfoMessage:new{ text = "La luce frontale calda spegne blu e verdi. Per vedere i colori com'erano pensati, abbassa il calore della luce mentre leggi fumetti o guardi copertine.\n\nI libri a cui hai già cambiato colori a mano («Colori pieni», «Colori normali», Dithering o Saturazione di KOReader) restano come li hai impostati. Solo «Colori normali» scelto prima della 4.10.28 non si riconosce, perché è il valore di partenza di KOReader: sceglilo di nuovo nel libro." })
         end,
     })
+    -- 4.10.34: «Questo libro» only in a comic or PDF open, with a level other than Spenta
+    fill = function(t)
+        for i = #t, 1, -1 do t[i] = nil end
+        for i = 1, #ColorFix.LEVELS do t[i] = sub[i] end
+        if ColorFix.level() ~= "off" and self.ui and self.ui.paging and self.ui.document then
+            local book = self:colorBookMenu()
+            book.separator = true
+            t[#t + 1] = book
+        end
+        t[#t + 1] = sub[#sub]
+        return t
+    end
     return {
         text_func = function()
             local p = ColorFix.LEVELS
@@ -1213,18 +1233,7 @@ function LibriMela:colorFixMenu()
         end,
         help_text = "Per gli schermi a colori (Kindle Colorsoft). Vale per fumetti, PDF, copertine e, da «Media», per le immagini dei libri. I libri a cui hai già cambiato colori a mano restano come sono.",
         enabled_func = function() return require("librimela/ui").colorOn() end,
-        -- 4.10.34: «Questo libro» only in a comic or PDF open, with a level other than Spenta
-        sub_item_table_func = function()
-            local t = {}
-            for i = 1, #ColorFix.LEVELS do t[i] = sub[i] end
-            if ColorFix.level() ~= "off" and self.ui and self.ui.paging and self.ui.document then
-                local book = self:colorBookMenu()
-                book.separator = true
-                t[#t + 1] = book
-            end
-            t[#t + 1] = sub[#sub]
-            return t
-        end,
+        sub_item_table_func = function() return fill({ _lm_colorfix = true }) end,
     }
 end
 

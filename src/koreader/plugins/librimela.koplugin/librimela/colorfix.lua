@@ -182,7 +182,8 @@ function CF.isColorBB(bb, x, y, w, h, sat)
     if n == 0 then return false end
     local need = CF.MIN_SHARE * n
     if vivids >= need then return true end
-    -- the commonest hue (90°) and another one at least 75° away from it
+    -- the commonest hue group (3 sectors, 90°) and another group 4 to 8 sectors on: in degrees
+    -- from 60° to 120° apart, depending on the hues (review of 4.10.34, D4)
     local function around(c) return hues[(c - 1) % 12] + hues[c % 12] + hues[(c + 1) % 12] end
     local m = 0
     for c = 1, 11 do if around(c) > around(m) then m = c end end
@@ -205,9 +206,13 @@ end
 -- pieni» (hw_dithering 1) or a saturation other than 1.0 in the book's settings.
 -- «Colori normali» chosen before 4.10.28 is KOReader's default value: it cannot be
 -- told apart.
+-- 4.10.35 (review of 4.10.34, D2): the mark false = given back to LibriMela from «Questo
+-- libro», whatever KOReader's settings of the book say.
 local function chosen(ui)
     local ds = ui.doc_settings
-    if ds and type(ds.readSetting) == "function" and ds:readSetting(CF.CHOICE_KEY) == true then return true end
+    local mark = ds and type(ds.readSetting) == "function" and ds:readSetting(CF.CHOICE_KEY)
+    if mark == true then return true end
+    if mark == false then return false end
     local conf = ui.document and ui.document.configurable or {}
     if tonumber(conf.hw_dithering) == 1 then return true end
     local sat = tonumber(conf.saturation)
@@ -219,6 +224,18 @@ function CF.handChosen(ui)
     if not ui then return false end
     local st = ui.view and ui.view._abx_colorfix
     return (st and st.chosen) or chosen(ui) or false
+end
+
+--- Give a book with its colours set by hand back to the correction (4.10.35, review of
+-- 4.10.34, D2): the mark becomes false, until the next choice by hand. False without book
+-- settings.
+function CF.giveBack(ui)
+    local ds = ui and ui.doc_settings
+    if not (ds and type(ds.saveSetting) == "function") then return false end
+    ds:saveSetting(CF.CHOICE_KEY, false)
+    local st = ui.view and ui.view._abx_colorfix
+    if st then st.chosen = false end
+    return true
 end
 
 --- «Questo libro» (4.10.34, the user's choice): "auto" (LibriMela decides page by page),
