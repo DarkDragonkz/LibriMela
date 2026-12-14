@@ -2,6 +2,21 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.37 — 14/12/2026
+Parole uniche e percentuali con un nome: le ultime scelte dell'analisi dell'interfaccia per LibriMela.
+
+Da provare sul Kindle:
+- in un fumetto di Tascabile con capitoli «Issue»: tendina del lettore e Cronologia dicono «Numero 2»;
+- Home › Continua a leggere con un fumetto di Tascabile: la barra dice «serie» prima della percentuale;
+- Altro › «Statistiche»: la schermata si chiama Statistiche; nella tendina e nel pannello rapido c'è «Ridisegna».
+
+- Fumetti: i capitoli «Issue 2» dei fornitori si chiamano «Numero 2» nella tendina e nella Cronologia.
+- «Statistiche» ovunque (era anche «Statistiche di lettura» e «Lettura»).
+- «Ridisegna» per ridisegnare lo schermo, nella tendina e nel pannello rapido: «Aggiorna» resta solo per una versione nuova.
+- Libreria, filtri: «Capitoli scaricati» e «Libri tuoi» al posto di «Scaricati» e «Sul dispositivo», che sembravano la stessa cosa.
+- «Finito» e «Finiti» al posto di «Terminato» e «Terminati», come in KOReader e nelle Statistiche.
+- Continua a leggere: la percentuale della barra di un fumetto o manga di un fornitore si chiama «serie» (o come la chiama il fornitore, Content API MINOR 3).
+
 ## 4.10.36 — 14/12/2026
 Le scelte dell'analisi dell'interfaccia: la casetta porta sempre alla Home, i colori del fumetto nel pannello Aa, lo stesso tocco lungo ovunque, una voce per ogni impostazione, meno conferme, aree di tocco più grandi.
 
