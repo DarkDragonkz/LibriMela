@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 13/12/2026. Ultima release: **4.10.35** (tag `v4.10.35` su `main`, sezione più sotto). Prima, 4.10.28: «Correzione colori»
+Aggiornato: 14/12/2026. Ultima release: **4.10.36** (tag `v4.10.36` su `main`): le scelte dell'analisi dell'interfaccia S-02, S-03, S-04, S-06, S-09, S-10, S-11 e S-13 (parte di LibriMela; D91-D96, UI API MINOR 8 con `homeAfterReader()`), il ritorno alla Home con un lampo solo (K-1), il pannello Aa che scorre quando è più alto dello schermo. Restano S-07 e S-12. La 4.10.35 è descritta più sotto. Prima, 4.10.28: «Correzione colori»
 (D90), un'impostazione sola per fumetti, PDF, copertine e schermate, di partenza a «Media» per scelta
 dell'utente; UI API MINOR 7 per Tascabile; «Ripristina griglia precedente» voce per voce (revisione
 della 4.10.27); via `R.keepLibrary`. La 4.10.27 aveva tolto la griglia

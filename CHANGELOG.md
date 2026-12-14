@@ -2,6 +2,34 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.10.36 — 14/12/2026
+Le scelte dell'analisi dell'interfaccia: la casetta porta sempre alla Home, i colori del fumetto nel pannello Aa, lo stesso tocco lungo ovunque, una voce per ogni impostazione, meno conferme, aree di tocco più grandi.
+
+Da provare sul Kindle:
+- chiudere un fumetto con la casetta del menu in alto: si arriva alla Home con un lampo solo, senza vedere prima l'elenco dei file di KOReader;
+- da un capitolo aperto con Tascabile, la casetta: Home, non la pagina della serie;
+- in un fumetto, pannello Aa: «Correzione colori» (Spenta / Leggera / Media / Forte) e, con un livello acceso, «Questo libro»; cambiare livello e girare pagina, giorno e notte;
+- tocco lungo su un libro della Home, della Libreria (anche sul ⋯ sotto la copertina), della Cronologia e di Cerca: lo stesso foglio d'azioni;
+- LibriMela › Avanzate › «Se qualcosa non va»: gli interruttori di riserva; Schermo e refresh › «Libri: lampo a colori sulle pagine con immagini» con i valori di prima;
+- un fumetto di notte, pannello Aa: titolo e ✕ in cima, il resto scorre col dito; con un capitolo di Tascabile, una riga in più;
+- toccare Cerca nella barra: la tastiera si apre subito;
+- tocco al centro di un libro: i 5 pulsanti in basso hanno il nome dentro; la barra di stato delle schermate si apre toccando anche appena sotto;
+- in Aggiornamenti, con una versione nuova, «Aggiorna»: scarica subito e chiede solo di riavviare.
+
+- Casetta del menu in alto in un libro: porta sempre alla Home di LibriMela (prima, da un capitolo di Tascabile, poteva riaprire la pagina della serie). UI API MINOR 8: `homeAfterReader()`.
+- Chiudendo un libro verso la Home: un lampo solo, e l'elenco dei file di KOReader non compare più per un attimo.
+- Fumetti, pannello Aa: «Correzione colori» e «Questo libro» al posto di «Colori normali / pieni». «Colori pieni» si chiama ora «Dithering hardware» in Tutte le impostazioni.
+- Tocco lungo su un libro: lo stesso foglio (Apri, Informazioni, Preferiti, Raccolte, Stato, Categoria, Mostra nella cartella, Elimina) in Home, Libreria, Cronologia e Cerca. Nella griglia della Libreria c'è anche ⋯ sotto la copertina.
+- Impostazioni: una voce sola per ognuna. «Libri: lampo a colori» e «Niente lampo a colori sulle immagini» sono diventate una voce, che tiene il valore salvato; una sola «Esporta annotazioni»; gli interruttori per spegnere una parte di LibriMela sono in Avanzate › «Se qualcosa non va».
+- Il pannello Aa più alto dello schermo (un fumetto di notte, con un capitolo di Tascabile e la Correzione colori) tiene in cima titolo e ✕ e fa scorrere il resto: prima la parte alta usciva dallo schermo.
+- Meno conferme: «Torna all'interfaccia nativa» ed «Elimina» di un'annotazione agiscono subito e lo dicono con un avviso. Restano le conferme di ripristino, installazione, riavvio e cancellazione di file.
+- Cerca: toccata nella barra apre subito la tastiera, col campo vuoto.
+- Aggiornamenti: «Aggiorna» su una riga che lo dice già scarica senza un'altra domanda. Nell'offerta automatica «Non ora» rimanda di un giorno; «Salta questa versione» è un pulsante a parte.
+- Le Impostazioni di Tascabile aperte da Altro lasciano accesa la scheda Altro.
+- Aree di tocco di almeno 44: segmenti, frecce di pagina, «Azzera», righe dei fogli d'azioni, barra di stato. I 5 pulsanti dei controlli hanno il nome dentro.
+- Simulazione Colorsoft dell'emulatore: i 16 livelli di grigio prima dei colori della carta (solo sviluppo).
+- Niente avviso del PluginLoader a ogni avvio.
+
 ## 4.10.35 — 14/12/2026
 «Questo libro» dice la verità anche dopo i colori scelti a mano, e si può ridare il libro a LibriMela.
 
