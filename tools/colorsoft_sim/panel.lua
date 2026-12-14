@@ -2,10 +2,14 @@
 --
 -- Same model as simcolori.py (session notes), as a 3D lookup table so that a refresh costs
 -- little: sRGB -> CIE Lab, L* compressed between ink and paper, a* and b* scaled by the
--- chroma of the waveform family, back to sRGB. Then, per pixel:
+-- chroma of the waveform family, back to sRGB. Per pixel:
+--   * first the 16 grey levels the panel is driven with, with Bayer 4x4 dithering for the
+--     colour waveforms: they are levels of the input, each then shown between ink and paper
+--     (14/12/2026, O1 of the final test of 4.10.35: quantizing after the mapping left about
+--     9 useful levels, so near-white greys vanished into the paper and Bayer made some
+--     points brighter than the paper);
 --   * colour at 150 ppi: the chroma (RGB minus luma) is averaged on aligned 2x2 blocks,
---     the luma stays at 300 ppi (simcolori.py halves a* and b*: same idea, cheaper);
---   * 16 grey levels, with Bayer 4x4 dithering for the colour waveforms.
+--     the luma stays at 300 ppi (simcolori.py halves a* and b*: same idea, cheaper).
 local ffi = require("ffi")
 local bit = require("bit")
 local band, bor, lshift, rshift = bit.band, bit.bor, bit.lshift, bit.rshift
@@ -133,9 +137,10 @@ function P.apply(src, sstride, dst, dstride, bpp, x, y, w, h, sw, sh, t)
                         local xx = bx + dx
                         if xx < x1 then
                             local s = yy * sstride + xx * bpp
-                            local i = 3 * bor(lshift(rshift(src[s], sh8), 2 * bits),
-                                              lshift(rshift(src[s + 1], sh8), bits),
-                                              rshift(src[s + 2], sh8))
+                            local base = bayer and (lshift(band(yy, 3), 2) + band(xx, 3)) * 256 or 4096
+                            local i = 3 * bor(lshift(rshift(q[base + src[s]], sh8), 2 * bits),
+                                              lshift(rshift(q[base + src[s + 1]], sh8), bits),
+                                              rshift(q[base + src[s + 2]], sh8))
                             local r, g, b = lut[i], lut[i + 1], lut[i + 2]
                             local l = rshift(77 * r + 150 * g + 29 * b, 8)
                             cnt = cnt + 1
@@ -159,9 +164,8 @@ function P.apply(src, sstride, dst, dstride, bpp, x, y, w, h, sw, sh, t)
                 g = g < 0 and 0 or (g > 255 and 255 or floor(g + 0.5))
                 b = b < 0 and 0 or (b > 255 and 255 or floor(b + 0.5))
                 local xx, yy = OX[k], OY[k]
-                local base = bayer and (lshift(band(yy, 3), 2) + band(xx, 3)) * 256 or 4096
                 local d = yy * dstride + xx * bpp
-                dst[d], dst[d + 1], dst[d + 2] = q[base + r], q[base + g], q[base + b]
+                dst[d], dst[d + 1], dst[d + 2] = r, g, b
                 if bpp == 4 then dst[d + 3] = src[yy * sstride + xx * bpp + 3] end
             end
         end

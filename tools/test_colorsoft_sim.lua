@@ -115,6 +115,26 @@ check("grigio: uscita neutra", (function()
     return a == b2 and b2 == c
 end)())
 
+-- 14/12/2026 (final test of 4.10.35, O1): the 16 levels are the drive levels of the input,
+-- then each shows between ink and paper; near-white greys stay apart from the paper
+local function grey(v, t)
+    local g = buffer(4, 4, 3, function() return { v, v, v } end)
+    P.apply(g, 12, g, 12, 3, 0, 0, 4, 4, 4, 4, t)
+    local lo, hi = 255, 0
+    for y = 0, 3 do for x = 0, 3 do local a = px(g, 4, 3, x, y); lo, hi = math.min(lo, a), math.max(hi, a) end end
+    return lo, hi
+end
+local w0n = grey(255, tn)
+local g1n = grey(0xEF, tn)
+local g2n = grey(0xE2, tn)
+check("normale: grigi quasi bianchi (#EF, #E2) distinti dalla carta e fra loro", g1n < w0n and g2n < g1n)
+local w0c = grey(255, tc)
+local okc = true
+for v = 0, 255, 5 do local _, hi = grey(v, tc); if hi > w0c then okc = false end end
+check("colori: con Bayer nessun punto più chiaro della carta", okc)
+local _, g1hi = grey(0xEF, tc)
+check("guard: colori: il grigio #EF col dithering non è tutto carta", select(1, grey(0xEF, tc)) < w0c or g1hi < w0c)
+
 -- colour at 150 ppi: a red pixel tints its 2x2 block, the luma stays per pixel
 local blk = buffer(4, 2, 3, function(x, y) return (x == 0 and y == 0) and { 255, 0, 0 } or { 255, 255, 255 } end)
 P.apply(blk, 12, blk, 12, 3, 0, 0, 4, 2, 4, 2, tn)
