@@ -28,8 +28,9 @@ Nelle cartelle `.sdr` LibriMela scrive solo queste cose:
 ridisegnati; restano temi, barra di stato e segnalibro di LibriMela. Si torna indietro dallo stesso
 menu, senza riavviare.
 
-Per spegnere una funzione alla volta: *LibriMela › Avanzate › Funzioni attive*; per i menu e la
-tendina, gli interruttori in *Home e interfaccia*.
+Per spegnere una parte di LibriMela alla volta (LibriMela intero, temi, CSS, la tendina, i
+menu e le finestre ridisegnati): *LibriMela › Avanzate › Se qualcosa non va*. La barra di
+stato, il nastro e il tocco al centro sono in *Avanzate › Funzioni attive*.
 
 ## Livello 2 — Ripristino completo dal menu (prima di disinstallare)
 
