@@ -86,6 +86,14 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
 
+## Su main dopo la 4.10.35 (14/12/2026), per la prossima release
+
+La prova finale della sessione di analisi (4.10.35 con Tascabile 0.40.4, copia del Kindle) è passata: base stabile. Tre osservazioni basse, corrette su `main` senza release; da mettere nel CHANGELOG della prossima.
+- O3: `_meta.lua` senza `name`. KOReader dalla 2026.07 prende il nome dalla cartella e dava un WARN a ogni avvio; le versioni prima lo prendono da `main.lua` (`name = "librimela"`). Test su `_meta.lua` e su `main.lua`.
+- O1, solo simulazione: in `tools/colorsoft_sim/panel.lua` i 16 livelli si fanno sull'ingresso, prima di portare la luminosità fra inchiostro e carta. Prima restavano circa 9 livelli: i grigi quasi bianchi (#EF, #E2) sparivano nella carta e col Bayer alcuni punti erano più chiari della carta. Test 47/47.
+- O2: tornando da un libro la schermata di LibriMela si apre con l'evento Show del FileManager, nello stesso disegno del «full» di KOReader: un lampo solo. Simulazione con un fumetto chiuso verso la Home: prima `full` GC16 e poi `flashui` GCC16, ora un solo `full` GCC16; 0 ERROR. All'avvio di KOReader restano due refresh come prima (il primo è di KOReader, prima del FileManager). Con un capitolo di Tascabile restano due lampi: Tascabile riapre la sua pagina al tick dopo (T-08 in `KNOWN_LIMITATIONS.md`, lato Tascabile).
+- Test 773/773, 1312/1312, simulazione 47/47, luacheck 0. Non provato sul Kindle fisico.
+
 ## 4.10.35 (14/12/2026)
 
 Ritocchi della revisione della 4.10.34 (che la giudica la base stabile della Correzione colori).
