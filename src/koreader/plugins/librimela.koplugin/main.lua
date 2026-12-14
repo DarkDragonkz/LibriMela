@@ -368,7 +368,8 @@ end
 
 --- Menu: check now (asks to switch Wi-Fi on if needed, KOReader's own dialog).
 -- `done` (optional): called after the check, e.g. to redraw the «Aggiornamenti» screen.
-function LibriMela:checkUpdatesNow(done)
+-- `o.install` (S-09): the row already said «Aggiorna»: install without asking again.
+function LibriMela:checkUpdatesNow(done, o)
     local run = function()
         local msg = InfoMessage:new{ text = "Controllo degli aggiornamenti…" }
         UIManager:show(msg)
@@ -378,7 +379,9 @@ function LibriMela:checkUpdatesNow(done)
         Settings.save("last_update_check", os.time())
         self:noteUpdateCheck(rel, info)
         if type(done) == "function" then pcall(done) end
-        if rel then
+        if rel and type(o) == "table" and o.install then
+            self:installUpdate(rel)
+        elseif rel then
             self:offerUpdate(rel, false)
         elseif rel == false then
             UIManager:show(InfoMessage:new{ text = "LibriMela è aggiornato: versione " .. VERSION .. "." })
@@ -403,12 +406,12 @@ function LibriMela:offerUpdate(rel, automatic)
         ok_text = "Aggiorna",
         cancel_text = automatic and "Non ora" or "Annulla",
         ok_callback = function() self:installUpdate(rel) end,
-        cancel_callback = function()
-            if automatic then -- not offered again automatically; "Controlla ora" still finds it
-                Settings.save("update_skipped", rel.version)
-                Settings.flush()
-            end
-        end,
+        -- S-11 (14/12/2026): «Non ora» only postpones (the automatic check is once a day);
+        -- not offering that version again is a button of its own
+        other_buttons = automatic and { { { text = "Salta questa versione", callback = function()
+            Settings.save("update_skipped", rel.version) -- «Controlla» still finds it
+            Settings.flush()
+        end } } } or nil,
     })
 end
 

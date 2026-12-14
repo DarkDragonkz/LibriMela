@@ -463,7 +463,8 @@ function W.statusBar(w, on_tap)
         RightContainer:new{ dimen = Geom:new{ w = w, h = h }, text(right, 13, { color = W.C.text2 }) },
     }
     if not on_tap then return bar end
-    return UI.Tap:new{ name = "status", callback = on_tap, bar }
+    -- S-11: it draws 30 and answers on 44 (the space under it is empty)
+    return UI.Tap:new{ name = "status", callback = on_tap, grow_bottom = px(14), bar }
 end
 
 --- Status bar of a LibriMela screen: a tap opens the quick panel.

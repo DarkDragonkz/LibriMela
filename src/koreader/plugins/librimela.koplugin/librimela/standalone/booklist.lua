@@ -240,7 +240,7 @@ function BookList:build()
 
     local bottom = VerticalGroup:new{ align = "center" }
     if self.pages > 1 then
-        local ab = 40
+        local ab = 44 -- S-11: at least 44
         local function arrow(icon, enabled, cb, name)
             return CenterContainer:new{ dimen = Geom:new{ w = W.px(ab + 16), h = pager_h },
                 enabled and UI.round{ icon = icon, size = ab, icon_size = 20, name = name, callback = cb }

@@ -214,10 +214,19 @@ end
 --------------------------------------------------------------------------
 local Tap = InputContainer:extend{ callback = nil, hold_callback = nil }
 
+--- S-11 (14/12/2026): `grow_y` (above and below) and `grow_bottom` make the area that
+-- answers taller than what is drawn, for targets of at least 44 (segments, status bar).
+function Tap:range()
+    local d = self.dimen
+    local gy, gb = self.grow_y or 0, self.grow_bottom or 0
+    if not d or (gy == 0 and gb == 0) then return d end
+    return Geom:new{ x = d.x, y = d.y - gy, w = d.w, h = d.h + 2 * gy + gb }
+end
+
 function Tap:init()
     self.ges_events = {
-        TapSelect = { GestureRange:new{ ges = "tap", range = function() return self.dimen end } },
-        HoldSelect = { GestureRange:new{ ges = "hold", range = function() return self.dimen end } },
+        TapSelect = { GestureRange:new{ ges = "tap", range = function() return self:range() end } },
+        HoldSelect = { GestureRange:new{ ges = "hold", range = function() return self:range() end } },
     }
 end
 
@@ -246,16 +255,24 @@ function UI.round(o)
     local size = UI.px(o.size or UI.SIZE.round)
     local w = o.width or size
     local bs = Screen:scaleBySize(1)
+    local radius = math.floor(size / 2)
+    local icon = UI.icon(o.active and (o.icon .. "-on") or o.icon, o.icon_size or 24)
+    if o.label then
+        -- S-11 (14/12/2026): a name under the icon, inside the button (readable over a page)
+        icon = VerticalGroup:new{ align = "center", icon, VerticalSpan:new{ width = UI.px(2) },
+            UI.text(o.label, 11, { color = o.active and "#FFFFFF" or UI.COLOR.text2, max_width = w - UI.px(8) }) }
+        size = size + UI.px(14)
+    end
     local frame = FrameContainer:new{
         width = w, height = size,
         padding = 0, margin = 0,
-        radius = math.floor(size / 2),
+        radius = radius,
         bordersize = bs,
         color = hex(o.active and UI.COLOR.ink or UI.COLOR.border),
         background = hex(o.active and UI.COLOR.ink or (o.selected and UI.COLOR.card or UI.COLOR.fill)),
         CenterContainer:new{
             dimen = Geom:new{ w = w - 2 * bs, h = size - 2 * bs }, -- frame size = exactly w x size
-            UI.icon(o.active and (o.icon .. "-on") or o.icon, o.icon_size or 24),
+            icon,
         },
     }
     local label = UI.badgeText(o.badge)
@@ -300,8 +317,10 @@ end
 function UI.labelledButton(o)
     local btn = UI.round{ icon = o.icon, size = o.size or 52, active = o.selected, name = o.name,
         callback = o.callback }
-    return VerticalGroup:new{ align = "center", btn, VerticalSpan:new{ width = UI.px(3) },
-        UI.text(o.label, 12, { color = UI.COLOR.text2 }) }
+    -- S-11: the name answers too (the circle takes its own taps first)
+    return Tap:new{ name = o.name and (o.name .. ":label"), callback = o.callback,
+        VerticalGroup:new{ align = "center", btn, VerticalSpan:new{ width = UI.px(3) },
+            UI.text(o.label, 12, { color = UI.COLOR.text2 }) } }
 end
 
 --- Buttons spread evenly over `width` (one cell each); nil for an empty list.
@@ -609,7 +628,7 @@ function UI.segmented(o)
     for i, it in ipairs(o.items) do
         local content = it.icon and UI.icon(it.icon, it.icon_size or 22)
             or UI.text(it.text, it.size or 18, { bold = true })
-        table.insert(row, Tap:new{ name = it.name, callback = it.callback,
+        table.insert(row, Tap:new{ name = it.name, callback = it.callback, grow_y = pad, -- S-11: the row's height
             capsule(iw, ih, it.selected and UI.COLOR.card or nil, nil,
                 CenterContainer:new{ dimen = Geom:new{ w = iw, h = ih }, content }) })
         if i < n then table.insert(row, HorizontalSpan:new{ width = pad }) end

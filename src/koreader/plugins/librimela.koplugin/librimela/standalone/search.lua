@@ -70,13 +70,14 @@ function Search:setQuery(q)
     self:refresh()
 end
 
---- KOReader's input dialog (LibriMela frame) and keyboard.
-function Search:ask(then_search)
+--- KOReader's input dialog (LibriMela frame) and keyboard. `fresh` (S-06): an empty
+-- field for a new search (the field of the screen keeps the last one until then).
+function Search:ask(then_search, fresh)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
     dialog = InputDialog:new{
         title = "Cerca",
-        input = self.query or "",
+        input = not fresh and self.query or "",
         input_hint = "Titoli, autori, file",
         buttons = { {
             { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
@@ -251,6 +252,10 @@ end
 
 function Search:onShow()
     UI.refresh(self, "flashui")
+    -- S-06 (14/12/2026): from the bar, the keyboard at once (one tap less)
+    if require("librimela/standalone/nav").takeSearchAsk() then
+        UIManager:nextTick(function() if self._shown ~= false then self:ask(nil, true) end end)
+    end
     return true
 end
 

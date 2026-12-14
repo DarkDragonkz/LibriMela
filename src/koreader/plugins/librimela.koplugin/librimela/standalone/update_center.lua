@@ -69,7 +69,10 @@ function UC.components(plugin, f, Dev)
         local ok, st = pcall(plugin.updateStatus, plugin)
         rows[#rows + 1] = { id = "librimela", label = "LibriMela", status = ok and st or { state = "error", error = st },
             action_label = (ok and st and st.state == "available") and "Aggiorna" or "Controlla",
-            action = type(plugin.checkUpdatesNow) == "function" and function(done) plugin:checkUpdatesNow(done) end or nil }
+            -- S-09 (14/12/2026): a row that says «Aggiorna» installs, without a second question
+            action = type(plugin.checkUpdatesNow) == "function" and function(done)
+                plugin:checkUpdatesNow(done, (ok and st and st.state == "available") and { install = true } or nil)
+            end or nil }
     end
     local tasc = type(f) == "table" and type(f.tascabile) == "table" and f.tascabile or nil
     if tasc then

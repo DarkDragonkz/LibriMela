@@ -177,7 +177,8 @@ function Panel:init()
             callback = function() self:personalize() end }, 0)
     else
         table.insert(rows, TextBoxWidget:new{
-            text = "Fumetti e PDF: la pagina resta com'è; ☾ scurisce i menu (la pagina a colori reali, vedi sotto).",
+            -- 14/12/2026: one line (it fits better); the night row explains itself
+            text = "Fumetti e PDF: la pagina resta com'è; ☾ scurisce i menu.",
             face = UI.face(13), width = inner_w, alignment = "center",
             fgcolor = Blitbuffer.colorFromString(UI.COLOR.text2),
             bgcolor = Blitbuffer.colorFromString("#F4F4F4"), -- the panel's own grey, not a white box
@@ -186,14 +187,20 @@ function Panel:init()
         self:addComicRows(rows, inner_w)
     end
 
+    -- 14/12/2026: taller than the screen (a comic at night, with a chapter of Tascabile,
+    -- «Correzione colori» and «Questo libro»): the title stays, the rest scrolls, as in
+    -- KOReader's ButtonDialog. Before, the top of the panel (✕ and title) went off screen.
+    local content, pad_right = Panel.fit(rows, sh - 2 * margin - 2 * pad - 2 * bs, self), pad
+    if content ~= rows then pad_right = math.max(0, pad - content.scrollbar_w) end
     self.frame = FrameContainer:new{
         background = Blitbuffer.colorFromString("#F4F4F4"),
         bordersize = bs,
         color = Blitbuffer.colorFromString("#C4C4C4"),
         radius = UI.px(30),
         padding = pad,
+        padding_right = pad_right,
         margin = 0,
-        rows,
+        content,
     }
     self[1] = BottomContainer:new{
         dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh - margin },
@@ -205,6 +212,29 @@ function Panel:init()
     if Device:hasKeys() then
         self.key_events = { Close = { { Device.input.group.Back } } }
     end
+end
+
+--- `rows` as they are when they fit in `max_h`; else the title row (and its space)
+-- above a ScrollableContainer with the rest (`scrollbar_w` set on the result).
+function Panel.fit(rows, max_h, parent)
+    local ok, size = pcall(function() return rows:getSize() end)
+    if not ok or not size or size.h <= max_h or #rows < 3 then return rows end
+    local okS, ScrollableContainer = pcall(require, "ui/widget/container/scrollablecontainer")
+    if not okS or not ScrollableContainer then return rows end
+    local head = VerticalGroup:new{ align = "left", rows[1], rows[2] }
+    local body = VerticalGroup:new{ align = "left" }
+    for i = 3, #rows do table.insert(body, rows[i]) end
+    local sbw = ScrollableContainer.getScrollbarWidth and ScrollableContainer:getScrollbarWidth() or UI.px(8)
+    local bh = max_h - head:getSize().h
+    -- the box keeps its own buffer: the panel's grey under the rows (not white)
+    local bg = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0,
+        background = Blitbuffer.colorFromString("#F4F4F4"), body }
+    local scroll = ScrollableContainer:new{
+        dimen = Geom:new{ w = body:getSize().w + sbw, h = math.max(UI.px(100), bh) },
+        show_parent = parent, bg }
+    local out = VerticalGroup:new{ align = "left", head, scroll }
+    out.scrollbar_w = sbw
+    return out
 end
 
 --- Comics, manga and PDF: KOReader's own per-document options (librimela/comics).

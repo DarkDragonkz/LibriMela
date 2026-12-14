@@ -197,6 +197,7 @@ local stubs = {
     ["ui/widget/container/widgetcontainer"] = widget(),
     ["ui/widget/container/inputcontainer"] = widget(),
     ["ui/widget/container/framecontainer"] = widget(),
+    ["ui/widget/container/scrollablecontainer"] = widget(),
     ["ui/widget/container/centercontainer"] = widget(),
     ["ui/widget/container/bottomcontainer"] = widget(),
     ["ui/widget/horizontalgroup"] = widget(),
@@ -3390,8 +3391,9 @@ do
     local nreq = #pu._updater_env.requests
     pu:autoCheckUpdates()
     check("automatic check at most once a day", #pu._updater_env.requests == nreq)
-    box.cancel_callback()
-    check("'Non ora' on the automatic offer: that version is not offered again automatically", Settings.read("update_skipped") == "99.0.0")
+    if box.cancel_callback then box.cancel_callback() end -- KOReader's default does nothing
+    -- S-11 (14/12/2026): «Non ora» postpones to the next automatic check (a day later)
+    check("'Non ora' on the automatic offer: no version skipped", Settings.read("update_skipped") == nil)
     require("ui/network/manager").connected = false
     Settings.save("last_update_check", nil)
     pu:autoCheckUpdates()
@@ -4025,6 +4027,143 @@ do
     pcall(AN.export, fake)
     X.exportHighlights = x0
     check("S-10: «Esporta annotazioni» = the Markdown export of the menu (one export)", got == plugin.ui)
+end
+
+print("== S-03 / S-09 / S-11: confirmations and updates (UX analysis, 14/12/2026)")
+do
+    local Settings = require("librimela/settings")
+    -- S-03: deleting an annotation deletes no file: at once, with a notice
+    local AN = require("librimela/annotations")
+    local Act = require("librimela/actions")
+    local Nav = require("librimela/standalone/nav")
+    local BA = require("librimela/standalone/book_actions")
+    local a = { text = "una frase", drawer = "lighten", chapter = "Uno", pos0 = "x", page = 3 }
+    local removed, asked, said, items
+    local fake = setmetatable({ ui = { bookmark = {
+            removeItem = function(_, item, i) removed = { item, i } end } },
+        annotations = function() return { a } end, refresh = function() end }, { __index = AN })
+    local s_show, s_notify = Act.show, BA.notify
+    Act.show = function(o) items = o.items end
+    BA.notify = function(t) said = t end
+    Nav.confirm_hook = function() asked = true end
+    pcall(AN.showItemMenu, fake, a)
+    local del
+    for _, it in ipairs(items or {}) do if it.text == "Elimina" then del = it end end
+    if del then pcall(del.callback) end
+    Act.show, BA.notify, Nav.confirm_hook = s_show, s_notify, nil
+    check("S-03: «Elimina» of an annotation: at once, no confirmation", del ~= nil and not asked
+        and removed and removed[1] == a and removed[2] == 1)
+    check("S-03: a notice says what was deleted", type(said) == "string" and said:find("eliminat", 1, true) ~= nil, said)
+
+    -- S-11: «Non ora» postpones (the next automatic check is a day later); skipping a
+    -- version is its own button
+    local fmu = { menu = { registerToMainMenu = function() end } }
+    local pu = newPlugin(fmu)
+    pu.path = "/k/plugins/librimela.koplugin"
+    pu._updater_env = fakeEnv({ version = "99.0.0" })
+    Settings.save("update_skipped", nil)
+    shown = {}
+    pu:offerUpdate({ version = "99.0.0", notes = "" }, true)
+    local box = shown[#shown]
+    if box.cancel_callback then box.cancel_callback() end -- KOReader's default does nothing
+    check("S-11: «Non ora» skips no version", Settings.read("update_skipped") == nil and box.cancel_text == "Non ora")
+    local skip
+    for _, row in ipairs(box.other_buttons or {}) do
+        for _, b in ipairs(row) do if b.text == "Salta questa versione" then skip = b end end
+    end
+    check("S-11: «Salta questa versione», a button of its own", skip ~= nil)
+    if skip then skip.callback() end
+    check("S-11: «Salta questa versione» skips it", Settings.read("update_skipped") == "99.0.0")
+    Settings.save("update_skipped", nil)
+    shown = {}
+    pu:offerUpdate({ version = "99.0.0", notes = "" }, false)
+    check("S-11: the offer after «Controlla» has no skip button", shown[#shown].other_buttons == nil)
+
+    -- S-09: «Aggiorna» on a row that already says so installs at once
+    local installed
+    pu.installUpdate = function(_, rel) installed = rel end
+    shown = {}
+    pu:checkUpdatesNow(nil, { install = true })
+    local offered = false
+    for _, b in ipairs(shown) do if b.ok_text == "Aggiorna" then offered = true end end
+    check("S-09: install at once (no second question)", installed and installed.version == "99.0.0" and not offered)
+    local UC = require("librimela/standalone/update_center")
+    local args
+    local stub = { updateStatus = function() return { state = "available", latest = "99.0.0", installed = "4.10.36" } end,
+        checkUpdatesNow = function(_, done, o) args = { done = done, o = o } end }
+    local rows = UC.components(stub, nil, nil)
+    rows[1].action(function() end)
+    check("S-09: the «Aggiorna» row asks for the installation", rows[1].action_label == "Aggiorna"
+        and args and type(args.o) == "table" and args.o.install == true)
+    stub.updateStatus = function() return { state = "current" } end
+    rows = UC.components(stub, nil, nil)
+    rows[1].action(function() end)
+    check("S-09: «Controlla» only checks", rows[1].action_label == "Controlla" and not (args.o and args.o.install))
+end
+
+print("== Aa panel taller than the screen: the title stays, the rest scrolls (14/12/2026)")
+do
+    local Panel = require("librimela/panel")
+    local function w(h) return { getSize = function() return { w = 400, h = h } end } end
+    local rows = setmetatable({ w(50), w(16), w(900), w(900) }, { __index = {
+        getSize = function() return { w = 400, h = 1866 } end } })
+    local same = Panel.fit(rows, 2000, {})
+    check("fits: rows as they are", same == rows)
+    local out = Panel.fit(rows, 1500, {})
+    check("too tall: another group, scrollbar width given", out ~= rows and type(out.scrollbar_w) == "number")
+    local head = out[1]
+    check("too tall: the title row stays on top", head and head[1] == rows[1] and head[2] == rows[2])
+    local sc = out[2]
+    check("too tall: the rest in a scrolling box as high as the room left", sc and sc.dimen and sc[1] and sc[1][1] and sc[1][1][1] == rows[3])
+end
+
+print("== S-11: touch areas and names under the controls (UX analysis, 14/12/2026)")
+do
+    local UI = require("librimela/ui")
+    local Geom = require("ui/geometry")
+    local function rangeOf(tap)
+        if not tap.ges_events and tap.init then tap:init() end
+        return tap.ges_events.TapSelect[1].range()
+    end
+    local t = UI.Tap:new{ grow_y = 4, grow_bottom = 14 }
+    t.dimen = Geom:new{ x = 0, y = 100, w = 50, h = 30 }
+    local r = rangeOf(t)
+    check("S-11: a tap area can be taller than what it draws", r.y == 96 and r.h == 52 and r.w == 50 and r.x == 0)
+    local plain = UI.Tap:new{}
+    plain.dimen = Geom:new{ x = 1, y = 2, w = 3, h = 4 }
+    check("S-11: without growth, the area is the widget", rangeOf(plain) == plain.dimen)
+    local seg = UI.segmented{ width = 400, height = 46, items = {
+        { text = "a", name = "seg_a", callback = function() end }, { text = "b", name = "seg_b", callback = function() end } } }
+    local sa = findTap(seg, "seg_a")
+    check("S-11: a segment answers on the whole height of its row (46, was 38)", sa and sa.grow_y == UI.px(4))
+    local lb = UI.labelledButton{ icon = "restart", label = "Nome", name = "lbx", callback = function() end }
+    check("S-11: the name under a round button answers too", findTap(lb, "lbx:label") ~= nil)
+    local rui = makeReader("/mnt/us/books/Uno, nessuno e centomila.epub", "crengine")
+    local C = require("librimela/controls")
+    local fake = setmetatable({ plugin = { ui = rui }, mode = "menu" }, { __index = C })
+    local ok, row = pcall(C.buttonRow, fake, 500)
+    local found = {}
+    local function collect(w, seen)
+        if type(w) ~= "table" or seen[w] then return end
+        seen[w] = true
+        if type(w.text) == "string" then found[w.text] = true end
+        for _, c in ipairs(w) do collect(c, seen) end
+    end
+    if ok then collect(row, {}) end
+    check("S-11: names under the five controls", ok and found["Vai a"] and found["Ruota"]
+        and (found["Scorrimento"] or found["Pagine"]) and found["Segnalibro"] and found["Spegni"], tostring(row))
+    local g = ok and findTap(row, "goto")
+    local inside = {}
+    if g then
+        local function c2(w, seen)
+            if type(w) ~= "table" or seen[w] then return end
+            seen[w] = true
+            if type(w.text) == "string" then inside[w.text] = true end
+            for _, x in ipairs(w) do c2(x, seen) end
+        end
+        c2(g, {})
+    end
+    check("S-11: the name is inside the button (the whole button answers)", inside["Vai a"] == true)
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))

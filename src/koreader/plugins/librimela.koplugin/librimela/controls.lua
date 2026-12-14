@@ -207,19 +207,22 @@ function Controls:buttonRow(w)
     local bw = math.floor((w - (n - 1) * gap) / n)
     local scroll = Controls.isScroll(ui)
     local defs = {
-        { icon = "goto", name = "goto", cb = function() self:run("ShowGotoDialog") end },
-        { icon = "rotate", name = "rotate", cb = function() self:close(); UIManager:sendEvent(Event:new("IterateRotation")) end },
-        { icon = scroll and "page" or "scroll", name = "viewmode", cb = function() self:toggleViewMode() end },
-        { icon = Controls.isBookmarked(ui) and "bookmark-on" or "bookmark", name = "bookmark", cb = function()
+        { icon = "goto", name = "goto", label = "Vai a", cb = function() self:run("ShowGotoDialog") end },
+        { icon = "rotate", name = "rotate", label = "Ruota", cb = function() self:close(); UIManager:sendEvent(Event:new("IterateRotation")) end },
+        { icon = scroll and "page" or "scroll", name = "viewmode", label = scroll and "Pagine" or "Scorrimento", cb = function() self:toggleViewMode() end },
+        { icon = Controls.isBookmarked(ui) and "bookmark-on" or "bookmark", name = "bookmark", label = "Segnalibro", cb = function()
             ui:handleEvent(Event:new("ToggleBookmark"))
             self:rebuild()
         end },
-        { icon = "power", name = "power", selected = self.mode == "power",
+        { icon = "power", name = "power", label = "Spegni", selected = self.mode == "power",
           cb = function() self:setMode(self.mode == "power" and "menu" or "power") end },
     }
+    -- S-11 (14/12/2026): a name under each icon, inside the button (over a page it
+    -- would not be readable); the whole button answers
     local row = HorizontalGroup:new{ align = "center" }
     for i, d in ipairs(defs) do
-        table.insert(row, UI.round{ icon = d.icon, name = d.name, width = bw, selected = d.selected, callback = d.cb })
+        table.insert(row, UI.round{ icon = d.icon, name = d.name, width = bw, selected = d.selected,
+            label = d.label, callback = d.cb })
         if i < n then table.insert(row, HorizontalSpan:new{ width = gap }) end
     end
     return row

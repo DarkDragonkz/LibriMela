@@ -1700,8 +1700,9 @@ do
     check("actions: title length counted in characters (UTF-8)", short ~= "")
     local id = function(v) return v end
     check("actions: few rows keep 52 px", Actions.rowHeight(3, 1696, id) == 52)
-    check("actions: twelve rows shrink to fit", Actions.rowHeight(30, 1696, id) < 52 and Actions.rowHeight(30, 1696, id) >= 34)
-    check("actions: never under 34 px", Actions.rowHeight(80, 1696, id) == 34)
+    -- S-11 (14/12/2026): at least 44, the smallest comfortable target (was 34)
+    check("actions: many rows shrink to fit", Actions.rowHeight(26, 1696, id) < 52 and Actions.rowHeight(26, 1696, id) >= 44)
+    check("actions: never under 44 px", Actions.rowHeight(80, 1696, id) == 44)
 
     local more = Nav.moreItems(p0, nil)
     local texts = {}
@@ -1733,13 +1734,19 @@ do
     Nav.setParent("insights", "home")
     check("Statistiche: bar shows the tab it was opened from", p0 == "home" and p1 == "more"
         and Nav.parentTab("insights", "x") == "home")
-    -- «Torna all'interfaccia nativa» asks first (one tap changed the whole interface)
-    local asked, mode_before = nil, Router.mode()
+    -- S-03 (14/12/2026): «Torna all'interfaccia nativa» deletes nothing: at once, with
+    -- a notice saying how to come back (it asked first from the D5 audit to 4.10.35)
+    local asked, set_to, said = nil, nil, nil
+    local GlueN, BAN = require("librimela/standalone/glue"), require("librimela/standalone/book_actions")
+    local s_set, s_notify = GlueN.setMode, BAN.notify
+    GlueN.setMode = function(_, m) set_to = m end
+    BAN.notify = function(t) said = t end
     Nav.confirm_hook = function(text, ok_text) asked = { text = text, ok = ok_text } end
     more[9].callback()
-    check("native interface: confirmation first, mode unchanged until OK",
-        asked and asked.ok == "Interfaccia nativa" and Router.mode() == mode_before)
-    Nav.confirm_hook = nil
+    GlueN.setMode, BAN.notify, Nav.confirm_hook = s_set, s_notify, nil
+    check("S-03: native interface at once, no confirmation", asked == nil and set_to == "native")
+    check("S-03: the notice says how to come back", type(said) == "string"
+        and said:find("Home e interfaccia", 1, true) ~= nil, said)
     -- action sheet rows keep an optional icon
     local ar = Actions.rows({ { text = "A", icon = "gear" }, { text = "B", icon = "" }, { text = "C" } })
     check("actions: icon kept, empty icon dropped", ar[1].icon == "gear" and ar[2].icon == nil and ar[3].icon == nil)
@@ -5142,6 +5149,47 @@ do
     end
     Actions.show, Nav.fm, Data.bookInfo, Data.isExt, Nav.showInFolder = saved.show, saved.fm, saved.info, saved.ext, saved.folder
     Data.collections, Data.inCollection = saved.cols, saved.incol
+end
+
+print("== S-06 / S-11 (LibriMela): search, back from Tascabile, touch areas (14/12/2026)")
+do
+    local Nav = require("librimela/standalone/nav")
+    local GlueS = require("librimela/standalone/glue")
+    local function src(name)
+        local f = io.open(PLUGIN_DIR .. "/librimela/standalone/" .. name, "r")
+        local s = f and f:read("*a") or ""
+        if f then f:close() end
+        return s
+    end
+    -- S-06: Cerca from the bar opens the keyboard at once, for a new search
+    local s_open = GlueS.openScreen
+    GlueS.openScreen = function() end
+    Router._reset()
+    Nav.go(nil, "search", nil, "home")
+    GlueS.openScreen = s_open
+    check("S-06: Cerca from the bar: keyboard asked", Router.state.search_ask == true)
+    check("S-06: asked once", Nav.takeSearchAsk and Nav.takeSearchAsk() == true and Nav.takeSearchAsk() == false)
+    local ss = src("search.lua")
+    check("S-06: Cerca opens the keyboard when it is shown, the field empty",
+        ss:find("takeSearchAsk()", 1, true) ~= nil and ss:find("self:ask(nil, true)", 1, true) ~= nil
+        and ss:find("not fresh and self.query", 1, true) ~= nil)
+    -- S-11: Tascabile's settings from Altro: the tab stays «Altro», so «indietro» returns there
+    Router._reset()
+    Router.go("more")
+    local tab_seen
+    local tasc = { onTascabileOpenSettings = function() tab_seen = Router.state.tab end }
+    local it = Nav.tascabileItem({ tascabile = tasc })
+    it.callback()
+    check("S-11: Tascabile settings from Altro: the tab stays Altro", tab_seen == "more" and Router.state.tab == "more")
+    Router._reset()
+    -- S-11: touch areas of at least 44
+    -- (the tap growth itself is tested in test_librimela: UI.Tap grow_y / grow_bottom)
+    check("S-11: the status bar answers on 44 (draws 30)",
+        src("widgets.lua"):find("grow_bottom = px(14)", 1, true) ~= nil)
+    for _, name in ipairs({ "library.lua", "history.lua", "booklist.lua" }) do
+        check("S-11: page arrows of 44 in " .. name, src(name):find("local ab = 44", 1, true) ~= nil)
+    end
+    check("S-11: «Azzera» 44 high", src("library.lua"):find("local lh = W.px(44)", 1, true) ~= nil)
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

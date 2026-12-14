@@ -47,12 +47,12 @@ function Actions.splitTitle(title)
 end
 
 --- Row height: 52 logical px, less when many rows must fit in ~80% of the
--- screen (never under 34, the smallest comfortable tap target).
+-- screen (never under 44, the smallest comfortable tap target; 34 until S-11).
 function Actions.rowHeight(n, screen_h, px)
     local full = px(Actions.ROW_H)
     if not n or n < 1 then return full end
     local fit = math.floor((screen_h * 0.8 - px(120)) / n)
-    return math.max(px(34), math.min(full, fit))
+    return math.max(px(44), math.min(full, fit))
 end
 
 function Actions.show(o)

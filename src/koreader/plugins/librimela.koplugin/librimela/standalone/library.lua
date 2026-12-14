@@ -271,7 +271,7 @@ function Library:build()
     if summary or st.query then
         local text = summary or ""
         if st.query then text = (summary and (summary .. " · ") or "") .. "«" .. st.query .. "»" end
-        local lh = W.px(40)
+        local lh = W.px(44) -- S-11: «Azzera» at least 44 high
         add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = lh },
             LeftContainer:new{ dimen = Geom:new{ w = w, h = lh },
                 W.text(text, 14, { color = W.C.text2, max_width = w - W.px(120) }) },
@@ -356,7 +356,7 @@ function Library:build()
     local bottom = VerticalGroup:new{ align = "center" }
     if self.pages > 1 then
         local LineWidget = require("ui/widget/linewidget")
-        local ab = 40
+        local ab = 44 -- S-11: at least 44
         local arrow = function(icon, enabled, cb, name)
             local cell = CenterContainer:new{ dimen = Geom:new{ w = W.px(ab + 16), h = pager_h },
                 enabled and UI.round{ icon = icon, size = ab, icon_size = 20, name = name, callback = cb }

@@ -63,10 +63,19 @@ function Nav.go(plugin, id, current, here)
         if f then f:handleEvent(Event:new("TascabileOpen")) end
     elseif id == "search" or id == "more" then
         -- screens of their own since D5 (were: the Libreria's search dialog, a sheet)
+        -- S-06 (14/12/2026): Cerca from the bar opens the keyboard at once
+        if id == "search" then Router.state.search_ask = true end
         Router.go(id)
         if current then UIManager:close(current) end
         Glue.openScreen(plugin, id)
     end
+end
+
+--- S-06: true once after a tap on Cerca in the bar (the screen then opens the keyboard).
+function Nav.takeSearchAsk()
+    local ask = Router.state.search_ask == true
+    Router.state.search_ask = nil
+    return ask
 end
 
 --- Items of «Altro» (pure order, tested): the screen groups them by `group`
@@ -113,14 +122,13 @@ function Nav.moreItems(plugin, current, leave)
             -- a screen of its own since 4.2 (versions, state, last check, errors)
             if current then UIManager:close(current) end
             require("librimela/standalone/glue").openScreen(plugin, "updates") end) },
-        { text = "Torna all'interfaccia nativa", icon = "native", group = "koreader", callback = function()
-            -- one tap changed the whole interface (found in the D5 audit): ask first
-            Nav.confirm("Tornare all'interfaccia nativa di KOReader?\n\nLa Home e la Libreria di LibriMela si "
-                .. "spengono; i libri e l'avanzamento restano. Per riaccenderle: LibriMela › Home e interfaccia.",
-                "Interfaccia nativa", away(function()
-                    require("librimela/standalone/glue").setMode(plugin, "native")
-                end))
-        end },
+        { text = "Torna all'interfaccia nativa", icon = "native", group = "koreader", callback = away(function()
+            -- S-03 (14/12/2026): it deletes nothing, so no question (asked from the D5 audit
+            -- to 4.10.35); a notice says how to come back
+            require("librimela/standalone/glue").setMode(plugin, "native")
+            require("librimela/standalone/book_actions").notify(
+                "Interfaccia nativa di KOReader. Per tornare: LibriMela › Home e interfaccia.")
+        end) },
     }
     local out = {}
     for _, it in ipairs(list) do if it then out[#out + 1] = it end end
@@ -138,7 +146,9 @@ function Nav.tascabileItem(f, away)
     if not method then return false end
     away = away or function(fn) return fn end
     return { text = "Tascabile E-Ink", icon = "explore", group = "reading", callback = away(function()
-        Router.go("explore")
+        -- S-11 (14/12/2026): its settings from Altro keep the tab «Altro» (currentTab() of
+        -- the UI API), so «indietro» there can come back to Altro
+        if method ~= "onTascabileOpenSettings" then Router.go("explore") end
         tasc[method](tasc)
     end) }
 end

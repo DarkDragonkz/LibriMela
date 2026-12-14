@@ -565,15 +565,16 @@ function AN:showItemMenu(a)
             end })
     end
     if ui.bookmark and type(ui.bookmark.removeItem) == "function" then
-        local what = kind == "bookmark" and "questo segnalibro" or (kind == "note" and "questa nota e la sua evidenziazione" or "questa evidenziazione")
+        -- S-03 (14/12/2026): no file is deleted, so no question; a notice says what went
+        local done = kind == "bookmark" and "Segnalibro eliminato"
+            or (kind == "note" and "Nota ed evidenziazione eliminate" or "Evidenziazione eliminata")
         table.insert(items, { text = "Elimina", icon = "close", callback = function()
-            require("librimela/standalone/nav").confirm("Eliminare " .. what .. "?", "Elimina", function()
-                local i = self:indexOf(a)
-                if not i then return end
-                local ok, err = pcall(ui.bookmark.removeItem, ui.bookmark, a, i)
-                if not ok then logger.warn("LibriMela: remove annotation", err) end
-                if self._shown then self:refresh() end
-            end)
+            local i = self:indexOf(a)
+            if not i then return end
+            local ok, err = pcall(ui.bookmark.removeItem, ui.bookmark, a, i)
+            if not ok then logger.warn("LibriMela: remove annotation", err); return end
+            if self._shown then self:refresh() end
+            require("librimela/standalone/book_actions").notify(done)
         end })
     end
     local title = AM.clip(a.drawer and a.text or a.chapter, 60) or AM.TAB_LABELS[AN.state.tab]

@@ -334,7 +334,7 @@ riuscito» nella riga, mai un crash. LibriMela non legge file né database di Ta
 | `onTascabileCheckUpdates(done)` | `self, done facoltativa → nil` | azione «Controlla»/«Aggiorna» della riga. Il controllo di Tascabile è asincrono: la schermata rilegge `librimelaUpdateStatus()` ogni secondo per `Updates.WATCH_SECS` (120 s) e si ridisegna quando cambia; chiamare `done` ridisegna subito |
 | `package.loaded["tascabile/core/context"].VERSION` | stringa | versione installata quando manca `librimelaUpdateStatus` (Tascabile 0.13.0) |
 | `onTascabileOpen()` | `self → nil` | voce «Tascabile E-Ink» in Altro, quando manca `onTascabileOpenSettings`. Dalla 4.10.25 non è più un ripiego in Aggiornamenti |
-| `onTascabileOpenSettings()` | `self → nil` | voce «Tascabile E-Ink» in Altro, se c'è: apre direttamente le impostazioni (`standalone/nav.lua`) |
+| `onTascabileOpenSettings()` | `self → nil` | voce «Tascabile E-Ink» in Altro, se c'è: apre direttamente le impostazioni (`standalone/nav.lua`). Dalla 4.10.36 la scheda resta `"more"` (`currentTab()`): l'«indietro» delle impostazioni può tornare ad Altro (S-11) |
 | `tracking()` su `ReaderUI.tascabile` | `self → bool` | il libro aperto è un capitolo di Tascabile (`comics.lua`, `C.tascabile`) |
 | eventi `TascabilePrevChapter` / `TascabileNextChapter` | `ui:handleEvent(Event:new(…))`, azioni del Dispatcher registrate da Tascabile | capitolo precedente e successivo dal menu dei fumetti (`comics.lua`, `C.chapter`) |
 
