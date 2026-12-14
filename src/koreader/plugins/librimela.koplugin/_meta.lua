@@ -1,8 +1,7 @@
 -- LibriMela for KOReader
--- Plugin metadata. "name" is kept equal to the folder id for compatibility
--- with stable KOReader releases (newer nightlies ignore it with a harmless log line).
+-- Plugin metadata. No "name" here: KOReader 2026.07 and later take it from the folder
+-- (librimela.koplugin) and log a WARN for it; older releases take it from main.lua.
 return {
-    name = "librimela",
     fullname = "LibriMela",
     description = [[Temi di lettura, tipografia, pannello "Aa" (anche per fumetti e manga), barra di stato e menu di selezione ispirati ad Apple Books, ottimizzati per Kindle Colorsoft. Ogni funzione si attiva separatamente ed è reversibile.]],
     version = "4.10.35",

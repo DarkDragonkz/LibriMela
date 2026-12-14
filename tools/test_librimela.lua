@@ -2638,6 +2638,17 @@ do
         for _, d in ipairs(copied) do if d:find("simpleui", 1, true) then return false end end
         return true end)())
     check("4.10.23: the SimpleUI module is gone from the plugin", io.open(PLUGIN .. "/librimela/simpleui.lua") == nil)
+    -- 14/12/2026 (final test of 4.10.35, O3): KOReader 2026.07+ takes a plugin's name from
+    -- its folder and logs a WARN for "name" in _meta.lua; older ones take it from main.lua
+    do
+        local mh = io.open(PLUGIN .. "/_meta.lua", "r"); local msrc = mh:read("*a"); mh:close()
+        local meta = (loadstring or load)(msrc)()
+        check("_meta.lua has no deprecated name (no PluginLoader WARN), and keeps fullname and version",
+            meta.name == nil and meta.fullname == "LibriMela" and type(meta.version) == "string", tostring(meta.name))
+        local mm = io.open(PLUGIN .. "/main.lua", "r"); local main_src = mm:read("*a"); mm:close()
+        check("guard: main.lua names the plugin librimela, like its folder (older KOReader)",
+            main_src:find('WidgetContainer:extend{\n    name = "librimela",', 1, true) ~= nil)
+    end
     shown = {}
     cplugin2:open()
     check("reader: open() shows the Aa panel", shown[#shown] and shown[#shown].plugin == cplugin2)
