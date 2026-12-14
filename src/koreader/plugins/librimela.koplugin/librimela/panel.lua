@@ -244,12 +244,34 @@ function Panel:addComicRows(rows, inner_w)
         { text = string.format("%.1f", Comics.contrast(ui)), size = 15, name = "contrast_value" },
         opt("Contrasto +", "contrast_more", false, function() Comics.stepContrast(ui, 1) end),
     })
-    if Comics.canFullColor() then
-        local full = Comics.isFullColor(ui)
-        seg({
-            opt("Colori normali", "color_normal", not full, function() Comics.setFullColor(ui, false) end),
-            opt("Colori pieni", "color_full", full, function() Comics.setFullColor(ui, true) end),
-        })
+    -- S-02 (14/12/2026, choice of the user): «Correzione colori» and «Questo libro» take the
+    -- place of «Colori normali / Colori pieni», which gave the book to "colours set by hand"
+    -- without a word. The same settings as in the menu (LibriMela › Schermo e refresh).
+    local plugin = self.plugin
+    if Comics.canFullColor() and type(plugin.setColorFix) == "function" then
+        local ColorFix = require("librimela/colorfix")
+        local level = ColorFix.level()
+        local function caption(text)
+            table.insert(rows, UI.text(text, 14, { color = "#555555" }))
+            table.insert(rows, VerticalSpan:new{ width = UI.px(4) })
+        end
+        caption("Correzione colori")
+        local litems = {}
+        for _, l in ipairs(ColorFix.LEVELS) do
+            table.insert(litems, opt(l.name, "cf_" .. l.id, level == l.id, function() plugin:setColorFix(l.id) end))
+        end
+        seg(litems)
+        if level ~= "off" then
+            local hand = ColorFix.handChosen(ui)
+            local mode = ColorFix.bookMode(ui)
+            caption(hand and "Questo libro: colori scelti a mano" or "Questo libro")
+            local bitems = {}
+            for _, b in ipairs(plugin.COLOR_BOOK or {}) do
+                table.insert(bitems, opt(b.text, "book_" .. b.id, not hand and mode == b.id,
+                    function() plugin:setColorBook(b.id) end))
+            end
+            seg(bitems)
+        end
     end
     if Screen.night_mode then
         local real = Comics.nightColorsReal(ui)

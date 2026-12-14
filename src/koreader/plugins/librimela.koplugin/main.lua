@@ -1149,8 +1149,8 @@ function LibriMela:comicsMenu()
                 end
             end,
         },
-        featureToggle("Colori pieni: refresh completo a ogni pagina", "comic_color_refresh", nil,
-            "Su Kindle Colorsoft: con «Colori pieni» attivo nel fumetto (dithering hardware) ogni pagina nuova (e ogni riquadro nuovo con lo zoom «Larghezza») viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, con qualsiasi profilo schermo. Con «Correzione colori» da Media vale lo stesso, ma solo per le pagine che hanno colore. Spento: niente lampo, il waveform a colori resta nei refresh normali. Manga in bianco e nero: lascia «Colori normali» e non lampeggia."),
+        featureToggle("Dithering hardware: refresh completo a ogni pagina", "comic_color_refresh", nil,
+            "Su Kindle Colorsoft: con il Dithering hardware di KOReader attivo nel fumetto (Tutte le impostazioni…) ogni pagina nuova (e ogni riquadro nuovo con lo zoom «Larghezza») viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, con qualsiasi profilo schermo. Con «Correzione colori» da Media vale lo stesso, ma solo per le pagine che hanno colore. Spento: niente lampo, il waveform a colori resta nei refresh normali. Manga in bianco e nero: lascia il Dithering spento e non lampeggia."),
     }
 end
 
@@ -1170,6 +1170,24 @@ LibriMela.COLOR_BOOK = {
     { id = "grey", name = "bianco e nero", text = "Bianco e nero" },
 }
 
+--- «Correzione colori»: a level for all books (the menu below and, S-02, the comic's Aa panel).
+function LibriMela:setColorFix(id)
+    Settings.save(ColorFix.KEY, id)
+    Settings.flush()
+    -- 4.10.29 (review of 4.10.28, M3): an open book is drawn again with the new level
+    if self.ui and self.ui.document and self.ui.dialog then UIManager:setDirty(self.ui.dialog, "partial") end
+    -- an open guest (Tascabile) redraws with the new level, as for the tokens
+    pcall(function() require("librimela/integration/ui")._hostChanged() end)
+end
+
+--- «Questo libro» (menu and Aa panel): colours set by hand are given back to LibriMela
+-- (4.10.35, D2), then the choice is saved for the book and the page drawn again.
+function LibriMela:setColorBook(id)
+    local ui = self.ui
+    if ColorFix.handChosen(ui) then ColorFix.giveBack(ui) end
+    if ColorFix.setBookMode(ui, id) and ui.dialog then UIManager:setDirty(ui.dialog, "partial") end
+end
+
 function LibriMela:colorBookMenu()
     local ui = self.ui
     local sub = {}
@@ -1180,10 +1198,7 @@ function LibriMela:colorBookMenu()
             -- 4.10.35 (review of 4.10.34, D2): with colours set by hand in KOReader none is
             -- ticked, and choosing one gives the book back to LibriMela
             checked_func = function() return not ColorFix.handChosen(ui) and ColorFix.bookMode(ui) == b.id end,
-            callback = function()
-                if ColorFix.handChosen(ui) then ColorFix.giveBack(ui) end
-                if ColorFix.setBookMode(ui, b.id) and ui.dialog then UIManager:setDirty(ui.dialog, "partial") end
-            end,
+            callback = function() self:setColorBook(b.id) end,
         })
     end
     return {
@@ -1195,7 +1210,7 @@ function LibriMela:colorBookMenu()
             end
             return "Questo libro"
         end,
-        help_text = "Automatico: LibriMela riconosce le pagine a colori e, nel dubbio, le tratta come pagine in bianco e nero (una carta ingiallita, seppia, azzurrina o rosata, anche con i bordi bianchi, non fa lampi; i colori molto tenui possono restare grigi). A colori: la correzione vale per tutte le pagine di questo libro. Bianco e nero: per nessuna. La scelta resta salvata per questo libro. «Colori scelti a mano»: hai cambiato i colori di questo libro in KOReader (Saturazione, Dithering, «Colori pieni» o «Colori normali») e LibriMela lo lascia com'è; scegliendo una delle tre voci lo ridai a LibriMela.",
+        help_text = "Automatico: LibriMela riconosce le pagine a colori e, nel dubbio, le tratta come pagine in bianco e nero (una carta ingiallita, seppia, azzurrina o rosata, anche con i bordi bianchi, non fa lampi; i colori molto tenui possono restare grigi). A colori: la correzione vale per tutte le pagine di questo libro. Bianco e nero: per nessuna. La scelta resta salvata per questo libro. «Colori scelti a mano»: hai cambiato i colori di questo libro in KOReader (Saturazione o Dithering, in Tutte le impostazioni…) e LibriMela lo lascia com'è; scegliendo una delle tre voci lo ridai a LibriMela. Le stesse scelte sono nel pannello Aa del fumetto.",
         sub_item_table = sub,
     }
 end
@@ -1210,16 +1225,11 @@ function LibriMela:colorFixMenu()
             radio = true,
             checked_func = function() return ColorFix.level() == l.id end,
             callback = function(touchmenu)
-                Settings.save(ColorFix.KEY, l.id)
-                Settings.flush()
                 -- 4.10.35 (review of 4.10.34, D3): the open list shows or hides «Questo libro»
                 -- now (TouchMenu redraws its items after the callback of a radio item)
                 local list = type(touchmenu) == "table" and touchmenu.item_table
+                self:setColorFix(l.id)
                 if type(list) == "table" and list._lm_colorfix then fill(list) end
-                -- 4.10.29 (review of 4.10.28, M3): an open book is drawn again with the new level
-                if self.ui and self.ui.document and self.ui.dialog then UIManager:setDirty(self.ui.dialog, "partial") end
-                -- an open guest (Tascabile) redraws with the new level, as for the tokens
-                pcall(function() require("librimela/integration/ui")._hostChanged() end)
             end,
         })
     end

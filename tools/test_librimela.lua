@@ -2532,7 +2532,7 @@ do
     local pn = P:new{ plugin = cplugin2 }
     local miss = {}
     for _, n in ipairs({ "day", "night", "rtl_off", "rtl_on", "zoom_page", "zoom_pagewidth", "zoom_pageheight",
-                         "view_page", "view_scroll", "contrast_less", "contrast_more", "color_normal", "color_full",
+                         "view_page", "view_scroll", "contrast_less", "contrast_more", "cf_off", "cf_strong", "book_auto",
                          "night_real", "night_invert", "footer_hide", "footer_show", "all_settings" }) do
         if not findTap(pn, n) then table.insert(miss, n) end
     end
@@ -2565,6 +2565,73 @@ do
     check("Tascabile installed but other file: no chapter row", C.tascabile(cui2) == nil)
     -- the sheet fits the screen (2.2.1 bug: a one-line caption made it wider)
     check("sheet narrower than the screen", pn.width <= Screen:getWidth())
+end
+
+print("== S-02: Correzione colori and «Questo libro» in the comic's Aa panel (14/12/2026)")
+do
+    local P = require("librimela/panel")
+    local CF = require("librimela/colorfix")
+    local UIm = require("librimela/ui")
+    local seg0 = UIm.segmented
+    local rows -- the segmented rows of the last panel built: { names, selected }
+    UIm.segmented = function(o)
+        local r = { names = {}, sel = {} }
+        for _, it in ipairs(o.items or {}) do
+            if it.name then table.insert(r.names, it.name); if it.selected then r.sel[it.name] = true end end
+        end
+        table.insert(rows, r)
+        return seg0(o)
+    end
+    local function build()
+        rows = {}
+        return P:new{ plugin = cplugin2 }
+    end
+    local function row(first)
+        local found -- the last one: the panel builds itself again after a tap
+        for _, r in ipairs(rows) do if r.names[1] == first then found = r end end
+        return found
+    end
+    local level0 = Settings.read(CF.KEY)
+    Settings.save(CF.KEY, nil)
+    local ds = cplugin2.ui.doc_settings
+    -- false: not set by hand (an earlier test turned «Colori pieni» on for this comic)
+    CF.giveBack(cplugin2.ui); ds:saveSetting(CF.BOOK_KEY, nil)
+    local pn = build()
+    check("S-02: no more «Colori normali / pieni»", findTap(pn, "color_normal") == nil and findTap(pn, "color_full") == nil)
+    local lv = row("cf_off")
+    check("S-02: a row with the four levels", lv and table.concat(lv.names, ",") == "cf_off,cf_light,cf_medium,cf_strong")
+    check("S-02: the level in use is selected (Media)", lv and lv.sel.cf_medium and not lv.sel.cf_off)
+    local bk = row("book_auto")
+    check("S-02: a row «Questo libro» with the three choices", bk and table.concat(bk.names, ",") == "book_auto,book_color,book_grey")
+    check("S-02: Automatico selected", bk and bk.sel.book_auto)
+    calls = {}
+    pn = build()
+    findTap(pn, "cf_strong").callback()
+    check("S-02: a level is saved for all books (as in the menu)", Settings.read(CF.KEY) == "strong")
+    check("S-02: ... and the page is drawn again", called("setDirty"))
+    lv = row("cf_off")
+    check("S-02: the panel shows the new level", lv and lv.sel.cf_strong and not lv.sel.cf_medium)
+    findTap(pn, "book_color").callback()
+    check("S-02: «A colori» saved for this book", CF.bookMode(cplugin2.ui) == "color")
+    bk = row("book_auto")
+    check("S-02: «A colori» selected", bk and bk.sel.book_color and not bk.sel.book_auto)
+    rows = {}
+    findTap(pn, "cf_off").callback()
+    check("S-02: Spenta: no «Questo libro» row", Settings.read(CF.KEY) == "off" and row("cf_off") ~= nil
+        and row("book_auto") == nil)
+    Settings.save(CF.KEY, nil)
+    -- colours set by hand in KOReader (Saturazione, Dithering): none selected, and a choice gives it back
+    ds:saveSetting(CF.CHOICE_KEY, true)
+    pn = build()
+    bk = row("book_auto")
+    check("S-02: colours set by hand: no choice selected", bk and not bk.sel.book_auto and not bk.sel.book_color
+        and not bk.sel.book_grey)
+    findTap(pn, "book_auto").callback()
+    check("S-02: a choice gives the book back to LibriMela", not CF.handChosen(cplugin2.ui)
+        and CF.bookMode(cplugin2.ui) == "auto")
+    UIm.segmented = seg0
+    ds:saveSetting(CF.CHOICE_KEY, nil); ds:saveSetting(CF.BOOK_KEY, nil)
+    Settings.save(CF.KEY, level0)
 end
 
 print("== Status bar in comics (whole-screen manga)")
