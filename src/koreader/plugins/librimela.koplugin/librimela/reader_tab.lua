@@ -104,7 +104,9 @@ end
 
 --- "Tendina del libro" settings submenu (LibriMela > Home e interfaccia).
 -- toggle(label, key, help, separator) = Glue.toggle (on unless set to false).
-function RT.menuItems(toggle)
+--- «Azioni rapide»: the buttons of the row at the top of the reader's bottom menu (D32).
+-- S-10: in Home e interfaccia by itself; the drawer's switches are fallbacks (menuItems).
+function RT.actionsItem()
     local S = Settings()
     local actions = {}
     for _, id in ipairs(RT.ACTION_ORDER) do
@@ -131,6 +133,16 @@ function RT.menuItems(toggle)
         enabled_func = function() return S.read("reader_tab_actions") ~= nil end,
         callback = function() S.save("reader_tab_actions", nil); S.flush() end,
     })
+    local item = { text = "Azioni rapide", help_text = "Pulsanti della riga in cima al menu in basso del lettore. Le modifiche valgono dalla prossima apertura del menu in basso.",
+          sub_item_table = actions }
+    item.enabled_func = function()
+        local ok, Router = pcall(require, "librimela/standalone/router")
+        return not ok or Router.isStandalone()
+    end
+    return item
+end
+
+function RT.menuItems(toggle)
     return {
         toggle("Tendina del libro nel menu in alto", "reader_tab",
             "Prima scheda del menu in alto: copertina, avanzamento, luce e azioni rapide. Spenta: il menu in alto di KOReader com'è."),
@@ -139,8 +151,7 @@ function RT.menuItems(toggle)
         toggle("Menu in alto e in basso separati", "reader_tab_separate_menus",
             "Il gesto in alto apre solo il menu in alto; il menu in basso si apre dal bordo in basso. Spento: come KOReader, che li apre insieme.",
             true),
-        { text = "Azioni rapide", help_text = "Pulsanti della riga in cima al menu in basso del lettore. Le modifiche valgono dalla prossima apertura del menu in basso.",
-          sub_item_table = actions },
+        RT.actionsItem(),
     }
 end
 

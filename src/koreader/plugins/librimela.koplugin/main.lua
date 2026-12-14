@@ -1278,8 +1278,24 @@ function LibriMela:screenMenu()
     end
     t[#t].separator = true
     table.insert(t, self:colorFixMenu())
-    table.insert(t, featureToggle("Libri: lampo a colori sulle pagine con immagini", "kaleido_image_flash", nil,
-        "Vale con «Correzione colori» Spenta o Leggera: spento, nei libri le pagine con immagini si aggiornano come le altre, senza il lampo azzurro/rosa del pannello Kaleido; acceso, colori delle immagini più saturi, con lampo colorato. Con «Correzione colori» Media (di partenza) o Forte le immagini dei libri usano già il refresh a colori. Per fumetti e manga vedi «Fumetti e manga»."))
+    -- S-10 (14/12/2026): one switch for the two old opposite ones, «Libri: lampo a colori…»
+    -- (kaleido_image_flash) and «Niente lampo a colori sulle immagini» (feature_calm_images),
+    -- read together by extras.lua: its state comes from both, so saved values stay true
+    local flash = featureToggle("Libri: lampo a colori sulle pagine con immagini", "kaleido_image_flash", nil,
+        "Vale con «Correzione colori» Spenta o Leggera: spento, nei libri le pagine con immagini si aggiornano come le altre, senza il lampo azzurro/rosa del pannello Kaleido; acceso, colori delle immagini più saturi, con lampo colorato. Con «Correzione colori» Media (di partenza) o Forte le immagini dei libri usano già il refresh a colori. Per fumetti e manga vedi «Fumetti e manga».")
+    flash.checked_func = function()
+        return not (Settings.feature("calm_images") and not Settings.isOn("kaleido_image_flash"))
+    end
+    flash.callback = function()
+        if flash.checked_func() then
+            Settings.save("kaleido_image_flash", false)
+            Settings.save("feature_calm_images", true)
+        else
+            Settings.save("kaleido_image_flash", true)
+        end
+        Settings.flush()
+    end
+    table.insert(t, flash)
     t[#t].separator = true
     table.insert(t, {
         text = "Perché lo schermo diventa nero?",
@@ -1336,11 +1352,7 @@ function LibriMela:extrasMenu()
             text = "Tema notte automatico (tramonto/alba)",
             sub_item_table_func = function() return Extras.autoNightMenu(ui) end,
         },
-        {
-            text = "Esporta evidenziazioni e note (Markdown)",
-            enabled_func = function() return ui.document ~= nil end,
-            callback = function() Extras.exportHighlights(ui) end,
-        },
+        -- S-10: «Esporta evidenziazioni e note» is «Esporta annotazioni» in Indice e annotazioni
         {
             text = "Dizionario e Wikipedia in italiano",
             sub_item_table_func = function() return Extras.dictionaryMenu(ui) end,
@@ -1370,8 +1382,11 @@ function LibriMela:extrasMenu()
     }
 end
 
-function LibriMela:featuresMenu()
-    return {
+--- S-10 (14/12/2026): Avanzate › «Se qualcosa non va»: the switches that only serve when
+-- something breaks (on by default), in one place. Before: in «Funzioni attive» and in
+-- Home e interfaccia.
+function LibriMela:spareMenu()
+    local items = {
         featureToggle("LibriMela attivo", "enabled", function()
             if not Settings.isOn("enabled") then Themes.disableNow(self.ui) end
             notify("Riapri il libro per applicare tutto.")
@@ -1382,12 +1397,18 @@ function LibriMela:featuresMenu()
         featureToggle("CSS editoriale", "feature_typography_css", function()
             if self.ui.styletweak then self.ui.styletweak:updateCssText(true) end
         end),
+    }
+    items[#items].separator = true
+    for _, it in ipairs(require("librimela/standalone/glue").spareItems()) do table.insert(items, it) end
+    return items
+end
+
+--- S-10: the features one can want off. The duplicates of the other groups (header,
+-- selection menu, comics at night, image flash) are gone: each setting has one entry.
+function LibriMela:featuresMenu()
+    return {
         featureToggle("Barra di stato LibriMela", "feature_footer", nextBook),
-        featureToggle("Intestazione in alto (titolo · capitolo)", "feature_header", nextBook),
-        featureToggle("Menu di selezione come Apple Books", "feature_selection_menu", nextBook),
         featureToggle("Segnalibro a nastro", "feature_ribbon", nextBook),
-        featureToggle("Niente lampo a colori sulle immagini (libri)", "feature_calm_images", nextBook),
-        featureToggle("Fumetti a colori reali in modalità notte", "feature_comic_guard", nextBook),
         featureToggle("Tocco al centro: controlli di lettura (come iPhone)", "feature_center_controls", nil,
             "Un tocco al centro della pagina mostra le pagine rimanenti nel capitolo, ✕ per chiudere il libro e il menu ☰ (Indice, Segnalibri, Cerca, Temi, ⏻). Spento: il tocco al centro gira pagina come in KOReader."),
     }
@@ -1408,6 +1429,9 @@ function LibriMela:advancedMenu()
         },
     })
     table.insert(items, { text = "Funzioni attive", sub_item_table_func = function() return self:featuresMenu() end })
+    table.insert(items, { text = "Se qualcosa non va",
+        help_text = "Interruttori che servono solo se qualcosa non funziona: spegnendoli tornano i menu e le finestre di KOReader com'erano, o si spegne una parte di LibriMela. Di solito restano tutti accesi.",
+        sub_item_table_func = function() return self:spareMenu() end })
     table.insert(items, {
         text = "Backup e ripristino",
         sub_item_table = {

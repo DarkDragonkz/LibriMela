@@ -3960,5 +3960,72 @@ do
     Settings.save("welcome_shown", saved_welcome)
 end
 
+print("== S-10: one entry per setting, the fallbacks in «Se qualcosa non va» (14/12/2026)")
+do
+    local items = {}
+    plugin:addToMainMenu(items)
+    local all = {} -- text -> list of items, the whole tree
+    local function walk(list, depth)
+        if depth > 6 or type(list) ~= "table" then return end
+        for _, it in ipairs(list) do
+            local text = it.text or (it.text_func and it.text_func()) or ""
+            all[text] = all[text] or {}
+            table.insert(all[text], it)
+            local sub = it.sub_item_table
+            if not sub and it.sub_item_table_func then
+                local ok, r = pcall(it.sub_item_table_func)
+                sub = ok and r or nil
+            end
+            walk(sub, depth + 1)
+        end
+    end
+    walk(items.librimela.sub_item_table_func(), 1)
+    local function count(text) return all[text] and #all[text] or 0 end
+    for _, gone in ipairs({ "Intestazione in alto (titolo · capitolo)", "Menu di selezione come Apple Books",
+                            "Fumetti a colori reali in modalità notte", "Niente lampo a colori sulle immagini (libri)",
+                            "Esporta evidenziazioni e note (Markdown)", "Tendina del libro" }) do
+        check("S-10: no more «" .. gone .. "»", count(gone) == 0)
+    end
+    for _, kept in ipairs({ "Intestazione in alto (come Apple Books)", "Ordine del menu di selezione come Apple Books",
+                            "Colori reali in modalità notte", "Libri: lampo a colori sulle pagine con immagini" }) do
+        check("S-10: «" .. kept .. "» once", count(kept) == 1, tostring(count(kept)))
+    end
+    local spare = all["Se qualcosa non va"] and all["Se qualcosa non va"][1]
+    check("S-10: a submenu «Se qualcosa non va»", spare ~= nil and count("Se qualcosa non va") == 1)
+    local inside = {}
+    if spare then
+        local sub = spare.sub_item_table or spare.sub_item_table_func()
+        for _, it in ipairs(sub) do inside[it.text] = true end
+    end
+    for _, sw in ipairs({ "LibriMela attivo", "Temi di lettura", "CSS editoriale", "Tendina del libro nel menu in alto",
+                          "Apri il menu in alto sulla tendina", "Menu in alto e in basso separati",
+                          "Menu inferiore del lettore ridisegnato", "Menu e finestre di KOReader ridisegnati" }) do
+        check("S-10: «" .. sw .. "» only in «Se qualcosa non va»", inside[sw] and count(sw) == 1, tostring(count(sw)))
+    end
+    check("S-10: «Azioni rapide» still in the menu", count("Azioni rapide") == 1)
+    -- the image flash: one switch for the two old keys, the saved values give its state
+    local flash = all["Libri: lampo a colori sulle pagine con immagini"][1]
+    local k0, c0 = Settings.read("kaleido_image_flash"), Settings.read("feature_calm_images")
+    Settings.save("kaleido_image_flash", nil); Settings.save("feature_calm_images", nil)
+    check("S-10: flash off by default (as before: calm images on)", flash.checked_func() == false)
+    Settings.save("feature_calm_images", false) -- «Niente lampo…» switched off on the Kindle
+    check("S-10: «Niente lampo» off kept: the flash shows on", flash.checked_func() == true)
+    flash.callback()
+    check("S-10: switched off: no flash with both keys", flash.checked_func() == false
+        and Settings.feature("calm_images") and not Settings.isOn("kaleido_image_flash"))
+    flash.callback()
+    check("S-10: switched on: the flash", flash.checked_func() == true and Settings.isOn("kaleido_image_flash"))
+    Settings.save("kaleido_image_flash", k0); Settings.save("feature_calm_images", c0)
+    -- the export: the button of «Indice e annotazioni» does what the menu entry did
+    local X = require("librimela/extras")
+    local AN = require("librimela/annotations")
+    local x0, got = X.exportHighlights, nil
+    X.exportHighlights = function(u) got = u end
+    local fake = setmetatable({ ui = plugin.ui }, { __index = AN })
+    pcall(AN.export, fake)
+    X.exportHighlights = x0
+    check("S-10: «Esporta annotazioni» = the Markdown export of the menu (one export)", got == plugin.ui)
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

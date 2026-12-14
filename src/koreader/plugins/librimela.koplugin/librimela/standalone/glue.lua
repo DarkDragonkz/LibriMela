@@ -289,6 +289,23 @@ function Glue.homeCollectionItems()
     return items
 end
 
+--- S-10 (14/12/2026): the interface's fallback switches, for Avanzate › «Se qualcosa non
+-- va»: on by default, they bring KOReader's own menus back if LibriMela's break.
+function Glue.spareItems()
+    local items = require("librimela/reader_tab").menuItems(Glue.toggle)
+    table.remove(items) -- «Azioni rapide» stays in Home e interfaccia
+    items[#items].separator = nil
+    -- D4.6: the two reader restylings can be switched off (KOReader's own menus come back)
+    table.insert(items, Glue.toggle("Menu inferiore del lettore ridisegnato", "config_restyle",
+            "Il menu in basso del lettore (carattere, margini, pagina) con l'aspetto di LibriMela, con le stesse opzioni di KOReader. Spento: il pannello nativo."))
+    -- D4.7: the other tabs of the top menu (reader and library), KOReader's settings included
+    -- D4.8: also KOReader's windows (dialogs, confirms, messages, numbers) and generic icons
+    table.insert(items, Glue.toggle("Menu e finestre di KOReader ridisegnati", "menu_restyle",
+            "Le schede del menu in alto (lettore e libreria, comprese le impostazioni di KOReader) con righe, interruttori e icone di LibriMela; Indice e Segnalibri con titolo, linee e icone di LibriMela; finestre di KOReader (scelte, conferme, messaggi, numeri) con angoli, bordi e linee di LibriMela e frecce di LibriMela. Le voci e le azioni restano quelle di KOReader. Spento: l'aspetto nativo.",
+        nil))
+    return items
+end
+
 function Glue.menu(plugin)
     local function mode(label, id, help, sep)
         return {
@@ -323,17 +340,9 @@ function Glue.menu(plugin)
           enabled_func = function() return Router.isStandalone() end,
           checked_func = function() return Settings.isOn("home_at_start") end,
           callback = function() Settings.toggle("home_at_start"); Settings.flush() end },
-        -- D4.6: the two reader restylings can be switched off (KOReader's own menus come back)
-        -- D4.10: the drawer's settings (on/off, first tab, separate menus, quick actions)
-        { text = "Tendina del libro", enabled_func = function() return Router.isStandalone() end,
-          sub_item_table = require("librimela/reader_tab").menuItems(Glue.toggle) },
-        Glue.toggle("Menu inferiore del lettore ridisegnato", "config_restyle",
-            "Il menu in basso del lettore (carattere, margini, pagina) con l'aspetto di LibriMela, con le stesse opzioni di KOReader. Spento: il pannello nativo."),
-        -- D4.7: the other tabs of the top menu (reader and library), KOReader's settings included
-        -- D4.8: also KOReader's windows (dialogs, confirms, messages, numbers) and generic icons
-        Glue.toggle("Menu e finestre di KOReader ridisegnati", "menu_restyle",
-            "Le schede del menu in alto (lettore e libreria, comprese le impostazioni di KOReader) con righe, interruttori e icone di LibriMela; Indice e Segnalibri con titolo, linee e icone di LibriMela; finestre di KOReader (scelte, conferme, messaggi, numeri) con angoli, bordi e linee di LibriMela e frecce di LibriMela. Le voci e le azioni restano quelle di KOReader. Spento: l'aspetto nativo.",
-            true),
+        -- S-10 (14/12/2026): the drawer's and the restylings' switches are fallbacks: they
+        -- went to Avanzate › «Se qualcosa non va» (Glue.spareItems). «Azioni rapide» stays here.
+        require("librimela/reader_tab").actionsItem(),
         -- D7 M-2: «Indice e annotazioni» in place of KOReader's lists
         Glue.toggle("Indice e annotazioni di LibriMela", "annotations_screen",
             "Indice, Segnalibri, Note ed Evidenziazioni del libro in una schermata di LibriMela, con le schede in alto, le evidenziazioni nel loro colore e «Esporta annotazioni». Funziona con «Menu e finestre di KOReader ridisegnati» acceso. Spento: gli elenchi di KOReader."),

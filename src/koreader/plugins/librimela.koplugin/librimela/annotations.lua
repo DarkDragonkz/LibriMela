@@ -605,24 +605,10 @@ function AN:gotoChapter(row)
     end
 end
 
+--- S-10 (14/12/2026): the one export of LibriMela (it was also in Accortezze, with
+-- another path): KOReader's exporter, Markdown turned on when no format is chosen.
 function AN:export()
-    local ex = self.ui and self.ui.exporter
-    local InfoMessage = require("ui/widget/infomessage")
-    -- KOReader may wrap a plugin's handlers in callable tables (Nav.callable)
-    local callable = require("librimela/standalone/nav").callable
-    if not (ex and callable(ex.onExportCurrentNotes)) then
-        UIManager:show(InfoMessage:new{ text = "L'esportazione di KOReader non è attiva (plugin Esporta evidenziazioni)." })
-        return
-    end
-    if callable(ex.isReady) and not ex:isReady() then
-        UIManager:show(InfoMessage:new{ text = "Nessun formato di esportazione scelto. Sceglilo nel menu di KOReader, alla voce per esportare le evidenziazioni: poi tocca di nuovo «Esporta annotazioni»." })
-        return
-    end
-    local ok, err = pcall(ex.onExportCurrentNotes, ex)
-    if not ok then
-        logger.warn("LibriMela: export", err)
-        UIManager:show(InfoMessage:new{ text = "Esportazione non riuscita." })
-    end
+    require("librimela/extras").exportHighlights(self.ui)
 end
 
 function AN:onSwipe(_, ges)

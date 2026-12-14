@@ -548,13 +548,14 @@ do -- D4.6: switches for the reader drawer and the redesigned bottom menu
         if tostring(it.text):find("SimpleUI", 1, true) or tostring(it.help_text):find("SimpleUI", 1, true) then sui_item = it.text end
     end
     check("4.10.23: «Home e interfaccia» names SimpleUI nowhere", sui_item == nil, sui_item)
-    local sub = byText["Tendina del libro"]
-    local rt
-    for _, it in ipairs(sub and sub.sub_item_table or {}) do
-        if it.text == "Tendina del libro nel menu in alto" then rt = it end
-    end
-    local cp = byText["Menu inferiore del lettore ridisegnato"]
-    check("Home e interfaccia: both switches listed", rt ~= nil and cp ~= nil)
+    -- S-10 (14/12/2026): the switches are in Avanzate › «Se qualcosa non va» (Glue.spareItems)
+    local spare = {}
+    for _, it in ipairs(Glue.spareItems()) do spare[it.text] = it end
+    local rt = spare["Tendina del libro nel menu in alto"]
+    local cp = spare["Menu inferiore del lettore ridisegnato"]
+    check("«Se qualcosa non va»: both switches listed", rt ~= nil and cp ~= nil)
+    check("S-10: Home e interfaccia without them, «Azioni rapide» kept", byText["Tendina del libro"] == nil
+        and byText["Menu inferiore del lettore ridisegnato"] == nil and byText["Azioni rapide"] ~= nil)
     Settings.save("config_restyle", nil)
     check("switch: on by default", cp.checked_func() == true and cp.enabled_func() == true)
     cp.callback()
@@ -2276,10 +2277,10 @@ do
         and Toc.onShowToc ~= nil and rawget(Toc, "onShowToc") ~= nil and TMR._list == nil)
     TMR.prepareList, TMR.finishList = real_prep, real_fin
 
-    -- the switch in "Home e interfaccia"
+    -- the switch, in Avanzate › «Se qualcosa non va» since S-10 (Glue.spareItems)
     local Glue = require("librimela/standalone/glue")
     local found
-    for _, it in ipairs(Glue.menu({})) do
+    for _, it in ipairs(Glue.spareItems()) do
         if it.text == "Menu e finestre di KOReader ridisegnati" then found = it end
     end
     check("switch: listed", found ~= nil and found.checked_func() == true)
