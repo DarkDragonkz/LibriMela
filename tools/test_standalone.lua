@@ -1978,7 +1978,7 @@ do
     for _, k in ipairs({ "bg", "text", "text2", "card", "rule", "accent", "on_accent", "track" }) do
         check("UI API colour token: " .. k, type(API.COLORS[k]) == "string" and API.COLORS[k]:match("^#%x%x%x%x%x%x$") ~= nil)
     end
-    check("UI API: lengths and font sizes", API.LENGTHS.status_h > 0 and API.LENGTHS.nav_h == 74 and API.FONT_SIZES.body > 0)
+    check("UI API: lengths and font sizes", API.LENGTHS.status_h > 0 and API.LENGTHS.nav_h == 76 and API.FONT_SIZES.body > 0)
 
     -- D4.6: a guest back from the reader before LibriMela's screen stays on top;
     -- the screen comes back when the guest closes
@@ -2344,16 +2344,16 @@ do
     package.loaded["device"] = { screen = { scaleBySize = function(_, v) return v * 2 end } }
     sep.background, title_line.background = GRAY, BLACK
     check("restyleWindow: restyled", DL.restyleWindow(win) == true)
-    check("restyleWindow: card radius, grey border", frame.radius == 44 and frame.color == "hex#BDBDBD"
+    check("restyleWindow: card radius, grey border", frame.radius == 44 and frame.color == "hex#888888"
         and frame.bordersize == 2)
-    check("restyleWindow: light lines", sep.background == "hex#D6D6D6" and title_line.background == "hex#D6D6D6")
+    check("restyleWindow: light lines", sep.background == "hex#999999" and title_line.background == "hex#999999")
     check("restyleWindow: no frame -> false", DL.restyleWindow({ movable = { {} } }) == false
         and DL.restyleWindow(nil) == false)
     -- 4.1.0: Wi-Fi network list (square black frame in `popup`)
     local popup = { bordersize = 3, padding = 0, paintTo = function() end }
     local nwin = { popup = popup }
     check("restyleNetworkList (4.1.0): rounded grey frame, inner margin for the corners",
-        DL.restyleNetworkList(nwin) == true and popup.radius == 44 and popup.color == "hex#BDBDBD"
+        DL.restyleNetworkList(nwin) == true and popup.radius == 44 and popup.color == "hex#888888"
         and popup.padding == 22 and popup.bordersize == 3)
     check("restyleNetworkList: once; no popup -> false", DL.restyleNetworkList(nwin) == false
         and DL.restyleNetworkList({}) == false and DL.restyleNetworkList(nil) == false)
@@ -2369,7 +2369,7 @@ do
     local tv_frame = { radius = 4, bordersize = 2, paintTo = function() end, { { tv_line } } }
     local tv = { movable = { tv_frame } }
     check("restyleWindow on a TextViewer-like window: card radius, grey border, light lines",
-        DL.restyleWindow(tv) == true and tv_frame.radius == 44 and tv_frame.color == "hex#BDBDBD")
+        DL.restyleWindow(tv) == true and tv_frame.radius == 44 and tv_frame.color == "hex#888888")
     -- 4.10.5: «Stato di lettura del libro» (BookStatusWidget)
     local function cell() return { radius = 2, color = "DG", background = "W", { { fgcolor = "B" } } } end
     local updated = 0
@@ -2382,9 +2382,9 @@ do
         end
     end
     check("restyleToggle: grey track, chosen item black, the others on the track, rounded",
-        DL.restyleToggle(sw) == true and updated == 1 and sw.toggle_frame.background == "hex#EFEFEF"
-        and sw.toggle_frame.color == "hex#EFEFEF" and sw.toggle_frame.radius == 24
-        and sw.toggle_content[1][3].background == "hex#000000" and sw.toggle_content[1][1].background == "hex#EFEFEF"
+        DL.restyleToggle(sw) == true and updated == 1 and sw.toggle_frame.background == "hex#EEEEEE"
+        and sw.toggle_frame.color == "hex#EEEEEE" and sw.toggle_frame.radius == 24
+        and sw.toggle_content[1][3].background == "hex#000000" and sw.toggle_content[1][1].background == "hex#EEEEEE"
         and sw.toggle_content[1][2].radius == 24)
     check("restyleToggle: not a toggle -> false", DL.restyleToggle({}) == false and DL.restyleToggle(nil) == false)
     local bar = { percentage = 0.08, fillcolor = "B", bgcolor = "W", height = 20, paintTo = function() end }
@@ -2393,8 +2393,8 @@ do
     local bsw = { note_frame = note, { { { bar } }, { { sw2 } }, { note } } }
     check("findToggles: the status switch inside the screen", #DL.findToggles(bsw[1]) == 1)
     check("restyleBookStatus: bar rounded black on grey, review box rounded grey, status segmented",
-        DL.restyleBookStatus(bsw) == true and bar.fillcolor == "hex#000000" and bar.bgcolor == "hex#EFEFEF"
-        and bar.radius == 10 and note.radius == 24 and note.color == "hex#BDBDBD" and sw2.bgcolor == "hex#EFEFEF")
+        DL.restyleBookStatus(bsw) == true and bar.fillcolor == "hex#000000" and bar.bgcolor == "hex#EEEEEE"
+        and bar.radius == 10 and note.radius == 24 and note.color == "hex#888888" and sw2.bgcolor == "hex#EEEEEE")
     check("restyleBookStatus: nothing built -> false", DL.restyleBookStatus({}) == false and DL.restyleBookStatus(nil) == false)
     local hs = io.open(PLUGIN_DIR .. "/librimela/dialogs.lua", "r"); local dsrc = hs:read("*a"); hs:close()
     check("BookStatusWidget hooked after init", dsrc:find('BookStatusWidget = "ui/widget/bookstatuswidget"', 1, true)
@@ -2402,7 +2402,7 @@ do
     -- 4.1.0: virtual keyboard frame grey
     local kframe = { bordersize = 2, paintTo = function() end }
     check("restyleKeyboard (4.1.0): outer frame grey, border width kept",
-        DL.restyleKeyboard({ { kframe } }) == true and kframe.color == "hex#BDBDBD" and kframe.bordersize == 2)
+        DL.restyleKeyboard({ { kframe } }) == true and kframe.color == "hex#888888" and kframe.bordersize == 2)
     check("restyleKeyboard: nothing built -> false", DL.restyleKeyboard({}) == false and DL.restyleKeyboard(nil) == false
         and DL.restyleKeyboard({ { {} } }) == false)
 
@@ -2500,7 +2500,7 @@ do
     check("window hook: frame restyled after init", inits == 1 and d.movable[1].radius == 44)
     local sp = {}
     Spin.update(sp)
-    check("window hook: picker restyled after update", sp.movable[1].color == "hex#BDBDBD")
+    check("window hook: picker restyled after update", sp.movable[1].color == "hex#888888")
     Settings.save("menu_restyle", false)
     d = {}; Dialog.init(d)
     iw = { icon = "control.expand" }; IconWidget.init(iw)
@@ -2588,14 +2588,14 @@ do
     DL.restyleControls(tree)
     check("pill: ▲ -> chevron of the same height, grey fill, rounded",
         up.icon == "chevron.up" and up.text == nil and up.icon_height == 17 and up.icon_width == 17
-        and up.width_set == 80 and up.background == "hex#EFEFEF" and up.radius == 24 and up.bordersize == 2)
+        and up.width_set == 80 and up.background == "hex#EEEEEE" and up.radius == 24 and up.bordersize == 2)
     check("pill: other text kept, rebuilt once", minus.text == "−" and minus.inits == 1 and minus.freed
-        and minus.background == "hex#EFEFEF")
+        and minus.background == "hex#EEEEEE")
     check("pill: borderless button untouched", flat.inits == nil and flat.background == nil)
     check("row of buttons: KOReader's thin grey style", row.thin_grey_style == true and row.updated == true
         and row[1][1].inits == nil)
-    check("bar: black on grey, rounded", bar.fillcolor == "hex#000000" and bar.bgcolor == "hex#EFEFEF"
-        and bar.bordercolor == "hex#BDBDBD" and bar.radius == 20)
+    check("bar: black on grey, rounded", bar.fillcolor == "hex#000000" and bar.bgcolor == "hex#EEEEEE"
+        and bar.bordercolor == "hex#888888" and bar.radius == 20)
     DL.restyleControls(tree)
     check("restyleControls: idempotent (no second rebuild)", minus.inits == 1 and up.inits == 1)
     -- window with controls
@@ -2606,16 +2606,16 @@ do
     local field = { focused = false, _frame_textwidget = { color = BLACK } }
     DL.restyleField(field)
     check("field: rounded, grey border when not typing", field._frame_textwidget.radius == 24
-        and field._frame_textwidget.color == "hex#BDBDBD")
+        and field._frame_textwidget.color == "hex#888888")
     field.focused = true; field._frame_textwidget.color = BLACK
     DL.restyleField(field)
     check("field: typing keeps KOReader's black border", field._frame_textwidget.color == BLACK)
     check("field: no frame -> false", DL.restyleField({}) == false)
     local n = { frame = { radius = 0, color = BLACK } }
-    check("notification: rounded card", DL.restyleNotification(n) and n.frame.radius == 24 and n.frame.color == "hex#BDBDBD")
+    check("notification: rounded card", DL.restyleNotification(n) and n.frame.radius == 24 and n.frame.color == "hex#888888")
     local tb = { fullscreen = true }
     DL.prepareTitle(tb)
-    check("title: full screen -> serif, light line", tb.title_face == "serif24true" and tb.bottom_line_color == "hex#D6D6D6")
+    check("title: full screen -> serif, light line", tb.title_face == "serif24true" and tb.bottom_line_color == "hex#999999")
     tb = { fullscreen = false, bottom_line_color = 5 }
     DL.prepareTitle(tb)
     check("title: dialog title keeps its face; a chosen line colour stays", tb.title_face == nil and tb.bottom_line_color == 5)
@@ -2625,7 +2625,7 @@ do
     local keyw, valw = { text = "Titolo:", face = 1 }, { text = "Dune", face = 1 }
     local page = { main_content = { { key = "Titolo:", { { keyw, valw } } }, { line = true } } }
     check("book information: key grey, value black", DL.restyleKeyValuePage(page) == 1
-        and keyw.fgcolor == "hex#555555" and valw.fgcolor == nil)
+        and keyw.fgcolor == "hex#444444" and valw.fgcolor == nil)
     check("book information: page without rows", DL.restyleKeyValuePage({}) == 0)
 
     -- hooks
@@ -2644,7 +2644,7 @@ do
     local it = { focused = false }; InputText.initTextBox(it)
     check("hook: text field after initTextBox", it._frame_textwidget.radius == 24)
     InputText.unfocus(it)
-    check("hook: text field after unfocus", it._frame_textwidget.color == "hex#BDBDBD")
+    check("hook: text field after unfocus", it._frame_textwidget.color == "hex#888888")
     local no = {}; Notification.init(no)
     check("hook: notification", no.frame.radius == 24)
     local pk = {}; Picker.init(pk)
@@ -5242,6 +5242,42 @@ do
     check("S-12: the card writes the name before the percent", src("standalone/widgets.lua"):find("label = o.percent_label", 1, true) ~= nil
         and src("ui.lua"):find("o.label", 1, true) ~= nil)
     check("S-12: Content API MINOR 3", require("librimela/content/registry").MINOR == 3)
+end
+
+-- D98 (15/12/2026): one table of colours and lengths; greys on the 16-level scale
+do
+    package.loaded["librimela/tokens"] = nil
+    local T = require("librimela/tokens")
+    local bad = {}
+    for k, v in pairs(T.COLOR) do
+        local r, g, b = v:match("^#(%x%x)(%x%x)(%x%x)$")
+        if not r then table.insert(bad, k)
+        elseif r == g and g == b and tonumber(r, 16) % 0x11 ~= 0 then table.insert(bad, k .. " off scale") end
+    end
+    check("D98: tokens are #RRGGBB, greys on the 16-level scale", #bad == 0, table.concat(bad, ", "))
+    local API = require("librimela/integration/ui")
+    check("D98: the UI API takes its colours from the tokens", API.COLORS.rule == T.COLOR.rule
+        and API.COLORS.card == T.COLOR.fill and API.COLORS.border == T.COLOR.border and API.COLORS.track == T.COLOR.track)
+    check("D98: the UI API keeps the accent ink (orange in colors.highlight)", API.COLORS.accent == T.COLOR.ink)
+    -- no hex colour written outside the tokens, the page themes, the highlight palettes and the charts
+    local function src(p)
+        local fh = io.open(PLUGIN_DIR .. "/librimela/" .. p, "rb"); if not fh then return "" end
+        local t = fh:read("*a"); fh:close(); return t
+    end
+    local files = { "ui.lua", "standalone/widgets.lua", "touch_menu.lua", "dialogs.lua", "integration/ui.lua", "sheet.lua",
+        "actions.lua", "annotations.lua", "config_panel.lua", "panel.lua", "personalize.lua", "reader_tab.lua",
+        "standalone/quick.lua", "standalone/home.lua", "standalone/library.lua", "standalone/search.lua",
+        "standalone/more.lua", "standalone/insights.lua", "standalone/history.lua", "standalone/booklist.lua",
+        "standalone/updates.lua", "controls.lua" }
+    local found = {}
+    for _, p in ipairs(files) do
+        for line in src(p):gmatch("[^\n]+") do
+            if line:find('"#%x%x%x%x%x%x"') and not line:find("HEAT", 1, true) and not line:find("CHART", 1, true) then
+                table.insert(found, p)
+            end
+        end
+    end
+    check("D98: no hex colour written in the UI files", #src("ui.lua") > 1000 and #found == 0, table.concat(found, ", "))
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

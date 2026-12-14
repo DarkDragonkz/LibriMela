@@ -15,6 +15,7 @@ Only public KOReader calls, the same the Dispatcher and the native menus use:
   * Wi-Fi: NetworkMgr:toggleWifiOn / toggleWifiOff (interactive, like the menu).
 Nothing is shown for what the device does not have (no light, no warmth, no Wi-Fi).
 --]]
+local Tok = require("librimela/tokens")
 local Event = require("ui/event")
 local UIManager = require("ui/uimanager")
 local logger = require("logger")
@@ -257,7 +258,7 @@ function Quick.show(plugin, opts)
             if warmth then
                 add(titled("Calore", values.warmth))
                 add(UI.slider{ width = w, name = "quick_warmth", min = 0, max = warmth.max, step = warmth.step,
-                    value = warmth.value, left_icon = "cool", right_icon = "warm", fill = "#6A6A6A",
+                    value = warmth.value, left_icon = "cool", right_icon = "warm", fill = Tok.COLOR.text3,
                     on_change = function(v) Quick.setWarmth(v, Device); sh:rebuild() end }, UI.px(10))
             end
             if light then

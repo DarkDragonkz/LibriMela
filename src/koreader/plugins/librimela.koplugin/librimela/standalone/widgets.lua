@@ -30,10 +30,14 @@ local W = {}
 
 local function hex(c) return Blitbuffer.colorFromString(c) end
 W.hex = hex
+-- D98: from librimela/tokens
+local T = require("librimela/tokens")
+W.T = T
 W.C = {
-    ink = "#000000", text2 = "#555555", text3 = "#6B6B6B",
-    card = "#F2F2F2", card_border = "#CFCFCF", rule = "#D6D6D6",
-    placeholder = "#E0E0E0", placeholder_border = "#A8A8A8", bar = "#1C1C1C",
+    ink = T.COLOR.ink, text2 = T.COLOR.text2, text3 = T.COLOR.text3,
+    card = T.COLOR.fill, card_border = T.COLOR.border, rule = T.COLOR.rule,
+    placeholder = T.COLOR.placeholder, placeholder_border = T.COLOR.rule, bar = T.COLOR.ink,
+    track = T.COLOR.track, surface = T.COLOR.surface,
 }
 
 local function px(v) return Screen:scaleBySize(v) end
@@ -236,7 +240,7 @@ function W.continueCard(o)
         authors = W.fitWords(authors, W.fitsLine(face, false, text_w)) or authors
         table.insert(info, VerticalSpan:new{ width = px(3) })
         table.insert(info, TextWidget:new{ text = authors, face = face,
-            max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
+            max_width = text_w, fgcolor = hex(T.COLOR.text2), padding = 0 })
     end
     -- 4.10.16 (group 4, item 11): a book's kind («Libro») stays with a two-line title
     -- too; it gives way only when the card has no room for it (the bar keeps the progress)
@@ -361,7 +365,7 @@ function W.listRow(o)
     end
     local by = W.listByline(o)
     if by then
-        add(TextWidget:new{ text = by, face = UI.face(13), max_width = text_w, fgcolor = hex("#3C3C3C"), padding = 0 })
+        add(TextWidget:new{ text = by, face = UI.face(13), max_width = text_w, fgcolor = hex(T.COLOR.text2), padding = 0 })
     end
     local meta_o = {}
     for k, v in pairs(o) do meta_o[k] = v end

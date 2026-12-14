@@ -34,6 +34,7 @@ RT.uninstall() restores every original that is still ours.
 ]]
 
 local logger = require("logger")
+local Tok = require("librimela/tokens")
 
 local RT = {}
 
@@ -536,10 +537,10 @@ function RT.buildPanel(menu, plugin)
     end
     line(d.title or "", 18, { bold = true })
     if d.provider then
-        line(p.chapter, 14, { color = "#3C3C3C" })
+        line(p.chapter, 14, { color = Tok.COLOR.text2 })
         line(d.source, 12, { color = UI.COLOR.text2 })
     else
-        line(d.authors, 14, { color = "#3C3C3C" })
+        line(d.authors, 14, { color = Tok.COLOR.text2 })
         line(p.chapter, 13, { color = UI.COLOR.text2 })
     end
     if p.main then
@@ -562,7 +563,7 @@ function RT.buildPanel(menu, plugin)
             track = HorizontalGroup:new{
                 LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = done, h = bar_h } } }
             if text_w - done > 0 then
-                table.insert(track, LineWidget:new{ background = hex("#D2D2D2"), dimen = Geom:new{ w = text_w - done, h = bar_h } })
+                table.insert(track, LineWidget:new{ background = hex(Tok.COLOR.track), dimen = Geom:new{ w = text_w - done, h = bar_h } })
             end
         end
         table.insert(info, VerticalSpan:new{ width = px(4) })
@@ -640,7 +641,7 @@ function RT.buildPanel(menu, plugin)
             table.insert(sliders, HorizontalSpan:new{ width = gap })
             table.insert(sliders, UI.slider{
                 width = sw, name = "rt_warmth", min = 0, max = warmth.max, step = warmth.step,
-                value = warmth.value, left_icon = "cool", right_icon = "warm", fill = "#6A6A6A",
+                value = warmth.value, left_icon = "cool", right_icon = "warm", fill = Tok.COLOR.text3,
                 on_change = function(v) Quick.setWarmth(v, Device); rebuild() end,
             })
         end

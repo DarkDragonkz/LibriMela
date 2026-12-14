@@ -30,6 +30,7 @@ local logger = require("logger")
 local AM = require("librimela/annotations_model")
 local UI = require("librimela/ui")
 local W = require("librimela/standalone/widgets")
+local Tok = require("librimela/tokens")
 local Screen = Device.screen
 
 local AN = InputContainer:extend{
@@ -62,7 +63,7 @@ function Wash:paintTo(bb, x, y)
     if c and UI.colorOn() and not UI.nightMode() and type(bb.paintRectRGB32) == "function" then
         bb:paintRectRGB32(x, y, w, h, hex(c))
     else
-        bb:paintRect(x, y, w, h, hex("#E6E6E6"))
+        bb:paintRect(x, y, w, h, hex(Tok.COLOR.fill))
     end
     local child = self[1]
     if not child then return end

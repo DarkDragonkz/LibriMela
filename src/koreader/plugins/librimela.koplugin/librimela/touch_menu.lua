@@ -46,9 +46,11 @@ TMR.ICONS = {
     ["appbar.menu"] = "menu",
 }
 
-TMR.COLOR = { ink = "#000000", text_off = "#8C8C8C", chevron = "#6B6B6B",
-              hair = "#E2E2E2", group = "#BDBDBD", tab_rule = "#D6D6D6", box = "#A8A8A8",
-              number = "#555555" }
+-- D98: from librimela/tokens
+local Tok = require("librimela/tokens")
+TMR.COLOR = { ink = Tok.COLOR.ink, text_off = Tok.COLOR.text3, chevron = Tok.COLOR.text3,
+              hair = Tok.COLOR.rule, group = Tok.COLOR.border, tab_rule = Tok.COLOR.rule,
+              box = Tok.COLOR.border, number = Tok.COLOR.text2 }
 
 --------------------------------------------------------------------------
 -- Pure helpers (tested)
@@ -216,9 +218,9 @@ local function buildRow(tmi)
             width = s, height = s, padding = 0, margin = 0, radius = px(5),
             bordersize = px(2),
             color = hex(k.checked and fg or TMR.COLOR.box),
-            background = hex(k.checked and fg or "#FFFFFF"),
+            background = hex(k.checked and fg or Tok.COLOR.surface),
             CenterContainer:new{ dimen = Geom:new{ w = s - 2 * px(2), h = s - 2 * px(2) },
-                k.checked and UI.text("✓", 14, { bold = true, color = "#FFFFFF" }) or HorizontalSpan:new{ width = 0 } },
+                k.checked and UI.text("✓", 14, { bold = true, color = Tok.COLOR.surface }) or HorizontalSpan:new{ width = 0 } },
         }
     end
 

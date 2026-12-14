@@ -72,9 +72,12 @@ DL.WINDOWS = {
     { "ui/widget/skimtowidget", "init" },
 }
 
-DL.COLOR = { border = "#BDBDBD", line = "#D6D6D6", fill = "#EFEFEF", ink = "#000000", text2 = "#555555" }
-DL.RADIUS = 22 -- logical px, as UI.SIZE.radius_card
-DL.RADIUS_CONTROL = 12 -- buttons, fields, notifications
+-- D98: from librimela/tokens
+local Tok = require("librimela/tokens")
+DL.COLOR = { border = Tok.COLOR.border, line = Tok.COLOR.rule, fill = Tok.COLOR.fill, ink = Tok.COLOR.ink,
+    text2 = Tok.COLOR.text2 }
+DL.RADIUS = Tok.LENGTH.radius_sheet -- logical px, as UI.SIZE.radius_card
+DL.RADIUS_CONTROL = Tok.LENGTH.radius_control -- buttons, fields, notifications
 
 -- text of a KOReader button -> LibriMela icon (number pickers)
 DL.BUTTON_ICONS = { ["▲"] = "chevron.up", ["▼"] = "chevron.down" }

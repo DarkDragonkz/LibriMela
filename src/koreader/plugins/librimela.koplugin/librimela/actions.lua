@@ -13,6 +13,7 @@ one row per action, long texts wrapped, disabled actions in grey.
 the left like the rows of «Spegni, riavvia» and of the «Altro» screen.
 `checked = true` (UI API 1.5): the current choice, with LibriMela's check on the left.
 ]]
+local Tok = require("librimela/tokens")
 
 local Actions = {}
 
@@ -88,7 +89,7 @@ function Actions.show(o)
             for i, r in ipairs(rows) do
                 local label = TextBoxWidget:new{
                     text = r.text, face = UI.face(17), width = w - 2 * pad - icon_w,
-                    fgcolor = not r.enabled and Blitbuffer.colorFromString("#9A9A9A") or nil,
+                    fgcolor = not r.enabled and Blitbuffer.colorFromString(Tok.COLOR.disabled) or nil,
                 }
                 local h = math.max(row_h, label:getSize().h + UI.px(8))
                 local content = label

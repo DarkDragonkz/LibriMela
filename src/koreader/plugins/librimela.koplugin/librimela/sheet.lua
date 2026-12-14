@@ -30,6 +30,7 @@ local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
 local VerticalSpan = require("ui/widget/verticalspan")
 local UI = require("librimela/ui")
+local Tok = require("librimela/tokens")
 local Screen = Device.screen
 
 local function hex(c) return Blitbuffer.colorFromString(c) end
@@ -62,7 +63,7 @@ function Sheet:init()
 
     local handle = CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(14) },
         FrameContainer:new{ width = UI.px(46), height = UI.px(5), padding = 0, margin = 0, bordersize = 0,
-            radius = UI.px(3), background = hex("#BDBDBD"), VerticalSpan:new{ width = 0 } } }
+            radius = UI.px(3), background = hex(Tok.COLOR.border), VerticalSpan:new{ width = 0 } } }
     local th = UI.px(46)
     local done = UI.Tap:new{ name = "sheet_done", callback = function() self:close() end,
         CenterContainer:new{ dimen = Geom:new{ w = UI.px(80), h = th }, UI.text("Fine", 17, { bold = true }) } }
@@ -101,7 +102,7 @@ function Sheet:init()
     end
     self.frame = FrameContainer:new{
         background = Blitbuffer.COLOR_WHITE,
-        bordersize = bs, color = hex("#C4C4C4"),
+        bordersize = bs, color = hex(Tok.COLOR.border),
         radius = UI.px(30), padding = pad, padding_top = UI.px(8), margin = 0,
         VerticalGroup:new{ align = "left", handle, title_row, VerticalSpan:new{ width = UI.px(6) }, content },
     }

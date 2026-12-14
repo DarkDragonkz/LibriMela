@@ -28,6 +28,7 @@ black, sliders with the filled part in the accent (orange with colours on), font
 sizes as a slider with A− / A+, small previews for margins and line spacing.
 Night mode is KOReader's inversion (decision D36).
 ]]
+local Tok = require("librimela/tokens")
 
 local CP = {}
 
@@ -252,7 +253,7 @@ local function segmented(o)
     local frame = FrameContainer:new{
         width = w, height = h, padding = pad, margin = 0, bordersize = 0,
         radius = math.floor(math.min(h, UI.px(48)) / 2),
-        background = Blitbuffer.colorFromString("#E2E2E2"),
+        background = Blitbuffer.colorFromString(Tok.COLOR.fill),
         vg,
     }
     return frame, taps
@@ -310,7 +311,7 @@ local function preview(kind, frac)
     end
     return FrameContainer:new{
         width = w, height = h, padding = 0, margin = 0, bordersize = bs,
-        color = Blitbuffer.colorFromString("#9C9C9C"), background = Blitbuffer.COLOR_WHITE,
+        color = Blitbuffer.colorFromString(Tok.COLOR.border), background = Blitbuffer.COLOR_WHITE,
         radius = UI.px(3), group,
     }
 end
@@ -623,7 +624,7 @@ function CP.restyle(dialog, plugin, action_row)
     -- grab handle
     add(CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(14) },
         FrameContainer:new{ width = UI.px(46), height = UI.px(5), padding = 0, margin = 0, bordersize = 0,
-            radius = UI.px(3), background = Blitbuffer.colorFromString("#BDBDBD"), VerticalSpan:new{ width = 0 } } },
+            radius = UI.px(3), background = Blitbuffer.colorFromString(Tok.COLOR.border), VerticalSpan:new{ width = 0 } } },
         UI.px(4))
     -- D7 (mockup): header, icon row, tabs, then the options with the name above
     local head, close = CP.header(dialog, inner)
@@ -693,7 +694,7 @@ function CP.restyle(dialog, plugin, action_row)
     end
 
     local card = FrameContainer:new{
-        background = Blitbuffer.COLOR_WHITE, bordersize = bs, color = Blitbuffer.colorFromString("#C4C4C4"),
+        background = Blitbuffer.COLOR_WHITE, bordersize = bs, color = Blitbuffer.colorFromString(Tok.COLOR.border),
         radius = r, padding = pad, padding_top = UI.px(8), padding_bottom = UI.px(8), margin = 0,
         width = sw, vg,
     }
@@ -701,7 +702,7 @@ function CP.restyle(dialog, plugin, action_row)
     -- square bottom corners (the card sits on the bottom edge of the screen):
     -- a white r x r square and the side border over each bottom corner
     local group = OverlapGroup:new{ dimen = Geom:new{ w = size.w, h = size.h }, card }
-    local border = Blitbuffer.colorFromString("#C4C4C4")
+    local border = Blitbuffer.colorFromString(Tok.COLOR.border)
     for _, x in ipairs({ 0, size.w - r }) do
         local sq = FrameContainer:new{ width = r, height = r, padding = 0, margin = 0, bordersize = 0,
             background = Blitbuffer.COLOR_WHITE, VerticalSpan:new{ width = 0 } }

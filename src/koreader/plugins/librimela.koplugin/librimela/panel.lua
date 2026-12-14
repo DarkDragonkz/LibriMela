@@ -34,6 +34,7 @@ local Comics = require("librimela/comics")
 local Settings = require("librimela/settings")
 local Themes = require("librimela/themes")
 local UI = require("librimela/ui")
+local Tok = require("librimela/tokens")
 local Screen = Device.screen
 
 local Panel = InputContainer:extend{
@@ -129,7 +130,7 @@ function Panel:init()
             add(UI.slider{
                 width = inner_w, name = "warmth", min = 0, max = nat_max, step = nat_max <= 50 and 1 or 5,
                 value = native(pd:frontlightWarmth() or 0),
-                left_icon = "cool", right_icon = "warm", fill = "#6A6A6A",
+                left_icon = "cool", right_icon = "warm", fill = Tok.COLOR.text3,
                 on_change = function(v)
                     pd:setWarmth(ko(v))
                     local set = pd:frontlightWarmth() -- KOReader scale 0-100, as stored
@@ -181,7 +182,7 @@ function Panel:init()
             text = "Fumetti e PDF: la pagina resta com'è; ☾ scurisce i menu.",
             face = UI.face(13), width = inner_w, alignment = "center",
             fgcolor = Blitbuffer.colorFromString(UI.COLOR.text2),
-            bgcolor = Blitbuffer.colorFromString("#F4F4F4"), -- the panel's own grey, not a white box
+            bgcolor = Blitbuffer.colorFromString(Tok.COLOR.fill), -- the panel's own grey, not a white box
         })
         table.insert(rows, VerticalSpan:new{ width = UI.px(14) })
         self:addComicRows(rows, inner_w)
@@ -193,9 +194,9 @@ function Panel:init()
     local content, pad_right = Panel.fit(rows, sh - 2 * margin - 2 * pad - 2 * bs, self), pad
     if content ~= rows then pad_right = math.max(0, pad - content.scrollbar_w) end
     self.frame = FrameContainer:new{
-        background = Blitbuffer.colorFromString("#F4F4F4"),
+        background = Blitbuffer.colorFromString(Tok.COLOR.fill),
         bordersize = bs,
-        color = Blitbuffer.colorFromString("#C4C4C4"),
+        color = Blitbuffer.colorFromString(Tok.COLOR.border),
         radius = UI.px(30),
         padding = pad,
         padding_right = pad_right,
@@ -228,7 +229,7 @@ function Panel.fit(rows, max_h, parent)
     local bh = max_h - head:getSize().h
     -- the box keeps its own buffer: the panel's grey under the rows (not white)
     local bg = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0,
-        background = Blitbuffer.colorFromString("#F4F4F4"), body }
+        background = Blitbuffer.colorFromString(Tok.COLOR.fill), body }
     local scroll = ScrollableContainer:new{
         dimen = Geom:new{ w = body:getSize().w + sbw, h = math.max(UI.px(100), bh) },
         show_parent = parent, bg }
@@ -282,7 +283,7 @@ function Panel:addComicRows(rows, inner_w)
         local ColorFix = require("librimela/colorfix")
         local level = ColorFix.level()
         local function caption(text)
-            table.insert(rows, UI.text(text, 14, { color = "#555555" }))
+            table.insert(rows, UI.text(text, 14, { color = Tok.COLOR.text2 }))
             table.insert(rows, VerticalSpan:new{ width = UI.px(4) })
         end
         caption("Correzione colori")

@@ -68,17 +68,22 @@ end
 --------------------------------------------------------------------------
 -- Design tokens: plain data (hex colours, font names, scaled sizes)
 --------------------------------------------------------------------------
+-- D98: from librimela/tokens (accent stays ink here: the orange is colors.highlight)
+local Tok = require("librimela/tokens")
 API.COLORS = {
-    bg = "#FFFFFF", text = "#000000", text2 = "#555555", text3 = "#6B6B6B",
-    card = "#F2F2F2", card_border = "#CFCFCF", rule = "#D6D6D6", fill = "#EFEFEF",
-    border = "#BDBDBD", accent = "#000000", on_accent = "#FFFFFF", track = "#D6D6D6",
-    disabled = "#9A9A9A",
+    bg = Tok.COLOR.surface, text = Tok.COLOR.ink, text2 = Tok.COLOR.text2, text3 = Tok.COLOR.text3,
+    card = Tok.COLOR.fill, card_border = Tok.COLOR.border, rule = Tok.COLOR.rule, fill = Tok.COLOR.fill,
+    border = Tok.COLOR.border, accent = Tok.COLOR.ink, on_accent = Tok.COLOR.on_accent, track = Tok.COLOR.track,
+    disabled = Tok.COLOR.disabled,
 }
 -- font sizes in points (as Font:getFace takes them)
-API.FONT_SIZES = { title = 26, heading = 20, body = 17, caption = 13, tab = 12 }
+API.FONT_SIZES = { title = 26, heading = 20, body = 17, caption = 13, tab = 12,
+    title_large = Tok.FONT_SIZE.title_large, label = Tok.FONT_SIZE.label, number = Tok.FONT_SIZE.number }
 -- lengths in logical px (scaled below)
-API.LENGTHS = { margin = 28, status_h = 36, nav_h = 74, radius_card = 22, radius_button = 28,
-    radius_cover = 4, gap = 10, row_h = 52 }
+API.LENGTHS = { margin = Tok.LENGTH.margin, status_h = Tok.LENGTH.status_h, nav_h = Tok.LENGTH.nav_h,
+    radius_card = Tok.LENGTH.radius_card, radius_button = Tok.LENGTH.radius_button,
+    radius_cover = Tok.LENGTH.radius_cover, gap = Tok.LENGTH.gap, row_h = Tok.LENGTH.row_h,
+    rule_heavy = Tok.LENGTH.rule_heavy, accent_bar = Tok.LENGTH.accent_bar, mark = Tok.LENGTH.mark }
 
 function API.highlightOn()
     local UI = req("librimela/ui")
@@ -130,7 +135,7 @@ function API.tokens()
     local colors, sizes = {}, {}
     for k, v in pairs(API.COLORS) do colors[k] = v end
     local UIm = req("librimela/ui")
-    colors.highlight = UIm and type(UIm.ACCENT) == "string" and UIm.ACCENT or "#E8590C"
+    colors.highlight = UIm and type(UIm.ACCENT) == "string" and UIm.ACCENT or Tok.COLOR.accent
     for k, v in pairs(API.FONT_SIZES) do sizes[k] = v end
     return {
         version = API.API_VERSION,

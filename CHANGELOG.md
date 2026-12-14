@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+Nuovo aspetto «Mela × giornale», scelto dall'utente sui mockup del 15/12/2026.
+
+- Un'unica tabella di colori e misure per tutto il plugin: linee e bordi più scuri (si vedevano appena sul Colorsoft), grigi sulla scala dei 16 livelli dello schermo.
+
 ## 4.10.37 — 14/12/2026
 Parole uniche e percentuali con un nome: le ultime scelte dell'analisi dell'interfaccia per LibriMela.
 

@@ -34,6 +34,7 @@ local VerticalSpan = require("ui/widget/verticalspan")
 local Themes = require("librimela/themes")
 local UI = require("librimela/ui")
 local util = require("util")
+local Tok = require("librimela/tokens")
 local Screen = Device.screen
 
 local Personalize = InputContainer:extend{
@@ -117,7 +118,7 @@ function Personalize:init()
     local done_btn = UI.Tap:new{ name = "done", callback = function() self:done() end,
         FrameContainer:new{
             width = UI.px(44), height = UI.px(44), padding = 0, margin = 0, bordersize = 0,
-            radius = UI.px(22), background = hex("#1C1C1C"),
+            radius = UI.px(22), background = hex(Tok.COLOR.ink),
             CenterContainer:new{ dimen = Geom:new{ w = UI.px(44), h = UI.px(44) },
                 TextWidget:new{ text = "✓", face = UI.face(20), fgcolor = Blitbuffer.COLOR_WHITE, padding = 0 } },
         } }
@@ -197,7 +198,7 @@ function Personalize:init()
     } }
 
     local reset = UI.group{ width = w, rows = {
-        UI.row{ width = w, label = "Ripristina tema", center = true, color = "#B3261E", name = "reset",
+        UI.row{ width = w, label = "Ripristina tema", center = true, color = Tok.COLOR.danger, name = "reset",
                 callback = function() self:reset() end },
     } }
 
@@ -221,7 +222,7 @@ function Personalize:init()
     local avail_h = sh - header:getSize().h - gap_top
     local options = FrameContainer:new{
         width = sw, padding = 0, padding_left = pad, padding_bottom = UI.px(18), margin = 0, bordersize = 0,
-        background = hex("#F2F2F2"), -- the scroller paints on white: keep the page grey
+        background = hex(Tok.COLOR.fill), -- the scroller paints on white: keep the page grey
         body,
     }
     local options_size = options:getSize()
@@ -244,7 +245,7 @@ function Personalize:init()
     end
     self[1] = FrameContainer:new{
         width = sw, height = sh, padding = 0, margin = 0, bordersize = 0,
-        background = hex("#F2F2F2"),
+        background = hex(Tok.COLOR.fill),
         VerticalGroup:new{
             align = "left",
             header,

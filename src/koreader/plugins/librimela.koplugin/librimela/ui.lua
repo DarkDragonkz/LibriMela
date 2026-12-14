@@ -53,16 +53,21 @@ end)()
 
 local function hex(c) return Blitbuffer.colorFromString(c) end
 
--- Tokens (logical px are scaled with Screen:scaleBySize)
+-- Tokens (logical px are scaled with Screen:scaleBySize). D98: the values come
+-- from librimela/tokens, the one table of the plugin.
+local T = require("librimela/tokens")
+UI.T = T
 UI.COLOR = {
-    ink = "#000000",
-    text2 = "#555555",     -- secondary text (pages left, "X di Y")
-    fill = "#EFEFEF",      -- pills and round buttons (the iOS "glass")
-    card = "#FFFFFF",
-    border = "#BDBDBD",
-    rule = "#E2E2E2",
+    ink = T.COLOR.ink,
+    text2 = T.COLOR.text2,   -- secondary text (pages left, "X di Y")
+    text3 = T.COLOR.text3,
+    fill = T.COLOR.fill,     -- pills and round buttons
+    card = T.COLOR.surface,
+    border = T.COLOR.border,
+    rule = T.COLOR.rule,
 }
-UI.SIZE = { pill_h = 56, round = 56, round_small = 48, gap = 10, band_h = 60, edge = 10, pad = 22, radius_card = 22 }
+UI.SIZE = { pill_h = 56, round = 56, round_small = 48, gap = 10, band_h = 60, edge = 10, pad = 22,
+    radius_card = T.LENGTH.radius_sheet }
 
 function UI.px(v) return Screen:scaleBySize(v) end
 
@@ -74,8 +79,8 @@ function UI.px(v) return Screen:scaleBySize(v) end
 -- (audit LM-008/027/118). Chromatic colours are therefore painted inverted at
 -- night, so they come out as themselves; greys keep following the night mode.
 --------------------------------------------------------------------------
-UI.ACCENT = "#E8590C"
-UI.TRACK = "#D2D2D2"
+UI.ACCENT = T.COLOR.accent
+UI.TRACK = T.COLOR.track
 
 --- "#RRGGBB" -> its inverse "#rrggbb" (pure).
 function UI.invertHex(c)
@@ -265,7 +270,7 @@ function UI.round(o)
     if o.label then
         -- S-11 (14/12/2026): a name under the icon, inside the button (readable over a page)
         icon = VerticalGroup:new{ align = "center", icon, VerticalSpan:new{ width = UI.px(2) },
-            UI.text(o.label, 11, { color = o.active and "#FFFFFF" or UI.COLOR.text2, max_width = w - UI.px(8) }) }
+            UI.text(o.label, 11, { color = o.active and T.COLOR.surface or UI.COLOR.text2, max_width = w - UI.px(8) }) }
         size = size + UI.px(14)
     end
     local frame = FrameContainer:new{
@@ -291,7 +296,7 @@ function UI.round(o)
             width = bw, height = d, padding = 0, margin = 0, radius = math.floor(d / 2), bordersize = 0,
             background = hex(UI.COLOR.ink),
             CenterContainer:new{ dimen = Geom:new{ w = bw, h = d },
-                TextWidget:new{ text = label, face = UI.face(out and 10 or 11), bold = true, fgcolor = hex("#FFFFFF"), padding = 0 } },
+                TextWidget:new{ text = label, face = UI.face(out and 10 or 11), bold = true, fgcolor = hex(T.COLOR.surface), padding = 0 } },
         }
         if out then
             local ov = math.floor(d / 2)
@@ -460,7 +465,7 @@ function UI.actionCard(o)
         padding = 0, margin = 0,
         radius = UI.px(UI.SIZE.radius_card),
         bordersize = bs,
-        color = hex("#9C9C9C"),
+        color = hex(T.COLOR.border),
         background = hex(UI.COLOR.card),
         group,
     }
@@ -489,7 +494,7 @@ function UI.capsuleButton(o)
     local w = o.width
     local bs = Screen:scaleBySize(1)
     local label = TextWidget:new{ text = o.text, face = UI.face(o.size or 15), bold = true, padding = 0,
-        max_width = w - 2 * UI.px(10), fgcolor = hex(o.active and "#FFFFFF" or UI.COLOR.ink) }
+        max_width = w - 2 * UI.px(10), fgcolor = hex(o.active and T.COLOR.surface or UI.COLOR.ink) }
     local frame = capsule(w, h, o.active and UI.COLOR.ink or UI.COLOR.fill, o.active and UI.COLOR.ink or nil,
         CenterContainer:new{ dimen = Geom:new{ w = w - (o.active and 2 * bs or 0), h = h - (o.active and 2 * bs or 0) }, label })
     return Tap:new{ callback = o.callback, name = o.name, frame }
@@ -539,14 +544,14 @@ function UI.slider(o)
     -- origin to the value and a tick marks the origin: 0 % reads as "unchanged"
     local fill_x, fill_w = UI.sliderFill(tw, min, max, v, o.origin, th)
     local knob_w, knob_h = UI.px(34), UI.px(26)
-    local fill = capsule(fill_w, th, o.enabled == false and "#9C9C9C" or (o.fill or UI.COLOR.ink), nil, VerticalSpan:new{ width = 0 })
+    local fill = capsule(fill_w, th, o.enabled == false and T.COLOR.border or (o.fill or UI.COLOR.ink), nil, VerticalSpan:new{ width = 0 })
     -- D7 (mockup): the filled part in the accent (orange with colours on, black otherwise)
     if o.enabled ~= false and not o.fill then fill = UI.Tint:new{ width = fill_w, height = th, fill } end
     local track = OverlapGroup:new{
         dimen = Geom:new{ w = tw, h = h },
-        capsule(tw, th, "#D2D2D2", nil, VerticalSpan:new{ width = 0 }),
+        capsule(tw, th, T.COLOR.track, nil, VerticalSpan:new{ width = 0 }),
         fill,
-        capsule(knob_w, knob_h, UI.COLOR.card, "#9C9C9C", VerticalSpan:new{ width = 0 }),
+        capsule(knob_w, knob_h, UI.COLOR.card, T.COLOR.border, VerticalSpan:new{ width = 0 }),
     }
     -- vertical centring and knob position
     track[1].overlap_offset = { 0, math.floor((h - th) / 2) }
@@ -554,7 +559,7 @@ function UI.slider(o)
     local tick_x = UI.sliderOriginX(tw, min, max, o.origin)
     if tick_x then
         local tick_w, tick_h = UI.px(2), th + UI.px(10)
-        local tick = LineWidget:new{ background = hex("#6B6B6B"), dimen = Geom:new{ w = tick_w, h = tick_h } }
+        local tick = LineWidget:new{ background = hex(T.COLOR.text3), dimen = Geom:new{ w = tick_w, h = tick_h } }
         tick.overlap_offset = { math.max(0, math.min(tw - tick_w, tick_x - math.floor(tick_w / 2))), math.floor((h - tick_h) / 2) }
         table.insert(track, 3, tick)
     end
@@ -641,7 +646,7 @@ function UI.segmented(o)
     return FrameContainer:new{
         width = w, height = h, padding = pad, margin = 0,
         radius = math.floor(h / 2), bordersize = 0,
-        background = hex("#E2E2E2"),
+        background = hex(T.COLOR.fill),
         row,
     }
 end
@@ -652,8 +657,8 @@ function UI.switch(on)
     local k = UI.px(24)
     local g = OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h },
-        capsule(w, h, on and UI.COLOR.ink or "#D6D6D6", nil, VerticalSpan:new{ width = 0 }),
-        capsule(k, k, UI.COLOR.card, on and nil or "#A8A8A8", VerticalSpan:new{ width = 0 }),
+        capsule(w, h, on and UI.COLOR.ink or T.COLOR.track, nil, VerticalSpan:new{ width = 0 }),
+        capsule(k, k, UI.COLOR.card, on and nil or T.COLOR.border, VerticalSpan:new{ width = 0 }),
     }
     g[2].overlap_offset = { on and (w - k - UI.px(3)) or UI.px(3), math.floor((h - k) / 2) }
     return g
@@ -753,7 +758,7 @@ function UI.group(o)
     return FrameContainer:new{
         width = w, padding = 0, margin = 0,
         radius = UI.px(18), bordersize = bs,
-        color = hex("#D4D4D4"), background = hex(UI.COLOR.card),
+        color = hex(T.COLOR.border), background = hex(UI.COLOR.card),
         v,
     }
 end
@@ -768,7 +773,7 @@ function UI.progress(o)
     local bw = w - pw
     local done = v > 0 and math.max(h, math.floor(bw * v)) or 0
     local bar = OverlapGroup:new{ dimen = Geom:new{ w = bw, h = h },
-        capsule(bw, h, "#D2D2D2", nil, VerticalSpan:new{ width = 0 }) }
+        capsule(bw, h, T.COLOR.track, nil, VerticalSpan:new{ width = 0 }) }
     if done > 0 then
         -- D7: the accent in colour mode (a flat part, paintRect has no RGB rounded variant)
         table.insert(bar, UI.accent() and UI.Track:new{ width = math.min(bw, done), height = h, value = 1 }
