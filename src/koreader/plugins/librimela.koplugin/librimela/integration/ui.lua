@@ -22,7 +22,7 @@ inside its own pcall (UI_API.md, review LM-core B9).
 
 local API = {
     API_VERSION = 1,
-    MINOR = 7,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+    MINOR = 8,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
                       -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input;
                       -- 4: global top drawer (isTopDrawerGesture, openTopDrawer, enableTopDrawer, automatic in attach),
                       --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette;
@@ -370,6 +370,15 @@ function API._hostChanged()
     local ok, err = pcall(o.on_refresh)
     if not ok then require("logger").warn("LibriMela UI API: on_refresh", err) end
     return ok
+end
+
+--- MINOR 8 (S-13, 14/12/2026): the book is closing (or just closed) because the user
+-- asked for LibriMela's Home (the house in the reader's top menu, «Home» in the book's
+-- menu). A guest that reopens its own window after the book should not: the Home comes.
+-- True until LibriMela shows its screen for the new FileManager.
+function API.homeAfterReader()
+    local ok, Router = pcall(require, "librimela/standalone/router")
+    return ok and Router.isStandalone() and Router.state.go_home == true or false
 end
 
 --- Is a guest window on top of everything (it came back first after the reader)?

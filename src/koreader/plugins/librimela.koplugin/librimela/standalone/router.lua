@@ -55,6 +55,15 @@ function Router.isStandalone() return Router.mode() == "standalone" end
 function Router.markReturn(screen) Router.state.return_to = screen or "home" end
 function Router.markReturnHome() Router.markReturn("home") end
 
+--- S-13 (14/12/2026): the user asked for the Home from a book (the house in the top
+-- menu, «Home» in the book's menu, the «LibriMela: Home» gesture). Unlike markReturnHome
+-- (a book opened from the Home) it also tells a guest that reopens its own window after
+-- the book (Tascabile's series page) not to: UI API homeAfterReader, MINOR 8.
+function Router.markGoHome()
+    Router.markReturn("home")
+    Router.state.go_home = true
+end
+
 --- Read and clear the return target.
 function Router.consumeReturn()
     local r = Router.state.return_to
@@ -69,6 +78,7 @@ function Router.decideOnFileManager()
     local first = not Router.state.started
     Router.state.started = true
     local ret = Router.consumeReturn()
+    Router.state.go_home = nil
     if not Router.isStandalone() then return false, "mode" end
     if ret then return true, "return", ret end
     if first then

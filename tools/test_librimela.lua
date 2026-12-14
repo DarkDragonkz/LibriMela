@@ -1968,7 +1968,7 @@ do
     check("G4-7: book opened from the Home -> «Home»", icon == "home" and label == "Home")
     local fh = io.open(PLUGIN .. "/librimela/reader_tab.lua", "r"); local src = fh:read("*a"); fh:close()
     check("G4-7: the «Home» action marks the Home as the screen to show after the book",
-        src:find('if id == "home" then', 1, true) ~= nil and src:find('markReturn("home")', 1, true) ~= nil)
+        src:find('if id == "home" then', 1, true) ~= nil and src:find('markGoHome()', 1, true) ~= nil)
     Router.isStandalone, Router.state.return_to = saved_std, saved_ret
     -- review LM-ui M1 (4.10.19): the drawer's cover cache frees what it replaces and,
     -- when the menu closes, what it still holds

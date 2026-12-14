@@ -305,6 +305,27 @@ local function tabIndex(menu)
 end
 RT.tabIndex = tabIndex
 
+--- S-13 (14/12/2026): with the drawer KOReader's "file browser" tab of the reader shows
+-- the house (touch_menu.lua): it now always leaves the book for the Home, not for the
+-- screen the book was opened from. Wrapped once; KOReader's callback still closes the book.
+local function wrapHouse(menu, fm)
+    if fm then return end
+    for _, tab in ipairs(menu.tab_item_table) do
+        if type(tab) == "table" and tab.icon == "appbar.filebrowser" and type(tab.callback) == "function"
+                and not tab._lm_house then
+            local orig = tab.callback
+            tab._lm_house = true
+            tab.callback = function(...)
+                if tabIndex(menu) then
+                    local ok, Router = pcall(require, "librimela/standalone/router")
+                    if ok and Router.isStandalone() then Router.markGoHome() end
+                end
+                return orig(...)
+            end
+        end
+    end
+end
+
 --- Insert (enabled) or remove (disabled) the drawer tab; idempotent.
 -- Keeps last_tab_index pointing at the same native tab.
 function RT.prepare(menu, enabled, plugin_path, fm)
@@ -321,6 +342,7 @@ function RT.prepare(menu, enabled, plugin_path, fm)
     elseif not want and idx then
         table.remove(t, idx)
     end
+    wrapHouse(menu, fm)
     if not want and menu._lm_rt_shifted then
         menu._lm_rt_shifted = nil
         if tonumber(menu.last_tab_index) then menu.last_tab_index = math.max(1, menu.last_tab_index - 1) end
@@ -360,7 +382,7 @@ local function runAction(plugin, id)
     if id == "home" then
         -- the Home after the book, not the screen it was opened from
         local ok, Router = pcall(require, "librimela/standalone/router")
-        if ok and Router.isStandalone() then Router.markReturn("home") end
+        if ok and Router.isStandalone() then Router.markGoHome() end
     end
     local UIManager = require("ui/uimanager")
     UIManager:nextTick(function()

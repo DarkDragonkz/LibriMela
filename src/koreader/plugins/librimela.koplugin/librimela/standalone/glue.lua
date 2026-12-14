@@ -208,7 +208,7 @@ function Glue.homeAction(plugin)
     end
     if plugin.ui and plugin.ui.document then
         -- in a book: close it (progress saved by ReaderUI:onClose) and come back to the Home
-        Router.markReturnHome()
+        Router.markGoHome() -- S-13: the Home, also after a Tascabile chapter
         local Event = require("ui/event")
         plugin.ui:handleEvent(Event:new("Home"))
     else

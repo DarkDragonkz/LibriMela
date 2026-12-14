@@ -288,6 +288,25 @@ UIManager:setDirty(self, function()
 end)
 ```
 
+## Aggiunte della MINOR 8 (LibriMela 4.10.36)
+
+Solo aggiunte: `(api.MINOR or 0) >= 8` **e** `type(api.homeAfterReader) == "function"`.
+
+| Funzione | Cosa fa |
+|---|---|
+| `homeAfterReader()` | `true` se il libro si chiude perché l'utente ha chiesto la Home di LibriMela: la casetta nel menu in alto del lettore, «Home» nel menu del libro, il gesto «LibriMela: Home» (S-13, D92). Resta vera dalla chiusura del libro fino a quando LibriMela mostra la sua schermata per il nuovo FileManager; poi torna `false` |
+
+Un ospite che riapre una sua finestra dopo la lettura (Tascabile, la pagina della serie con
+«Torna a Tascabile dopo la lettura») la legge quando prepara la riapertura, cioè all'`init` del
+nuovo FileManager: se è vera non riapre, e arriva la Home. Gli altri modi di chiudere il libro
+(la ✕ dei controlli, la fine di un capitolo) restano come prima: si torna dove si era.
+
+```lua
+local home = (tonumber(api.MINOR) or 0) >= 8 and type(api.homeAfterReader) == "function"
+    and api.homeAfterReader()
+if state.reopen and not home then --[[ riapri la pagina della serie ]] end
+```
+
 ## Ciclo di vita e ripiego
 
 - La finestra, i mattoni e le callback sono dell'ospite. I mattoni diventano figli di `root` e

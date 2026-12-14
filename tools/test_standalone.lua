@@ -1875,7 +1875,7 @@ do
     end
     -- review B2: in a book (FileManager closed) the Home is not on screen, but the
     -- building blocks (menu, tokens, icons) are still LibriMela's: available() (MINOR 6)
-    check("UI API: MINOR 7", API.MINOR == 7)
+    check("UI API: MINOR 8 (S-13: homeAfterReader)", API.MINOR == 8)
     -- 4.10.28: «Correzione colori» for Tascabile (MINOR 7)
     do
         local CF = require("librimela/colorfix")
@@ -4973,6 +4973,52 @@ if type(PLUGIN_FILES) == "table" then
     check("4.10.26: no code looks for SimpleUI (comments aside)", #sui == 0, table.concat(sui, ", "))
 else
     check("PLUGIN_FILES given by run_tests.py", false)
+end
+
+print("== S-13: the house in a book always goes to the Home (UX analysis 14/12/2026)")
+do
+    local API = require("librimela/integration/ui")
+    local mode0 = Router.isStandalone()
+    Router.setMode("standalone")
+    Router._reset(); Router.state.started = true
+    -- KOReader's "file browser" tab of the reader, shown as the house with the drawer
+    local left = 0
+    local m = { tab_item_table = { { icon = "appbar.navigation" },
+        { icon = "appbar.filebrowser", callback = function() left = left + 1 end } }, last_tab_index = 1 }
+    RT.prepare(m, true, ".")
+    Router.markReturn("library") -- the book was opened from the Library
+    check("S-13: the API says nothing before the house", not API.homeAfterReader())
+    m.tab_item_table[3].callback()
+    check("S-13: the house still closes the book (KOReader's callback)", left == 1)
+    check("S-13: the house asks for the Home, not the Library", Router.state.return_to == "home")
+    check("S-13: a guest can ask whether the Home was asked (MINOR 8)",
+        (tonumber(API.MINOR) or 0) >= 8 and API.homeAfterReader() == true)
+    local show, reason, screen = Router.decideOnFileManager()
+    check("S-13: the new FileManager shows the Home", show and reason == "return" and screen == "home")
+    check("S-13: the request is used once", not API.homeAfterReader())
+    RT.prepare(m, true, ".")
+    m.tab_item_table[3].callback()
+    check("S-13: the callback is wrapped once (prepare again)", left == 2 and API.homeAfterReader())
+    Router._reset(); Router.state.started = true
+    -- without the drawer the tab shows KOReader's library icon: it keeps its old way
+    local m2 = { tab_item_table = { { icon = "appbar.filebrowser", callback = function() left = left + 1 end } } }
+    RT.prepare(m2, false, ".")
+    Router.markReturn("library")
+    m2.tab_item_table[1].callback()
+    check("S-13: no drawer, no house: back where the book was opened", Router.state.return_to == "library"
+        and not API.homeAfterReader())
+    -- the file manager's own menu is not the reader's
+    local m3 = { tab_item_table = { { icon = "appbar.filebrowser", callback = function() left = left + 1 end } } }
+    RT.prepare(m3, true, ".", true)
+    Router._reset(); Router.state.started = true
+    m3.tab_item_table[2].callback()
+    check("S-13: the file manager's menu is left alone", not API.homeAfterReader())
+    -- the Home action of the book's menu and the gesture ask for it too
+    Router._reset(); Router.state.started = true
+    Router.markGoHome()
+    check("S-13: markGoHome = return home + the API flag", Router.state.return_to == "home" and API.homeAfterReader())
+    Router._reset()
+    if not mode0 then Router.setMode("native") end
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))
