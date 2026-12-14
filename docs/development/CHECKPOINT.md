@@ -1,6 +1,6 @@
 # CHECKPOINT — LibriMela 4
 
-Aggiornato: 13/12/2026. Ultima release: **4.10.34** (tag `v4.10.34` su `main`, sezione più sotto). Prima, 4.10.28: «Correzione colori»
+Aggiornato: 13/12/2026. Ultima release: **4.10.35** (tag `v4.10.35` su `main`, sezione più sotto). Prima, 4.10.28: «Correzione colori»
 (D90), un'impostazione sola per fumetti, PDF, copertine e schermate, di partenza a «Media» per scelta
 dell'utente; UI API MINOR 7 per Tascabile; «Ripristina griglia precedente» voce per voce (revisione
 della 4.10.27); via `R.keepLibrary`. La 4.10.27 aveva tolto la griglia
@@ -45,9 +45,9 @@ le prove «con SimpleUI vero» (K-11) non sono più un punto aperto. La 4.10.23 
 
 ## Test
 
-| Suite | Risultato alla 4.10.34 |
+| Suite | Risultato alla 4.10.35 |
 |---|---|
-| 3.x (`tools/test_librimela.lua`) | 751/751 (4.10.34: riconoscimento prudente dei colori, carte con bande e bordi, «Questo libro»); 4.10.33: 667/667; 4.10.28: 545/545 |
+| 3.x (`tools/test_librimela.lua`) | 765/765 (4.10.35: «Questo libro» con i colori scelti a mano, lista che segue il livello, test più forti della revisione); 4.10.34: 751/751 ( riconoscimento prudente dei colori, carte con bande e bordi, «Questo libro»); 4.10.33: 667/667; 4.10.28: 545/545 |
 | 4.x (`tools/test_standalone.lua`) | 1312/1312 (4.10.34: copertina oltre il tetto senza copia, M5); 4.10.33: 1311/1311; 4.10.28: 1248/1248 |
 | Simulazione Colorsoft (`tools/test_colorsoft_sim.lua`, solo sviluppo) | 44/44: decisione del waveform come `framebuffer_mxcfb.lua` del Kindle (GLRC16/GCC16 solo con dither e REAGL o full, flashui grande dal 25%), modello del pannello, nessuna traccia in build.py |
 | Emulatore, simulazione Colorsoft dal vivo (`COLORSOFT_SIM=1`) | 4.10.34: 72 prove sui libri sintetici (zoom di partenza, «Pagina intera», «Larghezza»; Media e Forte), carte con bande o bordi GCC16 0, fumetti a colori a colori, 0 ERROR; misure in `correzioni/simula-colorsoft/misure-41034.md` delle note. Prima prova il 13/12 (fumetto a Media = GCC16 all'apertura e GLRC16 a ogni pagina, a Spenta GC16 e GLR16) |
@@ -85,6 +85,18 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 ## Dove riprendere
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
+
+## 4.10.35 (14/12/2026)
+
+Ritocchi della revisione della 4.10.34 (che la giudica la base stabile della Correzione colori).
+- D2: con i colori cambiati a mano in KOReader «Questo libro» dice «colori scelti a mano», nessuna voce è spuntata, e scegliendone una il libro torna a LibriMela (`CF.giveBack`: `librimela_color_choice = false` fino alla prossima scelta a mano, anche per le scelte di prima della 4.10.28).
+- D3: cambiando livello a menu aperto «Questo libro» compare o sparisce subito (la lista aperta si riempie di nuovo).
+- D6: il test di M5 guarda la saturazione con cui la pagina è disegnata; nuovi test per bordi in alto e in basso (M4), seconda tinta su tre settori (M2), voci con i colori scelti a mano (M1). Mutazioni: 9 su 9 prese (le 4 della revisione e 5 sulle correzioni).
+- D7 non corretto: tenere la saturazione fissa in vista continua darebbe la saturazione a colori alle carte tinte. Scritto in L-05 con D1, D5, T4, i fumetti con colori di una sola famiglia e il poco colore vicino al limite. D90: due tinte lontane da 60° a 120° (D4).
+- Test 765/765 e 1312/1312, simulazione 44/44, luacheck 0, CI verde su 42788f0; tag v4.10.35, 4 asset, SHA-256 uguali alla build pulita in WSL (zip 2cdde7a9…, update 53b7e75e…).
+- E-3 nell'emulatore: 4.10.22 → 4.10.35 con Tascabile 0.37.5, SHA verificato, uscita 85, 0 ERROR, impostazioni conservate, `color_fix` non salvato, Media spuntata. Nel PDF di prova: Spenta e poi Media a menu aperto, «Questo libro» sparisce e torna subito; dopo un tocco sulla Saturazione di KOReader la voce dice «colori scelti a mano» con nessuna scelta spuntata; «Automatico» la spunta e il sidecar ha `librimela_color_choice = false`. Statistiche 2 → 3 righe, integrità ok (la riga di chiusura di KOReader non è nel registro della seconda sessione: statistiche e sidecar però salvati); istanza cancellata.
+- Prova sulla copia del Kindle non fatta per questa release: la prova finale con Tascabile 0.40.4 la fa la sessione di analisi.
+- Non provato sul Kindle fisico.
 
 ## 4.10.34 (13/12/2026)
 
