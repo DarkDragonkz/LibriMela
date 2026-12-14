@@ -4149,7 +4149,7 @@ do
     for _, n in ipairs(names) do package.loaded[n] = saved[n] end
     check("SET_STATUSES have labels", Data.STATUS_ROW[Data.SET_STATUSES[1]] == "In lettura"
         and Data.STATUS_ROW[Data.SET_STATUSES[2]] == "In pausa" and Data.STATUS_ROW[Data.SET_STATUSES[3]] == "Terminato")
-    local h = io.open(PLUGIN_DIR .. "/librimela/standalone/library.lua", "r"); local src = h:read("*a"); h:close()
+    local h = io.open(PLUGIN_DIR .. "/librimela/standalone/book_actions.lua", "r"); local src = h:read("*a"); h:close()
     check("Libreria: «Stato…» in the book menu, current status checked",
         src:find('text = "Stato…"', 1, true) and src:find("checked = cur == s", 1, true) and true or false)
 end
@@ -4414,14 +4414,18 @@ do
             check("G4-6: no file manager -> not offered", Nav.deleteBook("/b/x.epub") == false)
             Nav.fm = saved_fm
         end
-        local src = io.open(PLUGIN .. "/librimela/standalone/library.lua"):read("*a")
+        -- S-04: the sheet is in book_actions.lua, shared by every screen
+        local src = io.open(PLUGIN .. "/librimela/standalone/book_actions.lua"):read("*a")
         check("G4-6: the book's actions offer «Elimina…» and the status sheet «Da leggere»",
             src:find('"Elimina…"', 1, true) ~= nil and src:find("Data.markUnread(", 1, true) ~= nil)
         -- seen in the emulator: the deleted book stayed in the list (refresh reuses the scan)
         local del = src:find("Nav.deleteBook(fp, function()", 1, true)
+        local lsrc = io.open(PLUGIN .. "/librimela/standalone/library.lua"):read("*a")
+        local ad = lsrc:find("after_delete = function()", 1, true)
         check("G4-6: after «Elimina» the Libreria scans again", del ~= nil
-            and src:find("self:load(); self:refresh()", del, true) ~= nil
-            and src:find("self:load(); self:refresh()", del, true) < del + 200)
+            and src:find("o.after_delete()", del, true) ~= nil and ad ~= nil
+            and lsrc:find("self:load(); self:refresh()", ad, true) ~= nil
+            and lsrc:find("self:load(); self:refresh()", ad, true) < ad + 100)
     end
     -- group 4, item 5: «Ordina e filtra» with Tascabile
     do
@@ -5019,6 +5023,124 @@ do
     check("S-13: markGoHome = return home + the API flag", Router.state.return_to == "home" and API.homeAfterReader())
     Router._reset()
     if not mode0 then Router.setMode("native") end
+end
+
+print("== S-04: one sheet for a long press on a book, everywhere (14/12/2026)")
+do
+    local Data = require("librimela/standalone/data")
+    local Nav = require("librimela/standalone/nav")
+    local Actions = require("librimela/actions")
+    local okBA, BA = pcall(require, "librimela/standalone/book_actions")
+    check("S-04: the shared sheet exists", okBA and type(BA) == "table" and type(BA.show) == "function", tostring(BA))
+    -- widgets that return what they are given, KOReader's stubbed (as loadUi above)
+    local cap = {} -- luacheck: ignore 331 (filled by the fake widgets)
+    local fakeW = setmetatable({
+        coverTile = function(o) cap.tile = o; return o end,
+        listRow = function(o) cap.row = o; return o end,
+        continueCard = function(o) cap.card = o; return o end,
+        px = function(v) return v end, hasText = function(v) return type(v) == "string" and v ~= "" end,
+    }, { __index = function() return function() return {} end end })
+    local function stub()
+        local t = {}
+        t.extend = function(_, o) return setmetatable(o or {}, { __index = t }) end
+        t.new = t.extend
+        return setmetatable(t, { __index = function() return function() return {} end end })
+    end
+    local function load(path)
+        local real_require = require
+        local W0 = package.loaded["librimela/standalone/widgets"]
+        package.loaded["librimela/standalone/widgets"] = fakeW
+        require = function(m)
+            if m:find("^librimela/") and m ~= "librimela/ui" then return real_require(m) end
+            local ok, mod = pcall(real_require, m)
+            if ok and type(mod) == "table" then return mod end
+            return stub()
+        end
+        local ok, mod = pcall(function() return assert(loadfile(PLUGIN .. path))() end)
+        require = real_require
+        package.loaded["librimela/standalone/widgets"] = W0
+        return ok and mod or nil, mod
+    end
+    local saved = { show = Actions.show, fm = Nav.fm, info = Data.bookInfo, ext = Data.isExt, folder = Nav.showInFolder,
+        cols = Data.collections, incol = Data.inCollection }
+    local shown, folder = {}, {}
+    Actions.show = function(o) table.insert(shown, o) end
+    Nav.fm = function() return { bookinfo = { show = function() end }, showDeleteFileDialog = function() end } end
+    Data.bookInfo = function(fp) return { title = "Dune", kind = "Libro", ext = fp:find("^tascabile:") and true or nil } end
+    Data.isExt = function(fp) return fp:find("^tascabile:") ~= nil end
+    Data.collections = function() return {} end
+    Data.inCollection = function() return false end
+    Nav.showInFolder = function(_, _, from) table.insert(folder, from) end
+    local function texts()
+        local o = shown[#shown]
+        if not o then return "" end
+        local t = {}
+        for _, it in ipairs(o.items or {}) do table.insert(t, it.text) end
+        return table.concat(t, "|")
+    end
+    local SHEET = "Apri|Informazioni sul libro|Aggiungi ai Preferiti|Stato…|Categoria…|Mostra nella cartella|Elimina…"
+    local fp = "/b/dune.epub"
+    if okBA then
+        BA.show(fp, Data.bookInfo(fp), { from = "home" })
+        check("S-04: the sheet: open, info, favourites, status, category, folder, delete", texts() == SHEET, texts())
+        BA.show("tascabile:op", Data.bookInfo("tascabile:op"), { from = "home" })
+        check("S-04: a provider's item: the provider's own actions", folder[#folder] == "home")
+    end
+    local function screen(path, name)
+        local M, err = load(path)
+        check("S-04: " .. name .. " loads", M ~= nil, tostring(err))
+        return M and setmetatable({ _shown = false }, { __index = M }) or nil
+    end
+    local Lib = screen("/librimela/standalone/library.lua", "library.lua")
+    if Lib then
+        cap = {}; shown = {}
+        Lib:row({ file = fp }, 500)
+        cap.row.hold_callback()
+        check("S-04: Libreria, list: long press = the sheet", texts() == SHEET, texts())
+        shown = {}; cap.row.more_callback()
+        check("S-04: Libreria, list: ⋯ = the sheet", texts() == SHEET)
+        Lib.homonyms = {}
+        Lib:tile({ file = fp }, 200)
+        shown = {}; cap.tile.hold_callback()
+        check("S-04: Libreria, grid: long press = the sheet", texts() == SHEET)
+        check("S-04: Libreria, grid: ⋯ on the tile too", type(cap.tile.more_callback) == "function")
+        if cap.tile.more_callback then shown = {}; cap.tile.more_callback(); check("S-04: grid ⋯ = the sheet", texts() == SHEET) end
+    end
+    local Home = screen("/librimela/standalone/home.lua", "home.lua")
+    if Home then
+        local nfolder = #folder
+        cap = {}; shown = {}
+        Home:card(fp, 300, 200)
+        cap.card.hold_callback()
+        check("S-04: Home, «Continua a leggere»: long press = the sheet, not KOReader's file manager",
+            texts() == SHEET and #folder == nfolder, texts())
+        shown = {}
+        Home:tile(fp, 200)
+        cap.tile.hold_callback()
+        check("S-04: Home, shelf: long press = the sheet", texts() == SHEET and #folder == nfolder)
+    end
+    local Hist = screen("/librimela/standalone/history.lua", "history.lua")
+    if Hist then
+        cap = {}; shown = {}
+        Hist.info = function() return Data.bookInfo(fp) end
+        Hist:row({ file = fp }, 500)
+        cap.row.hold_callback()
+        check("S-04: Cronologia: the same sheet, with «Togli dalla cronologia» before «Elimina…»",
+            texts() == SHEET:gsub("|Elimina…", "|Togli dalla cronologia|Elimina…"), texts())
+    end
+    local Search = screen("/librimela/standalone/search.lua", "search.lua")
+    if Search then
+        cap = {}; shown = {}
+        local own = rawget(getmetatable(Search).__index, "bookRow") -- KOReader's classes are stubs here
+        check("S-04: Cerca builds its book rows in bookRow", type(own) == "function")
+        if type(own) == "function" then
+            Search:bookRow(fp, 1, 500)
+            check("S-04: Cerca: long press = the sheet (before: nothing)", cap.row and cap.row.hold_callback ~= nil)
+            if cap.row and cap.row.hold_callback then cap.row.hold_callback(); check("S-04: Cerca sheet", texts() == SHEET, texts()) end
+        end
+    end
+    Actions.show, Nav.fm, Data.bookInfo, Data.isExt, Nav.showInFolder = saved.show, saved.fm, saved.info, saved.ext, saved.folder
+    Data.collections, Data.inCollection = saved.cols, saved.incol
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

@@ -120,6 +120,28 @@ function Search:elsewhere()
     return rows
 end
 
+--- A found book. S-04: long press = the sheet of every LibriMela screen (before: nothing).
+function Search:bookRow(fp, i, w)
+    local Nav = require("librimela/standalone/nav")
+    local info = Data.bookInfo(fp)
+    return W.listRow{
+        name = "search:book:" .. i, title = info.title, authors = info.authors, kind = info.kind,
+        percent = info.percent, caption = info.caption,
+        status_label = not info.ext and info.status and Data.STATUS_ROW[info.status] or nil,
+        ext = info.ext, source = info.source, offline = info.offline, new_count = info.new_count,
+        width = w,
+        cover = function(cw, ch)
+            local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))
+            if bb then self.has_images = true end
+            return W.cover(bb, info.title, info.authors, cw, ch)
+        end,
+        callback = function() Nav.openBook(fp, self, "search") end,
+        hold_callback = function()
+            require("librimela/standalone/book_actions").show(fp, info, { screen = self, from = "search" })
+        end,
+    }
+end
+
 function Search:build()
     self.has_images = false -- 4.10.19 (review LM-ui M2): only the covers of this build count
     local BottomContainer = require("ui/widget/container/bottomcontainer")
@@ -163,21 +185,7 @@ function Search:build()
         local more = #found > fit
         if more then fit = math.max(0, math.floor((room - W.px(52)) / row_h)) end
         for i = 1, math.min(fit, #found) do
-            local fp = found[i].file
-            local info = Data.bookInfo(fp)
-            add(W.listRow{
-                name = "search:book:" .. i, title = info.title, authors = info.authors, kind = info.kind,
-                percent = info.percent, caption = info.caption,
-                status_label = not info.ext and info.status and Data.STATUS_ROW[info.status] or nil,
-                ext = info.ext, source = info.source, offline = info.offline, new_count = info.new_count,
-                width = w,
-                cover = function(cw, ch)
-                    local bb = Data.cover(fp, cw - W.px(2), ch - W.px(2))
-                    if bb then self.has_images = true end
-                    return W.cover(bb, info.title, info.authors, cw, ch)
-                end,
-                callback = function() Nav.openBook(fp, self, "search") end,
-            }, row_h)
+            add(self:bookRow(found[i].file, i, w), row_h)
         end
         if more then
             add(UI.row{ width = w, label = "Mostra tutti nella Libreria", chevron = true, name = "search:all",

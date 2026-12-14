@@ -278,16 +278,31 @@ end
 function W.coverTile(o)
     local cover_h = math.floor(o.width * 3 / 2)
     local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
-    local vg = VerticalGroup:new{
+    -- S-04 (14/12/2026): ⋯ right of the title and caption (the book's actions), as in the
+    -- rows of the list; its touch area is 44 units high (S-11)
+    local more_w = o.more_callback and px(44) or 0
+    local text_w = o.width - more_w
+    local texts = VerticalGroup:new{
         align = "left",
-        o.cover(o.width, cover_h),
-        VerticalSpan:new{ width = px(6) },
-        TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = o.width, padding = 0 },
+        TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = text_w, padding = 0 },
         TextWidget:new{ text = W.fitParts(o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")),
-                W.fitsLine(UI.face(12), false, o.width)), face = UI.face(12),
-            fgcolor = hex(W.C.text2), max_width = o.width, padding = 0 },
+                W.fitsLine(UI.face(12), false, text_w)), face = UI.face(12),
+            fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
     }
-    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, vg }
+    local cover = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
+        o.cover(o.width, cover_h) }
+    local under
+    if o.more_callback then
+        local th = math.max(px(44), texts:getSize().h)
+        under = HorizontalGroup:new{ align = "top",
+            UI.Tap:new{ name = o.name and (o.name .. ":text") or nil, callback = o.callback, hold_callback = o.hold_callback,
+                LeftContainer:new{ dimen = Geom:new{ w = text_w, h = th }, texts } },
+            UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
+                CenterContainer:new{ dimen = Geom:new{ w = more_w, h = th }, UI.icon("more", 20) } } }
+    else
+        under = UI.Tap:new{ name = o.name and (o.name .. ":text") or nil, callback = o.callback, hold_callback = o.hold_callback, texts }
+    end
+    return VerticalGroup:new{ align = "left", cover, VerticalSpan:new{ width = px(6) }, under }
 end
 
 --------------------------------------------------------------------------
@@ -395,8 +410,9 @@ function W.groupHeader(label, count, w)
             TextWidget:new{ text = n, face = UI.face(13), fgcolor = hex(W.C.text2), padding = 0 } } }
 end
 
+-- S-04: the text under the cover is 44 units high when it has ⋯ (before 40, for the text only)
 function W.tileHeight(width)
-    return math.floor(width * 3 / 2) + px(6) + px(40)
+    return math.floor(width * 3 / 2) + px(6) + px(44)
 end
 
 --------------------------------------------------------------------------

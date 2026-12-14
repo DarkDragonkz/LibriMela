@@ -233,17 +233,10 @@ function History:setFilter(f)
     self:refresh()
 end
 
+--- Long press or ⋯: the sheet of every LibriMela screen (S-04), with KOReader's own
+-- "Remove from history" (the book, its progress and notes stay).
 function History:showBookActions(fp, info)
-    local Nav = require("librimela/standalone/nav")
-    local items = {
-        { text = "Apri", icon = "page", callback = function() Nav.openBook(fp, self, "history") end },
-    }
-    local f = Nav.fm()
-    if f and f.bookinfo and type(f.bookinfo.show) == "function" then
-        table.insert(items, { text = "Informazioni sul libro", icon = "text", callback = function() f.bookinfo:show(fp) end })
-    end
-    -- KOReader's own "Remove from history": the book, its progress and notes stay
-    table.insert(items, { text = "Togli dalla cronologia", icon = "close", callback = function()
+    local remove = { text = "Togli dalla cronologia", icon = "close", callback = function()
         local RH = readHistory()
         if RH and type(RH.removeItemByPath) == "function" then
             local ok, err = pcall(RH.removeItemByPath, RH, fp)
@@ -251,8 +244,8 @@ function History:showBookActions(fp, info)
         end
         if self._shown then self:refresh() end
         History.notify(HM.removedText())
-    end })
-    require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
+    end }
+    require("librimela/standalone/book_actions").show(fp, info, { screen = self, from = "history", extra = { remove } })
 end
 
 --- A short notice (KOReader's Notification), never a confirmation (D86).

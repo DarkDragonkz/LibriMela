@@ -429,6 +429,7 @@ function Library:tile(it, tw)
         width = tw, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
         hold_callback = function() self:showBookActions(fp, info) end,
+        more_callback = function() self:showBookActions(fp, info) end, -- S-04: ⋯ in the grid too
     }
 end
 
@@ -501,45 +502,19 @@ function Library:showSearch()
     dialog:onShowKeyboard()
 end
 
---- ⋯ / long press on a book: KOReader's own actions; the destructive ones (Elimina,
--- «Da leggere» = Reset) use KOReader's dialogs, which ask first (D86, D87).
--- Provider items: the provider's own actions (as in the Home).
+--- ⋯ / long press on a book: the sheet shared by every LibriMela screen (S-04,
+-- librimela/standalone/book_actions). Favourites redraw only with a collection filter on.
 function Library:showBookActions(fp, info)
-    local Nav = require("librimela/standalone/nav")
-    if Data.isExt(fp) then
-        return Nav.showInFolder(fp, self, "library") -- provider items: their actions menu
-    end
-    -- LibriMela's action sheet (D4.5), the same menu other plugins get from the UI API
-    local items = {
-        { text = "Apri", icon = "page", callback = function() Nav.openBook(fp, self, "library") end },
-    }
-    local fm = Nav.fm()
-    if fm and fm.bookinfo and type(fm.bookinfo.show) == "function" then
-        table.insert(items, { text = "Informazioni sul libro", icon = "text", callback = function() fm.bookinfo:show(fp) end })
-    end
-    local fav = Data.inCollection(fp, "favorites")
-    table.insert(items, { text = fav and "Togli dai Preferiti" or "Aggiungi ai Preferiti", icon = fav and "bookmark-on" or "bookmark", callback = function()
-        Data.toggleFavorite(fp)
-        if self:state().collection then self:refresh() end
-    end })
-    if #Data.collections() > 0 then
-        table.insert(items, { text = "Raccolte…", icon = "collections", callback = function() self:showBookCollections(fp, info) end })
-    end
-    -- 4.10.3: the reading status, as in KOReader's file manager (parity)
-    table.insert(items, { text = "Stato…", icon = "check", callback = function() self:showStatus(fp, info) end })
-    table.insert(items, { text = "Categoria…", icon = "filter", callback = function() self:showCategory(fp, info) end })
-    table.insert(items, { text = "Mostra nella cartella", icon = "folder", callback = function() Nav.showInFolder(fp, self, "library") end })
-    -- 4.10.16 (group 4, item 6, D87): deletes the file: KOReader's dialog asks first
-    if Nav.fm() and type(Nav.fm().showDeleteFileDialog) == "function" then
-        table.insert(items, { text = "Elimina…", icon = "close", callback = function()
-            Nav.deleteBook(fp, function()
-                -- the Libreria rescans: the deleted file is gone from the list
-                if self._shown then self:load(); self:refresh() end
-                Library.notify("Eliminato")
-            end)
-        end })
-    end
-    require("librimela/actions").show{ title = info and info.title or Data.fileTitle(fp), items = items }
+    require("librimela/standalone/book_actions").show(fp, info, {
+        screen = self, from = "library",
+        refresh = function(kind)
+            if not self._shown then return end
+            if (kind == "favorites" or kind == "collections") and not self:state().collection then return end
+            self:refresh()
+        end,
+        -- the Libreria rescans: the deleted file is gone from the list
+        after_delete = function() if self._shown then self:load(); self:refresh() end end,
+    })
 end
 
 --- A short notice (KOReader's Notification), never a confirmation (D86).
@@ -548,68 +523,11 @@ function Library.notify(text)
     if ok and Notification then UIManager:show(Notification:new{ text = text }) end
 end
 
---- «Da leggere · In lettura · In pausa · Terminato», the current one checked.
--- «Da leggere» (D87, 4.10.17) is a status like the others: only summary.status
--- changes, nothing is deleted, so nothing is asked; a short notice says it is done.
-function Library:showStatus(fp, info)
-    local cur = info and info.status
-    local items = { { text = Data.STATUS_ROW.new, checked = cur == "new" or nil, callback = function()
-        if Data.markUnread(fp, cur) then
-            self:refresh()
-            Library.notify("Segnato «Da leggere»")
-        end
-    end } }
-    for _, s in ipairs(Data.SET_STATUSES) do
-        table.insert(items, { text = Data.STATUS_ROW[s], checked = cur == s or nil,
-            callback = function()
-                if Data.setBookStatus(fp, s) then self:refresh() end
-            end })
-    end
-    require("librimela/actions").show{ title = "Stato", items = items }
-end
-
---- KOReader's collections with this book ticked: a tap adds or removes it (KOReader
--- writes its own collection file). New collections: KOReader's screen.
-function Library.collectionChoices(fp, on_change)
-    local items = {}
-    for _, c in ipairs(Data.collections()) do
-        local on = Data.inCollection(fp, c.id)
-        table.insert(items, { text = (on and "✓  " or "") .. c.label, callback = function()
-            Data.toggleCollection(fp, c.id)
-            if on_change then on_change() end
-        end })
-    end
-    table.insert(items, { text = "Gestisci le raccolte (KOReader)",
-        callback = function() require("librimela/standalone/nav").nativeCollections() end })
-    return items
-end
-
-function Library:showBookCollections(fp, info)
-    require("librimela/actions").show{ title = "Raccolte · " .. (info and info.title or Data.fileTitle(fp)),
-        items = Library.collectionChoices(fp, function() if self:state().collection then self:refresh() end end) }
-end
-
---- Category of a local file (Libro, Manga, Comics) or automatic (from the file).
-Library.CATEGORY_LABELS = { books = "Libro", manga = "Manga", comics = "Comics" }
-function Library.categoryChoices(fp, on_change)
-    local forced = Data.categoryOverride(fp)
-    local items = { { text = (forced == nil and "✓  " or "") .. "Automatica (dal file)", callback = function()
-        Data.setCategory(fp, nil)
-        if on_change then on_change() end
-    end } }
-    for _, c in ipairs(Data.CATEGORIES) do
-        table.insert(items, { text = (forced == c and "✓  " or "") .. Library.CATEGORY_LABELS[c], callback = function()
-            Data.setCategory(fp, c)
-            if on_change then on_change() end
-        end })
-    end
-    return items
-end
-
-function Library:showCategory(fp, info)
-    require("librimela/actions").show{ title = "Categoria · " .. (info and info.title or Data.fileTitle(fp)),
-        items = Library.categoryChoices(fp, function() self:refresh() end) }
-end
+-- the status, collection and category sheets moved to book_actions (S-04)
+local BA = require("librimela/standalone/book_actions")
+Library.collectionChoices = BA.collectionChoices
+Library.categoryChoices = BA.categoryChoices
+Library.CATEGORY_LABELS = BA.CATEGORY_LABELS
 
 --- "Ordina e filtra" sheet: order, view, reading status, format, collection, offline.
 -- Every choice applies at once (the Libreria below is redrawn) and is saved.

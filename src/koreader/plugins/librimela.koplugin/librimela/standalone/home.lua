@@ -341,7 +341,7 @@ function Home:card(fp, cw, ch)
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind, ext = info.ext,
         percent = info.percent, caption = info.caption, width = cw, height = ch, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
-        hold_callback = function() self:showInFolder(fp) end,
+        hold_callback = function() self:showBookActions(fp, info) end,
     }
 end
 
@@ -351,7 +351,7 @@ function Home:tile(fp, tw)
         name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
         width = tw, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
-        hold_callback = function() self:showInFolder(fp) end,
+        hold_callback = function() self:showBookActions(fp, info) end,
     }
 end
 
@@ -360,6 +360,11 @@ end
 --------------------------------------------------------------------------
 function Home:openBook(fp) require("librimela/standalone/nav").openBook(fp, self, "home") end
 function Home:showInFolder(fp) require("librimela/standalone/nav").showInFolder(fp, self, "home") end
+--- S-04: a long press opens the sheet of every LibriMela screen; before, it left
+-- LibriMela for KOReader's file manager («Mostra nella cartella» is in the sheet).
+function Home:showBookActions(fp, info)
+    require("librimela/standalone/book_actions").show(fp, info, { screen = self, from = "home" })
+end
 function Home:onTab(id) require("librimela/standalone/nav").go(self.plugin, id, self, "home") end
 
 --------------------------------------------------------------------------
