@@ -141,12 +141,47 @@ function UI.Track:paintTo(bb, x, y)
     local v = math.max(0, math.min(1, tonumber(self.value) or 0))
     local done = v > 0 and math.max(1, math.floor(self.width * v)) or 0
     if done == 0 then return end
-    local a = UI.accent()
+    local a = self.fill ~= "ink" and UI.accent() -- D98: fill = "ink" for the second bar of a card
     if a and type(bb.paintRectRGB32) == "function" then
         bb:paintRectRGB32(x, y, done, self.height, hex(a))
     else
         bb:paintRect(x, y, done, self.height, hex(UI.COLOR.ink))
     end
+end
+
+--- D98: a solid rectangle. color = "accent" (orange with colour rendering on, ink
+-- otherwise), "ink", or a "#RRGGBB" grey. The accent is blitted as RGB32 (paintRect
+-- would turn it into its grey).
+UI.Block = Widget:extend{ width = 0, height = 0, color = "ink" }
+function UI.Block:getSize() return Geom:new{ w = self.width, h = self.height } end
+function UI.Block:paintTo(bb, x, y)
+    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
+    if self.width <= 0 or self.height <= 0 then return end
+    if self.color == "accent" then
+        local a = UI.accent()
+        if a and type(bb.paintRectRGB32) == "function" then
+            return bb:paintRectRGB32(x, y, self.width, self.height, hex(a))
+        end
+        return bb:paintRect(x, y, self.width, self.height, hex(UI.COLOR.ink))
+    end
+    bb:paintRect(x, y, self.width, self.height, hex(self.color == "ink" and UI.COLOR.ink or self.color))
+end
+
+--- D98: a line that is also a progress bar: grey rule over the whole width, the
+-- part done (from `start` px) in the accent and `bar_h` px thick, centred on it.
+UI.RuleProgress = Widget:extend{ width = 0, rule_h = 2, bar_h = 3, start = 0, value = 0, rule_color = nil }
+function UI.RuleProgress:getSize() return Geom:new{ w = self.width, h = math.max(self.rule_h, self.bar_h) } end
+function UI.RuleProgress:paintTo(bb, x, y)
+    local h = math.max(self.rule_h, self.bar_h)
+    self.dimen = Geom:new{ x = x, y = y, w = self.width, h = h }
+    bb:paintRect(x, y + math.floor((h - self.rule_h) / 2), self.width, self.rule_h,
+        hex(self.rule_color or UI.COLOR.rule))
+    local v = math.max(0, math.min(1, tonumber(self.value) or 0))
+    local span = self.width - self.start
+    local done = v > 0 and math.max(1, math.floor(span * v)) or 0
+    if done <= 0 then return end
+    UI.Block:new{ width = done, height = self.bar_h, color = "accent" }:paintTo(bb, x + self.start,
+        y + math.floor((h - self.bar_h) / 2))
 end
 
 --- Track with the percentage at its right ("42%"), as in the Libreria rows.

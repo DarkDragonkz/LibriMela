@@ -11,10 +11,11 @@ closing the Home). Nothing of KOReader is patched:
     FileManager; LibriMela's FileManager init asks the router and shows the
     Home again (main.lua initFileManager).
 
-Sections (real data only, librimela/standalone/data):
-  status bar · "Home" + daily goal ring + streak · Continua a leggere (2 cards)
-  · one shelf Recenti | Da leggere | Aggiunti (cover tiles) · Raccolte (pinned
-  collections with books, in the space left) · bottom bar Home · Libreria · Esplora · Cerca · Altro
+Sections (real data only, librimela/standalone/data), D98 «Mela × giornale»:
+  status bar · serif "Home" with today's minutes and the streak as big numbers,
+  heavy black rule · Continua a leggere (the big card, then two rows whose line is
+  the progress) · one shelf Da leggere | Aggiunti (cover tiles, «Tutti ›») ·
+  bottom bar Home · Libreria · Esplora · Cerca · Altro
   A section without real content is not shown (D4.10).
 --]]
 local Device = require("device")
@@ -76,32 +77,38 @@ function Home:build()
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
     self.status_slot = W.screenStatusBar(w, self.plugin)
     add(self.status_slot, W.px(30))
-    add(self:header(w), W.px(86))
+    -- D98: serif «Home», big numbers at the right, the heavy black rule
+    add(W.largeHead("Home", w, self:headerStats()), W.px(W.LARGE_HEAD_FULL_H))
 
-    local recent = Data.recentEntries(2 + 8, self.plugin and self.plugin.ui)
-    -- D4.10: every section only with real content. Continua a leggere: the two most
-    -- recent books not finished nor on hold (those stay in Recenti)
-    local cont, rest = Data.continueSplit(recent, 2)
-    if #cont > 0 then
-        add(VerticalSpan:new{ width = W.px(10) }, W.px(10))
-        add(W.sectionTitle("Continua a leggere", w), W.px(46))
-        local gap = W.px(14)
-        local ch = W.px(150)
-        local cw = math.floor((w - gap) / 2)
-        local row = HorizontalGroup:new{ align = "top" }
-        for i = 1, #cont do
-            table.insert(row, self:card(cont[i], cw, ch))
-            if i < #cont then table.insert(row, HorizontalSpan:new{ width = gap }) end
-        end
-        add(row, ch)
-    end
-
-    -- one shelf, three views (Recenti · Da leggere · Aggiunti), as many rows as fit;
-    -- also without any history (Da leggere, Aggiunti); empty views are not offered
+    local recent = Data.recentEntries(Home.CONTINUE_N + 8, self.plugin and self.plugin.ui)
+    -- D4.10: every section only with real content. Continua a leggere: the most
+    -- recent books not finished nor on hold (those stay out). D98: the first in the
+    -- big card, the next ones as rows whose line is their progress bar.
+    local cont, rest = Data.continueSplit(recent, Home.CONTINUE_N)
     local landscape = sw > sh
+    if #cont > 0 then
+        add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
+        add(W.sectionLabel("Continua a leggere", w), W.px(W.SECTION_LABEL_H))
+        local card = self:card(cont[1], w)
+        add(card, card:getSize().h)
+        local row_h = W.px(W.READING_ROW_H) + W.px(W.T.LENGTH.rule_row + 1)
+        local tgap0 = W.px(18)
+        local shelf_min = W.px(8) + W.px(W.TABS_H) + W.px(8) + W.tileHeight(math.floor((w - 3 * tgap0) / 4), true)
+        for i = 2, #cont do
+            -- the rows give way to the shelf (portrait): one shelf row must stay
+            if not landscape and avail - row_h < shelf_min and i > 2 then break end
+            if i == 2 then add(VerticalSpan:new{ width = W.px(4) }, W.px(4)) end
+            add(self:row(cont[i], w), row_h)
+        end
+    end
+    rest = rest or {}
+
+    -- one shelf, two views (Da leggere · Aggiunti, D98: no «Recenti»), as many rows
+    -- as fit; empty views are not offered
     local tgap = W.px(18)
-    local title_h = W.px(20) + W.px(46)
-    local cols, tw, th, max_rows = Home.shelfGrid(w, avail, landscape, tgap, title_h, W.tileHeight)
+    local title_h = W.px(8) + W.px(W.TABS_H) + W.px(8)
+    local cols, tw, th, max_rows = Home.shelfGrid(w, avail, landscape, tgap, title_h,
+        function(x) return W.tileHeight(x, true) end)
     local shown_shelf = false
     if max_rows > 0 then
         local lists, has = {}, {}
@@ -109,11 +116,12 @@ function Home:build()
             lists[id] = self:shelfFiles(id, rest, max_rows * cols)
             has[id] = #lists[id] > 0
         end
-        local active = Home.pickShelf(Router.state.home_shelf or "recent", has)
+        local active = Home.pickShelf(Router.state.home_shelf or "unread", has)
         if active then
             shown_shelf = true
-            add(VerticalSpan:new{ width = W.px(20) }, W.px(20))
-            add(self:shelfTabs(w, has, active), W.px(46))
+            add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
+            add(self:shelfTabs(w, has, active), W.px(W.TABS_H))
+            add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
             local files = lists[active]
             local rows = math.min(math.ceil(#files / cols), max_rows)
             for r = 1, rows do
@@ -128,16 +136,6 @@ function Home:build()
                 add(hg, th)
             end
         end
-    end
-
-    -- the collections pinned to the Home (Preferiti by default), in the space left
-    local colls = Data.homeCollections(Settings.read(Data.HOME_COLLECTIONS_KEY))
-    local coll_h = W.px(18) + W.px(36) + W.px(46)
-    if #colls > 0 and (avail >= coll_h or landscape) then
-        add(VerticalSpan:new{ width = W.px(18) }, W.px(18))
-        add(require("ui/widget/container/leftcontainer"):new{ dimen = Geom:new{ w = w, h = W.px(36) },
-            W.text("Raccolte", nil, { face = W.serifFace(22, true), bold = true }) }, W.px(36))
-        add(self:collectionChips(colls, w), W.px(46))
     end
 
     if #cont == 0 and not shown_shelf then
@@ -189,61 +187,41 @@ end
 --------------------------------------------------------------------------
 -- Sections
 --------------------------------------------------------------------------
-function Home:header(w)
-    local CenterContainer = require("ui/widget/container/centercontainer")
+--- D98: the numbers at the right of «Home»: minutes of today («12/30 min» with a
+-- daily goal) and the streak, as big numbers over capital labels. A tap opens the
+-- Statistiche; a long press says how KOReader counts the minutes. nil without stats.
+function Home:headerStats()
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
-    local LeftContainer = require("ui/widget/container/leftcontainer")
-    local OverlapGroup = require("ui/widget/overlapgroup")
-    local RightContainer = require("ui/widget/container/rightcontainer")
-    local VerticalGroup = require("ui/widget/verticalgroup")
-    local h = W.px(86)
-    local group = OverlapGroup:new{
-        dimen = Geom:new{ w = w, h = h },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
-            W.text("Home", nil, { face = W.serifFace(40, true), bold = true }) },
-    }
     local stats = Data.readingStats()
-    if stats then
-        local goal_min = tonumber(Settings.read("home_daily_goal_min")) or 0
-        local today_min = Data.minutes(stats.today_secs or 0)
-        local right = HorizontalGroup:new{ align = "center" }
-        if goal_min > 0 then
-            local d = W.px(60)
-            table.insert(right, OverlapGroup:new{
-                dimen = Geom:new{ w = d, h = d },
-                W.ring(d, math.min(1, today_min / goal_min)),
-                CenterContainer:new{ dimen = Geom:new{ w = d, h = d },
-                    VerticalGroup:new{ align = "center",
-                        W.text(tostring(today_min), 16, { bold = true }),
-                        W.text("/" .. goal_min .. " min", 9, { color = W.C.text2 }) } },
-            })
-        else
-            table.insert(right, VerticalGroup:new{ align = "right",
-                W.text(tostring(today_min), 20, { bold = true }),
-                W.text("min oggi", 12, { color = W.C.text2 }) })
-        end
-        table.insert(right, HorizontalSpan:new{ width = W.px(14) })
-        table.insert(right, VerticalGroup:new{ align = "left",
-            W.text(tostring(stats.streak), 20, { bold = true }),
-            W.text(stats.streak == 1 and "giorno di fila" or "giorni di fila", 12, { color = W.C.text2 }) })
-        -- tap on minutes / streak: the "Lettura" statistics screen
-        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = w, h = h },
-            UI.Tap:new{ name = "insights", callback = function()
-                require("librimela/standalone/nav").setParent("insights", "home")
-                require("librimela/standalone/glue").openScreen(self.plugin, "insights")
-            end, hold_callback = function()
-                -- how KOReader counts the minutes (Tascabile request 9)
-                UIManager:show(require("ui/widget/infomessage"):new{ text = Data.todayNote(Data.statsLimits()) })
-            end, right } })
-    end
-    return group
+    if not stats then return nil end
+    local goal_min = tonumber(Settings.read("home_daily_goal_min")) or 0
+    local today_min = Data.minutes(stats.today_secs or 0)
+    local right = HorizontalGroup:new{ align = "top",
+        W.statNumber(Home.minutesText(today_min, goal_min), "oggi"),
+        HorizontalSpan:new{ width = W.px(24) },
+        W.statNumber(tostring(stats.streak), stats.streak == 1 and "giorno di fila" or "giorni di fila") }
+    return UI.Tap:new{ name = "insights", callback = function()
+        require("librimela/standalone/nav").setParent("insights", "home")
+        require("librimela/standalone/glue").openScreen(self.plugin, "insights")
+    end, hold_callback = function()
+        -- how KOReader counts the minutes (Tascabile request 9)
+        UIManager:show(require("ui/widget/infomessage"):new{ text = Data.todayNote(Data.statsLimits()) })
+    end, right }
+end
+
+--- Pure: «12/30 min» with a goal, «12 min» without (D98: the goal ring became a number).
+function Home.minutesText(today_min, goal_min)
+    if (tonumber(goal_min) or 0) > 0 then return ("%d/%d min"):format(today_min, goal_min) end
+    return ("%d min"):format(today_min)
 end
 
 --- Cover provider for a card/tile: cached cover or placeholder; remembers
 -- files the Cover Browser has not indexed yet.
-Home.SHELVES = { "recent", "unread", "added" }
-Home.SHELF_LABELS = { recent = "Recenti", unread = "Da leggere", added = "Aggiunti" }
+-- D98: two views; «Recenti» is gone (the books in reading are above)
+Home.SHELVES = { "unread", "added" }
+Home.SHELF_LABELS = { unread = "Da leggere", added = "Aggiunti" }
+Home.CONTINUE_N = 3 -- the big card and two rows
 
 --- Shelf shown: the chosen one if it has books, else the first that has (nil = none).
 function Home.pickShelf(active, has)
@@ -254,25 +232,15 @@ function Home.pickShelf(active, has)
     return nil
 end
 
---- "Recenti  Da leggere  Aggiunti" (only views with books): the active one in black.
+--- «Da leggere  Aggiunti» (only views with books), the active one underlined in
+-- orange; «TUTTI ›» at the right opens the Libreria.
 function Home:shelfTabs(w, has, active)
-    local CenterContainer = require("ui/widget/container/centercontainer")
-    local HorizontalGroup = require("ui/widget/horizontalgroup")
-    local HorizontalSpan = require("ui/widget/horizontalspan")
-    local LeftContainer = require("ui/widget/container/leftcontainer")
-    local row = HorizontalGroup:new{ align = "center" }
+    local items = {}
     for _, id in ipairs(Home.SHELVES) do
-        if has[id] then
-            if #row > 0 then table.insert(row, HorizontalSpan:new{ width = W.px(30) }) end
-            local on = id == active
-            local label = W.text(Home.SHELF_LABELS[id], nil, { face = W.serifFace(26, on), bold = on,
-                color = on and W.C.ink or W.C.text2 })
-            -- full-height target (46 px), not just the glyphs
-            local target = CenterContainer:new{ dimen = Geom:new{ w = label:getSize().w, h = W.px(46) }, label }
-            table.insert(row, UI.Tap:new{ name = "shelf:" .. id, callback = function() self:setShelf(id) end, target })
-        end
+        if has[id] then table.insert(items, { id = id, label = Home.SHELF_LABELS[id] }) end
     end
-    return LeftContainer:new{ dimen = Geom:new{ w = w, h = W.px(46) }, row }
+    return W.tabs(items, active, function(id) self:setShelf(id) end, w,
+        { label = "Tutti ›", name = "shelf:all", callback = function() self:onTab("library") end })
 end
 
 --- Files of one shelf view (at most n).
@@ -286,38 +254,6 @@ function Home:shelfFiles(id, recent_rest, n)
     -- books of the home folder (provider files left out) + one entry per provider item
     local items = Data.libraryItems(root, Data.SCAN_TTL, self.plugin and self.plugin.ui)
     return Data.shelf(items, { n = n, unread_only = id == "unread", last_read = Data.lastReadMap() })
-end
-
---- Pinned collections as capsules ("Preferiti  3"); a tap opens the Libreria on it.
-function Home:collectionChips(colls, w)
-    local FrameContainer = require("ui/widget/container/framecontainer")
-    local HorizontalGroup = require("ui/widget/horizontalgroup")
-    local HorizontalSpan = require("ui/widget/horizontalspan")
-    local LeftContainer = require("ui/widget/container/leftcontainer")
-    local Blitbuffer = require("ffi/blitbuffer")
-    local h = W.px(44)
-    local row = HorizontalGroup:new{ align = "center" }
-    local used = 0
-    for _, c in ipairs(colls) do
-        local label = HorizontalGroup:new{ align = "center",
-            W.text(c.label, 15, { bold = true, max_width = math.floor(w / 2) }),
-            HorizontalSpan:new{ width = W.px(8) },
-            W.text(tostring(c.count), 15, { color = W.C.text2 }) }
-        local pad = W.px(18)
-        local cw = label:getSize().w + 2 * pad
-        local gap = #row > 0 and W.px(10) or 0
-        if used + gap + cw > w then break end
-        if gap > 0 then table.insert(row, HorizontalSpan:new{ width = gap }) end
-        local chip = FrameContainer:new{ padding = 0, padding_left = pad, padding_right = pad, margin = 0,
-            bordersize = W.px(1), color = Blitbuffer.colorFromString(W.C.card_border),
-            background = Blitbuffer.colorFromString(W.C.card), radius = math.floor(h / 2), height = h,
-            require("ui/widget/container/centercontainer"):new{ dimen = Geom:new{ w = label:getSize().w, h = h - 2 * W.px(1) }, label } }
-        table.insert(row, UI.Tap:new{ name = "collection:" .. c.id, callback = function()
-            require("librimela/standalone/nav").openCollection(self.plugin, self, c.id)
-        end, chip })
-        used = used + gap + cw
-    end
-    return LeftContainer:new{ dimen = Geom:new{ w = w, h = W.px(46) }, row }
 end
 
 function Home:setShelf(id)
@@ -335,12 +271,22 @@ function Home:coverFn(fp, info)
     end
 end
 
-function Home:card(fp, cw, ch)
+function Home:card(fp, w)
     local info = Data.bookInfo(fp)
-    return W.continueCard{
-        name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind, ext = info.ext,
+    return W.readingCard{
+        name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
         percent = info.percent, percent_label = info.percent_label, -- S-12
-        caption = info.caption, width = cw, height = ch, cover = self:coverFn(fp, info),
+        caption = info.caption, width = w, cover = self:coverFn(fp, info),
+        callback = function() self:openBook(fp) end,
+        hold_callback = function() self:showBookActions(fp, info) end,
+    }
+end
+
+function Home:row(fp, w)
+    local info = Data.bookInfo(fp)
+    return W.readingRow{
+        name = "book:" .. fp, title = info.title, kind = info.kind, caption = info.caption,
+        percent = info.percent, width = w, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showBookActions(fp, info) end,
     }
@@ -350,7 +296,7 @@ function Home:tile(fp, tw)
     local info = Data.bookInfo(fp)
     return W.coverTile{
         name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
-        width = tw, cover = self:coverFn(fp, info),
+        width = tw, compact = true, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showBookActions(fp, info) end,
     }

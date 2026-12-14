@@ -28,7 +28,7 @@ Router.state = {
     tab = "home",          -- active tab
     history = {},          -- previous tabs (most recent last), bounded
     library = { page = 1, filter = "all", sort = "recent", status = "any", query = nil, view = "grid" }, -- Library screen position
-    home_shelf = "recent", -- Home shelf: "recent" | "unread" | "added"
+    home_shelf = "unread", -- Home shelf: "unread" | "added" (D98: no «Recenti»)
     pending_screen = nil,  -- screen to show when a plugin window on top closes (integration/ui, D4.6)
     native_fm = false,     -- the user chose KOReader's file manager (Altro): books come back to it (D6.1)
 }
@@ -179,7 +179,7 @@ end
 function Router._reset()
     Router.state = { started = false, return_to = nil, tab = "home", history = {},
                      library = { page = 1, filter = "all", sort = "recent", status = "any", query = nil, view = "grid" },
-                     home_shelf = "recent", native_fm = false }
+                     home_shelf = "unread", native_fm = false }
 end
 
 return Router

@@ -6,6 +6,8 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 Nuovo aspetto «Mela × giornale», scelto dall'utente sui mockup del 15/12/2026.
 
 - Un'unica tabella di colori e misure per tutto il plugin: linee e bordi più scuri (si vedevano appena sul Colorsoft), grigi sulla scala dei 16 livelli dello schermo.
+- Home nuova: «Home» con le grazie sopra una riga nera, minuti di oggi e giorni di fila in numeri grandi («12/30 min» con l'obiettivo, al posto dell'anello). «Continua a leggere» è una scheda grande con le percentuali in grande e il pulsante nero «Riprendi», poi gli altri libri in lettura in righe la cui linea è la barra di avanzamento. Scaffale con «Da leggere» e «Aggiunti» e «Tutti ›» per la Libreria; tolti «Recenti» e le capsule delle raccolte (anche la voce «Raccolte nella Home»).
+- Barra in basso con una riga nera sopra.
 
 ## 4.10.37 — 14/12/2026
 Parole uniche e percentuali con un nome: le ultime scelte dell'analisi dell'interfaccia per LibriMela.

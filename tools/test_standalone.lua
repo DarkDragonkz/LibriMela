@@ -442,7 +442,7 @@ Glue._current = nil
 Router._reset()
 check("library state: no status filter and no query after reset",
     Router.state.library.status == "any" and Router.state.library.query == nil)
-check("Home shelf: Recenti by default", Router.state.home_shelf == "recent")
+check("Home shelf: Da leggere by default (D98)", Router.state.home_shelf == "unread")
 Glue._current = nil
 
 print("== Nav: Lettura (statistics)")
@@ -3034,23 +3034,6 @@ do
     package.loaded["readcollection"] = { coll = { favorites = { a = {}, b = {} }, Manga = {}, Zeta = { c = {} } } }
     check("collectionCount", Data.collectionCount("favorites") == 2 and Data.collectionCount("Manga") == 0
         and Data.collectionCount("nope") == 0)
-    local hc = Data.homeCollections(nil)
-    check("home collections: Preferiti by default", #hc == 1 and hc[1].id == "favorites" and hc[1].label == "Preferiti" and hc[1].count == 2)
-    hc = Data.homeCollections({ "Manga", "Zeta", "favorites" })
-    check("home collections: empty ones left out, KOReader's order", #hc == 2 and hc[1].id == "favorites" and hc[2].id == "Zeta")
-    check("home collections: none pinned -> nothing", #Data.homeCollections({}) == 0)
-    Settings.save("home_collections", nil)
-    local items = Glue.homeCollectionItems()
-    check("menu: one checkbox per collection", #items == 3 and items[1].text == "Preferiti")
-    check("menu: Preferiti checked by default", items[1].checked_func() and not items[3].checked_func())
-    items[3].callback()
-    check("menu: a collection pinned", table.concat(Settings.read("home_collections"), ",") == "favorites,Zeta")
-    items[1].callback()
-    check("menu: Preferiti unpinned", table.concat(Settings.read("home_collections"), ",") == "Zeta" and not items[1].checked_func())
-    Settings.save("home_collections", nil)
-    package.loaded["readcollection"] = { coll = {} }
-    items = Glue.homeCollectionItems()
-    check("menu: no collection -> a disabled hint", #items == 1 and items[1].enabled == false)
     package.loaded["readcollection"] = saved_rc
 end
 
@@ -4462,8 +4445,10 @@ do
         end
         local src = io.open(PLUGIN .. "/librimela/standalone/widgets.lua"):read("*a")
         check("G4-11: W.cover frames the fitted image, not the whole box", src:find("W.fitSize(bw, bh, maxw, maxh)", 1, true) ~= nil)
-        check("G4-11: the kind line stays with a two-line title (dropped only if the card has no room)",
-            src:find("not (two_lines and pct)", 1, true) == nil and src:find("info_h > room", 1, true) ~= nil)
+        -- D98: the big card keeps author and kind under a two-line title and grows instead
+        check("G4-11: the kind line stays with a two-line title (D98: the card grows)",
+            src:find("if W.hasText(o.kind) then table.insert(by, o.kind) end", 1, true) ~= nil
+            and src:find("local inner_h = math.max(ch, info:getSize().h)", 1, true) ~= nil)
     end
     -- group 4, item 8: «min oggi» was 0 in the Home and 1 in Lettura (floor vs round)
     do
@@ -5045,7 +5030,8 @@ do
     local fakeW = setmetatable({
         coverTile = function(o) cap.tile = o; return o end,
         listRow = function(o) cap.row = o; return o end,
-        continueCard = function(o) cap.card = o; return o end,
+        readingCard = function(o) cap.card = o; return o end, -- D98
+        readingRow = function(o) cap.row = o; return o end,
         px = function(v) return v end, hasText = function(v) return type(v) == "string" and v ~= "" end,
     }, { __index = function() return function() return {} end end })
     local function stub()
@@ -5118,7 +5104,7 @@ do
     if Home then
         local nfolder = #folder
         cap = {}; shown = {}
-        Home:card(fp, 300, 200)
+        Home:card(fp, 300)
         cap.card.hold_callback()
         check("S-04: Home, «Continua a leggere»: long press = the sheet, not KOReader's file manager",
             texts() == SHEET and #folder == nfolder, texts())
@@ -5239,8 +5225,9 @@ do
     Data.extLookup = function() return { id = "t" }, { key = "k", title = "Libro", kind = "book", progress = 0.5 } end
     check("S-12: a book: no name", Data.bookInfo("ext:t:k").percent_label == nil)
     Data.extLookup, Data.isExt = saved.lookup, saved.isExt
-    check("S-12: the card writes the name before the percent", src("standalone/widgets.lua"):find("label = o.percent_label", 1, true) ~= nil
-        and src("ui.lua"):find("o.label", 1, true) ~= nil)
+    -- D98: the big card names each number under it («12%» over «NUMERO 2», «17%» over «SERIE»)
+    check("S-12: the card names each percent", src("standalone/widgets.lua"):find("info.percent_label or", 1, true) ~= nil
+        and src("standalone/home.lua"):find("percent_label = info.percent_label", 1, true) ~= nil)
     check("S-12: Content API MINOR 3", require("librimela/content/registry").MINOR == 3)
 end
 
@@ -5278,6 +5265,57 @@ do
         end
     end
     check("D98: no hex colour written in the UI files", #src("ui.lua") > 1000 and #found == 0, table.concat(found, ", "))
+end
+
+-- D98: the Home «Mela × giornale» (pure parts)
+do
+    local function stub()
+        local t = {}
+        t.extend = function(_, o) return setmetatable(o or {}, { __index = t }) end
+        t.new = t.extend
+        return setmetatable(t, { __index = function() return function() return {} end end })
+    end
+    local function loadUi(path)
+        local real_require = require
+        require = function(m) -- luacheck: ignore 121
+            if m:find("^librimela/") and m ~= "librimela/ui" then return real_require(m) end
+            local ok, mod = pcall(real_require, m)
+            if ok and type(mod) == "table" then return mod end
+            return stub()
+        end
+        local ok, mod = pcall(function() return assert(loadfile(PLUGIN .. path))() end)
+        require = real_require -- luacheck: ignore 121
+        return ok and mod or nil, mod
+    end
+    local Wd, werr = loadUi("/librimela/standalone/widgets.lua")
+    check("D98: widgets.lua loads", type(Wd) == "table" and type(rawget(Wd, "cardStats")) == "function", werr)
+    if type(Wd) == "table" and rawget(Wd, "cardStats") then
+        local st = Wd.cardStats({ caption = "Numero 2 · 12%", percent = 0.17, percent_label = "serie" })
+        check("D98: a provider comic: the chapter's percent first, then the series'", #st == 2
+            and st[1].pct == 12 and st[1].label == "Numero 2" and st[1].fill == "accent"
+            and st[2].pct == 17 and st[2].label == "serie" and st[2].fill == "ink")
+        st = Wd.cardStats({ percent = 0.14 })
+        check("D98: a book: one number, «letto», in the accent", #st == 1 and st[1].pct == 14 and st[1].label == "letto"
+            and st[1].fill == "accent")
+        check("D98: no percent, no caption: no numbers", #Wd.cardStats({}) == 0)
+        check("D98: a caption without a percent is not a number", #Wd.cardStats({ caption = "1 nuovo" }) == 0)
+        check("D98: «Riprendi · Numero 2» from the caption", Wd.resumeLabel({ caption = "Numero 2 · 12%" }) == "Riprendi · Numero 2  →")
+        check("D98: a book: «Riprendi»", Wd.resumeLabel({}) == "Riprendi  →")
+        check("D98: capitals", Wd.caps("oggi") == "OGGI" and Wd.caps(nil) == nil)
+        local okT, dT = pcall(function() return Wd.tileHeight(100) - Wd.tileHeight(100, true) end)
+        check("D98: the Home's tiles: title only, less text under the cover", not okT or dT > 0, tostring(dT))
+    end
+    local Ho, herr = loadUi("/librimela/standalone/home.lua")
+    check("D98: home.lua loads", type(Ho) == "table" and type(rawget(Ho, "minutesText")) == "function", herr)
+    if type(Ho) == "table" and rawget(Ho, "minutesText") then
+        check("D98: minutes with a goal: «12/30 min»", Ho.minutesText(12, 30) == "12/30 min")
+        check("D98: minutes without a goal: «12 min»", Ho.minutesText(12, 0) == "12 min" and Ho.minutesText(0, nil) == "0 min")
+        check("D98: the shelf: Da leggere and Aggiunti, no Recenti", table.concat(Ho.SHELVES, ",") == "unread,added")
+        check("D98: three books in reading (card and two rows)", Ho.CONTINUE_N == 3)
+        local src = io.open(PLUGIN .. "/librimela/standalone/home.lua"):read("*a")
+        check("D98: no collection capsules, no goal ring on the Home", src:find("collectionChips", 1, true) == nil
+            and src:find("W.ring(", 1, true) == nil)
+    end
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

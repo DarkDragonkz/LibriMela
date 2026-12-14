@@ -985,24 +985,6 @@ function Data.collectionCount(name)
     return n
 end
 
---- Collections pinned to the Home (setting home_collections; nil = Preferiti),
--- only those with at least one book, in KOReader's order:
--- { { id, label, count }, ... }. count_of(id) (default Data.collectionCount).
-Data.HOME_COLLECTIONS_KEY = "home_collections"
-function Data.homeCollections(pinned, count_of)
-    count_of = count_of or Data.collectionCount
-    if type(pinned) ~= "table" then pinned = { "favorites" } end
-    local want = {}
-    for _, id in ipairs(pinned) do want[id] = true end
-    local out = {}
-    for _, c in ipairs(Data.collections()) do
-        if want[c.id] then
-            local n = count_of(c.id)
-            if n > 0 then table.insert(out, { id = c.id, label = c.label, count = n }) end
-        end
-    end
-    return out
-end
 
 --------------------------------------------------------------------------
 -- Sources, homonyms, groups, pages (D4.10)

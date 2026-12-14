@@ -16,7 +16,7 @@ Apple: i caratteri sono liberi (SIL Open Font License) e le icone sono disegnate
 
 ## Cosa fa
 
-- **Home**: «Continua a leggere», scaffali Recenti · Da leggere · Aggiunti, raccolte, obiettivo
+- **Home**: «Continua a leggere» (una scheda grande e le righe degli altri libri in lettura), scaffali Da leggere · Aggiunti, obiettivo
   del giorno e giorni di fila.
 - **Libreria**: tutti i libri della cartella, a griglia o in elenco; schede Libri · Manga · Comics;
   filtri per stato, formato, disponibilità e raccolta; ordine per titolo, autore, data e lettura

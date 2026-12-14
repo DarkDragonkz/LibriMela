@@ -11,10 +11,10 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
 |---|---|---|
 | `router.lua` | modalità `ui_mode`, ritorno dal lettore, decisione all'avvio, guardia d'avvio, scheda e cronologia | `settings` |
 | `data.lua` | dati reali: ReadHistory, BookInfoManager, BookList/DocSettings, statistics.sqlite3 (sola lettura) | API KOReader (tutte opzionali) |
-| `widgets.lua` | componenti: anello, scheda «Continua», tessera copertina, segnaposto, barra di stato, barra di navigazione | `librimela/ui` |
+| `widgets.lua` | componenti: titolo grande con riga nera, etichetta di sezione, numero grande, scheda e righe «in lettura», schede con sottolineatura, pulsante nero, tessera copertina, segnaposto, barra di stato, barra di navigazione (D98) | `librimela/ui`, `librimela/tokens` |
 | `nav.lua` | schede della barra, cambio scheda, voci di «Altro» (foglio per gli ospiti), apertura libro con ritorno, scheda di provenienza (`setParent`/`parentTab`) | router, glue |
 | `home.lua` | finestra Home a schermo intero sopra il FileManager | data, router, widgets, nav |
-| `home.lua` (scaffale) | Recenti · Da leggere · Aggiunti: `Data.shelf` + `Data.libraryItems` (scansione in cache 5 min + voci dei fornitori); vista in `Router.state.home_shelf` | data, router |
+| `home.lua` (scaffale) | Da leggere · Aggiunti (D98): `Data.shelf` + `Data.libraryItems` (scansione in cache 5 min + voci dei fornitori); vista in `Router.state.home_shelf` | data, router |
 | `library.lua` | Libreria: scansione della cartella home, griglia paginata adattiva o elenco (`W.listRow`), filtri tipo/stato, ordine (anche per autore), menu «Ordina e mostra», ricerca locale (`Data.select`) | data, router, widgets, nav |
 | `insights.lua` | schermata «Lettura» (D1, D3: obiettivi `chooseGoal`/`showGoals`, finiti con `Data.historyStatuses` + `Data.countFinished`, giorno con `Data.dayDetail` da barre e `Data.heatCellAt`): `Data.readingInsights` (SQL per giorno, libri distinti, più letti) + `Data.summarize` (pura, testata); barre `W.barChart`, calendario `W.heatmap` (pittori `paintRect`), altezza del calendario calcolata sullo spazio restante | data, widgets, nav |
 | `quick.lua` | pannello rapido (D2): ButtonDialog nativo; luce/calore via `Device:getPowerDevice()` (come `DeviceListener`), notte e aggiornamento come eventi `ToggleNightMode`/`FullRefresh` al FileManager, Wi-Fi con `NetworkMgr:toggleWifiOn/Off`; funzioni pure `percent`, `nextIntensity`, `nextWarmth`, `state`, `labels` testate | nav, widgets, controls |

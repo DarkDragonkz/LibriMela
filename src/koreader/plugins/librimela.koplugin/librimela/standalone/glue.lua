@@ -255,39 +255,6 @@ function Glue.toggle(label, key, help, sep)
     }
 end
 
---- "Raccolte nella Home": one checkbox per KOReader collection (setting
--- home_collections; nil = Preferiti only).
-function Glue.homeCollectionItems()
-    local Data = require("librimela/standalone/data")
-    local key = Data.HOME_COLLECTIONS_KEY
-    local function pinned()
-        local t = Settings.read(key)
-        return type(t) == "table" and t or { "favorites" }
-    end
-    local items = {}
-    for _, c in ipairs(Data.collections()) do
-        table.insert(items, {
-            text = c.label,
-            checked_func = function()
-                for _, id in ipairs(pinned()) do if id == c.id then return true end end
-                return false
-            end,
-            callback = function()
-                local out, found = {}, false
-                for _, id in ipairs(pinned()) do
-                    if id == c.id then found = true else table.insert(out, id) end
-                end
-                if not found then table.insert(out, c.id) end
-                Settings.save(key, out)
-                Settings.flush()
-            end,
-        })
-    end
-    if #items == 0 then
-        table.insert(items, { text = "Nessuna raccolta: creale in «Gestisci le raccolte»", enabled = false })
-    end
-    return items
-end
 
 --- S-10 (14/12/2026): the interface's fallback switches, for Avanzate › «Se qualcosa non
 -- va»: on by default, they bring KOReader's own menus back if LibriMela's break.
@@ -346,9 +313,6 @@ function Glue.menu(plugin)
         -- D7 M-2: «Indice e annotazioni» in place of KOReader's lists
         Glue.toggle("Indice e annotazioni di LibriMela", "annotations_screen",
             "Indice, Segnalibri, Note ed Evidenziazioni del libro in una schermata di LibriMela, con le schede in alto, le evidenziazioni nel loro colore e «Esporta annotazioni». Funziona con «Menu e finestre di KOReader ridisegnati» acceso. Spento: gli elenchi di KOReader."),
-        { text = "Raccolte nella Home", enabled_func = function() return Router.isStandalone() end,
-          help_text = "Le raccolte di KOReader da mostrare in fondo alla Home (solo quelle con almeno un libro). Si creano in «Gestisci le raccolte».",
-          sub_item_table_func = function() return Glue.homeCollectionItems() end },
         { text = "Obiettivo di lettura giornaliero", sub_item_table = goals },
         { text = "Obiettivo di libri all'anno", sub_item_table = yearly },
     }

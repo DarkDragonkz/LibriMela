@@ -61,35 +61,6 @@ W.text = text
 
 
 --------------------------------------------------------------------------
--- Daily goal ring (own painter: no SimpleUI needed)
---------------------------------------------------------------------------
-function W.ring(d, frac, track, fill)
-    local t = math.max(2, math.floor(d * 0.11))
-    local ring = Widget:extend{ dimen = Geom:new{ w = d, h = d } }
-    function ring:getSize() return self.dimen end
-    function ring:paintTo(bb, x, y)
-        self.dimen.x, self.dimen.y = x, y
-        local r = d / 2
-        local cx, cy = x + r, y + r
-        bb:paintCircle(cx, cy, r, hex(track or W.C.rule), t)
-        if frac and frac > 0 then
-            local c = fill or W.chartColors().ring
-            local steps = math.max(8, math.ceil(2 * math.pi * r * math.min(1, frac)))
-            local span = 2 * math.pi * math.min(1, frac)
-            for i = 0, steps do
-                local a = -math.pi / 2 + span * i / steps
-                local ca, sa = math.cos(a), math.sin(a)
-                for k = 0, t - 1 do
-                    local rr = r - k - 0.5
-                    W.fill(bb, math.floor(cx + rr * ca), math.floor(cy + rr * sa), 2, 2, c)
-                end
-            end
-        end
-    end
-    return ring:new{}
-end
-
---------------------------------------------------------------------------
 -- Covers
 --------------------------------------------------------------------------
 
@@ -210,74 +181,6 @@ function W.fitsLine(face, bold, max_w)
 end
 
 --------------------------------------------------------------------------
--- "Continua a leggere" card (same look as the 3.x SimpleUI module)
---------------------------------------------------------------------------
--- o = { name, title, authors, kind, percent (0..1|nil), caption (provider items: the
---       provider's text, up to two lines), ext, cover = function(cw, ch) -> widget,
---       width, height, callback, hold_callback }
--- D4.10: the progress as in the Libreria list: a bar with the percentage at its
--- right (books KOReader knows); provider items only their caption (never a %).
-W.CARD_TITLE_H = 46 -- two lines of the 17 pt title
-
-function W.continueCard(o)
-    local TextBoxWidget = require("ui/widget/textboxwidget")
-    local pad = px(12)
-    local cover_h = o.height - 2 * pad
-    local cover_w = math.floor(cover_h * 2 / 3)
-    local cover = o.cover(cover_w, cover_h)
-    local text_w = o.width - cover_w - 3 * pad - 2
-    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil -- provider items: only the provider's own progress (Content API 1.1)
-    -- 4.10.2: the title may take two lines (then «…»); the authors are cut at a
-    -- word, several authors become «first e altri»
-    local title = TextBoxWidget:new{ text = o.title or "", face = UI.face(17), bold = true, width = text_w,
-        bgcolor = hex(W.C.card), height = px(W.CARD_TITLE_H), height_adjust = true,
-        height_overflow_show_ellipsis = true }
-    local two_lines = title:getSize().h > px(W.CARD_TITLE_H) * 0.6
-    local info = VerticalGroup:new{ align = "left", title }
-    if W.hasText(o.authors) then
-        local face = UI.face(15)
-        local authors = W.authorsText(o.authors)
-        authors = W.fitWords(authors, W.fitsLine(face, false, text_w)) or authors
-        table.insert(info, VerticalSpan:new{ width = px(3) })
-        table.insert(info, TextWidget:new{ text = authors, face = face,
-            max_width = text_w, fgcolor = hex(T.COLOR.text2), padding = 0 })
-    end
-    -- 4.10.16 (group 4, item 11): a book's kind («Libro») stays with a two-line title
-    -- too; it gives way only when the card has no room for it (the bar keeps the progress)
-    local caption = o.caption or o.kind
-    local caption_at
-    if W.hasText(caption) then
-        table.insert(info, VerticalSpan:new{ width = px(3) })
-        caption_at = #info
-        -- two lines at most: "1 nuovo · Cap. 180 · 25%" stays readable
-        table.insert(info, TextBoxWidget:new{ text = caption, face = UI.face(14), width = text_w,
-            fgcolor = hex(W.C.text2), bgcolor = hex(W.C.card), height = px(pct and 22 or 40), height_adjust = true,
-            height_overflow_show_ellipsis = true })
-    end
-    if pct then
-        table.insert(info, VerticalSpan:new{ width = px(8) })
-        table.insert(info, UI.trackWithPercent(text_w, pct / 100, { percent_w = 46,
-            label = o.percent_label })) -- D7: accent bar; S-12: «serie 17%»
-    end
-    local room = o.height - 2 * pad
-    local okh, isz = pcall(function() return info:getSize() end)
-    local info_h = okh and isz and isz.h or 0
-    if caption_at and not o.caption and two_lines and info_h > room then
-        local gone = table.remove(info, caption_at + 1)
-        table.remove(info, caption_at)
-        if gone and gone.free then gone:free() end
-        if info.resetLayout then info:resetLayout() end
-    end
-    local frame = FrameContainer:new{
-        width = o.width, height = o.height, padding = pad, margin = 0,
-        radius = px(20), bordersize = px(1),
-        color = hex(W.C.card_border), background = hex(W.C.card),
-        HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = pad }, info },
-    }
-    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, frame }
-end
-
---------------------------------------------------------------------------
 -- Cover tile (grid of recent books): cover, title, "Libro · 40%"
 --------------------------------------------------------------------------
 function W.coverTile(o)
@@ -290,10 +193,13 @@ function W.coverTile(o)
     local texts = VerticalGroup:new{
         align = "left",
         TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = text_w, padding = 0 },
-        TextWidget:new{ text = W.fitParts(o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")),
-                W.fitsLine(UI.face(12), false, text_w)), face = UI.face(12),
-            fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 },
     }
+    -- D98: the Home's shelf shows the title only (o.compact), as the mockup
+    if not o.compact then
+        table.insert(texts, TextWidget:new{ text = W.fitParts(o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")),
+                W.fitsLine(UI.face(12), false, text_w)), face = UI.face(12),
+            fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 })
+    end
     local cover = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
         o.cover(o.width, cover_h) }
     local under
@@ -416,8 +322,258 @@ function W.groupHeader(label, count, w)
 end
 
 -- S-04: the text under the cover is 44 units high when it has ⋯ (before 40, for the text only)
-function W.tileHeight(width)
-    return math.floor(width * 3 / 2) + px(6) + px(44)
+-- D98: compact = title only (the Home's shelf), 20 units under the cover
+function W.tileHeight(width, compact)
+    return math.floor(width * 3 / 2) + px(6) + px(compact and 20 or 44)
+end
+
+--------------------------------------------------------------------------
+-- D98 «Mela × giornale» (15/12/2026): the pieces every screen shares
+--------------------------------------------------------------------------
+--- Pure-ish: the text in capitals, accented letters too (KOReader's utf8proc;
+-- string.upper when it is missing).
+function W.caps(s)
+    if type(s) ~= "string" then return s end
+    local ok, U = pcall(require, "ffi/utf8proc")
+    if ok and type(U) == "table" and type(U.uppercase_dumb) == "function" then
+        local ok2, out = pcall(U.uppercase_dumb, s)
+        if ok2 and type(out) == "string" then return out end
+    end
+    return s:upper()
+end
+
+--- Small capital label («CONTINUA A LEGGERE», «OGGI»): bold, size T.FONT_SIZE.label.
+function W.capsText(s, size, opts)
+    opts = opts or {}
+    return TextWidget:new{ text = W.caps(s), face = UI.face(size or T.FONT_SIZE.label), bold = true, padding = 0,
+        max_width = opts.max_width, fgcolor = hex(opts.color or W.C.ink) }
+end
+
+--- The black line under a large title (3 units).
+function W.heavyRule(w)
+    return UI.Block:new{ width = w, height = px(T.LENGTH.rule_heavy), color = "ink" }
+end
+
+--- Thin grey separator.
+function W.rule(w, h)
+    return LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = w, h = h or px(T.LENGTH.rule) } }
+end
+
+--- Section label: orange square + capital label; `right` (optional) = { label, callback, name }
+-- drawn at the right as a capital link («TUTTI ›»). Height W.SECTION_LABEL_H.
+W.SECTION_LABEL_H = 30
+function W.sectionLabel(label, w, right)
+    local h = px(W.SECTION_LABEL_H)
+    local m = px(T.LENGTH.mark)
+    local left = HorizontalGroup:new{ align = "center",
+        UI.Block:new{ width = m, height = m, color = "accent" },
+        HorizontalSpan:new{ width = px(8) },
+        W.capsText(label, T.FONT_SIZE.label, { max_width = w - px(120) }) }
+    local group = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, left } }
+    if right then
+        local link = W.capsText(right.label, T.FONT_SIZE.label)
+        local lw = link:getSize().w + px(16)
+        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = w, h = h },
+            UI.Tap:new{ name = right.name, callback = right.callback,
+                RightContainer:new{ dimen = Geom:new{ w = lw, h = h }, link } } })
+    end
+    return group
+end
+
+--- Big number with a capital label under it («12/30 min» over «OGGI»).
+function W.statNumber(value, label, opts)
+    opts = opts or {}
+    return VerticalGroup:new{ align = opts.align or "left",
+        TextWidget:new{ text = tostring(value), face = UI.face(opts.size or T.FONT_SIZE.stat), bold = true, padding = 0 },
+        VerticalSpan:new{ width = px(4) },
+        W.capsText(label, T.FONT_SIZE.label_small, { color = W.C.text2 }) }
+end
+
+--- Large title of a screen: serif title at the left, `right` (a widget) at the
+-- right, bottom-aligned; then the heavy black rule. Height W.LARGE_HEAD_H.
+W.LARGE_HEAD_H = 50
+function W.largeHead(title, w, right)
+    local BottomContainer = require("ui/widget/container/bottomcontainer")
+    local h = px(W.LARGE_HEAD_H)
+    local group = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
+        BottomContainer:new{ dimen = Geom:new{ w = w, h = h },
+            LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
+                TextWidget:new{ text = title, face = W.serifFace(T.FONT_SIZE.title_large, true), bold = true,
+                    padding = 0, max_width = right and math.floor(w * 0.55) or w } } } }
+    if right then
+        table.insert(group, BottomContainer:new{ dimen = Geom:new{ w = w, h = h - px(2) },
+            RightContainer:new{ dimen = Geom:new{ w = w, h = right:getSize().h }, right } })
+    end
+    return VerticalGroup:new{ align = "left", group, VerticalSpan:new{ width = px(8) }, W.heavyRule(w) }
+end
+W.LARGE_HEAD_FULL_H = W.LARGE_HEAD_H + 8 + 3
+
+--- Serif tabs with an orange line under the active one; `right` = { label,
+-- callback, name } as in sectionLabel. items = { { id, label } }. Height W.TABS_H.
+W.TABS_H = 38
+function W.tabs(items, active, on_tap, w, right)
+    local h = px(W.TABS_H)
+    local row = HorizontalGroup:new{ align = "bottom" }
+    for i, it in ipairs(items) do
+        if i > 1 then table.insert(row, HorizontalSpan:new{ width = px(24) }) end
+        local on = it.id == active
+        local label = TextWidget:new{ text = it.label, face = W.serifFace(T.FONT_SIZE.tab, true), bold = true,
+            padding = 0, fgcolor = hex(on and W.C.ink or W.C.text2) }
+        local lw = label:getSize().w
+        local look = VerticalGroup:new{ align = "left", label, VerticalSpan:new{ width = px(4) },
+            on and UI.Block:new{ width = lw, height = px(T.LENGTH.accent_bar), color = "accent" }
+                or VerticalSpan:new{ width = px(T.LENGTH.accent_bar) } }
+        table.insert(row, UI.Tap:new{ name = "tab:" .. it.id, callback = function() on_tap(it.id) end,
+            require("ui/widget/container/bottomcontainer"):new{ dimen = Geom:new{ w = lw, h = h }, look } })
+    end
+    local group = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, row } }
+    if right then
+        local link = W.capsText(right.label, T.FONT_SIZE.label)
+        local lw = link:getSize().w + px(16)
+        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = w, h = h },
+            UI.Tap:new{ name = right.name, callback = right.callback,
+                RightContainer:new{ dimen = Geom:new{ w = lw, h = h }, link } } })
+    end
+    return group
+end
+
+--- Black capsule button with white text («Riprendi · Numero 2 →»).
+function W.inkButton(label, width, callback, opts)
+    opts = opts or {}
+    local h = px(opts.height or T.LENGTH.button_h)
+    local tw = TextWidget:new{ text = label, face = UI.face(opts.size or T.FONT_SIZE.body), bold = true, padding = 0,
+        fgcolor = hex(T.COLOR.on_accent), max_width = width - 2 * px(16) }
+    local w = math.min(width, opts.fit and (tw:getSize().w + 2 * px(22)) or width)
+    local frame = FrameContainer:new{ width = w, height = h, padding = 0, margin = 0, bordersize = 0,
+        radius = math.floor(h / 2), background = hex(W.C.ink),
+        CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, tw } }
+    return UI.Tap:new{ name = opts.name, callback = callback, frame }
+end
+
+--- Pure: the two numbers of a card from a book's info. Returns a list of
+-- { pct = 0..100, label = "NUMERO 2" | "SERIE" | "LETTO", fill = "accent"|"ink" }.
+-- A provider caption «Numero 2 · 12%» gives the chapter's percent first, then the
+-- series' (S-12); a book has one: its own percent.
+function W.cardStats(info)
+    local out = {}
+    local cap = type(info.caption) == "string" and info.caption or nil
+    if cap then
+        local head, p = cap:match("^(.-)%s*·%s*(%d+)%%%s*$")
+        if head and head ~= "" then
+            table.insert(out, { pct = tonumber(p), label = head, fill = "accent" })
+        end
+    end
+    if info.percent then
+        local pct = math.floor(info.percent * 100 + 0.5)
+        local label = info.percent_label or (#out == 0 and "letto" or nil)
+        table.insert(out, { pct = pct, label = label or "", fill = #out == 0 and "accent" or "ink" })
+    end
+    return out
+end
+
+--- Pure: the button's label: «Riprendi · Numero 2» when the caption names where to go on.
+function W.resumeLabel(info)
+    local cap = type(info.caption) == "string" and info.caption or nil
+    local head = cap and cap:match("^(.-)%s*·%s*%d+%%%s*$")
+    if head and head ~= "" then return "Riprendi · " .. head .. "  →" end
+    return "Riprendi  →"
+end
+
+--- D98: the big «Continua a leggere» card. o = { name, title, authors, kind, caption,
+-- percent, percent_label, cover = function(cw, ch), width, callback, hold_callback }.
+-- The card grows with a two-line title.
+W.READING_COVER_W, W.READING_COVER_H, W.READING_PAD = 120, 170, 16
+function W.readingCard(o)
+    local TextBoxWidget = require("ui/widget/textboxwidget")
+    local pad = px(W.READING_PAD)
+    local cw, ch = px(W.READING_COVER_W), px(W.READING_COVER_H)
+    local gap = px(20)
+    local text_w = o.width - 2 * pad - cw - gap
+    local info = VerticalGroup:new{ align = "left" }
+    table.insert(info, TextBoxWidget:new{ text = o.title or "", face = W.serifFace(T.FONT_SIZE.title, true), bold = true,
+        width = text_w, height = px(64), height_adjust = true, height_overflow_show_ellipsis = true,
+        bgcolor = hex(W.C.card) })
+    local by = {}
+    if W.hasText(o.authors) then table.insert(by, W.authorsText(o.authors)) end
+    if W.hasText(o.kind) then table.insert(by, o.kind) end
+    if #by > 0 then
+        local face = UI.face(15)
+        table.insert(info, VerticalSpan:new{ width = px(4) })
+        table.insert(info, TextWidget:new{ text = W.fitParts(table.concat(by, " · "), W.fitsLine(face, false, text_w)),
+            face = face, max_width = text_w, fgcolor = hex(W.C.text2), padding = 0 })
+    end
+    local stats = W.cardStats(o)
+    if #stats > 0 then
+        local row = HorizontalGroup:new{ align = "top" }
+        for i, s in ipairs(stats) do
+            if i > 2 then break end
+            if i > 1 then table.insert(row, HorizontalSpan:new{ width = px(28) }) end
+            local bar_w = px(92)
+            table.insert(row, VerticalGroup:new{ align = "left",
+                TextWidget:new{ text = s.pct .. "%", face = UI.face(T.FONT_SIZE.number), bold = true, padding = 0 },
+                VerticalSpan:new{ width = px(4) },
+                W.capsText(s.label, T.FONT_SIZE.label_small, { max_width = math.floor((text_w - px(28)) / 2) }),
+                VerticalSpan:new{ width = px(4) },
+                UI.Track:new{ width = bar_w, height = px(T.LENGTH.track_h), value = s.pct / 100, fill = s.fill } })
+        end
+        table.insert(info, VerticalSpan:new{ width = px(8) })
+        table.insert(info, row)
+    elseif W.hasText(o.caption) then
+        table.insert(info, VerticalSpan:new{ width = px(8) })
+        table.insert(info, TextBoxWidget:new{ text = o.caption, face = UI.face(14), width = text_w,
+            fgcolor = hex(W.C.text2), bgcolor = hex(W.C.card), height = px(40), height_adjust = true,
+            height_overflow_show_ellipsis = true })
+    end
+    -- the button sits at the bottom of the text column
+    local button = W.inkButton(W.resumeLabel(o), text_w, o.callback, { name = o.name and (o.name .. ":resume"), fit = true })
+    local used = info:getSize().h
+    local free = ch - used - button:getSize().h
+    table.insert(info, VerticalSpan:new{ width = math.max(px(8), free) })
+    table.insert(info, button)
+    info:resetLayout() -- measured above: the cached offsets must include the new rows
+    -- the card grows with its text (a two-line title), never cuts the button
+    local inner_h = math.max(ch, info:getSize().h)
+    local frame = FrameContainer:new{
+        width = o.width, height = inner_h + 2 * pad, padding = pad, margin = 0,
+        radius = px(T.LENGTH.radius_card), bordersize = 0, background = hex(W.C.card),
+        HorizontalGroup:new{ align = "top", o.cover(cw, ch), HorizontalSpan:new{ width = gap }, info },
+    }
+    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, frame }
+end
+
+--- D98: a «giornale» row of a book in reading: small cover, title, kind, percent at the
+-- right; the line under it is the progress bar. Height W.READING_ROW_H + rule.
+W.READING_ROW_H = 41
+function W.readingRow(o)
+    local h = px(W.READING_ROW_H)
+    local cw, ch = px(26), px(36)
+    local gap = px(14)
+    local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
+    local pct_w = pct and px(52) or 0
+    local text_w = o.width - cw - gap - pct_w
+    local title = TextWidget:new{ text = o.title or "", face = UI.face(T.FONT_SIZE.body), bold = true, padding = 0,
+        max_width = math.floor(text_w * 0.7) }
+    local rest = text_w - title:getSize().w - px(12)
+    local meta = (o.caption and o.caption ~= "") and o.caption or o.kind
+    local line = HorizontalGroup:new{ align = "center",
+        o.cover(cw, ch), HorizontalSpan:new{ width = gap }, title }
+    if W.hasText(meta) and rest > px(40) then
+        table.insert(line, HorizontalSpan:new{ width = px(12) })
+        table.insert(line, TextWidget:new{ text = meta, face = UI.face(T.FONT_SIZE.caption), padding = 0,
+            max_width = rest, fgcolor = hex(W.C.text2) })
+    end
+    local group = OverlapGroup:new{ dimen = Geom:new{ w = o.width, h = h },
+        LeftContainer:new{ dimen = Geom:new{ w = o.width, h = h }, line } }
+    if pct then
+        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = o.width, h = h },
+            TextWidget:new{ text = pct .. "%", face = UI.face(T.FONT_SIZE.body), bold = true, padding = 0 } })
+    end
+    local bar = UI.RuleProgress:new{ width = o.width, rule_h = px(T.LENGTH.rule_row), bar_h = px(T.LENGTH.accent_bar),
+        start = cw + gap, value = pct and pct / 100 or 0 }
+    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
+        VerticalGroup:new{ align = "left", group, bar } }
 end
 
 --------------------------------------------------------------------------
@@ -496,7 +652,7 @@ end
 -- Bottom navigation bar: icon over label, active tab in the accent (black in grey mode)
 --------------------------------------------------------------------------
 -- tabs = { { id, label, icon } ... }, active = id, on_tap(id)
-W.NAV_H = 74
+W.NAV_H = T.LENGTH.nav_h -- D98: 76, with the black line on top
 
 function W.navBar(w, tabs, active, on_tap)
     local h = px(W.NAV_H)
@@ -508,20 +664,22 @@ function W.navBar(w, tabs, active, on_tap)
         local look = VerticalGroup:new{ align = "center",
             UI.icon(t.icon, 28),
             VerticalSpan:new{ width = px(3) },
-            TextWidget:new{ text = t.label, face = UI.face(12), bold = on, padding = 0,
-                fgcolor = hex(on and W.C.ink or W.C.text3) },
+            TextWidget:new{ text = t.label, face = UI.face(T.FONT_SIZE.nav), bold = on, padding = 0,
+                fgcolor = hex(on and W.C.ink or W.C.text2) },
         }
         -- D7 (mockup): the active tab in the accent (colour mode), black otherwise
         local cell = CenterContainer:new{
-            dimen = Geom:new{ w = tw, h = h - px(1) },
+            dimen = Geom:new{ w = tw, h = h - px(T.LENGTH.nav_rule) },
             on and UI.Tint:new{ look } or look,
         }
         table.insert(row, UI.Tap:new{ name = "tab:" .. t.id, callback = function() on_tap(t.id) end, cell })
     end
-    return VerticalGroup:new{ align = "center",
-        LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = w, h = px(1) } },
-        row,
-    }
+    -- D98: a black line on top (the «giornale» rule), white under it
+    return FrameContainer:new{ padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
+        VerticalGroup:new{ align = "center",
+            UI.Block:new{ width = w, height = px(T.LENGTH.nav_rule), color = "ink" },
+            row,
+        } }
 end
 
 --------------------------------------------------------------------------
