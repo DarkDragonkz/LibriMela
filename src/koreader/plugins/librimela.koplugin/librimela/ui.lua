@@ -149,10 +149,15 @@ function UI.trackWithPercent(width, value, o)
     o = o or {}
     local pw = UI.px(o.percent_w or 50)
     local v = math.max(0, math.min(1, tonumber(value) or 0))
+    local text = math.floor(v * 100 + 0.5) .. "%"
+    -- S-12: `o.label` names the percent («serie 17%») when the card shows two
+    if type(o.label) == "string" and o.label ~= "" then text = o.label .. " " .. text end
+    local tw = TextWidget:new{ text = text, face = UI.face(o.size or 12), bold = true, padding = 0 }
+    local need = tw:getSize().w + UI.px(6)
+    if need > pw then pw = math.min(need, math.floor(width / 2)) end
     return HorizontalGroup:new{ align = "center",
         UI.Track:new{ width = math.max(1, width - pw), height = UI.px(o.height or 4), value = v },
-        RightContainer:new{ dimen = Geom:new{ w = pw, h = UI.px(18) },
-            TextWidget:new{ text = math.floor(v * 100 + 0.5) .. "%", face = UI.face(o.size or 12), bold = true, padding = 0 } } }
+        RightContainer:new{ dimen = Geom:new{ w = pw, h = UI.px(18) }, tw } }
 end
 
 --- Paints its child in the accent (text, icon): the child is drawn black on a

@@ -156,8 +156,9 @@ function Library.summary(st, coll_label)
     if st.format and st.format ~= "any" then table.insert(parts, Data.FORMAT_LABELS[st.format]) end
     if st.collection then table.insert(parts, coll_label or st.collection) end
     if st.offline then table.insert(parts, "Solo offline") end
-    if st.device then table.insert(parts, "Scaricati") end
-    if st.source then table.insert(parts, st.source == "local" and "Sul dispositivo" or st.source) end
+    -- S-07 (14/12/2026): two names that said the same thing
+    if st.device then table.insert(parts, "Capitoli scaricati") end
+    if st.source then table.insert(parts, st.source == "local" and "Libri tuoi" or st.source) end
     if st.new_only then table.insert(parts, "Con capitoli nuovi") end
     return #parts > 0 and table.concat(parts, " · ") or nil, #parts
 end
@@ -628,7 +629,7 @@ function Library:showFilters()
                   name = "offline:no", callback = apply(function() st.offline, st.new_only, st.device = nil, nil, nil end) },
                 { text = "Solo offline", size = 15, selected = st.offline == true, name = "offline:yes",
                   callback = apply(function() st.offline, st.new_only, st.device = true, nil, nil end) },
-                { text = "Scaricati", size = 15, selected = st.device == true, name = "device:yes",
+                { text = "Capitoli scaricati", size = 15, selected = st.device == true, name = "device:yes",
                   callback = apply(function() st.offline, st.new_only, st.device = nil, nil, true end) },
                 -- 4.10.16 (group 4, item 5): one row (the second row had no label)
                 { text = "Capitoli nuovi", size = 15, selected = st.new_only == true, name = "new:yes",
@@ -636,7 +637,7 @@ function Library:showFilters()
             }, 4)
             items = { { text = "Tutte", size = 15, selected = st.source == nil, name = "source:any",
                 callback = apply(function() st.source = nil end) },
-                { text = "Sul dispositivo", size = 15, selected = st.source == "local", name = "source:local",
+                { text = "Libri tuoi", size = 15, selected = st.source == "local", name = "source:local",
                 callback = apply(function() st.source = "local" end) } }
             for _, src in ipairs(Data.sources(self.all)) do
                 table.insert(items, { text = src, size = 15, selected = st.source == src, name = "source:" .. src,

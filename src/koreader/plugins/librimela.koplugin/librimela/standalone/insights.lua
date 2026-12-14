@@ -92,7 +92,7 @@ function Insights:build()
         HorizontalGroup:new{ align = "center",
             W.text("‹", nil, { face = W.serifFace(40, true), color = W.C.text2 }),
             HorizontalSpan:new{ width = W.px(12) },
-            W.text("Lettura", nil, { face = W.serifFace(40, true), bold = true }) } }
+            W.text("Statistiche", nil, { face = W.serifFace(40, true), bold = true }) } } -- S-07
     local goals = UI.Tap:new{ name = "goals", callback = function() self:showGoals() end,
         require("ui/widget/container/centercontainer"):new{ dimen = Geom:new{ w = W.px(140), h = th },
             W.text("Obiettivi", 16, { color = W.C.text2 }) } }

@@ -231,7 +231,7 @@ function Quick.show(plugin, opts)
                         pcall(function() require("librimela/integration/ui")._hostChanged() end)
                     end)
                 end })
-            table.insert(buttons, UI.labelledButton{ icon = "restart", label = "Aggiorna", name = "quick_refresh",
+            table.insert(buttons, UI.labelledButton{ icon = "restart", label = "Ridisegna", name = "quick_refresh", -- S-07
                 callback = closeThen(function() fmEvent("FullRefresh") end) })
             table.insert(buttons, UI.labelledButton{ icon = "power", label = "Spegni", name = "quick_power",
                 callback = closeThen(function()

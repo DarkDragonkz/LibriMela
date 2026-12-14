@@ -8,7 +8,7 @@ modifica una nota o toglie un elemento, dopo una conferma, sempre con le funzion
 «Elimina…» nella Libreria cancella il file del libro con il dialogo di KOReader, che chiede conferma.
 
 Nelle cartelle `.sdr` LibriMela scrive solo queste cose:
-- lo **stato del libro** (Da leggere, In lettura, In pausa, Terminato) scelto dalle azioni del libro:
+- lo **stato del libro** (Da leggere, In lettura, In pausa, Finito) scelto dalle azioni del libro:
   cambia solo `summary.status`, come fa il menu «Stato del libro» di KOReader; nota, voto e data
   restano. Un libro «Da leggere» torna «In lettura» quando lo apri;
 - con **«Testo grassetto»** di un tema, il grassetto aggiunto: `abx_weight_added` ricorda quanto è

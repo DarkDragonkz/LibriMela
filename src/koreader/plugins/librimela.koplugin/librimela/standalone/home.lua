@@ -339,7 +339,8 @@ function Home:card(fp, cw, ch)
     local info = Data.bookInfo(fp)
     return W.continueCard{
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind, ext = info.ext,
-        percent = info.percent, caption = info.caption, width = cw, height = ch, cover = self:coverFn(fp, info),
+        percent = info.percent, percent_label = info.percent_label, -- S-12
+        caption = info.caption, width = cw, height = ch, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showBookActions(fp, info) end,
     }

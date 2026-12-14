@@ -135,7 +135,12 @@ function Data.bookInfo(fp)
         it = it or {}
         local R = req("librimela/content/registry") or {}
         local storage = R.storage and R.storage(it)
+        -- S-12 (Content API MINOR 3): the bar of a comic or manga of a provider is the
+        -- series; the caption can carry the chapter's own percent
+        local plabel = type(it.progress_label) == "string" and it.progress_label ~= "" and it.progress_label
+            or ((it.kind == "comic" or it.kind == "manga") and "serie" or nil)
         return { title = it.title or "", authors = it.authors, percent = R.progress and R.progress(it) or nil,
+            percent_label = plabel,
             caption = it.caption, status = Data.extStatus(it), kind = Data.kindLabel(fp), search_text = it.search_text,
             has_cover = it.cover_file ~= nil, indexed = true, ext = true,
             source = Data.sourceOf({ ext = { item = it, provider = prov or {} } }),
@@ -748,9 +753,9 @@ end
 -- "reading", "abandoned" (on hold), "complete".
 Data.STATUSES = { "any", "reading", "new", "abandoned", "complete" }
 Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere",
-    abandoned = "In pausa", complete = "Terminati" }
+    abandoned = "In pausa", complete = "Finiti" } -- S-07: «Finito» as KOReader and the Statistiche
 --- The same statuses for one book (rows, cards): singular.
-Data.STATUS_ROW = { reading = "In lettura", new = "Da leggere", abandoned = "In pausa", complete = "Terminato" }
+Data.STATUS_ROW = { reading = "In lettura", new = "Da leggere", abandoned = "In pausa", complete = "Finito" }
 
 --- 4.10.3: the statuses a reader can give a book (KOReader's «Book status»;
 -- «Da leggere» is only a book never opened).
@@ -1549,11 +1554,19 @@ end
 -- chapters have code file names): { series, chapter, source } from the provider
 -- that owns the file, else from the stored alias of that path, else nil.
 -- `by_file` = Data.aliasesByFile(...). Nothing is guessed from the file name.
+--- S-07 (14/12/2026): a provider's «Issue 2» is shown as «Numero 2» (the series page
+-- says «Numeri»); any other name as it is. Pure.
+function Data.chapterLabel(s)
+    if type(s) ~= "string" then return s end
+    local rest = s:match("^[Ii][Ss][Ss][Uu][Ee]%s*#?%s*(%d.*)$")
+    return rest and ("Numero " .. rest) or s
+end
+
 function Data.providerName(fp, by_file)
     local d = Data.describe(fp)
-    if d and d.series then return { series = d.series, chapter = d.chapter, source = d.source } end
+    if d and d.series then return { series = d.series, chapter = Data.chapterLabel(d.chapter), source = d.source } end
     local a = by_file and by_file[fp]
-    if a then return { series = a.title, chapter = a.chapter, source = a.source } end
+    if a then return { series = a.title, chapter = Data.chapterLabel(a.chapter), source = a.source } end
     return nil
 end
 

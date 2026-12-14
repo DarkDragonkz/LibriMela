@@ -1,4 +1,4 @@
-# Content Provider API di LibriMela (versione 1, MINOR 2)
+# Content Provider API di LibriMela (versione 1, MINOR 3)
 
 Permette a un altro plugin (oggi Tascabile) di mostrare i suoi contenuti nella Home,
 nella Libreria e in Cerca di LibriMela, **una voce per contenuto** (per esempio una
@@ -138,6 +138,7 @@ fondo.
 |---|---|---|
 | `status` | `"unread"`, `"reading"`, `"finished"`, `"abandoned"` | stato di lettura: Da leggere, In lettura, Terminato, In pausa (righe e filtro «Stato»). Vince su `unread` |
 | `progress` | numero 0..1 | barra e percentuale nelle righe e nella scheda di Continua a leggere. **Lo decide il fornitore**: LibriMela non calcola mai una percentuale per una voce |
+| `progress_label` | stringa breve | (MINOR 3, LibriMela 4.10.37, facoltativo) che cosa misura `progress`: LibriMela lo scrive prima della percentuale nella scheda di Continua a leggere («serie 17%»). Senza, un fumetto o un manga (`kind` `comic` o `manga`) scrive «serie», un libro nessun nome. Serve quando anche `caption` ha una percentuale (quella del capitolo, «Numero 2 · 12%»): così le due hanno un nome |
 | `storage` | `"saved"`, `"downloaded"`, `"cache"`, `"imported"`, `"online"` | provenienza: In libreria, Scaricato, In cache, Importato, Solo online. Vince su `offline`. Dalla 4.10.6: «Solo offline» conta `downloaded`, `imported` e `cache` (non `saved`, che è una serie in libreria **senza** file, né `online`); il filtro «Scaricati» conta solo `downloaded` e `imported`, cioè le serie del Download Manager del fornitore |
 | `favorite` | bool | in `bookInfo` (`favorite`); dalla 4.10.6 la voce compare nel filtro «Preferiti» della Libreria insieme ai Preferiti di KOReader |
 

@@ -216,7 +216,8 @@ function RT.bookData(ui, describe)
         d.series = nonEmpty(info.series)
         d.source = nonEmpty(info.source)
         d.cover_file = nonEmpty(info.cover_file)
-        d.chapter = nonEmpty(info.chapter) or d.chapter
+        local Data = require("librimela/standalone/data")
+        d.chapter = Data.chapterLabel(nonEmpty(info.chapter)) or d.chapter -- S-07: «Issue» -> «Numero»
         -- the file's own title is a download name: the series is the title
         if d.series then d.title = d.series end
         d.chapter_left = nil -- the whole file is the chapter: "pages left" = pages - page
@@ -596,7 +597,8 @@ function RT.buildPanel(menu, plugin)
             ui:handleEvent(Event:new("ToggleNightMode"))
             UIManager:nextTick(rebuild)
         end })
-    table.insert(sys, labelled{ icon = "restart", label = "Aggiorna", name = "rt_refresh",
+    -- S-07: «Aggiorna» is a new version; this redraws the screen
+    table.insert(sys, labelled{ icon = "restart", label = "Ridisegna", name = "rt_refresh",
         callback = function()
             closeMenu(ui)
             UIManager:nextTick(function() ui:handleEvent(Event:new("FullRefresh")) end)

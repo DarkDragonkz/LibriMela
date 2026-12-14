@@ -451,9 +451,9 @@ home_opens, ins_opens = 0, 0
 closed = {}
 local stat_btn
 for _, b in ipairs(Nav.moreItems(p0, nil)) do
-    if b.text == "Statistiche di lettura" then stat_btn = b end
+    if b.text == "Statistiche" then stat_btn = b end -- S-07: one name (was «Statistiche di lettura»)
 end
-check("Altro lists Statistiche di lettura", stat_btn ~= nil)
+check("Altro lists Statistiche", stat_btn ~= nil)
 if stat_btn then stat_btn.callback() end
 local is = Glue.current()
 check("Statistiche di lettura opens the Lettura screen", ins_opens == 1 and is and is._lm_screen == "insights")
@@ -1718,7 +1718,7 @@ do
     check("Altro (D5): every item has an icon and a group", all_icons and groups_ok)
     local g = Nav.moreGroups(more)
     check("Altro (D5): three groups, Lettura first with Statistiche, Cronologia, Raccolte",
-        #g == 3 and g[1].label == "Lettura" and #g[1].items == 3 and g[1].items[1].text == "Statistiche di lettura"
+        #g == 3 and g[1].label == "Lettura" and #g[1].items == 3 and g[1].items[1].text == "Statistiche"
         and g[2].label == "Dispositivo" and g[3].label == "KOReader" and #g[3].items == 4)
     local g2 = Nav.moreGroups({ { text = "x" }, { text = "y", group = "reading" } })
     check("Altro groups: unknown group goes last, empty groups dropped",
@@ -3002,9 +3002,9 @@ do
     v = Lib.validPrefs({ source = "", group = "colour", new_only = "yes" })
     check("prefs: bad values dropped", v.source == nil and v.group == nil and v.new_only == nil)
     local text = Lib.summary({ source = "local", new_only = true })
-    check("summary: source and new", text == "Sul dispositivo · Con capitoli nuovi", text)
+    check("summary: source and new (S-07: «Libri tuoi», was «Sul dispositivo»)", text == "Libri tuoi · Con capitoli nuovi", text)
     check("prefs: Scaricati kept, summary (4.10.6)", Lib.validPrefs({ device = true }).device == true
-        and Lib.validPrefs({ device = "yes" }).device == nil and Lib.summary({ device = true }) == "Scaricati")
+        and Lib.validPrefs({ device = "yes" }).device == nil and Lib.summary({ device = true }) == "Capitoli scaricati")
     check("status: In pausa listed", Data.STATUS_LABELS.abandoned == "In pausa")
 end
 
@@ -3258,7 +3258,7 @@ do
     local Data = require("librimela/standalone/data")
     local Nav = require("librimela/standalone/nav")
     R._reset()
-    check("MINOR 2 (4.10.10: updated_time)", R.MINOR == 2 and R.API_VERSION == 1)
+    check("MINOR 2 (4.10.10: updated_time)", R.MINOR >= 2 and R.API_VERSION == 1)
     check("refused: run not a function", R.register({ id = "x", items = function() return {} end,
         open = function() end, run = 1 }) == nil)
     -- 4.10.25 (D89): a 1.0 provider still registers, its { text, callback } rows are not shown
@@ -3373,7 +3373,7 @@ do
         and info.percent == 0.5 and info.storage == "cache" and info.storage_label == "In cache" and info.favorite == true)
     local row_ok = true
     for k in pairs(Data.STATUS_LABELS) do if k ~= "any" and not Data.STATUS_ROW[k] then row_ok = false end end
-    check("row status labels: one per status, singular", row_ok and Data.STATUS_ROW.complete == "Terminato")
+    check("row status labels: one per status, singular (S-07: «Finito», as KOReader)", row_ok and Data.STATUS_ROW.complete == "Finito")
     check("Data: abandoned -> In pausa", Data.extStatus({ status = "abandoned" }) == "abandoned"
         and Data.extStatus({}) == "reading" and Data.extStatus({ unread = true }) == "new")
     local lib = { { file = p1, ext = { provider = new, item = items[1] } },
@@ -4156,7 +4156,7 @@ do
     check("setBookStatus: without KOReader's helper -> false", Data.setBookStatus("/b/x.epub", "reading") == false)
     for _, n in ipairs(names) do package.loaded[n] = saved[n] end
     check("SET_STATUSES have labels", Data.STATUS_ROW[Data.SET_STATUSES[1]] == "In lettura"
-        and Data.STATUS_ROW[Data.SET_STATUSES[2]] == "In pausa" and Data.STATUS_ROW[Data.SET_STATUSES[3]] == "Terminato")
+        and Data.STATUS_ROW[Data.SET_STATUSES[2]] == "In pausa" and Data.STATUS_ROW[Data.SET_STATUSES[3]] == "Finito")
     local h = io.open(PLUGIN_DIR .. "/librimela/standalone/book_actions.lua", "r"); local src = h:read("*a"); h:close()
     check("Libreria: «Stato…» in the book menu, current status checked",
         src:find('text = "Stato…"', 1, true) and src:find("checked = cur == s", 1, true) and true or false)
@@ -4736,7 +4736,7 @@ do
     -- «Aggiornati» (Content API MINOR 2: updated_time)
     local Data = require("librimela/standalone/data")
     local R = require("librimela/content/registry")
-    check("Content API MINOR 2 (updated_time)", R.MINOR == 2)
+    check("Content API MINOR 2 (updated_time)", R.MINOR >= 2)
     local has
     for _, s in ipairs(Data.SORTS) do if s == "updated" then has = true end end
     check("sort «Aggiornati» offered", has and Data.SORT_LABELS.updated == "Aggiornati")
@@ -5190,6 +5190,58 @@ do
         check("S-11: page arrows of 44 in " .. name, src(name):find("local ab = 44", 1, true) ~= nil)
     end
     check("S-11: «Azzera» 44 high", src("library.lua"):find("local lh = W.px(44)", 1, true) ~= nil)
+end
+
+print("== S-07 / S-12: one word for one thing, two named percentages (14/12/2026)")
+do
+    local Data = require("librimela/standalone/data")
+    local Nav = require("librimela/standalone/nav")
+    local function src(name)
+        local f = io.open(PLUGIN_DIR .. "/librimela/" .. name, "r")
+        local s = f and f:read("*a") or ""
+        if f then f:close() end
+        return s
+    end
+    -- «Issue» of a provider's chapter is shown as «Numero»
+    check("S-07: Issue 2 -> Numero 2", Data.chapterLabel and Data.chapterLabel("Issue 2") == "Numero 2")
+    check("S-07: Issue #12 and issue 3: Numero", Data.chapterLabel and Data.chapterLabel("Issue #12") == "Numero 12"
+        and Data.chapterLabel("issue 3 · Il ritorno") == "Numero 3 · Il ritorno")
+    check("S-07: other names untouched", Data.chapterLabel and Data.chapterLabel("Capitolo 4") == "Capitolo 4"
+        and Data.chapterLabel("Tissue 2") == "Tissue 2" and Data.chapterLabel(nil) == nil)
+    local saved_d = Data.providerName
+    check("S-07: the Cronologia and the drawer use it", src("standalone/data.lua"):find("chapter = Data.chapterLabel(", 1, true) ~= nil
+        and src("reader_tab.lua"):find("Data.chapterLabel(", 1, true) ~= nil)
+    Data.providerName = saved_d
+    -- «Statistiche» everywhere
+    local stat
+    for _, it in ipairs(Nav.moreItems(nil, nil, nil)) do if it.text == "Statistiche" then stat = it end end
+    check("S-07: Altro › «Statistiche»", stat ~= nil)
+    check("S-07: the screen is called «Statistiche»", src("standalone/insights.lua"):find('W.text("Statistiche"', 1, true) ~= nil
+        and src("standalone/booklist.lua"):find('label = "Statistiche"', 1, true) ~= nil)
+    -- «Ridisegna»: «Aggiorna» means only a new version
+    check("S-07: «Ridisegna» in the drawer and the quick panel",
+        src("reader_tab.lua"):find('label = "Ridisegna"', 1, true) ~= nil
+        and src("standalone/quick.lua"):find('label = "Ridisegna"', 1, true) ~= nil
+        and src("reader_tab.lua"):find('label = "Aggiorna"', 1, true) == nil
+        and src("standalone/quick.lua"):find('label = "Aggiorna"', 1, true) == nil)
+    -- finished: «Finiti» as KOReader's «Finito» and the Statistiche
+    check("S-07: «Finiti» filter", Data.STATUS_LABELS == nil or Data.STATUS_LABELS.complete == "Finiti")
+    -- S-12: a provider's comic in «Continua a leggere»: the bar's percent is named
+    local saved = { lookup = Data.extLookup, isExt = Data.isExt }
+    Data.isExt = function() return true end
+    Data.extLookup = function() return { id = "t" }, { key = "k", title = "Serie", kind = "comic", progress = 0.17,
+        caption = "Numero 2 · 12%" } end
+    local info = Data.bookInfo("ext:t:k")
+    check("S-12: a comic of a provider: the bar is the series", info.percent_label == "serie", tostring(info.percent_label))
+    Data.extLookup = function() return { id = "t" }, { key = "k", title = "Serie", kind = "comic", progress = 0.17,
+        progress_label = "stagione" } end
+    check("S-12: the provider can name it (progress_label)", Data.bookInfo("ext:t:k").percent_label == "stagione")
+    Data.extLookup = function() return { id = "t" }, { key = "k", title = "Libro", kind = "book", progress = 0.5 } end
+    check("S-12: a book: no name", Data.bookInfo("ext:t:k").percent_label == nil)
+    Data.extLookup, Data.isExt = saved.lookup, saved.isExt
+    check("S-12: the card writes the name before the percent", src("standalone/widgets.lua"):find("label = o.percent_label", 1, true) ~= nil
+        and src("ui.lua"):find("o.label", 1, true) ~= nil)
+    check("S-12: Content API MINOR 3", require("librimela/content/registry").MINOR == 3)
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

@@ -199,7 +199,7 @@ function BookList:build()
     add(W.screenStatusBar(w, self.plugin), W.px(30))
     local bh = W.px(48)
     add(LeftContainer:new{ dimen = Geom:new{ w = w, h = bh },
-        UI.backButton{ label = "Lettura", name = "booklist:back", callback = function() self:onClose() end } }, bh)
+        UI.backButton{ label = "Statistiche", name = "booklist:back", callback = function() self:onClose() end } }, bh)
     local th = W.px(66)
     add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = th },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = th },

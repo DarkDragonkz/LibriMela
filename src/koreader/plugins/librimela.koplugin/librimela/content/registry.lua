@@ -262,7 +262,10 @@ end
 
 -- MINOR 2 (LibriMela 4.10.10): optional item field `updated_time` (seconds: when the
 -- item last got new content, e.g. a new chapter), for the Libreria order «Aggiornati».
-R.MINOR = 2
+-- MINOR 3 (LibriMela 4.10.37, S-12): optional item field `progress_label` (short name of
+-- what `progress` measures, written before the percent of the Continua card); without
+-- it a comic or manga is «serie».
+R.MINOR = 3
 
 --- Standard action ids, with LibriMela's own text and icon. A provider may
 -- give its own `text`; ids outside this list need `text`.

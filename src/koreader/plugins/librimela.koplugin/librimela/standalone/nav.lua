@@ -94,7 +94,7 @@ function Nav.moreItems(plugin, current, leave)
     local list = {
         { text = "Impostazioni di KOReader", icon = "gear", group = "koreader", callback = function()
             Nav.openKOReaderSettings(f) end },
-        { text = "Statistiche di lettura", icon = "chart", group = "reading", callback = away(function()
+        { text = "Statistiche", icon = "chart", group = "reading", callback = away(function()
             Nav.setParent("insights", "more")
             require("librimela/standalone/glue").openScreen(plugin, "insights") end) },
         { text = "Luce, Wi-Fi, notte", icon = "sun", group = "device", callback = function()

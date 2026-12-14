@@ -252,7 +252,8 @@ function W.continueCard(o)
     end
     if pct then
         table.insert(info, VerticalSpan:new{ width = px(8) })
-        table.insert(info, UI.trackWithPercent(text_w, pct / 100, { percent_w = 46 })) -- D7: accent bar
+        table.insert(info, UI.trackWithPercent(text_w, pct / 100, { percent_w = 46,
+            label = o.percent_label })) -- D7: accent bar; S-12: «serie 17%»
     end
     local room = o.height - 2 * pad
     local okh, isz = pcall(function() return info:getSize() end)
