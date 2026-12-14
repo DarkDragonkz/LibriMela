@@ -43,11 +43,11 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
    (1236×1648), PW 2024 e Colorsoft. Incoerenza da chiudere: Colorsoft 1272×1696 in LibriMela
    (`tools/emulatore.sh`, dal `crash.log` del Kindle, e `docs/08-matrice-compatibilita.md`) contro
    1264×1680 in Tascabile (`AGENTS.md`, `emulatore.sh`).
-5. **Modulo unico di colori e misure** (token di colori, spazi e raggi, da cui derivare
+5. **Superato il 14/12/2026 (D91):** lo stile «Kindle» è scartato, resta solo Mela. ~~Modulo unico di colori e misure~~ (token di colori, spazi e raggi, da cui derivare
    `API.COLORS`): oggi le palette sono sparse in `UI.COLOR`, `W.C`, `TMR.COLOR` e `API.COLORS`.
    Arancio dell'accento dello stile Mela da scegliere (punto aperto in `docs/03-design-system.md`),
    solo sul Colorsoft; sul Paperwhite l'accento è inchiostro nero (D81, scelta dell'08/12/2026).
-6. **Stile «Kindle»** (D80) in LibriMela e Tascabile, definito una volta nella UI API, con la
+6. **Superato il 14/12/2026 (D91):** ~~Stile «Kindle»~~ (D80) in LibriMela e Tascabile, definito una volta nella UI API, con la
    palette B decisa in D85 e le copertine a colori sul Colorsoft. Da fare dopo il punto 5.
    L'08/12/2026 l'utente ha mandato una foto della Libreria sul Colorsoft («tutto un po' sfocato
    con una patina»): con lo stile Mela le righe a `#D6D6D6`/`#E2E2E2` sono quasi invisibili sul
