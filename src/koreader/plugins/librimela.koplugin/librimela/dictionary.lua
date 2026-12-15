@@ -330,22 +330,22 @@ function Dict.install(classes)
         if not okS then logger.warn("LibriMela dictionary: KOReader's placement kept:", errS) end
         return r
     end end)
-    H.hook(Dict._hooks, DQL, "buildButtonLayout", function(orig) return function(self, ...)
-        local rows = orig(self, ...)
-        if not (Dict.isBuilding(self) and type(rows) == "table") then return rows end
-        if self.is_wiki or self.is_wiki_fullpage then return rows end
-        if G_reader_settings and G_reader_settings:has("dict_button_config") then return rows end
-        local ok, new = pcall(Dict.arrange, rows, {
-            multi = type(self.results) == "table" and #self.results > 1,
-            nav_w = math.floor((self.width or 0) * 0.1),
-        })
-        if ok and type(new) == "table" and #new > 0 then return new end
-        if not ok then logger.warn("LibriMela dictionary: KOReader's buttons kept:", new) end
-        return rows
-    end end)
+    -- the buttons KOReader gives its ButtonTable, in the sheet's order, then the capsules
+    -- (in the ButtonTable: DictQuickLookup:buildButtonLayout only exists since v2026.07)
     H.hook(Dict._hooks, BT, "init", function(orig) return function(self, ...)
+        local dq = self.show_parent
+        local building = Dict.isBuilding(dq)
+        if building and type(self.buttons) == "table" and not (dq.is_wiki or dq.is_wiki_fullpage)
+                and not (G_reader_settings and G_reader_settings:has("dict_button_config")) then
+            local ok, new = pcall(Dict.arrange, self.buttons, {
+                multi = type(dq.results) == "table" and #dq.results > 1,
+                nav_w = math.floor((self.width or 0) * 0.1),
+            })
+            if ok and type(new) == "table" and #new > 0 then self.buttons = new
+            elseif not ok then logger.warn("LibriMela dictionary: KOReader's buttons kept:", new) end
+        end
         local r = orig(self, ...)
-        if Dict.isBuilding(self.show_parent) then
+        if building then
             local ok, err = pcall(Dict.capsules, self, "vocabulary")
             if not ok then logger.warn("LibriMela dictionary: KOReader's buttons kept:", err) end
         end

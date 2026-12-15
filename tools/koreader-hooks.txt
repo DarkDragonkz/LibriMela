@@ -27,7 +27,6 @@ ui/widget/checkmark init
 ui/widget/configdialog update
 ui/widget/confirmbox init
 ui/widget/datetimewidget createLayout
-ui/widget/dictquicklookup buildButtonLayout
 ui/widget/dictquicklookup init
 ui/widget/doublespinwidget update
 ui/widget/frontlightwidget layout

@@ -4607,17 +4607,15 @@ do
         seen.building = Dict.isBuilding(self)
         seen.width = self.width
         seen.word_h = self.word_line_height
-        local rows = self:buildButtonLayout()
-        seen.rows = ids(rows)
-        local b = { show_parent = self }
+        local b = { show_parent = self, buttons = koreader, width = 1200 }
         BT.init(b)
+        seen.rows = ids(b.buttons)
         seen.bt = b
         self.height = 900
         self.dict_frame = { radius = 8, color = "black", getSize = function(f) return { w = 1264, h = 880 + (f.padding_bottom or 0) } end }
         self[1] = { align = "center", dimen = {} }
         self.dict_title = nil
     end
-    function DQL.buildButtonLayout() return koreader end
     function BT.init() end
     local saved_enabled, saved_caps = Dict.enabled, Dict.capsules
     local capsuled
