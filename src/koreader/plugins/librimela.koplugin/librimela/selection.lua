@@ -6,7 +6,7 @@ approved on 15/12/2026).
   ┌──────────────────────────────────────────────────────────┐
   │  Evidenzia     Nota      Copia    Dizionario    Altro      │  (black capsule)
   └──────────────────────────────────────────────────────────┘
-  12 parole · trascina le stanghette        Altro: Cerca, Traduci, Wikipedia
+  12 parole                                 Altro: Cerca, Traduci, Wikipedia
 
 A white card with a black border, next to the selection (below it when it fits,
 else above, else in the middle). The colour and the style are kept on the selection
@@ -38,9 +38,11 @@ function Sel.wordCount(text)
 end
 
 --- The caption on the left (pure): no «0 parole» when the selection has no text.
+-- 4.14.1: no «trascina le stanghette» (KOReader has no handles to drag; to change the
+-- selection there is «Seleziona» in «Altro»).
 function Sel.caption(n)
-    if not n or n < 1 then return "Trascina le stanghette" end
-    return (n == 1 and "1 parola" or (n .. " parole")) .. " · trascina le stanghette"
+    if not n or n < 1 then return "" end
+    return n == 1 and "1 parola" or (n .. " parole")
 end
 
 --- Top of a card `card_h` high on a screen `screen_h` high, next to the selection
@@ -139,6 +141,12 @@ end
 --------------------------------------------------------------------------
 
 local function hex(c) return require("ffi/blitbuffer").colorFromString(c) end
+-- 4.14.1: a highlight colour as KOReader paints its highlights (inverted in night mode, so
+-- that the screen's inversion gives it back)
+local function hlHex(c)
+    local UI = require("librimela/ui")
+    return hex(UI.paintHex(c, true, UI.nightMode()) or c)
+end
 
 local function selectionBoxes(rh)
     local st = rh.selected_text
@@ -188,15 +196,31 @@ local function cardClass()
         self.dimen = self.region
     end
 
+    --- 4.14.1: an error while painting or drawing again closes the card and opens
+    -- KOReader's menu (it would stop KOReader at each repaint, or inside a tap).
+    function Card:fallback(err)
+        logger.warn("LibriMela selection card: KOReader's menu instead:", err)
+        self._lm_broken = true
+        local rh, index = self.rh, self.index
+        self:dismiss(false)
+        if Sel._native then pcall(Sel._native, rh, index) end
+    end
+
     function Card:paintTo(bb)
         local r = self.region
-        if self[1] and r then self[1]:paintTo(bb, r.x, r.y) end
+        if self._lm_broken or not (self[1] and r) then return end
+        local ok, err = pcall(self[1].paintTo, self[1], bb, r.x, r.y)
+        if not ok then
+            self._lm_broken = true
+            UIManager:nextTick(function() self:fallback(err) end)
+        end
     end
 
     --- After a colour or a style: the card drawn again in place.
     function Card:refresh()
         local old = self.region
-        self:rebuild()
+        local ok, err = pcall(self.rebuild, self)
+        if not ok then return self:fallback(err) end
         UIManager:setDirty(self, function() return "ui", old and old:combine(self.region) or self.region end)
     end
 
@@ -273,7 +297,7 @@ function Sel.build(rh, index, card)
             return FrameContainer:new{ width = size, height = size, padding = 0, margin = 0,
                 radius = math.floor(size / 2), bordersize = bw, color = border and hex(border) or nil,
                 -- KOReader's FrameContainer takes its size from its content, not `width`
-                background = hex(bg), CenterContainer:new{ dimen = Geom:new{ w = size - 2 * bw, h = size - 2 * bw },
+                background = bg == Tok.COLOR.surface and hex(bg) or hlHex(bg), CenterContainer:new{ dimen = Geom:new{ w = size - 2 * bw, h = size - 2 * bw },
                     VerticalSpan:new{ width = 0 } } }
         end
         local dot
@@ -324,7 +348,14 @@ function Sel.build(rh, index, card)
     local acts = {}
     for _, a in ipairs(Sel.ACTIONS) do
         local b = by_key[a.id]
-        if b and b.callback then
+        -- 4.14.1: not the buttons KOReader turns off («…» on a highlight already made has no
+        -- «Evidenzia» or «Aggiungi nota»: they would make a second, equal highlight)
+        local on = b and b.enabled
+        if type(on) == "function" then
+            local okE, v = pcall(on)
+            on = okE and v
+        end
+        if b and b.callback and on ~= false then
             acts[#acts + 1] = { label = a.label, icon = a.icon, name = a.name, callback = function() b.callback() end }
         end
     end

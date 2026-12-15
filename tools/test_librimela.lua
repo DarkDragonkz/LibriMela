@@ -4709,8 +4709,7 @@ do
     check("selection module loads", ok_mod and type(Sel) == "table", Sel)
     if ok_mod and type(Sel) == "table" then
         check("caption: no «0 parole» when the selection has no text (some PDFs)",
-            Sel.caption(0) == "Trascina le stanghette" and Sel.caption(1) == "1 parola · trascina le stanghette"
-            and Sel.caption(12) == "12 parole · trascina le stanghette")
+            Sel.caption(0) == "" and Sel.caption(1) == "1 parola" and Sel.caption(12) == "12 parole")
         check("words in the selection", Sel.wordCount("uno  due\ntre") == 3 and Sel.wordCount("") == 0
             and Sel.wordCount(nil) == 0)
         -- below the selection when it fits, else above, else in the middle
@@ -4768,7 +4767,7 @@ do
         check("the card is shown and is the reader's highlight_dialog", card ~= nil and shown[#shown] == card
             and rh.highlight_dialog == card)
         local tx = card and allTexts(card) or {}
-        check("caption: words and what «Altro» holds", has(tx, "3 parole · trascina le stanghette")
+        check("caption: words and what «Altro» holds", has(tx, "3 parole")
             and has(tx, "Altro: Seleziona, Traduci, Cerca"), table.concat(tx, " | "))
         check("five actions with names", has(tx, "Evidenzia") and has(tx, "Nota") and has(tx, "Copia")
             and has(tx, "Dizionario") and has(tx, "Altro"))
@@ -4815,6 +4814,54 @@ do
         calls = {}
         local handled = c4:onTapOutside(nil, { pos = { x = 2, y = 2 } })
         check("a tap outside closes the card and clears the selection", handled and called("close") and called("rh clear"))
+        -- 4.14.1 (review of the 4.14.0 code): a tap inside is not a tap outside
+        local r4b = fakeRh()
+        local c4b = Sel.show(r4b)
+        local reg = c4b.region
+        calls = {}
+        local handled_in = c4b:onTapOutside(nil, { pos = { x = reg.x + 5, y = reg.y + 5 } })
+        check("a tap inside the card does not close it", handled_in == true and not called("close")
+            and not called("rh clear") and r4b.highlight_dialog == c4b)
+        -- «…» on a highlight already made: KOReader turns «Evidenzia» and «Aggiungi nota» off
+        -- (no hold_pos); the card must not offer them (a second, equal highlight)
+        local r6 = fakeRh()
+        r6.hold_pos = nil
+        r6._highlight_buttons["02_highlight"] = button("highlight", "Evidenzia", { enabled = false })
+        r6._highlight_buttons["04_add_note"] = button("note", "Aggiungi nota", { enabled = false })
+        local c6 = Sel.show(r6)
+        check("buttons KOReader turns off are not in the card", c6 and not findTap(c6, "sel_highlight")
+            and not findTap(c6, "sel_note") and findTap(c6, "sel_copy") and findTap(c6, "sel_dict"))
+        -- an error while painting or drawing again: the card closes, KOReader's menu opens
+        local saved_native2 = Sel._native
+        Sel._native = function() rec("native menu") end
+        local r7 = fakeRh()
+        local c7 = Sel.show(r7)
+        c7[1].paintTo = function() error("boom") end
+        calls = {}
+        local okP = pcall(c7.paintTo, c7, {})
+        runTicks()
+        check("paint error: no error out, the card closes, KOReader's menu", okP and called("close") and called("native menu"))
+        local r8 = fakeRh()
+        local c8 = Sel.show(r8)
+        local saved_build = Sel.build
+        Sel.build = function() error("boom") end
+        calls = {}
+        local okR = pcall(function() findTap(c8, "sel_color_green").callback() end)
+        Sel.build = saved_build
+        check("error after a colour tap: no error out, the card closes, KOReader's menu", okR and called("close")
+            and called("native menu"))
+        Sel._native = saved_native2
+        -- night mode: KOReader inverts the screen, the discs are painted inverted so they look right
+        local UIc = require("librimela/ui")
+        G_reader_settings:saveSetting("night_mode", true)
+        local c9 = Sel.show(fakeRh())
+        local green
+        for _, c in ipairs(Sel.colors()) do if c.name == "green" then green = c.hex end end
+        local disc9 = c9 and findTap(c9, "sel_color_green")
+        G_reader_settings:delSetting("night_mode")
+        check("night mode: a colour disc is painted inverted (as KOReader's highlights)",
+            disc9 and disc9[1] and disc9[1].background == Blitbuffer.colorFromString(UIc.invertHex(green)),
+            disc9 and disc9[1] and tostring(disc9[1].background))
         -- nothing to build -> nil (KOReader's menu)
         check("no buttons -> KOReader's menu", Sel.show({ selected_text = { text = "x" }, view = { highlight = {} } }) == nil)
 
