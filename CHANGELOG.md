@@ -10,6 +10,8 @@ Nuovo aspetto «Mela × giornale», scelto dall'utente sui mockup del 15/12/2026
 - Barra in basso con una riga nera sopra.
 - Libreria, Cerca, Altro, Statistiche, Cronologia, Più letti, Aggiornamenti: stessa testata della Home (titolo con le grazie sopra la riga nera), titoli di sezione in maiuscoletto con il quadratino arancio, filtri come schede sottolineate in arancio al posto della capsula grigia, pulsante nero negli stati vuoti, numeri di Statistiche come nella Home.
 - Fogli (azioni del libro, filtri, ordina): titolo con le grazie, «FINE» e una riga nera sotto.
+- Menu in alto del lettore: riga nera sotto le icone e scheda attiva sottolineata in arancio; nella prima scheda il titolo del libro con le grazie e le etichette in maiuscoletto. «Temi e impostazioni» con il titolo con le grazie; barra dell'«Indice» in arancio.
+- Finestre di KOReader (conferme, campi di testo, elenchi): titolo con le grazie e riga nera sotto, come nelle schermate.
 - Corretto: la pressione lunga sulla scheda grande «Continua a leggere» non apriva il foglio del libro (la prendeva il pulsante «Riprendi» dentro la scheda).
 
 ## 4.10.37 — 14/12/2026

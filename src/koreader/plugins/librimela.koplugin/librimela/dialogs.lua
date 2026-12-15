@@ -136,7 +136,7 @@ function DL.recolorLines(root, colors, new, max_thick, depth)
     local function walk(w, d)
         if type(w) ~= "table" or seen[w] or d > (depth or 20) then return end
         seen[w] = true
-        if w.style ~= nil and match(w.background) and type(w.dimen) == "table"
+        if w.style ~= nil and not rawget(w, "_lm_keep") and match(w.background) and type(w.dimen) == "table"
                 and ((w.dimen.h or 99) <= max_thick or (w.dimen.w or 99) <= max_thick) then
             w.background = new
             n = n + 1
@@ -495,14 +495,35 @@ function DL.restyleKeyValuePage(page)
     return n
 end
 
---- Before TitleBar:init: full-screen titles in LibriMela's serif; the line
--- under any title light grey (KOReader's default is black).
-function DL.prepareTitle(tb)
-    if tb.fullscreen and type(tb.title_face) == "nil" then
-        local okW, W = pcall(require, "librimela/standalone/widgets")
-        if okW and W.serifFace then tb.title_face = W.serifFace(24, true) end
+--- Before TitleBar:init: titles in LibriMela's serif (D98: the windows' titles
+-- too, smaller); the line under them black, as under the screens' titles
+-- (D98 «Mela × giornale»; it was light grey before).
+DL.TITLE_SIZE = { fullscreen = 24, window = 20 }
+
+--- After TitleBar:init: its line stays black (the windows' thin lines turn grey,
+-- DL.recolorLines skips the ones marked here). Returns how many were marked.
+function DL.keepTitleLine(tb)
+    local n, seen = 0, {}
+    local function walk(w, d)
+        if type(w) ~= "table" or seen[w] or d > 6 then return end
+        seen[w] = true
+        if w.style ~= nil and type(w.dimen) == "table" and type(w.background) ~= "nil" then -- (a colour compared to nil raises)
+            w._lm_keep = true
+            n = n + 1
+        end
+        for _, c in ipairs(w) do walk(c, d + 1) end
     end
-    if type(tb.bottom_line_color) == "nil" then tb.bottom_line_color = hex(DL.COLOR.line) end
+    walk(tb, 0)
+    return n
+end
+function DL.prepareTitle(tb)
+    if type(tb.title_face) == "nil" then
+        local okW, W = pcall(require, "librimela/standalone/widgets")
+        if okW and W.serifFace then
+            tb.title_face = W.serifFace(tb.fullscreen and DL.TITLE_SIZE.fullscreen or DL.TITLE_SIZE.window, true)
+        end
+    end
+    if type(tb.bottom_line_color) == "nil" then tb.bottom_line_color = hex(DL.COLOR.ink) end
 end
 
 --------------------------------------------------------------------------
@@ -568,8 +589,11 @@ installAll = function(classes)
     end
     -- TitleBar: options before KOReader builds it
     hook(classes.TitleBar, "init", function(orig) return function(self, ...)
-        if DL.enabled() then pcall(DL.prepareTitle, self) end
-        return orig(self, ...)
+        local on = DL.enabled()
+        if on then pcall(DL.prepareTitle, self) end
+        local r = orig(self, ...)
+        if on then pcall(DL.keepTitleLine, self) end
+        return r
     end end)
     -- number pickers: ▲▼ as pills with chevrons (also when the picker is alone)
     after(classes.NumberPicker, "init", function(self) DL.restyleControls(self) end, "number picker")

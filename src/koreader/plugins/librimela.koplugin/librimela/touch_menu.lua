@@ -49,7 +49,7 @@ TMR.ICONS = {
 -- D98: from librimela/tokens
 local Tok = require("librimela/tokens")
 TMR.COLOR = { ink = Tok.COLOR.ink, text_off = Tok.COLOR.text3, chevron = Tok.COLOR.text3,
-              hair = Tok.COLOR.rule, group = Tok.COLOR.border, tab_rule = Tok.COLOR.rule,
+              hair = Tok.COLOR.rule, group = Tok.COLOR.border, tab_rule = Tok.COLOR.ink, -- D98: black, as the tab bar of the screens
               box = Tok.COLOR.border, number = Tok.COLOR.text2 }
 
 --------------------------------------------------------------------------
@@ -121,15 +121,17 @@ local function tabLineClass()
     function TabLine:getSize() return Geom:new{ w = self.width, h = self.height } end
     function TabLine:paintTo(bb, x, y)
         self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-        local hair = math.max(1, math.floor(self.height / 3))
+        -- D98: a 2-unit black rule, as the tab bar of the screens
+        local hair = math.max(1, math.min(px(Tok.LENGTH.nav_rule), math.floor(self.height / 2)))
         bb:paintRect(x, y + self.height - hair, self.width, hair, hex(TMR.COLOR.tab_rule))
         -- KOReader keeps the current tab's place in bar_sep.empty_segments
-        -- (updated by its own tab callbacks): underline it
+        -- (updated by its own tab callbacks): underline it (D98: in the accent,
+        -- ink in black and white, as the tabs of the screens)
         local sep = self.bar and self.bar.bar_sep
         local seg = sep and sep.empty_segments and sep.empty_segments[1]
         if seg and seg.e and seg.s and seg.e > seg.s then
             local inset = math.floor((seg.e - seg.s) / 5)
-            bb:paintRect(x + seg.s + inset, y, seg.e - seg.s - 2 * inset, self.height, hex(TMR.COLOR.ink))
+            req("librimela/ui").paintBlock(bb, x + seg.s + inset, y, seg.e - seg.s - 2 * inset, self.height, "accent")
         end
     end
     return TabLine
@@ -174,7 +176,9 @@ function TMR.restyleBar(menu)
         local tab = menu.tab_item_table and menu.tab_item_table[i]
         TMR.swapIcon(ib, tab and TMR.icon(tab.icon, drawer))
     end
-    vg[2] = tabLineClass():new{ bar = bar, width = bar.bar_sep.dimen.w, height = bar.bar_sep.dimen.h }
+    -- D98: at least the accent bar's thickness plus the rule (the orange line must read)
+    vg[2] = tabLineClass():new{ bar = bar, width = bar.bar_sep.dimen.w,
+        height = math.max(bar.bar_sep.dimen.h, px(Tok.LENGTH.accent_bar + 1)) }
     bar._lm_restyled = true
 end
 

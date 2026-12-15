@@ -83,7 +83,7 @@ function Panel:init()
         align = "center",
         UI.round{ icon = "close", name = "close", size = 44, icon_size = 18, callback = function() self:close() end },
         HorizontalSpan:new{ width = UI.px(14) },
-        UI.text("Temi e impostazioni", 19, { bold = true }),
+        UI.text("Temi e impostazioni", nil, { bold = true, face = UI.titleFace(21) }), -- D98: serif title
     })
 
     -- [ A | A ]  [ ☀ | ☾ ]

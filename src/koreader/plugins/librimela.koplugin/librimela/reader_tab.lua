@@ -533,9 +533,17 @@ function RT.buildPanel(menu, plugin)
     local function line(t, size, opts)
         if not t then return end
         if #info > 0 then table.insert(info, VerticalSpan:new{ width = px(opts and opts.gap or 3) }) end
-        table.insert(info, UI.text(t, size, { bold = opts and opts.bold, color = opts and opts.color, max_width = text_w }))
+        local widget
+        if opts and opts.caps and W.capsText then
+            widget = W.capsText(t, size, { color = opts.color, max_width = text_w })
+        else
+            widget = UI.text(t, size, { bold = opts and opts.bold, color = opts and opts.color, max_width = text_w,
+                face = opts and opts.face })
+        end
+        table.insert(info, widget)
     end
-    line(d.title or "", 18, { bold = true })
+    -- D98: the title in the serif of the screens
+    line(d.title or "", 20, { bold = true, face = W.serifFace and W.serifFace(20, true) or nil })
     if d.provider then
         line(p.chapter, 14, { color = Tok.COLOR.text2 })
         line(d.source, 12, { color = UI.COLOR.text2 })
@@ -570,7 +578,7 @@ function RT.buildPanel(menu, plugin)
         table.insert(info, track)
         table.insert(info, VerticalSpan:new{ width = px(4) })
     end
-    line(d.status_label, 12, { bold = true, color = UI.COLOR.text2, gap = 6 })
+    line(d.status_label, Tok.FONT_SIZE.label_small, { caps = true, color = UI.COLOR.text2, gap = 6 })
     line(p.times, 12, { color = UI.COLOR.text2, gap = 3 })
     local info_h = math.max(cover_h, info:getSize().h)
     add(HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = px(18) },
@@ -623,7 +631,9 @@ function RT.buildPanel(menu, plugin)
         local lh = px(26)
         local function titled(label, value)
             return OverlapGroup:new{ dimen = Geom:new{ w = sw, h = lh },
-                LeftContainer:new{ dimen = Geom:new{ w = sw, h = lh }, UI.text(label, 13, { color = UI.COLOR.text2 }) },
+                LeftContainer:new{ dimen = Geom:new{ w = sw, h = lh },
+                    W.capsText and W.capsText(label, Tok.FONT_SIZE.label, { color = UI.COLOR.text2 })
+                        or UI.text(label, 13, { color = UI.COLOR.text2 }) },
                 RightContainer:new{ dimen = Geom:new{ w = sw, h = lh }, UI.text(value, 13, { bold = true }) } }
         end
         local heads = HorizontalGroup:new{ align = "center", titled("Luce", values.light) }

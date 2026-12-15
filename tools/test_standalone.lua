@@ -2615,13 +2615,20 @@ do
     check("notification: rounded card", DL.restyleNotification(n) and n.frame.radius == 24 and n.frame.color == "hex#888888")
     local tb = { fullscreen = true }
     DL.prepareTitle(tb)
-    check("title: full screen -> serif, light line", tb.title_face == "serif24true" and tb.bottom_line_color == "hex#999999")
+    -- D98: black line under titles, the windows' titles in the serif too
+    check("title: full screen -> serif, black line", tb.title_face == "serif24true" and tb.bottom_line_color == "hex#000000")
     tb = { fullscreen = false, bottom_line_color = 5 }
     DL.prepareTitle(tb)
-    check("title: dialog title keeps its face; a chosen line colour stays", tb.title_face == nil and tb.bottom_line_color == 5)
+    check("title: window title in the smaller serif; a chosen line colour stays", tb.title_face == "serif20true" and tb.bottom_line_color == 5)
     tb = { fullscreen = true, title_face = "mine" }
     DL.prepareTitle(tb)
     check("title: a chosen face stays", tb.title_face == "mine")
+    -- D98: the title's line stays black when the window's lines turn grey
+    local tline = { style = "solid", background = BLACK, dimen = { w = 300, h = 2 } }
+    local sep = { style = "solid", background = BLACK, dimen = { w = 300, h = 1 } }
+    check("title: its line is marked", DL.keepTitleLine({ { tline } }) == 1 and tline._lm_keep == true)
+    DL.recolorLines({ tline, sep }, { BLACK }, "grey", 4)
+    check("title: the marked line keeps black, the others turn grey", tline.background == BLACK and sep.background == "grey")
     local keyw, valw = { text = "Titolo:", face = 1 }, { text = "Dune", face = 1 }
     local page = { main_content = { { key = "Titolo:", { { keyw, valw } } }, { line = true } } }
     check("book information: key grey, value black", DL.restyleKeyValuePage(page) == 1

@@ -152,19 +152,22 @@ end
 --- D98: a solid rectangle. color = "accent" (orange with colour rendering on, ink
 -- otherwise), "ink", or a "#RRGGBB" grey. The accent is blitted as RGB32 (paintRect
 -- would turn it into its grey).
+function UI.paintBlock(bb, x, y, w, h, color)
+    if w <= 0 or h <= 0 then return end
+    if color == "accent" then
+        local a = UI.accent()
+        if a and type(bb.paintRectRGB32) == "function" then
+            return bb:paintRectRGB32(x, y, w, h, hex(a))
+        end
+        return bb:paintRect(x, y, w, h, hex(UI.COLOR.ink))
+    end
+    bb:paintRect(x, y, w, h, hex((color == nil or color == "ink") and UI.COLOR.ink or color))
+end
 UI.Block = Widget:extend{ width = 0, height = 0, color = "ink" }
 function UI.Block:getSize() return Geom:new{ w = self.width, h = self.height } end
 function UI.Block:paintTo(bb, x, y)
     self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-    if self.width <= 0 or self.height <= 0 then return end
-    if self.color == "accent" then
-        local a = UI.accent()
-        if a and type(bb.paintRectRGB32) == "function" then
-            return bb:paintRectRGB32(x, y, self.width, self.height, hex(a))
-        end
-        return bb:paintRect(x, y, self.width, self.height, hex(UI.COLOR.ink))
-    end
-    bb:paintRect(x, y, self.width, self.height, hex(self.color == "ink" and UI.COLOR.ink or self.color))
+    UI.paintBlock(bb, x, y, self.width, self.height, self.color)
 end
 
 --- D98: a line that is also a progress bar: grey rule over the whole width, the
@@ -242,6 +245,16 @@ function UI.text(text, size, opts)
         max_width = opts.max_width,
         padding = 0,
     }
+end
+
+--- D98: the serif face of titles (the screens' one), the sans when it is missing.
+function UI.titleFace(size)
+    local ok, W = pcall(require, "librimela/standalone/widgets")
+    if ok and type(W) == "table" and W.serifFace then
+        local okf, face = pcall(W.serifFace, size, true)
+        if okf and face then return face end
+    end
+    return UI.face(size)
 end
 
 function UI.icon(name, size)
@@ -418,11 +431,10 @@ function UI.pill(o)
         -- (the old 4 px line sat on the bottom border and read as a stray underline)
         local bar_h, bar_gap = UI.px(3), UI.px(9)
         local bar = math.max(1, math.floor(inner * math.max(0, math.min(1, o.progress))))
-        local track = HorizontalGroup:new{
-            LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = bar, h = bar_h } },
-        }
+        -- D98: the part read in the accent (ink in black and white), as everywhere
+        local track = HorizontalGroup:new{ UI.Block:new{ width = bar, height = bar_h, color = "accent" } }
         if inner - bar > 0 then
-            table.insert(track, LineWidget:new{ background = hex(UI.COLOR.border), dimen = Geom:new{ w = inner - bar, h = bar_h } })
+            table.insert(track, LineWidget:new{ background = hex(T.COLOR.track), dimen = Geom:new{ w = inner - bar, h = bar_h } })
         end
         content = VerticalGroup:new{
             align = "left",
