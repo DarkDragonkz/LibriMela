@@ -1079,6 +1079,14 @@ do
     cells = RT.statCells({ page = 50, pages = 200, percent = 0.25 })
     check("4.12.0 statCells: without statistics, the book in pages (no chapter)",
         #cells == 2 and cells[2].value == "150 pag." and cells[2].label == "Al libro")
+    -- E-3 of 4.13.0 (Dune, 7168 pages, hundreds of TOC entries): the chapter marks merged
+    -- into a dark block over the bar. Too many for the width: none; never two too close
+    check("4.13 Libro tab: chapter marks spaced, none when too many", type(RT.tickXs) == "function"
+        and #RT.tickXs({ 1, 50, 100, 150 }, 200, 1000, 20) == 3
+        and RT.tickXs({ 1, 50, 100, 150 }, 200, 1000, 20)[1] == math.floor(1000 * 49 / 200)
+        and #RT.tickXs({ 1, 50, 51, 150 }, 200, 1000, 20) == 2
+        and #RT.tickXs((function() local t = {} for i = 1, 400 do t[i] = i * 17 end return t end)(), 7168, 1000, 20) == 0
+        and #RT.tickXs(nil, 200, 1000, 20) == 0)
     -- review of 4.12.0: in landscape the «Libro» tab was taller than the screen (the
     -- menu's last row cut off): smaller cover and tighter gaps there
     check("4.13 Libro tab: compact layout in landscape", type(RT.layout) == "function"

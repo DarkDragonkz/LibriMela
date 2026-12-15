@@ -511,6 +511,25 @@ function RT.layout(sw, sh)
     return { cover_h = 132, gap = 16, top = 14 }
 end
 
+--- x of the chapter marks on a bar `width` px wide (pure). E-3 of 4.13.0: a book with
+-- hundreds of TOC entries (Dune) had its bar covered by marks: with more marks than fit
+-- at `min_gap` none is drawn, and a mark closer than `min_gap` to the last is skipped.
+-- `edge`: no mark that close to either end (default 2).
+function RT.tickXs(ticks, pages, width, min_gap, edge)
+    local out = {}
+    pages, edge = tonumber(pages), edge or 2
+    if type(ticks) ~= "table" or not pages or pages < 1 or #ticks * min_gap > width then return out end
+    local last = -math.huge
+    for _, pg in ipairs(ticks) do
+        local x = math.floor(width * ((tonumber(pg) or 1) - 1) / pages)
+        if x > edge and x < width - edge and x - last >= min_gap then
+            out[#out + 1] = x
+            last = x
+        end
+    end
+    return out
+end
+
 function RT.buildPanel(menu, plugin)
     local Blitbuffer = require("ffi/blitbuffer")
     local Device = require("device")
@@ -622,13 +641,10 @@ function RT.buildPanel(menu, plugin)
         local track = UI.Track:new{ width = inner, height = bar_h, value = d.percent }
         track.overlap_offset = { 0, math.floor((tick_h - bar_h) / 2) }
         table.insert(bar, track)
-        for _, pg in ipairs(d.ticks or {}) do
-            local x = math.floor(inner * ((tonumber(pg) or 1) - 1) / math.max(1, d.pages))
-            if x > px(2) and x < inner - px(2) then
-                local tick = LineWidget:new{ background = hex(Tok.COLOR.text2), dimen = Geom:new{ w = px(2), h = tick_h } }
-                tick.overlap_offset = { x, 0 }
-                table.insert(bar, tick)
-            end
+        for _, x in ipairs(RT.tickXs(d.ticks, d.pages, inner, px(12), px(2))) do
+            local tick = LineWidget:new{ background = hex(Tok.COLOR.text2), dimen = Geom:new{ w = px(2), h = tick_h } }
+            tick.overlap_offset = { x, 0 }
+            table.insert(bar, tick)
         end
         add(bar, px(L.gap))
     end

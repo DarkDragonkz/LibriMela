@@ -8,6 +8,7 @@ Altro e «Spegni» nello stile nuovo; «Vai a» più sicuro.
 - Altro, Cerca, Aggiornamenti e Personalizza: le liste prendono lo stile «Mela × giornale»: una riga nera sopra, righe grigie tra le voci, niente più riquadri arrotondati.
 - «Spegni, riavvia, sospendi» è un foglio come gli altri: titolo, «ANNULLA» in alto a destra e le quattro azioni in lista. Resta sopra la barra in basso della Home.
 - La scelta del carattere in Personalizza: la lista ha un bordo nero dritto.
+- Scheda «Libro»: in un libro con moltissimi capitoli (centinaia di voci nell'indice) i segni dei capitoli coprivano la barra: ora non stanno mai più vicini di così, e se sono troppi la barra resta senza segni.
 - Nel libro, in orizzontale, la scheda «Libro» del menu in alto entra nello schermo (prima l'ultima riga del menu era tagliata): copertina più piccola e spazi più stretti.
 - La tendina che scende dall'alto non lascia più la sua riga nera sulla pagina quando cambia o si chiude.
 - Tocco al centro della pagina: il testo della fascia in alto non finisce più sotto «CHIUDI» o «‹ INDIETRO».
