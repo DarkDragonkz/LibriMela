@@ -2,6 +2,16 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.14.3 — 16/12/2026
+Cerca nel libro: ↺ non fa più perdere il punto di lettura; correzioni dalla revisione della 4.14.1.
+
+- Cerca nel libro: una parola nuova cercata da «Ultimi risultati» (o dal contatore «7 / N») parte dalla pagina che stai leggendo, come in KOReader. Prima ↺ tornava al punto di una ricerca vecchia e toglieva dalla cronologia la pagina che stavi leggendo.
+- Cerca nel libro: anche dopo aver chiuso e riaperto il libro, il campo ha l'ultima parola cercata.
+- Cerca nel libro: «Troppi risultati» e «Primi N» compaiono anche per i risultati di «Altro…» e per quelli riaperti dal contatore.
+- Cerca nel libro: una pressione lunga su un risultato apre l'elenco di KOReader in quel punto, con il suo menu ☰ («capitolo attuale», «torna alla pagina di partenza»).
+- Cerca nel libro: dopo un cambio di carattere i numeri di pagina dei risultati si ricalcolano.
+- Se qualcosa va storto nella pagina dei risultati, compare l'elenco di KOReader (o la sua finestra di ricerca), senza la tastiera della pagina chiusa.
+
 ## 4.14.2 — 15/12/2026
 Nel libro: la fascia in alto non copre più la prima riga.
 
