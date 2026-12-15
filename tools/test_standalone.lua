@@ -4817,6 +4817,32 @@ do
             and Goto.maxLen("chapter", 312, 12) == 2)
         check("4.12.0 Vai a: chapter of a page", Goto.chapterOf(d.ticks, 1) == 1 and Goto.chapterOf(d.ticks, 120) == 4
             and Goto.chapterOf(nil, 3) == nil)
+        -- review of the 4.12.0 code: «Vai» with nothing typed moved the page (the
+        -- percent rounded, the chapter's start): it only closes now
+        check("4.13 Vai a: «Vai» with nothing typed goes nowhere", type(Goto.goTarget) == "function"
+            and Goto.goTarget("percent", "", d) == nil and Goto.goTarget("chapter", "", d) == nil
+            and Goto.goTarget("page", "", d) == nil and Goto.goTarget("page", "12", d) == 12
+            and Goto.goTarget("chapter", "2", d) == 11)
+        -- publisher's page numbers and hidden flows: KOReader's own window knows them
+        local function fakeUi(labels, flows)
+            return { pagemap = { wantsPageLabels = function() return labels end },
+                document = { hasHiddenFlows = function() return flows end } }
+        end
+        check("4.13 Vai a: KOReader's window for publisher pages and hidden flows", type(Goto.useNative) == "function"
+            and Goto.useNative(fakeUi(true, false)) and Goto.useNative(fakeUi(false, true))
+            and not Goto.useNative(fakeUi(false, false)) and not Goto.useNative({ document = {} }))
+        -- «Torna a p. N»: the place left goes on KOReader's stack once, before the first jump
+        local calls = {}
+        local ui = { link = { addCurrentLocationToStack = function() table.insert(calls, "stack") end } }
+        local jump = type(Goto.jumper) == "function"
+            and Goto.jumper(ui, {}, function(p) table.insert(calls, "goto" .. p) end) or function() end
+        jump(5); jump(9)
+        check("4.13 Vai a: the place left is saved once, before the first jump (Torna a p. N)",
+            table.concat(calls, ",") == "stack,goto5,goto9", table.concat(calls, ","))
+        -- «Fissa pagina» and «Vai alla pagina fissata» of KOReader's window
+        local pinned = { doc_settings = { has = function(_, k) return k == "pinned_page" end } }
+        check("4.13 Vai a: a pinned page is known", type(Goto.hasPinned) == "function" and Goto.hasPinned(pinned)
+            and not Goto.hasPinned({ doc_settings = { has = function() return false end } }) and not Goto.hasPinned({}))
     end
     local Sheet, serr = loadUi("/librimela/sheet.lua")
     check("sheet.lua loads for maxContentHeight", Sheet and type(Sheet.maxContentHeight) == "function", serr)

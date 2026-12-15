@@ -101,6 +101,42 @@ local function call(obj, name, ...)
     return nil
 end
 
+--- The page «Vai» goes to: only what was typed (review of 4.12.0: with nothing typed,
+-- «Vai» moved the page by the percent's rounding or to the chapter's start). nil = none.
+function Goto.goTarget(mode, input, d)
+    if input == nil or input == "" then return nil end
+    return Goto.target(mode, input, d)
+end
+
+--- true when the book needs KOReader's own window: it shows the publisher's page
+-- numbers, or has hidden flows («[x]y» pages), which this sheet does not know.
+function Goto.useNative(ui)
+    local pm, doc = ui and ui.pagemap, ui and ui.document
+    if pm and call(pm, "wantsPageLabels") then return true end
+    if doc and call(doc, "hasHiddenFlows") then return true end
+    return false
+end
+
+--- true when the book has a page pinned with «Fissa pagina».
+function Goto.hasPinned(ui)
+    local ds = ui and ui.doc_settings
+    return (ds and call(ds, "has", "pinned_page")) and true or false
+end
+
+--- The function that moves the page: the place left goes on KOReader's location stack
+-- once, before the first jump, as ReaderGoto does («Torna a p. N» comes back to it).
+-- `send(page)` (tests) replaces the GotoPage event.
+function Goto.jumper(ui, state, send)
+    send = send or function(page) ui:handleEvent(Event:new("GotoPage", page)) end
+    return function(page)
+        if not state.pushed and ui.link then
+            call(ui.link, "addCurrentLocationToStack")
+            state.pushed = true
+        end
+        send(page)
+    end
+end
+
 --- Page of the newest place in KOReader's location stack, or nil.
 function Goto.backPage(ui)
     local stack = ui and ui.link and ui.link.location_stack
@@ -131,8 +167,11 @@ local function chapterTitle(ui, page)
 end
 
 --- Show the sheet for the book open in `ui`. Returns the sheet, or nil when the
--- book gives no page numbers (KOReader's window is used then).
-function Goto.show(ui)
+-- book gives no page numbers, or shows the publisher's or has hidden flows (KOReader's
+-- window is used then). `rg` = KOReader's ReaderGoto («Fissa pagina», «Vai alla
+-- pagina fissata»).
+function Goto.show(ui, rg)
+    if Goto.useNative(ui) then return nil end
     local d = Goto.data(ui)
     if not d then return nil end
     local Sheet = require("librimela/sheet")
@@ -143,24 +182,17 @@ function Goto.show(ui)
         d = Goto.data(ui) or d
         sheet:rebuild()
     end
-    local function jump(page)
-        if not state.pushed and ui.link then
-            -- as ReaderGoto: the place you leave goes on the stack once («Torna a p. N»)
-            call(ui.link, "addCurrentLocationToStack")
-            state.pushed = true
-        end
-        ui:handleEvent(Event:new("GotoPage", page))
-    end
+    local jump = Goto.jumper(ui, state)
     sheet = Sheet:new{
         title = "Vai a",
         name = "librimela_goto",
-        build = function(_, w) return Goto.build(ui, w, d, state, jump, refresh, function() sheet:close() end) end,
+        build = function(_, w) return Goto.build(ui, w, d, state, jump, refresh, function() sheet:close() end, rg) end,
     }
     require("ui/uimanager"):show(sheet)
     return sheet
 end
 
-function Goto.build(ui, w, d, state, jump, refresh, close)
+function Goto.build(ui, w, d, state, jump, refresh, close, rg)
     local Geom = require("ui/geometry")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
@@ -235,6 +267,30 @@ function Goto.build(ui, w, d, state, jump, refresh, close)
         add(VerticalSpan:new{ width = px(14) })
     end
 
+    -- «Fissa pagina» (long press: remove it) and «Vai alla pagina fissata», as in
+    -- KOReader's window (review of 4.12.0: the sheet had lost them)
+    if rg and type(rg.onPinPage) == "function" then
+        local bw2 = math.floor((w - px(8)) / 2)
+        local pin = UI.capsuleButton{ text = "Fissa pagina", width = bw2, height = 42, size = 15, name = "goto_pin",
+            callback = function() close(); rg:onPinPage() end }
+        pin.hold_callback = function()
+            if not Goto.hasPinned(ui) then return end
+            local ConfirmBox = require("ui/widget/confirmbox")
+            require("ui/uimanager"):show(ConfirmBox:new{ text = "Togliere la pagina fissata?", ok_text = "Togli",
+                ok_callback = function() close(); rg:onPinPage(nil, true) end })
+        end
+        local has = Goto.hasPinned(ui)
+        local go_pin = UI.capsuleButton{ text = "Vai alla pagina fissata", width = bw2, height = 42, size = 15,
+            name = "goto_pinned", callback = function()
+                if not has then return end
+                close(); rg:onGoToPinnedPage()
+            end }
+        if not has then
+            go_pin = require("ui/widget/container/alphacontainer"):new{ alpha = 0.4, go_pin }
+        end
+        add(HorizontalGroup:new{ align = "center", pin, HorizontalSpan:new{ width = px(8) }, go_pin }, px(12))
+    end
+
     -- keypad
     local gap = px(8)
     local kw = math.floor((w - 2 * gap) / 3)
@@ -250,7 +306,7 @@ function Goto.build(ui, w, d, state, jump, refresh, close)
     local go_label = "Vai"
     local go = UI.capsuleButton{ text = go_label, width = kw, height = kh, size = 18, active = true, name = "goto_go",
         callback = function()
-            local page = Goto.target(state.mode, state.input ~= "" and state.input or Goto.shown(state.mode, d), d)
+            local page = Goto.goTarget(state.mode, state.input, d)
             if page and page ~= d.page then jump(page) end
             close()
         end }
@@ -292,7 +348,7 @@ function Goto.install(ReaderGoto)
     require("librimela/hooks").hook(Goto._hooks, ReaderGoto, "onShowGotoDialog", function(orig)
         return function(self, ...)
             if Goto.enabled() then
-                local ok, res = pcall(Goto.show, self.ui)
+                local ok, res = pcall(Goto.show, self.ui, self)
                 if ok and res then return true end
                 if not ok then logger.warn("LibriMela «Vai a»: KOReader's window kept:", res) end
             end

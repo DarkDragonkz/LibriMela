@@ -4,6 +4,9 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+- «Vai a»: «Vai» senza aver scritto niente chiude il foglio e non sposta più la pagina (prima, in Percentuale e Capitolo, la spostava di qualche pagina o all'inizio del capitolo).
+- «Vai a»: tornano «Fissa pagina» (tenendo premuto la toglie) e «Vai alla pagina fissata» della finestra di KOReader. Un libro che mostra i numeri di pagina dell'editore, o che ha flussi nascosti, apre la finestra di KOReader, che li conosce.
+
 ## 4.12.0 — 15/12/2026
 Nel libro: menu e pannelli nello stile nuovo.
 
