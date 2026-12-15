@@ -4,6 +4,15 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.11.1 — 15/12/2026
+Correzioni dalla revisione di LibriMela 4.10.37 con Tascabile 0.43.2.
+
+- Pannello Aa di un fumetto: dopo una scelta resta dove l'avevi fatto scorrere, invece di tornare in cima.
+- Scheda di una serie di Tascabile con un capitolo nuovo: la percentuale del capitolo resta visibile. «1 nuovo» / «3 nuovi» lo scrive LibriMela, in fondo alla riga, e se manca spazio è la prima cosa che si toglie.
+- Toccando «‹» subito sotto la barra di stato (Statistiche, Più letti, Cronologia, Aggiornamenti, schermate di Tascabile) si torna indietro: prima la barra si prendeva il bordo alto del tasto e apriva i Controlli.
+- Il controllo automatico degli aggiornamenti di Tascabile segue l'interruttore di LibriMela «Controlla da solo una volta al giorno» (con Tascabile 0.43.3 o successive).
+- Per Tascabile e gli altri ospiti: Content API MINOR 4 (`items(opts)` con `new_badge`) e UI API MINOR 10 (`autoUpdateCheck`).
+
 ## 4.11.0 — 15/12/2026
 Nuovo aspetto «Mela × giornale», scelto dall'utente sui mockup del 15/12/2026.
 
