@@ -3,6 +3,10 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+
+## 4.11.2 — 15/12/2026
+Più spazio usato nella Home, nella Libreria e nelle Statistiche, e una correzione dell'avvio.
+
 - Home: la scheda «Continua a leggere» usa tutta la larghezza. La barra di avanzamento va da un lato all'altro, sotto ci sono la percentuale a sinistra e «Riprendi» a destra, e una riga dice quando il libro è stato aperto l'ultima volta («Aperto oggi alle 21:40»).
 - Libreria: il titolo sotto la copertina usa tutta la larghezza; «•••» è sulla riga del tipo.
 - Statistiche: senza «Più letti» accanto, il calendario occupa tutta la larghezza e mostra sei mesi invece di tre.
