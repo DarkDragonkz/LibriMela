@@ -4,14 +4,17 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.12.0 — 15/12/2026
+Nel libro: menu e pannelli nello stile nuovo.
+
 - Nel libro, i menu prendono lo stile «Mela × giornale» dei mockup approvati il 15/12.
-- Menu in alto: ogni scheda ha il nome sotto l'icona (Libro, Indice, Testo, Impostazioni, Strumenti, Cerca, Home, Menu). Nelle righe il valore sta a destra in grigio («Carattere … Noto Serif», «Ritocchi di stile … 3»).
+- Menu in alto: ogni scheda ha il nome sotto l'icona (Libro, Indice, Testo, Impostazioni, Strumenti, Cerca, Home, Menu). Nelle righe il valore sta a destra in grigio (per esempio «Carattere … Noto Serif»).
 - Scheda «Libro»: sotto il libro tre numeri grandi (letto, quanto manca al capitolo e al libro, in tempo se le statistiche conoscono la tua velocità, altrimenti in pagine). La barra di avanzamento va da un lato all'altro, con un segno dove comincia ogni capitolo; «Dispositivo», «Luce» e «Calore» hanno l'etichetta col quadratino arancio.
 - Pannello in basso: si chiama «Testo e pagina» («Pagina e zoom» per PDF e fumetti). È largo quanto lo schermo, con una riga nera dritta in alto al posto degli angoli arrotondati e della maniglia, e si chiude con «FINE» invece della ✕ nel cerchio. Le opzioni hanno il nome in maiuscolo col quadratino arancio. Nella fila di azioni non c'è più «Aa», che riapriva lo stesso pannello.
 - Gli altri fogli di LibriMela («Controlli», «Temi e impostazioni», ordina e filtra…) hanno lo stesso bordo dritto e «FINE».
 - Tocco al centro della pagina: «CHIUDI», «MENU» e «‹ INDIETRO» in parole al posto dei tasti tondi.
 - «Vai a» è un foglio di LibriMela sopra la pagina: schede Pagina, Percentuale e Capitolo, il numero grande, la barra del libro (toccala o trascinala: la pagina dietro cambia subito, così vedi dove arrivi), il tastierino e «Vai». «Torna a p. N» riporta dov'eri prima. Si apre da ogni punto: menu, gesti, controlli al centro. Con un libro senza numeri di pagina resta la finestra di KOReader.
-- Dizionario: angoli dritti e una riga nera in alto, come i fogli; resta sopra o sotto la parola, così la parola si vede.
+- Dizionario: angoli dritti e una riga nera in alto, come i fogli.
 - Indice: il capitolo che stai leggendo è su grigio, col quadratino arancio e «SEI QUI · PAGINA 128» sotto il titolo. Il titolo del menu Indice e segnalibri, con le grazie, è più grande.
 - Il messaggio della prima installazione spiega i menu di adesso (non parla più di «stile Apple Books» né della scheda «Tipografia»).
 
