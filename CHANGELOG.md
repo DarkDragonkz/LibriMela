@@ -2,10 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non rilasciato
+## 4.13.0 — 15/12/2026
+Altro e «Spegni» nello stile nuovo; «Vai a» più sicuro.
 
 - Altro, Cerca, Aggiornamenti e Personalizza: le liste prendono lo stile «Mela × giornale»: una riga nera sopra, righe grigie tra le voci, niente più riquadri arrotondati.
 - «Spegni, riavvia, sospendi» è un foglio come gli altri: titolo, «ANNULLA» in alto a destra e le quattro azioni in lista. Resta sopra la barra in basso della Home.
+- La scelta del carattere in Personalizza: la lista ha un bordo nero dritto.
 - Nel libro, in orizzontale, la scheda «Libro» del menu in alto entra nello schermo (prima l'ultima riga del menu era tagliata): copertina più piccola e spazi più stretti.
 - La tendina che scende dall'alto non lascia più la sua riga nera sulla pagina quando cambia o si chiude.
 - Tocco al centro della pagina: il testo della fascia in alto non finisce più sotto «CHIUDI» o «‹ INDIETRO».

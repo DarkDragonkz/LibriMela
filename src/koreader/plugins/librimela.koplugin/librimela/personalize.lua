@@ -293,7 +293,10 @@ function Personalize:chooseFont()
     local FontSheet = InputContainer:extend{}
     function FontSheet:init()
         local sw, sh = Screen:getWidth(), Screen:getHeight()
-        self[1] = CenterContainer:new{ dimen = Geom:new{ w = sw, h = sh }, UI.group{ width = w, rows = rows } }
+        -- 4.13: the list floats over the screen: a straight black border around it
+        local box = FrameContainer:new{ padding = 0, margin = 0, bordersize = Screen:scaleBySize(2),
+            color = require("ffi/blitbuffer").colorFromString(UI.COLOR.ink), UI.group{ width = w, rows = rows } }
+        self[1] = CenterContainer:new{ dimen = Geom:new{ w = sw, h = sh }, box }
         self.ges_events = { TapClose = { GestureRange:new{ ges = "tap", range = Geom:new{ x = 0, y = 0, w = sw, h = sh } } } }
     end
     function FontSheet:onTapClose() UIManager:close(self); return true end
