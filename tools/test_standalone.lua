@@ -5365,6 +5365,22 @@ do
         check("D98: a caption without a percent is not a number", #Wd.cardStats({ caption = "1 nuovo" }) == 0)
         check("D98: «Riprendi · Numero 2» from the caption", Wd.resumeLabel({ caption = "Numero 2 · 12%" }) == "Riprendi · Numero 2  →")
         check("D98: a book: «Riprendi»", Wd.resumeLabel({}) == "Riprendi  →")
+        do
+            -- 4.11.3: a row's 26-unit thumbnail without a cover has no room for the title
+            -- (TextBoxWidget crashed in makeLine and the Home did not open on the Kindle)
+            local scr = require("device").screen
+            local s_s = scr.scaleBySize
+            scr.scaleBySize = function(_, v) return math.floor(v * 2.4 + 0.5) end -- Colorsoft
+            check("placeholder 4.11.3: no title in a 26-unit thumbnail, title in a 120-unit cover",
+                Wd.placeholderTextWidth(Wd.px(26)) == nil and (Wd.placeholderTextWidth(Wd.px(120)) or 0) > 0)
+            -- the real TextBoxWidget crashes when its width is under «…»: no text box at all here
+            local made, s_tb = 0, package.loaded["ui/widget/textboxwidget"]
+            package.loaded["ui/widget/textboxwidget"] = { new = function() made = made + 1 return {} end }
+            local ok_ph, err_ph = pcall(Wd.placeholder, "Un titolo molto lungo", "Autore", Wd.px(26), Wd.px(36))
+            package.loaded["ui/widget/textboxwidget"] = s_tb
+            check("placeholder 4.11.3: the thumbnail builds without a text box", ok_ph and made == 0, err_ph)
+            scr.scaleBySize = s_s
+        end
         -- review 4.10.37 + 0.43.2 (15/12/2026): Tascabile puts «N nuovi» last; the chapter's
         -- percent is the first «· NN%» part, wherever the caption goes on
         st = Wd.cardStats({ caption = "Cap. 182 · 5% · 1 nuovo", percent = 0.3, percent_label = "serie" })

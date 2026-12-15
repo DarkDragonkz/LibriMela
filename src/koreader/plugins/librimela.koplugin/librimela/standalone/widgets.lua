@@ -65,17 +65,28 @@ W.text = text
 --------------------------------------------------------------------------
 
 --- Plain cover with the title (books without a cached cover).
+--- Pure: the width of the title inside a w-wide placeholder, nil when it is too narrow
+-- for any text. 4.11.3: the 26-unit thumbnail of a «Continua a leggere» row left 8 units,
+-- less than «…»: KOReader's TextBoxWidget then crashed (makeLine, width <= 0) and the
+-- Home did not open.
+W.PLACEHOLDER_TEXT_MIN = 30
+function W.placeholderTextWidth(w)
+    local inner_w = w - 2 * px(1) - 2 * px(8)
+    if inner_w < px(W.PLACEHOLDER_TEXT_MIN) then return nil end
+    return inner_w
+end
+
 function W.placeholder(title, authors, w, h)
     local TextBoxWidget = require("ui/widget/textboxwidget")
     local b = px(1)
-    local inner_w = w - 2 * b - 2 * px(8)
-    local vg = VerticalGroup:new{ align = "center",
-        TextBoxWidget:new{ text = title or "", face = W.serifFace(math.max(10, math.floor(h / px(14))), true),
+    local inner_w = W.placeholderTextWidth(w)
+    local vg = VerticalGroup:new{ align = "center" }
+    -- a thumbnail too narrow for text: the plain grey frame
+    if inner_w then table.insert(vg, TextBoxWidget:new{ text = title or "", face = W.serifFace(math.max(10, math.floor(h / px(14))), true),
             width = inner_w, alignment = "center", height = math.floor(h * 0.6), height_adjust = true,
             bgcolor = hex(W.C.placeholder),
-            height_overflow_show_ellipsis = true },
-    }
-    if authors and authors ~= "" and h > px(120) then
+            height_overflow_show_ellipsis = true }) end
+    if inner_w and authors and authors ~= "" and h > px(120) then
         table.insert(vg, VerticalSpan:new{ width = px(6) })
         table.insert(vg, TextWidget:new{ text = authors, face = UI.face(10), max_width = inner_w,
             fgcolor = hex(W.C.text2), padding = 0 })

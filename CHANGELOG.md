@@ -4,6 +4,11 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+## 4.11.3 — 15/12/2026
+Correzione urgente della 4.11.2.
+
+- La Home si apre di nuovo. Con un libro senza copertina salvata tra le righe di «Continua a leggere», la miniatura provava a scriverci il titolo e KOReader si fermava (errore `makeLine` in `textboxwidget.lua`), lasciando la sua libreria. Ora una miniatura senza copertina è un riquadro grigio.
+
 ## 4.11.2 — 15/12/2026
 Più spazio usato nella Home, nella Libreria e nelle Statistiche, e una correzione dell'avvio.
 
