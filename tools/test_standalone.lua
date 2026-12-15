@@ -2629,6 +2629,16 @@ do
     check("title: its line is marked", DL.keepTitleLine({ { tline } }) == 1 and tline._lm_keep == true)
     DL.recolorLines({ tline, sep }, { BLACK }, "grey", 4)
     check("title: the marked line keeps black, the others turn grey", tline.background == BLACK and sep.background == "grey")
+    -- D98: the native parts reopened by the user (EX-01, EX-05, EX-07)
+    check("EX-07: the selection buttons in words", DL.buttonText("◁▒▒") == "‹ Inizio" and DL.buttonText("▒▒▷") == "Fine ›"
+        and DL.buttonText("OK") == nil and DL.buttonText(nil) == nil)
+    local kframe = { bordersize = 1, radius = 0 }
+    local key = { keyboard = {}, key = "a", kframe }
+    local other = { { bordersize = 1, radius = 0 } }
+    check("EX-01: the keys get a radius, nothing else", DL.roundKeys({ { key, other } }, 6) == 1
+        and kframe.radius == 6 and other[1].radius == 0)
+    check("EX-05: a check box that is not checkable stays KOReader's", DL.restyleCheckMark({ checkable = false }) == false)
+    check("EX-03: a dictionary window without the word stays KOReader's", DL.restyleDictWord({}) == false)
     local keyw, valw = { text = "Titolo:", face = 1 }, { text = "Dune", face = 1 }
     local page = { main_content = { { key = "Titolo:", { { keyw, valw } } }, { line = true } } }
     check("book information: key grey, value black", DL.restyleKeyValuePage(page) == 1

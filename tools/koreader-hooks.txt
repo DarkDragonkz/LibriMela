@@ -18,7 +18,9 @@ apps/reader/modules/readermenu setUpdateItemTable
 apps/reader/modules/readertoc onShowToc
 ui/widget/bookstatuswidget init
 ui/widget/button _undoFeedbackHighlight
+ui/widget/button init
 ui/widget/buttondialog init
+ui/widget/checkmark init
 ui/widget/configdialog update
 ui/widget/confirmbox init
 ui/widget/datetimewidget createLayout

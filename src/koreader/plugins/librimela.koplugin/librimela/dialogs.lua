@@ -64,7 +64,7 @@ DL.WINDOWS = {
     { "ui/widget/radiobuttonwidget", "update" },
     { "ui/widget/datetimewidget", "createLayout" },
     { "ui/widget/frontlightwidget", "layout" },
-    { "ui/widget/dictquicklookup", "init" },
+    { "ui/widget/dictquicklookup", "init", "dict" }, -- D98 (EX-03): the word in the serif
     { "ui/widget/networksetting", "init", "network" },   -- 4.1.0: Wi-Fi network list
     -- 4.10.5: long texts (descriptions, translations, «Visualizza») and the
     -- «Vai a» page skimmer: same window frame as the others (Size.radius.window)
@@ -81,6 +81,12 @@ DL.RADIUS_CONTROL = Tok.LENGTH.radius_control -- buttons, fields, notifications
 
 -- text of a KOReader button -> LibriMela icon (number pickers)
 DL.BUTTON_ICONS = { ["▲"] = "chevron.up", ["▼"] = "chevron.down" }
+
+-- D98 (EX-07, reopened by the user): the four buttons that move the ends of a
+-- selection (ReaderHighlight: "◁▒▒" start back, "▷☓▒" start on, "▒☓◁" end back,
+-- "▒▒▷" end on) say in words which end moves and where
+DL.BUTTON_TEXTS = { ["◁▒▒"] = "‹ Inizio", ["▷☓▒"] = "Inizio ›", ["▒☓◁"] = "‹ Fine", ["▒▒▷"] = "Fine ›" }
+function DL.buttonText(text) return type(text) == "string" and DL.BUTTON_TEXTS[text] or nil end
 
 --------------------------------------------------------------------------
 -- Pure helpers (tested)
@@ -451,6 +457,68 @@ function DL.restyleKeyboard(kb)
         return false
     end
     frame.color = hex(DL.COLOR.border)
+    -- D98 (EX-01, reopened by the user): rounded keys, as LibriMela's buttons
+    DL.roundKeys(frame, px(DL.KEY_RADIUS))
+    return true
+end
+
+--- D98: give every key's frame under `root` a radius (VirtualKey: a `keyboard`, a
+-- `key` or `label`, and a FrameContainer as its only child). Returns how many.
+DL.KEY_RADIUS = 6
+function DL.roundKeys(root, radius, depth)
+    local n, seen = 0, {}
+    local function walk(w, d)
+        if type(w) ~= "table" or seen[w] or d > (depth or 10) then return end
+        seen[w] = true
+        if type(w.keyboard) == "table" and (w.key ~= nil or w.label ~= nil) and type(w[1]) == "table"
+                and type(w[1].bordersize) == "number" then
+            w[1].radius = radius
+            n = n + 1
+            return
+        end
+        for _, c in ipairs(w) do walk(c, d + 1) end
+    end
+    walk(root, 0)
+    return n
+end
+
+--- D98 (EX-05, reopened by the user): KOReader's check box (CheckMark, the
+-- glyphs "▢" and "✓") drawn as LibriMela's: a rounded box, the check icon inside
+-- when ticked; same size as KOReader's, so rows keep their layout.
+function DL.restyleCheckMark(cm)
+    if not (type(cm) == "table" and cm.checkable and type(cm.dimen) == "table") then return false end
+    local w, h = cm.dimen.w or 0, cm.dimen.h or 0
+    if w <= 0 or h <= 0 then return false end
+    local UI = req("librimela/ui")
+    local Geom = req("ui/geometry")
+    local FrameContainer = req("ui/widget/container/framecontainer")
+    local CenterContainer = req("ui/widget/container/centercontainer")
+    local LeftContainer = req("ui/widget/container/leftcontainer")
+    local VerticalSpan = req("ui/widget/verticalspan")
+    local side = math.max(px(10), math.floor(math.min(w, h) * 0.72))
+    local bs = px(2)
+    local on = cm.checked and true or false
+    local box = FrameContainer:new{ width = side, height = side, padding = 0, margin = 0, bordersize = bs,
+        radius = px(4), color = hex(cm.enabled == false and DL.COLOR.border or DL.COLOR.ink),
+        background = hex(Tok.COLOR.surface),
+        CenterContainer:new{ dimen = Geom:new{ w = side - 2 * bs, h = side - 2 * bs },
+            on and UI.icon("check", math.floor(side * 0.8)) or VerticalSpan:new{ width = 0 } } }
+    cm[1] = LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, box }
+    return true
+end
+
+--- D98 (EX-03, reopened by the user): the looked-up word in LibriMela's serif
+-- (the definitions are in KOReader's sans, the same as LibriMela's text).
+function DL.restyleDictWord(dq)
+    local tw = type(dq) == "table" and dq.lookup_word_text or nil
+    if not (type(tw) == "table" and tw.face and type(tw.setText) == "function") then return false end
+    local okW, W = pcall(req, "librimela/standalone/widgets")
+    if not (okW and type(W) == "table" and W.serifFace) then return false end
+    local size = tw.face.orig_size or 22
+    local okf, face = pcall(W.serifFace, size, true)
+    if not (okf and face) then return false end
+    tw.face = face
+    tw:setText(tw.text)
     return true
 end
 
@@ -554,7 +622,7 @@ installAll = function(classes)
                                Notification = "ui/widget/notification", TitleBar = "ui/widget/titlebar",
                                NumberPicker = "ui/widget/numberpickerwidget",
                                KeyValuePage = "ui/widget/keyvaluepage", Button = "ui/widget/button",
-                               VirtualKeyboard = "ui/widget/virtualkeyboard",
+                               VirtualKeyboard = "ui/widget/virtualkeyboard", CheckMark = "ui/widget/checkmark",
                                BookStatusWidget = "ui/widget/bookstatuswidget" }) do
             local ok, C = pcall(require, path)
             if ok and type(C) == "table" then classes[k] = C end
@@ -601,6 +669,15 @@ installAll = function(classes)
     after(classes.InputText, "unfocus", function(self) DL.restyleField(self, false) end, "text field")
     after(classes.Notification, "init", DL.restyleNotification, "notification")
     after(classes.VirtualKeyboard, "addKeys", DL.restyleKeyboard, "keyboard")
+    after(classes.CheckMark, "init", DL.restyleCheckMark, "check box")
+    -- D98 (EX-07): the selection buttons in words (before KOReader builds the label)
+    hook(classes.Button, "init", function(orig) return function(self, ...)
+        if DL.enabled() then
+            local t = DL.buttonText(rawget(self, "text"))
+            if t then self.text = t end
+        end
+        return orig(self, ...)
+    end end)
     after(classes.KeyValuePage, "_populateItems", DL.restyleKeyValuePage, "book information")
     after(classes.BookStatusWidget, "init", DL.restyleBookStatus, "book status")
     -- KOReader's tap feedback on a coloured button ends with square corners
@@ -625,6 +702,9 @@ installAll = function(classes)
                 elseif w[3] == "network" then
                     local okN, errN = pcall(DL.restyleNetworkList, self)
                     if not okN then logger.warn("LibriMela Wi-Fi list: KOReader's look kept:", errN) end
+                elseif w[3] == "dict" then
+                    local okD, errD = pcall(DL.restyleDictWord, self)
+                    if not okD then logger.warn("LibriMela dictionary: KOReader's word kept:", errD) end
                 end
                 local ok, err = pcall(DL.restyleWindow, self)
                 if not ok then logger.warn("LibriMela windows: KOReader's look kept:", err) end
