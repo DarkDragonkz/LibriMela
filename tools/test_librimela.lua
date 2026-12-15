@@ -3873,7 +3873,7 @@ do
         end
         return proxies[path]
     end
-    local mods = { "dialogs", "touch_menu", "annotations", "reader_tab" }
+    local mods = { "dialogs", "touch_menu", "annotations", "reader_tab", "goto_sheet" }
     for _, m in ipairs(mods) do real_require("librimela/" .. m).uninstall() end
     require = function(path) -- luacheck: ignore 121
         if type(path) == "string" and not path:find("^librimela") then return proxy(path) end
@@ -3886,6 +3886,7 @@ do
         assert(TMR.install(), "touch_menu")
         assert(AN.install(), "annotations")
         assert(RT.installFM({ path = PLUGIN }), "reader_tab")
+        assert(real_require("librimela/goto_sheet").install(), "goto_sheet")
     end)
     require = real_require -- luacheck: ignore 121
     local lines = {}

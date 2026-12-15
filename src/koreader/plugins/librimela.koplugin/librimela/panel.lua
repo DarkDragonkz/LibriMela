@@ -26,6 +26,9 @@ local GestureRange = require("ui/gesturerange")
 local HorizontalGroup = require("ui/widget/horizontalgroup")
 local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
+local LeftContainer = require("ui/widget/container/leftcontainer")
+local OverlapGroup = require("ui/widget/overlapgroup")
+local RightContainer = require("ui/widget/container/rightcontainer")
 local TextBoxWidget = require("ui/widget/textboxwidget")
 local UIManager = require("ui/uimanager")
 local VerticalGroup = require("ui/widget/verticalgroup")
@@ -63,11 +66,11 @@ function Panel:init()
     local ui = self.plugin.ui
     self.is_cre = Themes.isCre(ui)
     local sw, sh = Screen:getWidth(), Screen:getHeight()
-    local margin = UI.px(10)
-    self.width = sw - 2 * margin
+    -- 4.12.0 (reader mockups): as wide as the screen, under a straight heavy rule
+    self.width = sw
     local pad = UI.px(UI.SIZE.pad)
-    local bs = Screen:scaleBySize(1)
-    local inner_w = self.width - 2 * pad - 2 * bs
+    local rule_h = UI.px(Tok.LENGTH.rule_heavy)
+    local inner_w = self.width - 2 * pad
     local gap = UI.px(12)
     local night = Screen.night_mode and true or false
     local current_id = Themes.currentId()
@@ -78,13 +81,19 @@ function Panel:init()
         table.insert(rows, VerticalSpan:new{ width = space or UI.px(16) })
     end
 
-    -- ✕  Temi e impostazioni
-    add(HorizontalGroup:new{
-        align = "center",
-        UI.round{ icon = "close", name = "close", size = 44, icon_size = 18, callback = function() self:close() end },
-        HorizontalSpan:new{ width = UI.px(14) },
-        UI.text("Temi e impostazioni", nil, { bold = true, face = UI.titleFace(21) }), -- D98: serif title
-    })
+    -- Temi e impostazioni ........ FINE (4.12.0: «FINE» in capitals, as every sheet)
+    local head_h = UI.px(48)
+    local okW, W = pcall(require, "librimela/standalone/widgets")
+    local done = okW and type(W) == "table" and W.capsText and W.capsText("Fine", Tok.FONT_SIZE.label + 1)
+        or UI.text("FINE", 15, { bold = true })
+    add(OverlapGroup:new{ dimen = Geom:new{ w = inner_w, h = head_h },
+        LeftContainer:new{ dimen = Geom:new{ w = inner_w, h = head_h },
+            UI.text("Temi e impostazioni", nil, { bold = true, face = UI.titleFace(21), -- D98: serif title
+                max_width = inner_w - UI.px(100) }) },
+        RightContainer:new{ dimen = Geom:new{ w = inner_w, h = head_h },
+            UI.Tap:new{ name = "close", callback = function() self:close() end,
+                RightContainer:new{ dimen = Geom:new{ w = UI.px(88), h = head_h }, done } } },
+    }, UI.px(10))
 
     -- [ A | A ]  [ ☀ | ☾ ]
     local day_night = {
@@ -182,7 +191,7 @@ function Panel:init()
             text = "Fumetti e PDF: la pagina resta com'è; ☾ scurisce i menu.",
             face = UI.face(13), width = inner_w, alignment = "center",
             fgcolor = Blitbuffer.colorFromString(UI.COLOR.text2),
-            bgcolor = Blitbuffer.colorFromString(Tok.COLOR.fill), -- the panel's own grey, not a white box
+            bgcolor = Blitbuffer.COLOR_WHITE, -- the panel's own white (4.12.0)
         })
         table.insert(rows, VerticalSpan:new{ width = UI.px(14) })
         self:addComicRows(rows, inner_w)
@@ -191,21 +200,21 @@ function Panel:init()
     -- 14/12/2026: taller than the screen (a comic at night, with a chapter of Tascabile,
     -- «Correzione colori» and «Questo libro»): the title stays, the rest scrolls, as in
     -- KOReader's ButtonDialog. Before, the top of the panel (✕ and title) went off screen.
-    local content, pad_right = Panel.fit(rows, sh - 2 * margin - 2 * pad - 2 * bs, self), pad
+    local top_room = UI.px(60) -- the page stays visible above the panel
+    local content, pad_right = Panel.fit(rows, sh - top_room - rule_h - UI.px(8) - pad, self), pad
     if content ~= rows then pad_right = math.max(0, pad - content.scrollbar_w) end
-    self.frame = FrameContainer:new{
-        background = Blitbuffer.colorFromString(Tok.COLOR.fill),
-        bordersize = bs,
-        color = Blitbuffer.colorFromString(Tok.COLOR.border),
-        radius = UI.px(30),
-        padding = pad,
-        padding_right = pad_right,
-        margin = 0,
-        content,
-    }
+    self.frame = FrameContainer:new{ background = Blitbuffer.COLOR_WHITE, bordersize = 0, padding = 0, margin = 0,
+        VerticalGroup:new{ align = "left",
+            UI.Block:new{ width = sw, height = rule_h, color = "ink" },
+            FrameContainer:new{
+                background = Blitbuffer.COLOR_WHITE, bordersize = 0, margin = 0,
+                padding = pad, padding_top = UI.px(8), padding_right = pad_right,
+                width = sw,
+                content,
+            } } }
     self[1] = BottomContainer:new{
-        dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh - margin },
-        HorizontalGroup:new{ HorizontalSpan:new{ width = margin }, self.frame },
+        dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh },
+        self.frame,
     }
     self.ges_events = {
         TapClose = { GestureRange:new{ ges = "tap", range = Geom:new{ x = 0, y = 0, w = sw, h = sh } } },
@@ -230,7 +239,7 @@ function Panel.fit(rows, max_h, parent)
     local bh = max_h - head:getSize().h
     -- the box keeps its own buffer: the panel's grey under the rows (not white)
     local bg = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0,
-        background = Blitbuffer.colorFromString(Tok.COLOR.fill), body }
+        background = Blitbuffer.COLOR_WHITE, body }
     local scroll = ScrollableContainer:new{
         dimen = Geom:new{ w = body:getSize().w + sbw, h = math.max(UI.px(100), bh) },
         show_parent = parent, bg }

@@ -246,7 +246,9 @@ function Quick.show(plugin, opts)
                 local Geom = require("ui/geometry")
                 local h = UI.px(30)
                 return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
-                    LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, UI.text(label, 15, { color = UI.COLOR.text2 }) },
+                    -- 4.12.0: orange square and capitals, as the labels of the reader's menus
+                    LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
+                        require("librimela/standalone/widgets").sectionLabel(label, w) },
                     RightContainer:new{ dimen = Geom:new{ w = w, h = h }, UI.text(value, 15, { bold = true }) } }
             end
             if light then

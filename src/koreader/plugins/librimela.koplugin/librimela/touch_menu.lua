@@ -46,6 +46,26 @@ TMR.ICONS = {
     ["appbar.menu"] = "menu",
 }
 
+-- 4.12.0 (reader mockups, 15/12/2026): every tab has its name under the icon
+TMR.LABELS = {
+    ["appbar.navigation"] = "Indice",
+    ["appbar.typeset"] = "Testo",
+    ["appbar.settings"] = "Impostazioni",
+    ["appbar.tools"] = "Strumenti",
+    ["appbar.search"] = "Cerca",
+    ["appbar.menu"] = "Menu",
+}
+
+--- Pure: the name under a tab icon, or nil (no name: the icon alone, as before).
+-- `tab` = KOReader's tab table; `in_reader` = the reader's menu (not the file browser's):
+-- there the «file browser» tab leaves the book for the Home.
+function TMR.label(tab, in_reader)
+    if type(tab) ~= "table" then return nil end
+    if tab._lm_reader_tab then return "Libro" end
+    if tab.icon == "appbar.filebrowser" then return in_reader and "Home" or "File" end
+    return TMR.LABELS[tab.icon]
+end
+
 -- D98: from librimela/tokens
 local Tok = require("librimela/tokens")
 TMR.COLOR = { ink = Tok.COLOR.ink, text_off = Tok.COLOR.text3, chevron = Tok.COLOR.text3,
@@ -96,6 +116,23 @@ function TMR.stripArrow(s)
     return s
 end
 
+--- Pure (4.12.0 reader mockups): «Carattere: Noto Serif» -> "Carattere", "Noto Serif"
+-- (the value is drawn at the right of the row); nil when the text has no «name: value».
+function TMR.splitValue(s)
+    if type(s) ~= "string" then return nil end
+    local base, count = s:match("^(.-)%s+%((%d+)%)$") -- «Ritocchi di stile (3)» -> "3"
+    if base and base ~= "" then return base, count end
+    local name, value = s:match("^([^:]-):%s+(.-)%s*$")
+    if not name or name == "" or value == "" or #name > 48 then return nil end
+    return name, value
+end
+
+--- Is a book open (the reader's menu, not the file browser's)?
+function TMR.inReader()
+    local ok, ReaderUI = pcall(require, "apps/reader/readerui")
+    return ok and type(ReaderUI) == "table" and ReaderUI.instance ~= nil or false
+end
+
 --- LibriMela icon for a KOReader tab icon, or nil (KOReader's stays).
 -- With the reader drawer (its tab already shows the library icon) KOReader's
 -- "file browser" tab of the reader, which leaves the book, shows the house.
@@ -137,6 +174,64 @@ local function tabLineClass()
     return TabLine
 end
 
+local TabFace -- lazily made Widget class: icon + name inside a tab button's box
+
+local function tabFaceClass()
+    if TabFace then return TabFace end
+    local Widget = req("ui/widget/widget")
+    local Geom = req("ui/geometry")
+    TabFace = Widget:extend{ width = 0, height = 0, icon = nil, label = nil, label_on = nil, menu = nil, index = 0 }
+    function TabFace:getSize() return Geom:new{ w = self.width, h = self.height } end
+    function TabFace:paintTo(bb, x, y)
+        self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
+        local on = self.menu and self.menu.cur_tab == self.index
+        local text = on and self.label_on or self.label
+        local is = self.icon:getSize()
+        local ts = text:getSize()
+        local gap = math.max(1, math.floor(self.height / 20))
+        local top = y + math.max(0, math.floor((self.height - is.h - gap - ts.h) / 2))
+        self.icon:paintTo(bb, x + math.floor((self.width - is.w) / 2), top)
+        -- the name may be wider than the icon's box: centred under it, over the free space around
+        text:paintTo(bb, x + math.floor((self.width - ts.w) / 2), top + is.h + gap)
+    end
+    function TabFace:free()
+        if self.icon and self.icon.free then self.icon:free() end
+    end
+    return TabFace
+end
+
+--- 4.12.0: icon and name in a KOReader IconButton, in the box of its image (same
+-- size: the bar, its line and the menu below keep KOReader's measures; tap, hold
+-- and highlight stay the button's). `slot_w` = the room of one tab in the bar.
+-- False when the button is not built as expected (the caller swaps the icon only).
+function TMR.faceButton(ib, name, label, index, slot_w)
+    if not (name and label and ib and ib.horizontal_group and ib.image and ib.horizontal_group[2] == ib.image) then
+        return false
+    end
+    local IconWidget = req("ui/widget/iconwidget")
+    local TextWidget = req("ui/widget/textwidget")
+    local UI = req("librimela/ui")
+    local size = ib.image:getSize()
+    local w, h = ib.width or size.w, ib.height or size.h
+    local face = UI.face(Tok.FONT_SIZE.label_small)
+    local text_h = TextWidget:new{ text = "Ag", face = face, padding = 0 }:getSize().h
+    local s = math.floor(math.min(w, h - text_h) * 0.86)
+    if s < px(16) then return false end
+    local max_w = math.max(w, (slot_w or w) - px(4))
+    local img = tabFaceClass():new{
+        width = w, height = h, menu = ib.menu, index = index,
+        icon = IconWidget:new{ file = UI.path .. "/icons/lm-" .. name .. ".svg", width = s, height = s,
+            alpha = true, original_in_nightmode = false },
+        label = TextWidget:new{ text = label, face = face, padding = 0, max_width = max_w,
+            fgcolor = hex(Tok.COLOR.text2) },
+        label_on = TextWidget:new{ text = label, face = face, bold = true, padding = 0, max_width = max_w,
+            fgcolor = hex(Tok.COLOR.ink) },
+    }
+    ib.image = img
+    ib.horizontal_group[2] = img
+    return true
+end
+
 --- Put a LibriMela icon in a KOReader IconButton (same size, same button:
 -- tap, hold and highlight stay the button's). False when the button is not
 -- built as expected (KOReader's icon stays).
@@ -172,9 +267,16 @@ function TMR.restyleBar(menu)
     for _, tab in ipairs(menu.tab_item_table or {}) do
         if tab._lm_reader_tab then drawer = true end
     end
-    for i, ib in ipairs(bar.icon_widgets or {}) do
+    local in_reader = drawer or TMR.inReader()
+    local icons = bar.icon_widgets or {}
+    local slot_w = #icons > 0 and math.floor((bar.width or 0) / #icons) or 0
+    for i, ib in ipairs(icons) do
         local tab = menu.tab_item_table and menu.tab_item_table[i]
-        TMR.swapIcon(ib, tab and TMR.icon(tab.icon, drawer))
+        -- the drawer's tab already shows LibriMela's library icon
+        local name = tab and (tab._lm_reader_tab and "library" or TMR.icon(tab.icon, drawer))
+        if not TMR.faceButton(ib, name, TMR.label(tab, in_reader), i, slot_w) and not (tab and tab._lm_reader_tab) then
+            TMR.swapIcon(ib, name)
+        end
     end
     -- D98: at least the accent bar's thickness plus the rule (the orange line must read)
     vg[2] = tabLineClass():new{ bar = bar, width = bar.bar_sep.dimen.w,
@@ -239,6 +341,17 @@ local function buildRow(tmi)
     local gap = px(6)
     local text_w = math.max(px(40), inner_w - left_w - gap - right_w)
     local label = k.sub and TMR.stripArrow(tw.text) or tw.text
+    -- 4.12.0: «name: value» -> the value at the right, in grey (not for the font list)
+    local value
+    if not item.font_func then
+        local n, v = TMR.splitValue(label)
+        if n then
+            value = TextWidget:new{ text = v, face = UI.face(18), padding = 0,
+                max_width = math.floor(text_w * 0.45), fgcolor = hex(k.enabled and TMR.COLOR.number or TMR.COLOR.text_off) }
+            label = n
+            text_w = math.max(px(40), text_w - value:getSize().w - px(12))
+        end
+    end
     local text = TextWidget:new{
         text = label,
         -- font_func items (the font list) keep their own face, as in KOReader
@@ -258,6 +371,9 @@ local function buildRow(tmi)
     }
     if right then
         table.insert(row, RightContainer:new{ dimen = Geom:new{ w = inner_w - px(4), h = h }, right })
+    end
+    if value then
+        table.insert(row, RightContainer:new{ dimen = Geom:new{ w = inner_w - px(4) - right_w, h = h }, value })
     end
     return row
 end
@@ -364,7 +480,7 @@ function TMR.prepareList(m, kind)
     m.with_bottom_line = true
     m.bottom_line_color = hex(TMR.COLOR.tab_rule)
     local okW, W = pcall(require, "librimela/standalone/widgets")
-    if okW and W.serifFace then m.title_face = W.serifFace(24, true) end
+    if okW and W.serifFace then m.title_face = W.serifFace(28, true) end -- 4.12.0: as the screens
     m._lm_list = kind
 end
 

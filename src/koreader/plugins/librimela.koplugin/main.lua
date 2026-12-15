@@ -136,7 +136,8 @@ function LibriMela:installClassHooks()
     if not LibriMela.standaloneOn() then return false end
     -- D4.7 top menu rows; D7 M-2 «Indice e annotazioni» (after touch_menu: its list look
     -- stays for the native lists behind it); D4.8 KOReader's windows and generic icons
-    for _, m in ipairs({ "touch_menu", "annotations", "dialogs" }) do
+    -- 4.12.0: «Vai a» as a sheet of LibriMela (goto_sheet)
+    for _, m in ipairs({ "touch_menu", "annotations", "dialogs", "goto_sheet" }) do
         local ok, err = pcall(function() require("librimela/" .. m).install() end)
         if not ok then logger.warn("LibriMela: " .. m .. " not installed:", err) end
     end
@@ -892,9 +893,9 @@ function LibriMela.welcomeText(version, backed_up)
         and "La copia delle tue impostazioni non è riuscita: puoi rifarla da Avanzate › Backup e ripristino."
         or "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/."
     return "LibriMela " .. tostring(version) .. " installato.\n\n"
-        .. "• La Home di LibriMela, in stile Apple Books: menu in alto › scheda Impostazioni (ingranaggio) › LibriMela › Home e interfaccia › «Home LibriMela». Lì c'è anche «Avvia KOReader nella Home».\n"
-        .. "• Nel libro: il menu in basso ha le Impostazioni di lettura; scorrendo dall'alto si apre la tendina con luce, Wi-Fi e notte.\n"
-        .. "• Per tema, barra di stato e gesti in un colpo: nel libro, menu in alto › scheda Tipografia › LibriMela › «Configurazione consigliata».\n\n"
+        .. "• La Home di LibriMela: menu in alto › scheda Impostazioni › LibriMela › Home e interfaccia › «Home LibriMela». Lì c'è anche «Avvia KOReader nella Home».\n"
+        .. "• Nel libro: tocca in alto per il menu (la scheda «Libro» ha luce, Wi-Fi e notte); scorri dal basso per «Testo e pagina».\n"
+        .. "• Per tema, barra di stato e gesti in un colpo: nel libro, menu in alto › scheda Testo › LibriMela › «Configurazione consigliata».\n\n"
         .. copy
 end
 

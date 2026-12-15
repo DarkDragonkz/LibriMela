@@ -534,6 +534,25 @@ function DL.restyleDictWord(dq)
     return true
 end
 
+--- 4.12.0 (reader mockups): the dictionary looks like the sheets of the reader:
+-- square corners and a heavy black rule along its top edge (KOReader keeps
+-- placing it above or below the word, so the word stays visible).
+function DL.restyleSheetFrame(win)
+    local frame = type(win) == "table" and DL.findFrame(win.movable or win, 5)
+    if not frame or rawget(frame, "_lm_sheet") then return false end
+    frame.radius = 0
+    frame._lm_sheet = true
+    local paint = frame.paintTo
+    function frame:paintTo(bb, x, y)
+        paint(self, bb, x, y)
+        local d = self.dimen
+        if d and d.w then
+            bb:paintRect(x, y, d.w, px(Tok.LENGTH.rule_heavy), hex(DL.COLOR.ink))
+        end
+    end
+    return true
+end
+
 --- Notification (the small message at the top): a rounded card, grey border.
 function DL.restyleNotification(n)
     local f = n.frame
@@ -720,6 +739,10 @@ installAll = function(classes)
                 end
                 local ok, err = pcall(DL.restyleWindow, self)
                 if not ok then logger.warn("LibriMela windows: KOReader's look kept:", err) end
+                if ok and w[3] == "dict" then
+                    local okS, errS = pcall(DL.restyleSheetFrame, self)
+                    if not okS then logger.warn("LibriMela dictionary: KOReader's frame kept:", errS) end
+                end
             end
             return r
         end end)

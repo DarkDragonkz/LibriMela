@@ -20,8 +20,9 @@ rules stay KOReader's. New or unknown options are drawn by kind; anything this
 module cannot draw makes the whole restyle give up and KOReader's own panel
 stays (the caller wraps restyle() in pcall and keeps the native frame).
 
-Looks (D7, mockup Colorsoft): card with rounded top corners and a grab handle,
-«Impostazioni di lettura» with a round ✕, the reader's icon row, the tabs as a
+Looks (D7, mockup Colorsoft; 4.12.0 reader mockups): a panel as wide as the
+screen under a straight heavy black rule, «Testo e pagina» in the serif with
+«FINE» in capitals, the reader's icon row, the tabs as a
 segmented control of names, then every option with its name above (value on the
 right) and the control at full width: segmented choices with the choice in
 black, sliders with the filled part in the accent (orange with colours on), font
@@ -522,9 +523,7 @@ function CP.optionRow(dialog, opt, width, compact)
     if compact then
         local row = HorizontalGroup:new{ align = "center" }
         if name_w > 0 then
-            table.insert(row, nameTap(name_w, h, TextWidget:new{ text = shown_name, face = Font:getFace("cfont", 14),
-                fgcolor = enabled and Blitbuffer.colorFromString(UI.COLOR.ink) or Blitbuffer.COLOR_DARK_GRAY,
-                max_width = name_w, padding = 0 }))
+            table.insert(row, nameTap(name_w, h, CP.nameLabel(shown_name, name_w, enabled)))
             table.insert(row, req("ui/widget/horizontalspan"):new{ width = name_gap })
         end
         if preview_kind then table.insert(row, previewCell()) end
@@ -539,9 +538,7 @@ function CP.optionRow(dialog, opt, width, compact)
         local value_w = value_widget and (value_widget:getSize().w + UI.px(4)) or 0
         local line_name_w = width - value_w
         local line = HorizontalGroup:new{ align = "center",
-            nameTap(line_name_w, lh, TextWidget:new{ text = shown_name or "", face = Font:getFace("cfont", 15),
-                fgcolor = enabled and Blitbuffer.colorFromString(UI.COLOR.ink) or Blitbuffer.COLOR_DARK_GRAY,
-                max_width = line_name_w, padding = 0 }) }
+            nameTap(line_name_w, lh, CP.nameLabel(shown_name, line_name_w, enabled)) }
         if value_widget then
             table.insert(line, RightContainer:new{ dimen = Geom:new{ w = value_w, h = lh }, value_widget })
         end
@@ -585,7 +582,33 @@ function CP.tabBar(dialog, width)
     return segmented{ width = width, items = list, item_height = 40, tabs = true } -- D98: underlined tabs
 end
 
---- Header (D7, mockup): «Impostazioni di lettura» in the serif, round ✕ that closes.
+--- Pure: the panel's title, by kind of document (4.12.0 reader mockups).
+function CP.title(document)
+    local info = type(document) == "table" and document.info
+    if type(info) == "table" and info.has_pages then return "Pagina e zoom" end
+    return "Testo e pagina"
+end
+
+--- Option name (4.12.0 reader mockups): orange square + capital label, as the
+-- section labels of the screens; grey when the option is disabled.
+function CP.nameLabel(text, width, enabled)
+    local UI = req("librimela/ui")
+    local HorizontalGroup = req("ui/widget/horizontalgroup")
+    local HorizontalSpan = req("ui/widget/horizontalspan")
+    local TextWidget = req("ui/widget/textwidget")
+    local okW, W = pcall(req, "librimela/standalone/widgets")
+    local caps = okW and type(W) == "table" and W.caps or string.upper
+    local m = UI.px(Tok.LENGTH.mark)
+    local gap = UI.px(8)
+    return HorizontalGroup:new{ align = "center",
+        UI.Block:new{ width = m, height = m, color = enabled and "accent" or Tok.COLOR.disabled },
+        HorizontalSpan:new{ width = gap },
+        TextWidget:new{ text = caps(text or ""), face = UI.face(Tok.FONT_SIZE.label), bold = true, padding = 0,
+            max_width = math.max(UI.px(20), width - m - gap),
+            fgcolor = req("ffi/blitbuffer").colorFromString(enabled and Tok.COLOR.ink or Tok.COLOR.text3) } }
+end
+
+--- Header (D7, mockup; 4.12.0): the title in the serif, «FINE» in capitals that closes.
 function CP.header(dialog, width)
     local UI = req("librimela/ui")
     local Font = req("ui/font")
@@ -597,14 +620,16 @@ function CP.header(dialog, width)
     local okW, W = pcall(req, "librimela/standalone/widgets")
     if okW and type(W) == "table" and W.serifFace then face = W.serifFace(24, true) end
     face = face or Font:getFace("cfont", 22)
-    local size = 44
-    local close = UI.round{ icon = "close", size = size, icon_size = 20, name = "cfg_close",
-        callback = function() dialog:closeDialog() end }
-    local cw = close:getSize().w
-    local h = UI.px(size)
+    local h = UI.px(48)
+    local done = okW and type(W) == "table" and W.capsText and W.capsText("Fine", Tok.FONT_SIZE.label + 1)
+        or UI.text("FINE", 15, { bold = true })
+    local RightContainer = req("ui/widget/container/rightcontainer")
+    local cw = UI.px(88)
+    local close = UI.Tap:new{ name = "cfg_close", callback = function() dialog:closeDialog() end,
+        RightContainer:new{ dimen = Geom:new{ w = cw, h = h }, done } }
     return HorizontalGroup:new{ align = "center",
         LeftContainer:new{ dimen = Geom:new{ w = width - cw, h = h },
-            TextWidget:new{ text = "Impostazioni di lettura", face = face, bold = true, padding = 0,
+            TextWidget:new{ text = CP.title(dialog.document), face = face, bold = true, padding = 0,
                 max_width = width - cw - UI.px(8) } },
         close,
     }, close
@@ -621,7 +646,6 @@ function CP.restyle(dialog, plugin, action_row)
     local FrameContainer = req("ui/widget/container/framecontainer")
     local Geom = req("ui/geometry")
     local LineWidget = req("ui/widget/linewidget")
-    local OverlapGroup = req("ui/widget/overlapgroup")
     local VerticalGroup = req("ui/widget/verticalgroup")
     local VerticalSpan = req("ui/widget/verticalspan")
     local Screen = Device.screen
@@ -631,10 +655,8 @@ function CP.restyle(dialog, plugin, action_row)
     local tab = tabs and tabs[dialog.panel_index or 1]
     if not (tab and type(tab.options) == "table") then error("no options") end
     local sw = Screen:getWidth()
-    local bs = Screen:scaleBySize(1)
     local pad = UI.px(22)
-    local inner = sw - 2 * pad - 2 * bs
-    local r = pad -- corner radius = side padding: the corner patches never touch the content
+    local inner = sw - 2 * pad
 
     local vg = VerticalGroup:new{ align = "left" }
     local layout = {}
@@ -647,11 +669,6 @@ function CP.restyle(dialog, plugin, action_row)
         used = used + w:getSize().h + (gap or 0)
         if gap then table.insert(vg, VerticalSpan:new{ width = gap }) end
     end
-    -- grab handle
-    add(CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(14) },
-        FrameContainer:new{ width = UI.px(46), height = UI.px(5), padding = 0, margin = 0, bordersize = 0,
-            radius = UI.px(3), background = Blitbuffer.colorFromString(Tok.COLOR.border), VerticalSpan:new{ width = 0 } } },
-        UI.px(4))
     -- D7 (mockup): header, icon row, tabs, then the options with the name above
     local head, close = CP.header(dialog, inner)
     add(head, UI.px(8))
@@ -719,26 +736,18 @@ function CP.restyle(dialog, plugin, action_row)
             UI.text("Nessuna opzione per questo documento.", 15, { color = UI.COLOR.text2 }) }, UI.px(10))
     end
 
+    -- 4.12.0 (reader mockups): as wide as the screen, a straight heavy black rule
+    -- towards the page (no rounded corners, no grab bar)
     local card = FrameContainer:new{
-        background = Blitbuffer.COLOR_WHITE, bordersize = bs, color = Blitbuffer.colorFromString(Tok.COLOR.border),
-        radius = r, padding = pad, padding_top = UI.px(8), padding_bottom = UI.px(8), margin = 0,
+        background = Blitbuffer.COLOR_WHITE, bordersize = 0,
+        padding = pad, padding_top = UI.px(4), padding_bottom = UI.px(12), margin = 0,
         width = sw, vg,
     }
-    local size = card:getSize()
-    -- square bottom corners (the card sits on the bottom edge of the screen):
-    -- a white r x r square and the side border over each bottom corner
-    local group = OverlapGroup:new{ dimen = Geom:new{ w = size.w, h = size.h }, card }
-    local border = Blitbuffer.colorFromString(Tok.COLOR.border)
-    for _, x in ipairs({ 0, size.w - r }) do
-        local sq = FrameContainer:new{ width = r, height = r, padding = 0, margin = 0, bordersize = 0,
-            background = Blitbuffer.COLOR_WHITE, VerticalSpan:new{ width = 0 } }
-        sq.overlap_offset = { x, size.h - r }
-        table.insert(group, sq)
-        local line = LineWidget:new{ background = border, dimen = Geom:new{ w = bs, h = r } }
-        line.overlap_offset = { x == 0 and 0 or size.w - bs, size.h - r }
-        table.insert(group, line)
-    end
-    local frame = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0, group }
+    local frame = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0,
+        VerticalGroup:new{ align = "left",
+            UI.Block:new{ width = sw, height = UI.px(Tok.LENGTH.rule_heavy), color = "ink" },
+            card } }
+    local size = frame:getSize()
     frame._lm_config = true
     -- painting happens later, outside the caller's pcall: an error there would
     -- close KOReader with the book open; log it and leave the menu as drawn

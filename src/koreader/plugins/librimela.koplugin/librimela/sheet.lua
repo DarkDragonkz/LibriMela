@@ -1,11 +1,12 @@
 --[[--
 LibriMela design system (D4.2/D4.3) - bottom sheet.
 
-The iOS "sheet": a card that rises from the bottom with a grab handle, a title,
+The "sheet": a panel that rises from the bottom, with a title,
 a "Fine" button and its content (sections of segmented choices, rows, buttons).
 Tap outside or Back closes it. Content is built by `build(sheet, width)` and
 rebuilt in place after a change (`sheet:rebuild()`), so a choice is applied at
-once and shown selected. E-Ink: white card, grey handle, thin border, no shadow.
+once and shown selected. E-Ink (4.12.0): as wide as the screen, a straight heavy
+black rule towards the page, no shadow.
 
     Sheet:new{ title = "Filtri", build = function(sheet, w) return widget end,
                on_close = fn }
@@ -15,13 +16,10 @@ once and shown selected. E-Ink: white card, grey handle, thin border, no shadow.
 
 local Blitbuffer = require("ffi/blitbuffer")
 local BottomContainer = require("ui/widget/container/bottomcontainer")
-local CenterContainer = require("ui/widget/container/centercontainer")
 local Device = require("device")
 local FrameContainer = require("ui/widget/container/framecontainer")
 local Geom = require("ui/geometry")
 local GestureRange = require("ui/gesturerange")
-local HorizontalGroup = require("ui/widget/horizontalgroup")
-local HorizontalSpan = require("ui/widget/horizontalspan")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local LeftContainer = require("ui/widget/container/leftcontainer")
 local OverlapGroup = require("ui/widget/overlapgroup")
@@ -33,7 +31,6 @@ local UI = require("librimela/ui")
 local Tok = require("librimela/tokens")
 local Screen = Device.screen
 
-local function hex(c) return Blitbuffer.colorFromString(c) end
 
 local Sheet = InputContainer:extend{
     title = nil,
@@ -43,27 +40,29 @@ local Sheet = InputContainer:extend{
     name = "librimela_sheet",
 }
 
-Sheet.MARGIN = 10   -- logical px around the card (as the Aa panel)
 Sheet.PAD = 22
+-- 4.12.0 (reader mockups, 15/12/2026): the sheet is as wide as the screen, with a
+-- straight heavy black rule on top instead of rounded corners and a grab bar;
+-- the page stays visible above it (at least TOP_ROOM).
+Sheet.TOP_ROOM = 60
+Sheet.PAD_TOP = 6
+Sheet.PAD_BOTTOM = 16
 
---- Tallest content that fits on a screen `sh` px high: the card keeps its margins, the
--- handle, the title row (`th`) and its paddings (`px` scales logical px).
-function Sheet.maxContentHeight(sh, margin, pad, bs, th, px)
-    return sh - 2 * margin - px(8) - pad - 2 * bs - px(14) - th - px(6)
+--- Tallest content that fits on a screen `sh` px high: the page keeps TOP_ROOM above
+-- the sheet; the heavy rule, the title row (`th`) and the paddings take the rest
+-- (`px` scales logical px).
+function Sheet.maxContentHeight(sh, th, px)
+    return sh - px(Sheet.TOP_ROOM) - px(Tok.LENGTH.rule_heavy) - px(Sheet.PAD_TOP) - th - px(6)
+        - px(Sheet.PAD_BOTTOM)
 end
 
 function Sheet:init()
     local sw, sh = Screen:getWidth(), Screen:getHeight()
-    local margin = UI.px(Sheet.MARGIN)
     local pad = UI.px(Sheet.PAD)
-    local bs = Screen:scaleBySize(1)
-    local card_w = sw - 2 * margin
-    local inner = card_w - 2 * pad - 2 * bs
+    local inner = sw - 2 * pad
     self.inner_w = inner
-
-    local handle = CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(14) },
-        FrameContainer:new{ width = UI.px(46), height = UI.px(5), padding = 0, margin = 0, bordersize = 0,
-            radius = UI.px(3), background = hex(Tok.COLOR.border), VerticalSpan:new{ width = 0 } } }
+    -- the edge towards the page: a straight heavy black rule as wide as the screen
+    local edge = UI.Block:new{ width = sw, height = UI.px(Tok.LENGTH.rule_heavy), color = "ink" }
     -- D98 «Mela × giornale»: serif title, «FINE» in capitals, a black rule under them
     local th = UI.px(46)
     local rule_h = UI.px(Tok.LENGTH.rule_row)
@@ -93,7 +92,7 @@ function Sheet:init()
     local content = build(inner)
     -- 4.10.10: content taller than the screen (Ordina e filtra in landscape) scrolls inside
     -- the card, so the title and «Fine» stay on screen
-    local max_h = Sheet.maxContentHeight(sh, margin, pad, bs, th, UI.px)
+    local max_h = Sheet.maxContentHeight(sh, th, UI.px)
     local okh, size = pcall(function() return content:getSize() end)
     if okh and size and size.h > max_h then
         local ScrollableContainer = require("ui/widget/container/scrollablecontainer")
@@ -111,27 +110,19 @@ function Sheet:init()
         self.scroller = nil
     end
     self.frame = FrameContainer:new{
-        background = Blitbuffer.COLOR_WHITE,
-        bordersize = bs, color = hex(Tok.COLOR.border),
-        radius = UI.px(Tok.LENGTH.radius_sheet), padding = pad, padding_top = UI.px(8), margin = 0,
-        VerticalGroup:new{ align = "left", handle, title_row, VerticalSpan:new{ width = UI.px(6) }, content },
+        background = Blitbuffer.COLOR_WHITE, bordersize = 0, margin = 0,
+        padding = pad, padding_top = UI.px(Sheet.PAD_TOP), padding_bottom = UI.px(Sheet.PAD_BOTTOM),
+        VerticalGroup:new{ align = "left", title_row, VerticalSpan:new{ width = UI.px(6) }, content },
     }
-    local row = HorizontalGroup:new{ HorizontalSpan:new{ width = margin }, self.frame }
     if self.from_top then
-        -- drawer: the card under the top edge, the handle at its bottom (swipe up closes)
-        self.frame[1] = VerticalGroup:new{ align = "left", title_row, VerticalSpan:new{ width = UI.px(6) }, content,
-            VerticalSpan:new{ width = UI.px(8) }, handle }
+        -- drawer: the sheet hangs from the top edge, the heavy rule at its bottom (swipe up closes)
         self.frame.padding_top = pad
-        self.frame.padding_bottom = UI.px(8)
-        self[1] = VerticalGroup:new{ align = "left", VerticalSpan:new{ width = margin }, row }
+        self[1] = VerticalGroup:new{ align = "left", self.frame, edge }
+        self.backdrop = nil
     else
-        -- 4.10.16 (group 4, item 5): a white backdrop as wide as the screen, from the
-        -- card's top to the bottom edge: the tab bar no longer peeks beside the card
-        self.backdrop = FrameContainer:new{
-            background = Blitbuffer.COLOR_WHITE, bordersize = 0, margin = 0, padding = 0,
-            padding_bottom = margin,
-            HorizontalGroup:new{ HorizontalSpan:new{ width = margin }, self.frame, HorizontalSpan:new{ width = margin } },
-        }
+        -- the page above, then the rule and the sheet down to the bottom edge
+        self.backdrop = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0,
+            VerticalGroup:new{ align = "left", edge, self.frame } }
         self[1] = BottomContainer:new{
             dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh },
             self.backdrop,

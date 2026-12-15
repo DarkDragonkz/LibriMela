@@ -461,6 +461,18 @@ end
 
 --- Full-width strip: centred grey text, optional round button on the right.
 -- `bg` = the page colour (so the strip hides the running header / footer).
+--- 4.12.0 (reader mockups): a word in capitals that is a button («CHIUDI», «MENU»,
+-- «FINE»), instead of a round icon; the tap area is `height` high (round_small).
+function UI.capsButton(o)
+    local okW, W = pcall(require, "librimela/standalone/widgets")
+    local caps = okW and type(W) == "table" and W.caps or string.upper
+    local label = UI.text(caps(o.label or ""), T.FONT_SIZE.label + 1, { bold = true })
+    local h = UI.px(o.height or UI.SIZE.round_small)
+    local w = label:getSize().w + 2 * UI.px(12)
+    return UI.Tap:new{ name = o.name, callback = o.callback,
+        CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, label } }
+end
+
 function UI.band(o)
     -- `edge` = the screen edge the strip sits on: room there, so ✕ and ☰ don't
     -- touch the bezel (iOS keeps them inside the safe area). The strip keeps its

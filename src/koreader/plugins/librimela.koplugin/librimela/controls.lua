@@ -124,12 +124,13 @@ function Controls:init()
     local can_go_back = chrome and type(stack) == "table" and #stack > 0
     self.top = UI.band{
         width = sw, text = info.left_text, bg = bg, edge = "top",
-        left_button = can_go_back and UI.round{ size = UI.SIZE.round_small, icon = "back", name = "back", callback = function() self:run("GoBackLink", true) end } or nil,
-        button = chrome and UI.round{ size = UI.SIZE.round_small, icon = "close", name = "close", callback = function() self:closeBook() end } or nil,
+        -- 4.12.0 (reader mockups): words in capitals instead of round ✕ / ☰ / ‹
+        left_button = can_go_back and UI.capsButton{ label = "‹ Indietro", name = "back", callback = function() self:run("GoBackLink", true) end } or nil,
+        button = chrome and UI.capsButton{ label = "Chiudi", name = "close", callback = function() self:closeBook() end } or nil,
     }
     self.bottom = UI.band{
         width = sw, text = info.page_text, bg = bg, edge = "bottom",
-        button = chrome and UI.round{ size = UI.SIZE.round_small, icon = "menu", name = "menu", callback = function() self:setMode("menu") end } or nil,
+        button = chrome and UI.capsButton{ label = "Menu", name = "menu", callback = function() self:setMode("menu") end } or nil,
     }
 
     local pad = UI.px(UI.SIZE.pad)

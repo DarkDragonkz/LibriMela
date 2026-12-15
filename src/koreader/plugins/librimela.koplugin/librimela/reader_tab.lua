@@ -236,7 +236,13 @@ function RT.bookData(ui, describe)
             -- pages left as the document counts them (hidden flows excluded) x avg
             local left = tonumber(call(doc, "getTotalPagesLeft", d.page)) or (d.pages - d.page)
             d.left_secs = math.max(0, left) * avg
+            d.avg = avg
         end
+    end
+    -- 4.12.0: where the chapters start (marks on the progress bar)
+    if d.page and not d.provider and ui.toc then
+        local ticks = call(ui.toc, "getTocTicksFlattened")
+        if type(ticks) == "table" and #ticks > 0 then d.ticks = ticks end
     end
 
     local ds = ui.doc_settings
@@ -279,6 +285,35 @@ function RT.progressLines(d)
                 or (d.chapter_left .. " pagine alla fine"))
         end
     end
+    return out
+end
+
+--- Pure (4.12.0 reader mockups): 25 min -> "25 min", 130 min -> "2 h 10".
+function RT.shortDuration(secs)
+    local m = math.max(1, math.floor((tonumber(secs) or 0) / 60 + 0.5))
+    if m < 60 then return m .. " min" end
+    return string.format("%d h %02d", math.floor(m / 60), m % 60)
+end
+
+--- Pure (4.12.0 reader mockups): the big numbers under the book, { { value, label }, ... }:
+-- the percentage read, then what is left of the chapter and of the book, in time when
+-- the statistics know the reading speed, in pages otherwise. Unknown facts are left out.
+function RT.statCells(d)
+    local out = {}
+    if not (type(d) == "table" and d.page and d.pages) then return out end
+    table.insert(out, { value = math.floor(d.percent * 100 + 0.5) .. "%", label = "Letto" })
+    local function left(pages)
+        if d.avg then return RT.shortDuration(pages * d.avg) end
+        return pages == 1 and "1 pag." or (pages .. " pag.")
+    end
+    local book_left = math.max(0, d.pages - d.page)
+    if d.provider then
+        -- a provider's file is one chapter: never the series' numbers
+        table.insert(out, { value = left(book_left), label = "Al capitolo" })
+        return out
+    end
+    if d.chapter_left then table.insert(out, { value = left(d.chapter_left), label = "Al capitolo" }) end
+    table.insert(out, { value = left(book_left), label = "Al libro" })
     return out
 end
 
@@ -433,7 +468,8 @@ function RT.actionRow(plugin, width)
     local list = {}
     for _, id in ipairs(RT.actions()) do
         local a = RT.ACTIONS[id]
-        if not (a.cre_only and not is_cre) then
+        -- 4.12.0: the row is drawn inside the Aa panel: «Aa» (it opens this same panel) is left out
+        if not (a.cre_only and not is_cre) and not a.panel then
             local icon, label = RT.actionLook(id)
             table.insert(list, RT.labelledButton{ icon = icon, label = label, name = "rt_" .. id, size = 48,
                 callback = function() runAction(plugin, id) end })
@@ -551,38 +587,39 @@ function RT.buildPanel(menu, plugin)
         line(d.authors, 14, { color = Tok.COLOR.text2 })
         line(p.chapter, 13, { color = UI.COLOR.text2 })
     end
-    if p.main then
-        -- page on the left, percentage on the right, the bar under them;
-        -- the reading status on its own line (three different facts)
-        local row_h = px(24)
-        table.insert(info, VerticalSpan:new{ width = px(10) })
-        table.insert(info, OverlapGroup:new{ dimen = Geom:new{ w = text_w, h = row_h },
-            LeftContainer:new{ dimen = Geom:new{ w = text_w, h = row_h },
-                UI.text(p.page, 13, { bold = true, max_width = text_w - px(60) }) },
-            RightContainer:new{ dimen = Geom:new{ w = text_w, h = row_h },
-                UI.text(p.percent, 13, { bold = true }) } })
-        local bar_h = px(4)
-        local track
-        if UI.Track then
-            -- D7: the done part in the accent (orange with colours on, black otherwise)
-            track = UI.Track:new{ width = text_w, height = bar_h, value = d.percent }
-        else
-            local done = math.max(1, math.floor(text_w * d.percent))
-            track = HorizontalGroup:new{
-                LineWidget:new{ background = hex(UI.COLOR.ink), dimen = Geom:new{ w = done, h = bar_h } } }
-            if text_w - done > 0 then
-                table.insert(track, LineWidget:new{ background = hex(Tok.COLOR.track), dimen = Geom:new{ w = text_w - done, h = bar_h } })
-            end
-        end
-        table.insert(info, VerticalSpan:new{ width = px(4) })
-        table.insert(info, track)
-        table.insert(info, VerticalSpan:new{ width = px(4) })
-    end
-    line(d.status_label, Tok.FONT_SIZE.label_small, { caps = true, color = UI.COLOR.text2, gap = 6 })
-    line(p.times, 12, { color = UI.COLOR.text2, gap = 3 })
+    line(d.status_label, Tok.FONT_SIZE.label_small, { caps = true, color = UI.COLOR.text2, gap = 8 })
     local info_h = math.max(cover_h, info:getSize().h)
     add(HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = px(18) },
-        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = info_h }, info } }, px(14))
+        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = info_h }, info } }, px(16))
+    -- 4.12.0 (reader mockups): big numbers (read, left in the chapter, left in the book)
+    local cells = RT.statCells(d)
+    if #cells > 0 then
+        local cell_w = math.floor(inner / #cells)
+        local stats = HorizontalGroup:new{ align = "top" }
+        for _, c in ipairs(cells) do
+            table.insert(stats, LeftContainer:new{ dimen = Geom:new{ w = cell_w, h = px(56) },
+                W.statNumber(c.value, c.label) })
+        end
+        add(stats, px(12))
+    end
+    if p.page then
+        -- the page, then the bar as wide as the panel with a mark where each chapter starts
+        add(UI.text(p.page, 13, { bold = true, max_width = inner }), px(6))
+        local bar_h, tick_h = px(5), px(13)
+        local bar = OverlapGroup:new{ dimen = Geom:new{ w = inner, h = tick_h } }
+        local track = UI.Track:new{ width = inner, height = bar_h, value = d.percent }
+        track.overlap_offset = { 0, math.floor((tick_h - bar_h) / 2) }
+        table.insert(bar, track)
+        for _, pg in ipairs(d.ticks or {}) do
+            local x = math.floor(inner * ((tonumber(pg) or 1) - 1) / math.max(1, d.pages))
+            if x > px(2) and x < inner - px(2) then
+                local tick = LineWidget:new{ background = hex(Tok.COLOR.text2), dimen = Geom:new{ w = px(2), h = tick_h } }
+                tick.overlap_offset = { x, 0 }
+                table.insert(bar, tick)
+            end
+        end
+        add(bar, px(16))
+    end
     rule()
     end
 
@@ -594,6 +631,7 @@ function RT.buildPanel(menu, plugin)
     end
 
     -- 4. system
+    add(W.sectionLabel("Dispositivo", inner), px(8))
     local st = Quick.state()
     local sys = {}
     if st.wifi ~= nil then
@@ -628,12 +666,10 @@ function RT.buildPanel(menu, plugin)
         local sw = warmth and math.floor((inner - gap) / 2) or inner
         -- the value in numbers above each slider, as in the quick panel
         local values = Quick.valueLabels(light, warmth)
-        local lh = px(26)
+        local lh = px(W.SECTION_LABEL_H)
         local function titled(label, value)
             return OverlapGroup:new{ dimen = Geom:new{ w = sw, h = lh },
-                LeftContainer:new{ dimen = Geom:new{ w = sw, h = lh },
-                    W.capsText and W.capsText(label, Tok.FONT_SIZE.label, { color = UI.COLOR.text2 })
-                        or UI.text(label, 13, { color = UI.COLOR.text2 }) },
+                LeftContainer:new{ dimen = Geom:new{ w = sw, h = lh }, W.sectionLabel(label, sw) },
                 RightContainer:new{ dimen = Geom:new{ w = sw, h = lh }, UI.text(value, 13, { bold = true }) } }
         end
         local heads = HorizontalGroup:new{ align = "center", titled("Luce", values.light) }

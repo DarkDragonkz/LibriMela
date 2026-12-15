@@ -103,6 +103,16 @@ function AN:currentLocation()
     return ok and xp or nil
 end
 
+--- Page number of the place being read (as the footer shows it), or nil.
+function AN:currentPageNumber()
+    local ui = self.ui
+    local ok, p = pcall(function()
+        if ui.paging then return ui.paging.current_page end
+        return ui.document:getCurrentPage()
+    end)
+    return ok and tonumber(p) or nil
+end
+
 function AN:tocData()
     local toc = self.ui and self.ui.toc
     if not toc then return {}, nil end
@@ -360,14 +370,36 @@ function AN:tocRow(row, w)
     local indent = math.min(row.depth - 1, 4) * px(22)
     local page = self:pageString(row)
     local pw = px(70)
+    local title
+    if row.current then
+        -- 4.12.0 (mockup «Indice»): the chapter being read on grey, with the orange
+        -- square and «SEI QUI · PAGINA 128» under its title
+        local VerticalGroupT = require("ui/widget/verticalgroup")
+        local m = px(Tok.LENGTH.mark)
+        local tw = w - pw - indent - m - px(18)
+        local here = "Sei qui"
+        local cp = self:currentPageNumber()
+        if cp then here = here .. " · pagina " .. cp end
+        title = HorizontalGroup:new{ align = "center", HorizontalSpan:new{ width = indent },
+            UI.Block:new{ width = m, height = m, color = "accent" }, HorizontalSpan:new{ width = px(10) },
+            VerticalGroupT:new{ align = "left",
+                W.text(row.title, 17, { bold = true, max_width = tw }),
+                W.capsText(here, Tok.FONT_SIZE.label_small, { max_width = tw, color = W.C.text2 }) } }
+    else
+        title = HorizontalGroup:new{ align = "center", HorizontalSpan:new{ width = indent },
+            W.text(row.title, 17, { max_width = w - pw - indent - px(8),
+                color = row.depth > 1 and W.C.text2 or nil }) }
+    end
     local line = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h - px(1) },
-        LeftContainer:new{ dimen = Geom:new{ w = w - pw, h = h - px(1) },
-            HorizontalGroup:new{ align = "center", HorizontalSpan:new{ width = indent },
-                W.text(row.title, 17, { bold = row.current, max_width = w - pw - indent - px(8),
-                    color = (row.depth > 1 and not row.current) and W.C.text2 or nil }) } },
+        LeftContainer:new{ dimen = Geom:new{ w = w - pw, h = h - px(1) }, title },
         RightContainer:new{ dimen = Geom:new{ w = w, h = h - px(1) },
-            W.text(page, 15, { bold = row.current, color = not row.current and W.C.text2 or nil }) },
+            W.text(page, 15, { color = W.C.text2 }) },
     }
+    if row.current then
+        local FrameContainer = require("ui/widget/container/framecontainer")
+        line = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0,
+            background = hex(Tok.COLOR.fill), line }
+    end
     return UI.Tap:new{ name = "annot:toc:" .. row.index, callback = function() self:gotoChapter(row) end,
         VerticalGroup:new{ align = "left", line,
             LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = w, h = px(1) } } } }

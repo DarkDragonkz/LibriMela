@@ -1067,6 +1067,23 @@ do
     ui.document.getTotalPagesLeft = function(_, pn) return pn == 50 and 120 or 0 end
     check("time left uses KOReader's pages left (hidden flows)", RT.bookData(ui).left_secs == 120 * 100)
 end
+print("== Reader drawer 4.12.0: big numbers")
+check("4.12.0 shortDuration: minutes and hours", RT.shortDuration(25 * 60) == "25 min"
+    and RT.shortDuration(130 * 60) == "2 h 10" and RT.shortDuration(5) == "1 min")
+do
+    local cells = RT.statCells({ page = 50, pages = 200, percent = 0.25, chapter_left = 7, avg = 60 })
+    check("4.12.0 statCells: read, chapter and book in time",
+        #cells == 3 and cells[1].value == "25%" and cells[1].label == "Letto"
+        and cells[2].value == "7 min" and cells[2].label == "Al capitolo"
+        and cells[3].value == "2 h 30" and cells[3].label == "Al libro")
+    cells = RT.statCells({ page = 50, pages = 200, percent = 0.25 })
+    check("4.12.0 statCells: without statistics, the book in pages (no chapter)",
+        #cells == 2 and cells[2].value == "150 pag." and cells[2].label == "Al libro")
+    cells = RT.statCells({ page = 5, pages = 20, percent = 0.25, provider = true, chapter_left = 3 })
+    check("4.12.0 statCells: a provider's file is one chapter", #cells == 2 and cells[2].label == "Al capitolo"
+        and cells[2].value == "15 pag.")
+    check("4.12.0 statCells: no page, nothing", #RT.statCells({}) == 0)
+end
 check("withAction: off keeps the order", table.concat(RT.withAction({ "home", "toc", "aa" }, "toc", false), ",") == "home,aa")
 check("withAction: on goes to its place", table.concat(RT.withAction({ "toc", "aa" }, "search", true), ",") == "toc,search,aa")
 check("withAction: on at the start", table.concat(RT.withAction({ "aa", "home" }, "toc", true), ",") == "toc,aa,home")
@@ -1552,6 +1569,8 @@ do
     check("kind: text", CP.kind({ item_text = { "a" } }) == "text")
     check("kind: unknown -> nil (native panel kept)", CP.kind({}) == nil)
     check("visible: default", CP.visible({}) == true)
+    check("4.12.0 title: text and page", CP.title({ info = { has_pages = false } }) == "Testo e pagina"
+        and CP.title({ info = { has_pages = true } }) == "Pagina e zoom" and CP.title(nil) == "Testo e pagina")
     check("visible: show = false", CP.visible({ show = false }) == false)
     check("visible: show_func wins", CP.visible({ show = false, show_func = function(c) return c.ok end }, { ok = true }) == true
         and CP.visible({ show_func = function() return false end }, {}) == false)
@@ -1705,7 +1724,7 @@ do
     local function read(p) local f = io.open(PLUGIN_DIR .. "/" .. p, "r"); local s = f and f:read("*a") or ""; if f then f:close() end; return s end
     local main, an = read("main.lua"), read("librimela/annotations.lua")
     check("annotations: installed at start, after touch_menu (native lists keep their look)",
-        main:find('{ "touch_menu", "annotations", "dialogs" }', 1, true) ~= nil)
+        main:find('{ "touch_menu", "annotations", "dialogs", "goto_sheet" }', 1, true) ~= nil)
     check("annotations: hooks KOReader's two lists and falls back to them", an:find("\"onShowToc\", \"toc\"", 1, true) ~= nil
         and an:find("\"onShowBookmark\", \"bookmarks\"", 1, true) ~= nil and an:find("return orig(self, ...)", 1, true) ~= nil)
     check("annotations: switch on by default", Settings.DEFAULTS.annotations_screen == true)
@@ -2225,6 +2244,16 @@ do
         check("tab icon mapped: " .. ic, TMR.icon(ic) ~= nil)
     end
     check("tab icon: unknown -> KOReader's", TMR.icon("appbar.future") == nil)
+    check("4.12.0 tab names", TMR.label({ icon = "appbar.typeset" }) == "Testo"
+        and TMR.label({ icon = "appbar.settings" }) == "Impostazioni" and TMR.label({ _lm_reader_tab = true }) == "Libro"
+        and TMR.label({ icon = "appbar.filebrowser" }, true) == "Home" and TMR.label({ icon = "appbar.filebrowser" }) == "File"
+        and TMR.label({ icon = "appbar.future" }) == nil and TMR.label(nil) == nil)
+    local n1, v1 = TMR.splitValue("Carattere: Noto Serif")
+    local n2, v2 = TMR.splitValue("Ritocchi di stile (3)")
+    check("4.12.0 splitValue: «name: value» and «name (N)»", n1 == "Carattere" and v1 == "Noto Serif"
+        and n2 == "Ritocchi di stile" and v2 == "3")
+    check("4.12.0 splitValue: plain text and «a:b» stay whole", TMR.splitValue("Indice") == nil
+        and TMR.splitValue("Ore 10:30") == nil and TMR.splitValue(nil) == nil)
     check("tab icon: reader with drawer -> file browser tab is the house",
         TMR.icon("appbar.filebrowser", true) == "home" and TMR.icon("appbar.filebrowser") == "library")
     Router.setMode("standalone")
@@ -4753,12 +4782,36 @@ do
         check("G4-1: " .. f .. ".lua: content taller than the space scrolls above the tab bar",
             src:find("W.scrollIfTaller(", 1, true) ~= nil and src:find("self.cropping_widget", 1, true) ~= nil)
     end
+    local Goto, gerr = loadUi("/librimela/goto_sheet.lua")
+    check("4.12.0 goto_sheet.lua loads", Goto and type(Goto.target) == "function", gerr)
+    if Goto and Goto.target then
+        check("4.12.0 Vai a: keypad digits, no leading 0, at most the page's digits, ⌫",
+            Goto.type("", "0", 3) == "" and Goto.type("1", "2", 3) == "12" and Goto.type("123", "4", 3) == "123"
+            and Goto.type("12", "back", 3) == "1" and Goto.type("", "back", 3) == "")
+        local d = { page = 50, pages = 200, ticks = { 1, 11, 39, 97 } }
+        check("4.12.0 Vai a: page, percentage and chapter to a page",
+            Goto.target("page", "128", d) == 128 and Goto.target("page", "999", d) == 200
+            and Goto.target("percent", "50", d) == 100 and Goto.target("percent", "0", d) == 1
+            and Goto.target("chapter", "3", d) == 39 and Goto.target("chapter", "9", d) == nil
+            and Goto.target("page", "", d) == nil)
+        check("4.12.0 Vai a: what is shown before typing", Goto.shown("page", d) == "50"
+            and Goto.shown("percent", d) == "25" and Goto.shown("chapter", d) == "3"
+            and Goto.unit("page", d) == "di 200" and Goto.unit("chapter", d) == "di 4" and Goto.unit("percent", d) == "%")
+        check("4.12.0 Vai a: digits per mode", Goto.maxLen("page", 312) == 3 and Goto.maxLen("percent", 312) == 3
+            and Goto.maxLen("chapter", 312, 12) == 2)
+        check("4.12.0 Vai a: chapter of a page", Goto.chapterOf(d.ticks, 1) == 1 and Goto.chapterOf(d.ticks, 120) == 4
+            and Goto.chapterOf(nil, 3) == nil)
+    end
     local Sheet, serr = loadUi("/librimela/sheet.lua")
     check("sheet.lua loads for maxContentHeight", Sheet and type(Sheet.maxContentHeight) == "function", serr)
     if Sheet and Sheet.maxContentHeight then
         local px = function(v) return v end
-        check("sheet: content space = screen minus margins, handle, title row and paddings",
-            Sheet.maxContentHeight(1272, 10, 22, 1, 46, px) == 1272 - 20 - 8 - 22 - 2 - 14 - 46 - 6)
+        check("sheet 4.12.0: content space = screen minus the page left visible, heavy rule, title row and paddings",
+            Sheet.maxContentHeight(1272, 46, px) == 1272 - 60 - 3 - 6 - 46 - 6 - 16)
+        local ssrc = io.open(PLUGIN .. "/librimela/sheet.lua"):read("*a")
+        check("sheet 4.12.0: no grab handle nor rounded card, a straight heavy rule as wide as the screen",
+            not ssrc:find("radius", 1, true) and not ssrc:find("handle", 1, true)
+            and ssrc:find("UI.Block:new{ width = sw, height = UI.px(Tok.LENGTH.rule_heavy)", 1, true) ~= nil)
     end
     local src = io.open(PLUGIN .. "/librimela/sheet.lua"):read("*a")
     check("sheet: content taller than the space scrolls inside the card (ScrollableContainer)",
