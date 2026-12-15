@@ -227,6 +227,32 @@ local function segmented(o)
     local pad = UI.px(4)
     local ih = UI.px(o.item_height or 40)
     local w = o.width
+    if o.tabs then
+        -- D98: the tab bar as the tabs of the screens: names over a thin rule, the
+        -- open one with the orange line (ink in black and white); same height as before
+        local LineWidget = req("ui/widget/linewidget")
+        local total = ih + 2 * pad
+        local rule_h = UI.px(Tok.LENGTH.rule)
+        local bar_h = UI.px(Tok.LENGTH.accent_bar)
+        local cw = math.floor(w / math.max(1, n))
+        local hg = HorizontalGroup:new{ align = "top" }
+        local taps = {}
+        for i, it in ipairs(o.items) do
+            local wi = i < n and cw or (w - cw * (n - 1))
+            local lw = math.min(wi - UI.px(6), it.widget:getSize().w + UI.px(10))
+            local cell = VerticalGroup:new{ align = "center",
+                CenterContainer:new{ dimen = Geom:new{ w = wi, h = total - rule_h - bar_h }, it.widget },
+                it.selected and UI.Block:new{ width = lw, height = bar_h, color = "accent" }
+                    or VerticalSpan:new{ width = bar_h } }
+            local tap = UI.Tap:new{ name = it.name, callback = it.callback, hold_callback = it.hold_callback,
+                CenterContainer:new{ dimen = Geom:new{ w = wi, h = total - rule_h }, cell } }
+            table.insert(taps, tap)
+            table.insert(hg, tap)
+        end
+        return VerticalGroup:new{ align = "left", hg,
+            LineWidget:new{ background = Blitbuffer.colorFromString(Tok.COLOR.rule), dimen = Geom:new{ w = w, h = rule_h } } },
+            taps
+    end
     local iw = math.floor((w - 2 * pad - (per_row - 1) * pad) / per_row)
     local vg = VerticalGroup:new{ align = "left" }
     local taps = {}
@@ -529,8 +555,8 @@ function CP.optionRow(dialog, opt, width, compact)
     return box, taps
 end
 
---- Tab bar (D7, mockup): the tab names in a segmented control, the open tab in
--- white; a tab LibriMela does not know keeps KOReader's icon.
+--- Tab bar (D7, mockup; D98: underlined tabs): the tab names, the open one in
+-- ink with the orange line; a tab LibriMela does not know keeps KOReader's icon.
 function CP.tabBar(dialog, width)
     local UI = req("librimela/ui")
     local Blitbuffer = req("ffi/blitbuffer")
@@ -556,7 +582,7 @@ function CP.tabBar(dialog, width)
             callback = function() dialog:handleEvent(Event:new("ShowConfigPanel", c)) end,
         })
     end
-    return segmented{ width = width, items = list, item_height = 40 }
+    return segmented{ width = width, items = list, item_height = 40, tabs = true } -- D98: underlined tabs
 end
 
 --- Header (D7, mockup): «Impostazioni di lettura» in the serif, round ✕ that closes.

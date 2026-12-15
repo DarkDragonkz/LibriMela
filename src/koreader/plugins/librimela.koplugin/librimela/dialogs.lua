@@ -49,6 +49,12 @@ DL.ICONS = {
     ["chevron.down"] = "chevron-down",
     ["close"] = "close",
     ["appbar.menu"] = "menu",
+    -- D98 (EX-06, reopened by the user): the zoom modes of PDFs and comics
+    ["zoom.page"] = "zoom-page",
+    ["zoom.content"] = "zoom-content",
+    ["zoom.column"] = "zoom-column",
+    ["zoom.row"] = "zoom-row",
+    ["zoom.manual"] = "zoom-manual",
 }
 
 -- KOReader windows and the method after which their frame exists
