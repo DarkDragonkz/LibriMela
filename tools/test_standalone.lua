@@ -1085,8 +1085,24 @@ do
         and #RT.tickXs({ 1, 50, 100, 150 }, 200, 1000, 20) == 3
         and RT.tickXs({ 1, 50, 100, 150 }, 200, 1000, 20)[1] == math.floor(1000 * 49 / 200)
         and #RT.tickXs({ 1, 50, 51, 150 }, 200, 1000, 20) == 2
-        and #RT.tickXs((function() local t = {} for i = 1, 400 do t[i] = i * 17 end return t end)(), 7168, 1000, 20) == 0
         and #RT.tickXs(nil, 200, 1000, 20) == 0)
+    -- review of 4.13.0: with more than ~46 TOC entries no mark at all; now a regular subset
+    -- (never two closer than min_gap), and the bar takes the first-level chapters
+    do
+        local many = {}
+        for i = 1, 400 do many[i] = i * 17 end
+        local xs = RT.tickXs(many, 7168, 1000, 20)
+        local spaced = #xs > 20
+        for i = 2, #xs do if xs[i] - xs[i - 1] < 20 then spaced = false end end
+        check("4.13.1 Libro tab: many entries give a regular subset of marks", spaced and #xs <= 50, #xs)
+        local toc = { getTocTicks = function(_, level) return level == 1 and { 1, 100, 200 } or nil end,
+            getTocTicksFlattened = function() return { 1, 50, 100, 150, 200 } end }
+        local flat = { getTocTicks = function(_, level) return level == 1 and { 1 } or nil end,
+            getTocTicksFlattened = function() return { 1, 50, 100 } end }
+        check("4.13.1 Libro tab: the bar marks the first-level chapters", type(RT.barTicks) == "function"
+            and #RT.barTicks(toc) == 3 and #RT.barTicks(flat) == 3 and RT.barTicks(nil) == nil
+            and #RT.barTicks({ getTocTicksFlattened = function() return { 1, 9 } end }) == 2)
+    end
     -- review of 4.12.0: in landscape the «Libro» tab was taller than the screen (the
     -- menu's last row cut off): smaller cover and tighter gaps there
     check("4.13 Libro tab: compact layout in landscape", type(RT.layout) == "function"
@@ -4844,7 +4860,7 @@ do
         local csrc = fc and fc:read("*a") or ""
         if fc then fc:close() end
         check("4.13 «Spegni, riavvia» is a sheet with its title, no «Annulla» pill",
-            csrc:find('"librimela/sheet"):extend{', 1, true) ~= nil and csrc:find('title = "Spegni, riavvia, sospendi"', 1, true) ~= nil
+            csrc:find('"librimela/sheet"):extend{', 1, true) ~= nil and csrc:find('self.title = Controls.powerTitle(actions)', 1, true) ~= nil
             and csrc:find('label = "Annulla"', 1, true) == nil)
     end
     -- review of the 4.12.0 code: UI.iconPx takes pixels and does not scale them again

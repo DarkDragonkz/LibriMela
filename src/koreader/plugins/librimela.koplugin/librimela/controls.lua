@@ -277,6 +277,21 @@ function Controls.powerActions(before)
     return list
 end
 
+--- Title of the sheet from the actions it shows (review of 4.13.0: on the Kindle there is
+-- no «Spegni», and the title said it): «Sospendi, riavvia, esci», with «Spegni» first
+-- where the device can power off (pure, tested).
+Controls.POWER_WORDS = { poweroff = "spegni", suspend = "sospendi", restart = "riavvia", exit = "esci" }
+function Controls.powerTitle(list)
+    local words = {}
+    for _, a in ipairs(list or {}) do
+        if a.name == "poweroff" then table.insert(words, 1, Controls.POWER_WORDS.poweroff)
+        elseif Controls.POWER_WORDS[a.name] then words[#words + 1] = Controls.POWER_WORDS[a.name] end
+    end
+    if #words == 0 then return "Esci" end
+    local t = table.concat(words, ", ")
+    return t:sub(1, 1):upper() .. t:sub(2)
+end
+
 --------------------------------------------------------------------------
 -- Behaviour
 --------------------------------------------------------------------------
@@ -348,7 +363,7 @@ end
 local PowerSheet = require("librimela/sheet"):extend{
     -- 4.13 «Mela × giornale»: a LibriMela sheet (serif title, «ANNULLA», rows on rules),
     -- no more a rounded card with an «Annulla» pill
-    title = "Spegni, riavvia, sospendi", name = "librimela_power", done_text = "Annulla", above_bar = false,
+    title = nil, name = "librimela_power", done_text = "Annulla", above_bar = false,
 }
 
 --- Seconds on a monotonic clock (KOReader's ui/time), or nil when it is missing.
@@ -378,9 +393,11 @@ function PowerSheet:init()
         local cb = a.callback
         a.callback = function(...) if Controls.tapReady(self._shown_at) then return cb(...) end end
     end
+    self.title = Controls.powerTitle(actions)
     self.build = function(_, w) return UI.actionCard{ width = w, actions = actions, no_top = true } end
-    -- D6.1 (audit LM-036): above LibriMela's bottom bar, not over its tabs
-    self.bottom_gap = self.above_bar and UI.px(74) or 0
+    -- D6.1 (audit LM-036): above LibriMela's bottom bar, not over its tabs; 4.13.1: the
+    -- whole bar, its black line included (review of 4.13.0: 74 of 76 covered the line)
+    self.bottom_gap = self.above_bar and UI.px(require("librimela/tokens").LENGTH.nav_h) or 0
     require("librimela/sheet").init(self)
     self._shown_at = self._shown_at or Controls.clock()
 end

@@ -242,7 +242,10 @@ function RT.bookData(ui, describe)
     -- 4.12.0: where the chapters start (marks on the progress bar)
     if d.page and not d.provider and ui.toc then
         local ticks = call(ui.toc, "getTocTicksFlattened")
-        if type(ticks) == "table" and #ticks > 0 then d.ticks = ticks end
+        if type(ticks) == "table" and #ticks > 0 then
+            d.ticks = ticks
+            d.bar_ticks = RT.barTicks(ui.toc) or ticks -- 4.13.1: first-level chapters
+        end
     end
 
     local ds = ui.doc_settings
@@ -512,13 +515,14 @@ function RT.layout(sw, sh)
 end
 
 --- x of the chapter marks on a bar `width` px wide (pure). E-3 of 4.13.0: a book with
--- hundreds of TOC entries (Dune) had its bar covered by marks: with more marks than fit
--- at `min_gap` none is drawn, and a mark closer than `min_gap` to the last is skipped.
+-- hundreds of TOC entries (Dune) had its bar covered by marks: a mark closer than
+-- `min_gap` to the last is skipped, so many entries give a regular subset (4.13.1: no
+-- more «none when too many», which hid them from ~46 entries on).
 -- `edge`: no mark that close to either end (default 2).
 function RT.tickXs(ticks, pages, width, min_gap, edge)
     local out = {}
     pages, edge = tonumber(pages), edge or 2
-    if type(ticks) ~= "table" or not pages or pages < 1 or #ticks * min_gap > width then return out end
+    if type(ticks) ~= "table" or not pages or pages < 1 then return out end
     local last = -math.huge
     for _, pg in ipairs(ticks) do
         local x = math.floor(width * ((tonumber(pg) or 1) - 1) / pages)
@@ -528,6 +532,16 @@ function RT.tickXs(ticks, pages, width, min_gap, edge)
         end
     end
     return out
+end
+
+--- Pages where the bar's marks go (4.13.1): the first-level chapters when there are at
+-- least two, else every TOC entry. nil without a TOC.
+function RT.barTicks(toc)
+    if type(toc) ~= "table" then return nil end
+    local ok, top = pcall(function() return toc:getTocTicks(1) end)
+    if ok and type(top) == "table" and #top >= 2 then return top end
+    local okf, flat = pcall(function() return toc:getTocTicksFlattened() end)
+    return okf and type(flat) == "table" and flat or nil
 end
 
 function RT.buildPanel(menu, plugin)
@@ -641,7 +655,7 @@ function RT.buildPanel(menu, plugin)
         local track = UI.Track:new{ width = inner, height = bar_h, value = d.percent }
         track.overlap_offset = { 0, math.floor((tick_h - bar_h) / 2) }
         table.insert(bar, track)
-        for _, x in ipairs(RT.tickXs(d.ticks, d.pages, inner, px(12), px(2))) do
+        for _, x in ipairs(RT.tickXs(d.bar_ticks or d.ticks, d.pages, inner, px(12), px(2))) do
             local tick = LineWidget:new{ background = hex(Tok.COLOR.text2), dimen = Geom:new{ w = px(2), h = tick_h } }
             tick.overlap_offset = { x, 0 }
             table.insert(bar, tick)

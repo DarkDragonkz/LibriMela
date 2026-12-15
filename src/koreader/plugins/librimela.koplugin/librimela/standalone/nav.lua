@@ -88,6 +88,16 @@ Nav._parent = {}
 function Nav.setParent(id, tab) Nav._parent[id] = tab end
 function Nav.parentTab(id, default) return Nav._parent[id] or default end
 
+--- Label of Altro's row for the power sheet: the sheet's own title (4.13.1: on the Kindle
+-- «Sospendi, riavvia, esci», there is no «Spegni»).
+function Nav.powerLabel()
+    local ok, t = pcall(function()
+        local C = require("librimela/controls")
+        return C.powerTitle(C.powerActions())
+    end)
+    return ok and t or "Spegni, riavvia, sospendi"
+end
+
 function Nav.moreItems(plugin, current, leave)
     local f = Nav.fm()
     local function away(fn) return function() if leave then pcall(leave) end fn() end end
@@ -113,7 +123,7 @@ function Nav.moreItems(plugin, current, leave)
             -- an explicit choice: a book opened from the file list comes back to it (P-003)
             Router.state.native_fm = true
             if current then UIManager:close(current) end end) },
-        { text = "Spegni, riavvia, sospendi", icon = "power", group = "device", callback = function()
+        { text = Nav.powerLabel(), icon = "power", group = "device", callback = function()
             local UI = require("librimela/ui")
             if plugin and plugin.path then UI.path = plugin.path end
             UIManager:show(require("librimela/controls").PowerSheet:new{ above_bar = true })
