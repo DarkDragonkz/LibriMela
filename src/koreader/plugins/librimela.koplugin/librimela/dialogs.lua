@@ -8,8 +8,8 @@ LibriMela 4 - KOReader's windows with LibriMela's look (D4.8).
    all a FrameContainer with KOReader's window radius and a black border,
    inside a MovableContainer. After KOReader builds one (init, or update for
    the pickers, which rebuild their frame there), this module only changes how
-   that frame is painted: LibriMela's card radius, a grey border, light grey
-   lines between buttons. Sizes, buttons, texts, callbacks, keyboard and
+   that frame is painted: LibriMela's card radius, a black border (4.14.0, as the
+   selection card), light grey lines between buttons. Sizes, buttons, texts, callbacks, keyboard and
    moving the window stay KOReader's (nothing is added or rebuilt). The black
    line under a window title (TitleBar) becomes grey as well.
 2. Icons. KOReader's generic icons shared by many windows (expand / collapse
@@ -94,6 +94,8 @@ DL.COLOR = { border = Tok.COLOR.border, line = Tok.COLOR.rule, fill = Tok.COLOR.
     text2 = Tok.COLOR.text2 }
 DL.RADIUS = Tok.LENGTH.radius_sheet -- logical px, as UI.SIZE.radius_card
 DL.RADIUS_CONTROL = Tok.LENGTH.radius_control -- buttons, fields, notifications
+-- 4.14.0 (reader mockups): windows framed as the selection card, black border 2 units
+DL.WINDOW_BORDER = 2
 
 -- text of a KOReader button -> LibriMela icon (number pickers)
 DL.BUTTON_ICONS = { ["▲"] = "chevron.up", ["▼"] = "chevron.down" }
@@ -367,23 +369,49 @@ function DL.restyleBookStatus(w)
     return true
 end
 
---- One window, after KOReader built it. Returns true if restyled.
-function DL.restyleWindow(win)
+--- One window, after KOReader built it. Returns true if restyled. 4.14.0: the frame
+-- of the selection card (black, 2 units); `kind` "dict": the dictionary sheet keeps
+-- KOReader's border width (dictionary.lua paints it white).
+function DL.restyleWindow(win, kind)
     if type(win) ~= "table" then return false end
     local frame = DL.findFrame(win.movable or win, 5)
     if not frame then return false end
     local Blitbuffer = req("ffi/blitbuffer")
     frame.radius = px(DL.RADIUS)
-    frame.color = hex(DL.COLOR.border)
+    frame.color = hex(DL.COLOR.ink)
+    if kind ~= "dict" then
+        frame.bordersize = px(DL.WINDOW_BORDER)
+        DL.borderOnTop(frame)
+    end
     DL.restyleControls(frame)
     DL.recolorLines(frame, { Blitbuffer.COLOR_GRAY, Blitbuffer.COLOR_BLACK },
         hex(DL.COLOR.line), px(4))
     return true
 end
 
+--- 4.14.0: KOReader paints a frame's border before what is inside it, so the square
+-- buttons at the bottom of a window covered its rounded black corners: the border is
+-- painted again on top (once per frame; at the first error, KOReader's paint).
+function DL.borderOnTop(frame)
+    if rawget(frame, "_lm_border_top") then return false end
+    frame._lm_border_top = true
+    local paint = frame.paintTo
+    frame.paintTo = req("librimela/hooks").guardPaint(function(self, bb, x, y)
+        paint(self, bb, x, y)
+        local bs = self.bordersize or 0
+        local d = self.dimen
+        if bs > 0 and (self.radius or 0) > 0 and d and d.w then
+            local m = self.margin or 0
+            local w, h = (self.width or d.w), (self.height or d.h)
+            bb:paintBorder(x + m, y + m, w - 2 * m, h - 2 * m, bs, self.color, self.radius, true)
+        end
+    end, paint, "window border")
+    return true
+end
+
 --- Wi-Fi network list (NetworkSetting, 4.1.0). Its frame (`popup`) has a thick
--- black border and square corners, so restyleWindow does not find it: rounded grey
--- frame, with an inner margin that keeps the square rows (zebra stripes, page bar)
+-- black border and square corners, so restyleWindow does not find it: rounded black
+-- frame (4.14.0: as the other windows), with an inner margin that keeps the square rows (zebra stripes, page bar)
 -- inside the corners. Rows, signal icons, paging and callbacks stay KOReader's.
 function DL.restyleNetworkList(win)
     local p = type(win) == "table" and win.popup or nil
@@ -392,7 +420,8 @@ function DL.restyleNetworkList(win)
     p._lm_network = true
     local r = px(DL.RADIUS)
     p.radius = r
-    p.color = hex(DL.COLOR.border)
+    p.color = hex(DL.COLOR.ink)
+    p.bordersize = px(DL.WINDOW_BORDER)
     p.padding = math.floor(r / 2)
     return true
 end
@@ -572,12 +601,12 @@ function DL.restyleSheetFrame(win)
     return true
 end
 
---- Notification (the small message at the top): a rounded card, grey border.
+--- Notification (the small message at the top): a rounded card, black border (4.14.0).
 function DL.restyleNotification(n)
     local f = n.frame
     if type(f) ~= "table" then return false end
     f.radius = px(DL.RADIUS_CONTROL)
-    f.color = hex(DL.COLOR.border)
+    f.color = hex(DL.COLOR.ink)
     return true
 end
 
@@ -763,7 +792,7 @@ installAll = function(classes)
                     local okD, errD = pcall(DL.restyleDictWord, self)
                     if not okD then logger.warn("LibriMela dictionary: KOReader's word kept:", errD) end
                 end
-                local ok, err = pcall(DL.restyleWindow, self)
+                local ok, err = pcall(DL.restyleWindow, self, w[3])
                 if not ok then logger.warn("LibriMela windows: KOReader's look kept:", err) end
                 if ok and w[3] == "dict" then
                     local okS, errS = pcall(DL.restyleSheetFrame, self)

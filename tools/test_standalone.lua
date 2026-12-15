@@ -2436,17 +2436,27 @@ do
     package.loaded["device"] = { screen = { scaleBySize = function(_, v) return v * 2 end } }
     sep.background, title_line.background = GRAY, BLACK
     check("restyleWindow: restyled", DL.restyleWindow(win) == true)
-    check("restyleWindow: card radius, grey border", frame.radius == 44 and frame.color == "hex#888888"
-        and frame.bordersize == 2)
+    check("restyleWindow (4.14.0): the selection card's frame, black border 2 units", frame.radius == 44
+        and frame.color == "hex#000000" and frame.bordersize == 4)
+    local painted = {}
+    frame.dimen = { w = 300, h = 120 }
+    local fbb = { paintBorder = function(_, ...) painted[#painted + 1] = { ... } end }
+    frame:paintTo(fbb, 10, 20)
+    check("restyleWindow: the border painted again over the buttons (rounded corners)",
+        #painted == 1 and painted[1][1] == 10 and painted[1][3] == 300 and painted[1][5] == 4 and painted[1][7] == 44)
+    check("borderOnTop: once per frame", DL.borderOnTop(frame) == false)
+    local dframe = { radius = 4, bordersize = 1, paintTo = function() end }
+    check("restyleWindow: the dictionary sheet keeps KOReader's border width",
+        DL.restyleWindow({ movable = { dframe } }, "dict") and dframe.bordersize == 1)
     check("restyleWindow: light lines", sep.background == "hex#999999" and title_line.background == "hex#999999")
     check("restyleWindow: no frame -> false", DL.restyleWindow({ movable = { {} } }) == false
         and DL.restyleWindow(nil) == false)
     -- 4.1.0: Wi-Fi network list (square black frame in `popup`)
     local popup = { bordersize = 3, padding = 0, paintTo = function() end }
     local nwin = { popup = popup }
-    check("restyleNetworkList (4.1.0): rounded grey frame, inner margin for the corners",
-        DL.restyleNetworkList(nwin) == true and popup.radius == 44 and popup.color == "hex#888888"
-        and popup.padding == 22 and popup.bordersize == 3)
+    check("restyleNetworkList (4.1.0, 4.14.0): rounded black frame, inner margin for the corners",
+        DL.restyleNetworkList(nwin) == true and popup.radius == 44 and popup.color == "hex#000000"
+        and popup.padding == 22 and popup.bordersize == 4)
     check("restyleNetworkList: once; no popup -> false", DL.restyleNetworkList(nwin) == false
         and DL.restyleNetworkList({}) == false and DL.restyleNetworkList(nil) == false)
     local has_net = false
@@ -2460,8 +2470,8 @@ do
     local tv_line = { style = "solid", background = "GRAY", dimen = { w = 400, h = 1 } }
     local tv_frame = { radius = 4, bordersize = 2, paintTo = function() end, { { tv_line } } }
     local tv = { movable = { tv_frame } }
-    check("restyleWindow on a TextViewer-like window: card radius, grey border, light lines",
-        DL.restyleWindow(tv) == true and tv_frame.radius == 44 and tv_frame.color == "hex#888888")
+    check("restyleWindow on a TextViewer-like window: card radius, black border, light lines",
+        DL.restyleWindow(tv) == true and tv_frame.radius == 44 and tv_frame.color == "hex#000000")
     -- 4.10.5: «Stato di lettura del libro» (BookStatusWidget)
     local function cell() return { radius = 2, color = "DG", background = "W", { { fgcolor = "B" } } } end
     local updated = 0
@@ -2592,7 +2602,7 @@ do
     check("window hook: frame restyled after init", inits == 1 and d.movable[1].radius == 44)
     local sp = {}
     Spin.update(sp)
-    check("window hook: picker restyled after update", sp.movable[1].color == "hex#888888")
+    check("window hook: picker restyled after update", sp.movable[1].color == "hex#000000")
     Settings.save("menu_restyle", false)
     d = {}; Dialog.init(d)
     iw = { icon = "control.expand" }; IconWidget.init(iw)
@@ -2704,7 +2714,8 @@ do
     check("field: typing keeps KOReader's black border", field._frame_textwidget.color == BLACK)
     check("field: no frame -> false", DL.restyleField({}) == false)
     local n = { frame = { radius = 0, color = BLACK } }
-    check("notification: rounded card", DL.restyleNotification(n) and n.frame.radius == 24 and n.frame.color == "hex#888888")
+    check("notification: rounded card, black border", DL.restyleNotification(n) and n.frame.radius == 24
+        and n.frame.color == "hex#000000")
     local tb = { fullscreen = true }
     DL.prepareTitle(tb)
     -- D98: black line under titles, the windows' titles in the serif too
