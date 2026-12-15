@@ -5361,6 +5361,18 @@ do
         check("D98: minutes without a goal: «12 min»", Ho.minutesText(12, 0) == "12 min" and Ho.minutesText(0, nil) == "0 min")
         check("D98: the shelf: Da leggere and Aggiunti, no Recenti", table.concat(Ho.SHELVES, ",") == "unread,added")
         check("D98: three books in reading (card and two rows)", Ho.CONTINUE_N == 3)
+        -- mutations of the review 4.10.37 + 0.43.2 (15/12/2026): the Home hands the card the
+        -- name of the bar's percent (S-12) and the new chapters
+        local Wm, Dm = require("librimela/standalone/widgets"), require("librimela/standalone/data")
+        local rc, bi, got = Wm.readingCard, Dm.bookInfo, nil
+        Wm.readingCard = function(o) got = o; return o end
+        Dm.bookInfo = function() return { title = "T", kind = "Fumetto", percent = 0.17, percent_label = "serie",
+            caption = "Numero 2 · 12%", new_count = 2 } end
+        local okC, errC = pcall(Ho.card, setmetatable({ plugin = {}, missing = {} }, { __index = Ho }), "/x.cbz", 600)
+        Wm.readingCard, Dm.bookInfo = rc, bi
+        check("guard: Home card: percent_label, caption and new chapters reach the card", okC and got ~= nil
+            and got.percent_label == "serie" and got.percent == 0.17 and got.caption == "Numero 2 · 12%" and got.new_count == 2,
+            tostring(errC))
         local src = io.open(PLUGIN .. "/librimela/standalone/home.lua"):read("*a")
         check("D98: no collection capsules, no goal ring on the Home", src:find("collectionChips", 1, true) == nil
             and src:find("W.ring(", 1, true) == nil)

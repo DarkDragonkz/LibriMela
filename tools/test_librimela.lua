@@ -3669,6 +3669,13 @@ do
         assert(UI.Tint:new{ UI.icon("library", 28) })
     end)
     check("D7 pieces build (track, track with %, capsules, tint)", ok, err)
+    -- mutation of the review 4.10.37 + 0.43.2 (15/12/2026): the bar's percent keeps its name
+    local okP, named, plain = pcall(function()
+        local a, b2 = UI.trackWithPercent(200, 0.17, { label = "serie" }), UI.trackWithPercent(200, 0.17)
+        return a[2][1].text, b2[2][1].text
+    end)
+    check("guard: trackWithPercent: «serie 17%» with a label, «17%» without", okP and named == "serie 17%" and plain == "17%",
+        tostring(named) .. " / " .. tostring(plain))
     -- the slider's filled part is a frame around an empty span (0 x 0): the tint
     -- must use the size it is given, or it falls back to black (seen in the emulator)
     local okT, tint = pcall(function()
