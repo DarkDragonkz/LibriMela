@@ -572,10 +572,13 @@ function UI.capsuleButton(o)
     local h = UI.px(o.height or 46)
     local w = o.width
     local bs = Screen:scaleBySize(1)
+    local fg = o.disabled and T.COLOR.text3 or (o.active and T.COLOR.surface or UI.COLOR.ink)
     local label = TextWidget:new{ text = o.text, face = UI.face(o.size or 15), bold = true, padding = 0,
-        max_width = w - 2 * UI.px(10), fgcolor = hex(o.active and T.COLOR.surface or UI.COLOR.ink) }
+        max_width = math.max(UI.px(10), w - 2 * UI.px(10)), fgcolor = hex(fg) }
     local frame = capsule(w, h, o.active and UI.COLOR.ink or UI.COLOR.fill, o.active and UI.COLOR.ink or nil,
         CenterContainer:new{ dimen = Geom:new{ w = w - (o.active and 2 * bs or 0), h = h - (o.active and 2 * bs or 0) }, label })
+    -- 4.13.1: a button that is off is only drawn (grey text, no tap)
+    if o.disabled then return frame end
     return Tap:new{ callback = o.callback, name = o.name, frame }
 end
 

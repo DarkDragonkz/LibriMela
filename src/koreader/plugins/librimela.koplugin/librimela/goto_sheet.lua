@@ -166,6 +166,24 @@ local function chapterTitle(ui, page)
     return ui.toc and call(ui.toc, "getTocTitleByPage", page) or nil
 end
 
+--- Sizes of the sheet (logical px). Review of 4.13.0: in landscape (about 463 units
+-- for the content on the Colorsoft) the sheet scrolled and the «⌫ 0 Vai» row was off
+-- screen: there everything is lower.
+function Goto.metrics(sw, sh)
+    if tonumber(sw) and tonumber(sh) and sw > sh then
+        return { tabs = 38, tabs_gap = 6, big = 32, head = 48, head_gap = 4, chap = 22, chap_gap = 6,
+            btn = 36, btn_gap = 8, key = 40, key_gap = 6 }
+    end
+    return { tabs = 44, tabs_gap = 12, big = 40, head = 60, head_gap = 10, chap = 26, chap_gap = 14,
+        btn = 42, btn_gap = 12, key = 50, key_gap = 8 }
+end
+
+--- Height of the content with sizes `m` (logical px, slider 44): to check it fits.
+function Goto.contentHeight(m)
+    return m.tabs + m.tabs_gap + m.head + m.head_gap + 44 + m.chap + m.chap_gap + m.btn + m.btn_gap
+        + 4 * m.key + 3 * m.key_gap
+end
+
 --- Show the sheet for the book open in `ui`. Returns the sheet, or nil when the
 -- book gives no page numbers, or shows the publisher's or has hidden flows (KOReader's
 -- window is used then). `rg` = KOReader's ReaderGoto («Fissa pagina», «Vai alla
@@ -192,6 +210,36 @@ function Goto.show(ui, rg)
     return sheet
 end
 
+--- The buttons of the row under the bar: { text, name, callback, hold_callback, disabled }.
+-- Without a pinned page «Vai alla fissata» is shown off, with no callback (review of
+-- 4.13.0: wrapped in an AlphaContainer it took the taps at the screen's top left).
+function Goto.extraButtons(ui, rg, close)
+    local out = {}
+    if not rg then return out end
+    if type(rg.onPinPage) == "function" then
+        out[#out + 1] = { text = "Fissa pagina", name = "goto_pin",
+            callback = function() close(); rg:onPinPage() end,
+            hold_callback = function()
+                if not Goto.hasPinned(ui) then return end
+                local ConfirmBox = require("ui/widget/confirmbox")
+                require("ui/uimanager"):show(ConfirmBox:new{ text = "Togliere la pagina fissata?", ok_text = "Togli",
+                    ok_callback = function() close(); rg:onPinPage(nil, true) end })
+            end }
+        local has = Goto.hasPinned(ui) and type(rg.onGoToPinnedPage) == "function"
+        out[#out + 1] = { text = "Vai alla fissata", name = "goto_pinned", disabled = not has,
+            callback = has and function() close(); rg:onGoToPinnedPage() end or nil }
+    end
+    if type(rg.onShowSkimtoDialog) == "function" then
+        out[#out + 1] = { text = "Scorri", name = "goto_skim",
+            callback = function() close(); rg:onShowSkimtoDialog() end }
+    end
+    if Goto._native then
+        out[#out + 1] = { text = "Altro…", name = "goto_native",
+            callback = function() close(); Goto._native(rg) end }
+    end
+    return out
+end
+
 function Goto.build(ui, w, d, state, jump, refresh, close, rg)
     local Geom = require("ui/geometry")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -207,6 +255,8 @@ function Goto.build(ui, w, d, state, jump, refresh, close, rg)
     local Tok = require("librimela/tokens")
     local W = require("librimela/standalone/widgets")
     local px = UI.px
+    local Screen = require("device").screen
+    local m = Goto.metrics(Screen and Screen:getWidth(), Screen and Screen:getHeight())
     local vg = VerticalGroup:new{ align = "left" }
     local function add(widget, gap)
         table.insert(vg, widget)
@@ -226,15 +276,15 @@ function Goto.build(ui, w, d, state, jump, refresh, close, rg)
                 if state.mode ~= t.mode then state.mode, state.input = t.mode, ""; refresh() end
             end })
     end
-    add(UI.segmented{ width = w, height = 44, items = items }, px(12))
+    add(UI.segmented{ width = w, height = m.tabs, items = items }, px(m.tabs_gap))
 
     -- the big number, «di 312», and «Torna a p. N»
     local shown = state.input ~= "" and state.input or Goto.shown(state.mode, d)
-    local big = TextWidget:new{ text = shown, face = UI.face(40), bold = true, padding = 0 }
+    local big = TextWidget:new{ text = shown, face = UI.face(m.big), bold = true, padding = 0 }
     local num = HorizontalGroup:new{ align = "bottom",
         big, HorizontalSpan:new{ width = px(10) },
         UI.text(Goto.unit(state.mode, d), 18, { color = Tok.COLOR.text2 }) }
-    local row_h = math.max(px(60), num:getSize().h)
+    local row_h = math.max(px(m.head), num:getSize().h)
     local head = OverlapGroup:new{ dimen = Geom:new{ w = w, h = row_h },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = row_h }, num } }
     local back = Goto.backPage(ui)
@@ -242,14 +292,14 @@ function Goto.build(ui, w, d, state, jump, refresh, close, rg)
         local label = "Torna a p. " .. back
         local bw = math.min(math.floor(w / 2), TextWidget:new{ text = label, face = UI.face(15), bold = true }:getSize().w + px(36))
         table.insert(head, RightContainer:new{ dimen = Geom:new{ w = w, h = row_h },
-            UI.capsuleButton{ text = label, width = bw, height = 42, size = 15, name = "goto_back",
+            UI.capsuleButton{ text = label, width = bw, height = m.btn, size = 15, name = "goto_back",
                 callback = function()
                     ui:handleEvent(Event:new("GoBackLink"))
                     state.pushed, state.input = false, ""
                     refresh()
                 end } })
     end
-    add(head, px(10))
+    add(head, px(m.head_gap))
 
     -- the book: − / + one page, tap or drag anywhere; the page behind moves at once
     add(UI.slider{ width = w, name = "goto_slider", min = 1, max = math.max(2, d.pages), step = 1, value = d.page,
@@ -261,40 +311,34 @@ function Goto.build(ui, w, d, state, jump, refresh, close, rg)
     local chapter = chapterTitle(ui, d.page)
     if chapter and chapter ~= "" then
         local n = Goto.chapterOf(d.ticks, d.page)
-        add(CenterContainer:new{ dimen = Geom:new{ w = w, h = px(26) },
-            W.capsText((n and (n .. " · ") or "") .. chapter, Tok.FONT_SIZE.label, { max_width = w }) }, px(14))
+        add(CenterContainer:new{ dimen = Geom:new{ w = w, h = px(m.chap) },
+            W.capsText((n and (n .. " · ") or "") .. chapter, Tok.FONT_SIZE.label, { max_width = w }) }, px(m.chap_gap))
     else
-        add(VerticalSpan:new{ width = px(14) })
+        add(VerticalSpan:new{ width = px(m.chap_gap) })
     end
 
-    -- «Fissa pagina» (long press: remove it) and «Vai alla pagina fissata», as in
-    -- KOReader's window (review of 4.12.0: the sheet had lost them)
-    if rg and type(rg.onPinPage) == "function" then
-        local bw2 = math.floor((w - px(8)) / 2)
-        local pin = UI.capsuleButton{ text = "Fissa pagina", width = bw2, height = 42, size = 15, name = "goto_pin",
-            callback = function() close(); rg:onPinPage() end }
-        pin.hold_callback = function()
-            if not Goto.hasPinned(ui) then return end
-            local ConfirmBox = require("ui/widget/confirmbox")
-            require("ui/uimanager"):show(ConfirmBox:new{ text = "Togliere la pagina fissata?", ok_text = "Togli",
-                ok_callback = function() close(); rg:onPinPage(nil, true) end })
+    -- «Fissa pagina» (long press: remove it), «Vai alla fissata», «Scorri» and «Altro…»,
+    -- as in KOReader's window (reviews of 4.12.0 and 4.13.0): «Altro…» opens that window,
+    -- for what the sheet does not do (+20 / −5, a percent with decimals)
+    local extra = Goto.extraButtons(ui, rg, close)
+    if #extra > 0 then
+        local bg = px(8)
+        local bw = math.floor((w - (#extra - 1) * bg) / #extra)
+        local row = HorizontalGroup:new{ align = "center" }
+        for i, b in ipairs(extra) do
+            local btn = UI.capsuleButton{ text = b.text, width = bw, height = m.btn, size = 14, name = b.name,
+                callback = b.callback, disabled = b.disabled }
+            if b.hold_callback and btn.callback then btn.hold_callback = b.hold_callback end
+            table.insert(row, btn)
+            if i < #extra then table.insert(row, HorizontalSpan:new{ width = bg }) end
         end
-        local has = Goto.hasPinned(ui)
-        local go_pin = UI.capsuleButton{ text = "Vai alla pagina fissata", width = bw2, height = 42, size = 15,
-            name = "goto_pinned", callback = function()
-                if not has then return end
-                close(); rg:onGoToPinnedPage()
-            end }
-        if not has then
-            go_pin = require("ui/widget/container/alphacontainer"):new{ alpha = 0.4, go_pin }
-        end
-        add(HorizontalGroup:new{ align = "center", pin, HorizontalSpan:new{ width = px(8) }, go_pin }, px(12))
+        add(row, px(m.btn_gap))
     end
 
     -- keypad
-    local gap = px(8)
+    local gap = px(m.key_gap)
     local kw = math.floor((w - 2 * gap) / 3)
-    local kh = 50
+    local kh = m.key
     local max_len = Goto.maxLen(state.mode, d.pages, d.ticks and #d.ticks)
     local function key(label, k)
         return UI.capsuleButton{ text = label, width = kw, height = kh, size = 22, name = "goto_key_" .. k,
@@ -346,6 +390,8 @@ function Goto.install(ReaderGoto)
     end
     Goto._hooks = {}
     require("librimela/hooks").hook(Goto._hooks, ReaderGoto, "onShowGotoDialog", function(orig)
+        -- «Altro…» in the sheet opens KOReader's own window
+        Goto._native = orig
         return function(self, ...)
             if Goto.enabled() then
                 local ok, res = pcall(Goto.show, self.ui, self)
@@ -361,6 +407,7 @@ end
 function Goto.uninstall()
     require("librimela/hooks").unhook(Goto._hooks)
     Goto._hooks = nil
+    Goto._native = nil
 end
 
 return Goto
