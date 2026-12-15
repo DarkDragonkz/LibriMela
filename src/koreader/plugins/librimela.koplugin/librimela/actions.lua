@@ -88,7 +88,7 @@ function Actions.show(o)
             local icon_w = any_icon and UI.px(44) or 0
             for i, r in ipairs(rows) do
                 local label = TextBoxWidget:new{
-                    text = r.text, face = UI.face(17), width = w - 2 * pad - icon_w,
+                    text = r.text, face = UI.face(17), width = math.max(UI.px(40), w - 2 * pad - icon_w),
                     fgcolor = not r.enabled and Blitbuffer.colorFromString(Tok.COLOR.disabled) or nil,
                 }
                 local h = math.max(row_h, label:getSize().h + UI.px(8))

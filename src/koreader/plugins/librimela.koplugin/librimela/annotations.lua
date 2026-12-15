@@ -434,7 +434,7 @@ function AN:card(e, w, m)
     if text then
         local okP, palette = pcall(function() return Blitbuffer.HIGHLIGHT_COLORS end)
         local color = AM.pale(AM.highlightHex(a.color, okP and palette or nil), 0.45)
-        local tb = TextBoxWidget:new{ text = text, face = m.text_face, width = inner - 2 * m.wash_pad,
+        local tb = TextBoxWidget:new{ text = text, face = m.text_face, width = math.max(px(40), inner - 2 * m.wash_pad),
             height = m.text_lines * m.text_lh, height_adjust = true, height_overflow_show_ellipsis = true }
         local tbh = tb:getSize().h
         table.insert(vg, VerticalSpan:new{ width = m.gap })
@@ -446,7 +446,7 @@ function AN:card(e, w, m)
         table.insert(vg, VerticalSpan:new{ width = m.gap })
         table.insert(vg, HorizontalGroup:new{ align = "top",
             UI.icon("text", 20), HorizontalSpan:new{ width = px(10) },
-            TextBoxWidget:new{ text = note, face = m.note_face, width = inner - px(20) - px(10),
+            TextBoxWidget:new{ text = note, face = m.note_face, width = math.max(px(40), inner - px(20) - px(10)),
                 height = m.note_lines * m.note_lh, height_adjust = true, height_overflow_show_ellipsis = true } })
     end
     table.insert(vg, RightContainer:new{ dimen = Geom:new{ w = inner, h = m.more },

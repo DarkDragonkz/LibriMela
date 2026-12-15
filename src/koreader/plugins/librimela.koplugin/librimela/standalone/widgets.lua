@@ -217,7 +217,7 @@ function W.coverTile(o)
     -- S-04 (14/12/2026): ⋯ right of the title and caption (the book's actions), as in the
     -- rows of the list; its touch area is 44 units high (S-11)
     local more_w = o.more_callback and px(44) or 0
-    local text_w = o.width - more_w
+    local text_w = math.max(px(W.MIN_TEXT_W), o.width - more_w)
     local texts = VerticalGroup:new{
         align = "left",
         -- 16/12/2026: the title takes the whole width, ⋯ sits on the caption's line
@@ -248,7 +248,7 @@ function W.coverTile(o)
             UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
                 VerticalGroup:new{ align = "center", VerticalSpan:new{ width = icon_top },
                     CenterContainer:new{ dimen = Geom:new{ w = more_w, h = ih }, icon },
-                    VerticalSpan:new{ width = th - icon_top - ih } } } }
+                    VerticalSpan:new{ width = math.max(0, th - icon_top - ih) } } } }
     else
         under = UI.Tap:new{ name = o.name and (o.name .. ":text") or nil, callback = o.callback, hold_callback = o.hold_callback, texts }
     end
@@ -301,7 +301,7 @@ function W.listRow(o)
     local cover_h = math.min(math.floor(cover_w * 3 / 2), row_h - px(8))
     local more_w = o.more_callback and px(52) or 0
     local gap = px(16)
-    local text_w = o.width - cover_w - gap - more_w - px(6)
+    local text_w = math.max(px(W.MIN_TEXT_W), o.width - cover_w - gap - more_w - px(6))
     local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil -- provider items: only the provider's own progress (Content API 1.1)
     local info = VerticalGroup:new{ align = "left",
         TextWidget:new{ text = o.title, face = UI.face(16), bold = true, max_width = text_w, padding = 0 } }
@@ -318,7 +318,7 @@ function W.listRow(o)
     meta_o.source = nil -- already on the second line
     local meta = W.listMeta(meta_o)
     local bar_w = pct and math.floor(text_w * 0.46) or 0
-    local meta_w = text_w - (pct and (bar_w + px(12)) or 0)
+    local meta_w = math.max(px(W.MIN_TEXT_W), text_w - (pct and (bar_w + px(12)) or 0))
     local last = HorizontalGroup:new{ align = "center" }
     if meta ~= "" then
         -- new chapters from the provider: the line in black and bold
@@ -328,7 +328,7 @@ function W.listRow(o)
         table.insert(last, mw)
         if pct then table.insert(last, HorizontalSpan:new{ width = math.max(px(12), text_w - bar_w - mw:getSize().w) }) end
     elseif pct then
-        table.insert(last, HorizontalSpan:new{ width = text_w - bar_w })
+        table.insert(last, HorizontalSpan:new{ width = math.max(0, text_w - bar_w) })
     end
     if pct then table.insert(last, UI.trackWithPercent(bar_w, pct / 100, { percent_w = 44 })) end
     if #last > 0 then add(last, 4) end
@@ -359,7 +359,7 @@ function W.groupHeader(label, count, w)
         OverlapGroup:new{ dimen = Geom:new{ w = w, h = h - rh },
             LeftContainer:new{ dimen = Geom:new{ w = w, h = h - rh },
                 TextWidget:new{ text = label, face = W.serifFace(T.FONT_SIZE.heading, true), bold = true, padding = 0,
-                    max_width = w - px(130) } },
+                    max_width = math.max(px(W.MIN_TEXT_W), w - px(130)) } },
             RightContainer:new{ dimen = Geom:new{ w = w, h = h - rh },
                 W.capsText(n, T.FONT_SIZE.label_small, { color = W.C.text2 }) } },
         W.rule(w, rh) }
@@ -412,7 +412,7 @@ function W.sectionLabel(label, w, right)
     local left = HorizontalGroup:new{ align = "center",
         UI.Block:new{ width = m, height = m, color = "accent" },
         HorizontalSpan:new{ width = px(8) },
-        W.capsText(label, T.FONT_SIZE.label, { max_width = w - px(120) }) }
+        W.capsText(label, T.FONT_SIZE.label, { max_width = math.max(px(W.MIN_TEXT_W), w - px(120)) }) }
     local group = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, left } }
     if right then
@@ -488,7 +488,7 @@ function W.inkButton(label, width, callback, opts)
     opts = opts or {}
     local h = px(opts.height or T.LENGTH.button_h)
     local tw = TextWidget:new{ text = label, face = UI.face(opts.size or T.FONT_SIZE.body), bold = true, padding = 0,
-        fgcolor = hex(T.COLOR.on_accent), max_width = width - 2 * px(16) }
+        fgcolor = hex(T.COLOR.on_accent), max_width = math.max(px(8), width - 2 * px(16)) }
     local w = math.min(width, opts.fit and (tw:getSize().w + 2 * px(22)) or width)
     local frame = FrameContainer:new{ width = w, height = h, padding = 0, margin = 0, bordersize = 0,
         radius = math.floor(h / 2), background = hex(W.C.ink),
@@ -530,11 +530,66 @@ function W.cardStats(info)
     return out
 end
 
---- Pure: the button's label: «Riprendi · Numero 2» when the caption names where to go on.
-function W.resumeLabel(info)
-    local head = W.captionPercent(info.caption)
+--- Pure: the button's label: «Riprendi · Numero 2» when the caption names where to go on;
+-- `short` = only «Riprendi» (when the numbers need the room, 4.12.0).
+function W.resumeLabel(info, short)
+    local head = not short and W.captionPercent(info.caption)
     if head then return "Riprendi · " .. head .. "  →" end
     return "Riprendi  →"
+end
+
+--- Pure (review 4.11.3 + 0.43.4): which numbers and labels of a card fit in `left_w`.
+-- items = { { num = width, label = natural width or 0 }, ... } (at most two), g = {
+-- between (space between two stats), label_gap (number to label), min_label }.
+-- Returns one { label = width (0 = no label) } per number shown, from the first: the
+-- second number gives up before the first, labels share the room left (a short one
+-- keeps its width) and the second gives up when a share would be under min_label.
+-- Everything shown fits in left_w.
+function W.statsFit(left_w, items, g)
+    local out = {}
+    left_w = tonumber(left_w) or 0
+    local shown = math.min(#items, 2)
+    local function numsW(k)
+        local w = 0
+        for i = 1, k do w = w + items[i].num + (i > 1 and g.between or 0) end
+        return w
+    end
+    while shown > 0 and numsW(shown) > left_w do shown = shown - 1 end
+    if shown == 0 then return out end
+    local room = left_w - numsW(shown)
+    local want = {}
+    for i = 1, shown do
+        out[i] = { label = 0 }
+        if (items[i].label or 0) > 0 then table.insert(want, i) end
+    end
+    for k = #want, 1, -1 do
+        local idx = {}
+        for j = 1, k do idx[j] = want[j] end
+        table.sort(idx, function(x, y) return items[x].label < items[y].label end)
+        local rest, alloc, ok = room - k * g.label_gap, {}, true
+        for j, i in ipairs(idx) do
+            local a = math.min(items[i].label, math.floor(rest / (k - j + 1)))
+            alloc[i], rest = a, rest - a
+            if a < math.min(g.min_label, items[i].label) then ok = false end -- a short label whole is fine
+        end
+        if ok then
+            for i, a in pairs(alloc) do out[i].label = a end
+            return out
+        end
+    end
+    return out
+end
+
+--- Pure: width of the text column of the reading card, never under READING_MIN_TEXT_W
+-- (review 4.11.3 + 0.43.4: with a narrow card TextBoxWidget stopped in makeLine, and
+-- narrower still it ran out of memory).
+W.READING_MIN_TEXT_W = 140
+--- Smallest width any text of these widgets is given (review 4.11.3 + 0.43.4: a width
+-- computed by subtraction went under zero with custom DPI, and TextBoxWidget stopped).
+W.MIN_TEXT_W = 40
+function W.readingTextWidth(width)
+    local w = (tonumber(width) or 0) - 2 * px(W.READING_PAD) - px(W.READING_COVER_W) - px(20)
+    return math.max(px(W.READING_MIN_TEXT_W), w)
 end
 
 --- D98: the big «Continua a leggere» card. o = { name, title, authors, kind, caption,
@@ -546,7 +601,7 @@ function W.readingCard(o)
     local pad = px(W.READING_PAD)
     local cw, ch = px(W.READING_COVER_W), px(W.READING_COVER_H)
     local gap = px(20)
-    local text_w = o.width - 2 * pad - cw - gap
+    local text_w = W.readingTextWidth(o.width)
     local info = VerticalGroup:new{ align = "left" }
     table.insert(info, TextBoxWidget:new{ text = o.title or "", face = W.serifFace(T.FONT_SIZE.title, true), bold = true,
         width = text_w, height = px(64), height_adjust = true, height_overflow_show_ellipsis = true,
@@ -571,23 +626,41 @@ function W.readingCard(o)
     -- one line across its whole width, under it the percent on the left and «Riprendi»
     -- on the right, both on the bottom edge of the cover
     local stats = W.cardStats(o)
-    local button = W.inkButton(W.resumeLabel(o), math.floor(text_w * 0.62), o.callback,
-        { name = o.name and (o.name .. ":resume"), fit = true })
-    local bw, bh = button:getSize().w, button:getSize().h
-    local left = HorizontalGroup:new{ align = "center" }
-    local left_w = text_w - bw - px(12)
-    for i, s in ipairs(stats) do
+    local g = { between = px(16), label_gap = px(6), min_label = px(40) }
+    local nums, items = {}, {}
+    for i, st in ipairs(stats) do
         if i > 2 then break end
-        if i > 1 then table.insert(left, HorizontalSpan:new{ width = px(16) }) end
-        local num = TextWidget:new{ text = s.pct .. "%", face = UI.face(T.FONT_SIZE.number), bold = true, padding = 0 }
-        table.insert(left, num)
-        if W.hasText(s.label) and left_w - num:getSize().w > px(40) then
-            table.insert(left, HorizontalSpan:new{ width = px(6) })
-            table.insert(left, W.capsText(s.label, T.FONT_SIZE.label_small,
-                { max_width = math.floor((left_w - num:getSize().w) / math.min(2, #stats)) - px(8) }))
+        nums[i] = TextWidget:new{ text = st.pct .. "%", face = UI.face(T.FONT_SIZE.number), bold = true, padding = 0 }
+        items[i] = { num = nums[i]:getSize().w,
+            label = W.hasText(st.label) and W.capsText(st.label, T.FONT_SIZE.label_small):getSize().w or 0 }
+    end
+    local function layout(short)
+        local b = W.inkButton(W.resumeLabel(o, short), math.floor(text_w * 0.62), o.callback,
+            { name = o.name and (o.name .. ":resume"), fit = true })
+        local lw = math.max(0, text_w - b:getSize().w - px(12))
+        return b, lw, W.statsFit(lw, items, g)
+    end
+    local function whole(fit)
+        if #fit < #items then return false end
+        for i, f in ipairs(fit) do if f.label < items[i].label then return false end end
+        return true
+    end
+    -- review 4.11.3 + 0.43.4: «Riprendi · Numero 2» gives its room to the numbers first
+    local button, left_w, fit = layout(false)
+    if not whole(fit) and W.resumeLabel(o) ~= W.resumeLabel(o, true) then
+        button, left_w, fit = layout(true)
+    end
+    local bh = button:getSize().h
+    local left = HorizontalGroup:new{ align = "center" }
+    for i, f in ipairs(fit) do
+        if i > 1 then table.insert(left, HorizontalSpan:new{ width = g.between }) end
+        table.insert(left, nums[i])
+        if f.label > 0 then
+            table.insert(left, HorizontalSpan:new{ width = g.label_gap })
+            table.insert(left, W.capsText(stats[i].label, T.FONT_SIZE.label_small, { max_width = f.label }))
         end
     end
-    if #stats == 0 and W.hasText(o.caption) then
+    if #stats == 0 and W.hasText(o.caption) and left_w > px(40) then
         table.insert(left, TextWidget:new{ text = o.caption, face = UI.face(14), max_width = left_w,
             fgcolor = hex(W.C.text2), padding = 0 })
     end
@@ -609,7 +682,7 @@ function W.readingCard(o)
     -- the card grows with its text (a two-line title), never cuts the button
     local inner_h = math.max(ch, info:getSize().h)
     local frame = FrameContainer:new{
-        width = o.width, height = inner_h + 2 * pad, padding = pad, margin = 0,
+        width = math.max(o.width, 2 * pad + cw + gap + text_w), height = inner_h + 2 * pad, padding = pad, margin = 0,
         radius = px(T.LENGTH.radius_card), bordersize = 0, background = hex(W.C.card),
         HorizontalGroup:new{ align = "top", o.cover(cw, ch), HorizontalSpan:new{ width = gap }, info },
     }
@@ -625,7 +698,7 @@ function W.readingRow(o)
     local gap = px(14)
     local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
     local pct_w = pct and px(52) or 0
-    local text_w = o.width - cw - gap - pct_w
+    local text_w = math.max(px(W.MIN_TEXT_W), o.width - cw - gap - pct_w)
     local title = TextWidget:new{ text = o.title or "", face = UI.face(T.FONT_SIZE.body), bold = true, padding = 0,
         max_width = math.floor(text_w * 0.7) }
     local rest = text_w - title:getSize().w - px(12)
@@ -956,7 +1029,7 @@ end
 function W.groupCaption(label, w)
     return FrameContainer:new{ padding = 0, padding_left = px(16), padding_bottom = px(8),
         margin = 0, bordersize = 0,
-        W.capsText(label or "", T.FONT_SIZE.label, { color = W.C.text2, max_width = w - px(16) }) }
+        W.capsText(label or "", T.FONT_SIZE.label, { color = W.C.text2, max_width = math.max(px(W.MIN_TEXT_W), w - px(16)) }) }
 end
 
 W.CLEAR_W = 56 -- the ✕ area at the right end of the search field
@@ -972,7 +1045,7 @@ function W.searchField(o)
             HorizontalGroup:new{ align = "center",
                 HorizontalSpan:new{ width = px(16) }, UI.icon("search", 22), HorizontalSpan:new{ width = px(12) },
                 W.text(has and o.text or (o.placeholder or "Cerca"), 17,
-                    { color = has and W.C.ink or W.C.text2, max_width = w - px(120) }) } },
+                    { color = has and W.C.ink or W.C.text2, max_width = math.max(px(W.MIN_TEXT_W), w - px(120)) }) } },
     }
     -- D6.1 (audit P-001): the field's tap covers the whole capsule and comes first,
     -- so the ✕ never got its tap: the field decides by where the finger landed
