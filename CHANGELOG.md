@@ -12,6 +12,7 @@ Nuovo aspetto «Mela × giornale», scelto dall'utente sui mockup del 15/12/2026
 - Fogli (azioni del libro, filtri, ordina): titolo con le grazie, «FINE» e una riga nera sotto.
 - Menu in alto del lettore: riga nera sotto le icone e scheda attiva sottolineata in arancio; nella prima scheda il titolo del libro con le grazie e le etichette in maiuscoletto. «Temi e impostazioni» con il titolo con le grazie; barra dell'«Indice» in arancio.
 - Finestre di KOReader (conferme, campi di testo, elenchi): titolo con le grazie e riga nera sotto, come nelle schermate.
+- «Indice e annotazioni»: la stessa testata delle schermate e le schede sottolineate in arancio.
 - Corretto: la pressione lunga sulla scheda grande «Continua a leggere» non apriva il foglio del libro (la prendeva il pulsante «Riprendi» dentro la scheda).
 
 ## 4.10.37 — 14/12/2026

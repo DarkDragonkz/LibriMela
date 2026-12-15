@@ -215,9 +215,9 @@ function AN:build()
                 UI.round{ icon = "more", size = 44, icon_size = 22, name = "annot:more",
                     callback = function() self:showMenu() end } } },
     }, bh)
-    local th = px(60)
-    add(LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
-        W.text("Indice e annotazioni", nil, { face = W.serifFace(34, true), bold = true, max_width = w }) }, th)
+    -- D98: the screen head of LibriMela (serif over the black rule)
+    local th = px(W.LARGE_TITLE_H)
+    add(W.screenHead("Indice e annotazioni", w), th)
 
     local seg = {}
     for _, t in ipairs(AM.TABS) do
