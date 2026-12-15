@@ -4798,6 +4798,21 @@ do
         check("G4-1: " .. f .. ".lua: content taller than the space scrolls above the tab bar",
             src:find("W.scrollIfTaller(", 1, true) ~= nil and src:find("self.cropping_widget", 1, true) ~= nil)
     end
+    -- review of the 4.12.0 code: an error in our painting (tab faces of the top menu,
+    -- the dictionary's frame) must not stop KOReader: KOReader's look is drawn instead
+    local Hk = loadUi("/librimela/hooks.lua")
+    check("4.13 guardPaint exists", Hk and type(Hk.guardPaint) == "function")
+    if Hk and Hk.guardPaint then
+        local log = {}
+        local obj = {}
+        local paint = Hk.guardPaint(function(self, bb, x) table.insert(log, "mine" .. x); if x > 1 then error("boom") end end,
+            function(self, bb, x) table.insert(log, "native" .. x) end, "test")
+        local ok1 = pcall(paint, obj, nil, 1)
+        local ok2 = pcall(paint, obj, nil, 2)
+        local ok3 = pcall(paint, obj, nil, 3)
+        check("4.13 guardPaint: ours while it works; after an error KOReader's, never ours again, no error out",
+            ok1 and ok2 and ok3 and table.concat(log, ",") == "mine1,mine2,native2,native3", table.concat(log, ","))
+    end
     local Goto, gerr = loadUi("/librimela/goto_sheet.lua")
     check("4.12.0 goto_sheet.lua loads", Goto and type(Goto.target) == "function", gerr)
     if Goto and Goto.target then

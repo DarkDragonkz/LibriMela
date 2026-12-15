@@ -29,4 +29,22 @@ function H.unhook(list)
     end
 end
 
+--- A paintTo that draws ours and, at the first error, KOReader's from then on (review of
+-- the 4.12.0 code: an error while painting would stop KOReader each time the widget is
+-- shown). mine / native = function(self, bb, x, y); `what` names it in the warning.
+function H.guardPaint(mine, native, what)
+    return function(self, ...)
+        if not rawget(self, "_lm_paint_broken") then
+            local ok, err = pcall(mine, self, ...)
+            if ok then return end
+            rawset(self, "_lm_paint_broken", true)
+            local okl, logger = pcall(require, "logger")
+            if okl and type(logger) == "table" and logger.warn then
+                logger.warn("LibriMela " .. tostring(what) .. ": KOReader's look kept:", err)
+            end
+        end
+        return native(self, ...)
+    end
+end
+
 return H

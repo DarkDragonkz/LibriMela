@@ -550,13 +550,14 @@ function DL.restyleSheetFrame(win)
     frame.radius = 0
     frame._lm_sheet = true
     local paint = frame.paintTo
-    function frame:paintTo(bb, x, y)
+    -- review of the 4.12.0 code: at the first error, the frame as KOReader paints it
+    frame.paintTo = req("librimela/hooks").guardPaint(function(self, bb, x, y)
         paint(self, bb, x, y)
         local d = self.dimen
         if d and d.w then
             bb:paintRect(x, y, d.w, px(Tok.LENGTH.rule_heavy), hex(DL.COLOR.ink))
         end
-    end
+    end, paint, "dictionary frame")
     return true
 end
 

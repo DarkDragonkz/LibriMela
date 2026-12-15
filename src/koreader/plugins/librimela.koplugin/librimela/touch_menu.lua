@@ -180,9 +180,12 @@ local function tabFaceClass()
     if TabFace then return TabFace end
     local Widget = req("ui/widget/widget")
     local Geom = req("ui/geometry")
-    TabFace = Widget:extend{ width = 0, height = 0, icon = nil, label = nil, label_on = nil, menu = nil, index = 0 }
+    TabFace = Widget:extend{ width = 0, height = 0, icon = nil, label = nil, label_on = nil, menu = nil, index = 0,
+        orig = nil }
     function TabFace:getSize() return Geom:new{ w = self.width, h = self.height } end
-    function TabFace:paintTo(bb, x, y)
+    -- review of the 4.12.0 code: an error here would stop KOReader at each opening of
+    -- the top menu; at the first one the button's own icon is drawn instead
+    TabFace.paintTo = req("librimela/hooks").guardPaint(function(self, bb, x, y)
         self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
         local on = self.menu and self.menu.cur_tab == self.index
         local text = on and self.label_on or self.label
@@ -193,7 +196,10 @@ local function tabFaceClass()
         self.icon:paintTo(bb, x + math.floor((self.width - is.w) / 2), top)
         -- the name may be wider than the icon's box: centred under it, over the free space around
         text:paintTo(bb, x + math.floor((self.width - ts.w) / 2), top + is.h + gap)
-    end
+    end, function(self, bb, x, y)
+        self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
+        if self.orig then self.orig:paintTo(bb, x, y) end
+    end, "top menu tab")
     function TabFace:free()
         if self.icon and self.icon.free then self.icon:free() end
     end
@@ -219,7 +225,7 @@ function TMR.faceButton(ib, name, label, index, slot_w)
     if s < px(16) then return false end
     local max_w = math.max(w, (slot_w or w) - px(4))
     local img = tabFaceClass():new{
-        width = w, height = h, menu = ib.menu, index = index,
+        width = w, height = h, menu = ib.menu, index = index, orig = ib.image,
         icon = IconWidget:new{ file = UI.path .. "/icons/lm-" .. name .. ".svg", width = s, height = s,
             alpha = true, original_in_nightmode = false },
         label = TextWidget:new{ text = label, face = face, padding = 0, max_width = max_w,
