@@ -400,10 +400,12 @@ function DL.borderOnTop(frame)
         paint(self, bb, x, y)
         local bs = self.bordersize or 0
         if bs > 0 and (self.radius or 0) > 0 then
-            -- 4.14.1: the size of now (dimen keeps the one of the first paint)
+            -- 4.14.1: the size of now (dimen keeps the one of the first paint). 4.14.3 (review
+            -- of 4.14.1, 8): a fixed width or height wins, as in KOReader's FrameContainer
             local size = self:getSize()
+            local fw, fh = self.width or size.w, self.height or size.h
             local m = self.margin or 0
-            bb:paintBorder(x + m, y + m, size.w - 2 * m, size.h - 2 * m, bs, self.color, self.radius, true)
+            bb:paintBorder(x + m, y + m, fw - 2 * m, fh - 2 * m, bs, self.color, self.radius, true)
         end
     end, paint, "window border")
     return true

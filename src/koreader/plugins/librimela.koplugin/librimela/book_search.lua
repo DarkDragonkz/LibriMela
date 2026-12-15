@@ -182,9 +182,12 @@ function BS.pageClass()
     --- The results with their page and snippet (also what KOReader's own list shows).
     function Page:prepared()
         local rs, ui = self.rs, self.ui
-        -- 4.14.1: the same results again (the counter «7 / N»): their pages are known
+        -- 4.14.1: the same results again (the counter «7 / N»): their pages are known.
+        -- 4.14.3 (review of 4.14.1, 7): not after a change of font or size (other pages)
+        local okP, pages = pcall(ui.document.getPageCount, ui.document)
+        pages = okP and pages or nil
         local memo = rawget(rs, "_lm_prepared")
-        if memo and memo.src == rs.findall_results then return memo.out end
+        if memo and memo.src == rs.findall_results and memo.pages == pages then return memo.out end
         local TextBoxWidget = require("ui/widget/textboxwidget")
         local PTF = { header = TextBoxWidget.PTF_HEADER or "", bold_start = TextBoxWidget.PTF_BOLD_START or "",
             bold_end = TextBoxWidget.PTF_BOLD_END or "" }
@@ -202,7 +205,7 @@ function BS.pageClass()
                 out[#out + 1] = { idx = i, page = page, item = item }
             end
         end
-        rawset(rs, "_lm_prepared", { src = rs.findall_results, out = out })
+        rawset(rs, "_lm_prepared", { src = rs.findall_results, out = out, pages = pages })
         return out
     end
 
@@ -345,7 +348,10 @@ function BS.pageClass()
                         RightContainer:new{ dimen = Geom:new{ w = page_w, h = math.min(th, lh) },
                             W.text(tostring(e.it.item.mandatory or e.it.page), 14, { bold = true }) } } }
                 local idx = e.it.idx
-                block[#block + 1] = UI.Tap:new{ name = "booksearch:result:" .. i, callback = function() self:go(idx) end, row }
+                -- 4.14.3 (review of 4.14.1, 6): a long press opens KOReader's own list at this
+                -- result (its long press, its ☰ menu: «capitolo attuale», «torna alla pagina…»)
+                block[#block + 1] = UI.Tap:new{ name = "booksearch:result:" .. i, callback = function() self:go(idx) end,
+                    hold_callback = function() self:nativeList(idx) end, row }
                 block[#block + 1] = W.rule(w)
                 local bh = block:getSize().h
                 local more_room = (i < #flat or self.offset > 1) and px(BS.MORE_H) or 0
@@ -405,7 +411,18 @@ function BS.pageClass()
         logger.warn("LibriMela book search: KOReader's dialog instead:", err)
         self._lm_broken = true
         require("ui/uimanager"):close(self, "ui")
+        -- 4.14.3 (review of 4.14.1, 5): results already shown -> KOReader's list of them
+        if self.results and #self.results > 0 and BS._orig_list then
+            if pcall(BS.nativeList, self.rs) then return end
+        end
         if BS._orig_input then pcall(BS._orig_input, self.rs, self.query) end
+    end
+
+    --- KOReader's own list of these results, at result `idx`.
+    function Page:nativeList(idx)
+        require("ui/uimanager"):close(self, "ui")
+        local ok, err = pcall(BS.nativeList, self.rs, idx)
+        if not ok then logger.warn("LibriMela book search: KOReader's list failed:", err) end
     end
 
     --- KOReader's own search dialog, with the word of this page. The whole screen refreshed:
@@ -427,6 +444,8 @@ function BS.pageClass()
 
     --- KOReader's input dialog (LibriMela's look) and keyboard.
     function Page:ask()
+        -- 4.14.3 (review of 4.14.1, 4): closed after an error, KOReader's dialog is open
+        if self._lm_broken then return end
         local UIManager = require("ui/uimanager")
         local InputDialog = require("ui/widget/inputdialog")
         local dialog
@@ -477,8 +496,14 @@ function BS.pageClass()
             end
         end
         rs.use_regex = false
-        -- ↺ of KOReader's bar goes back here (as KOReader's searchCallback does)
-        rs.start_page = self.start_page or BS.position(rs)
+        -- ↺ of KOReader's bar goes back here (as KOReader's searchCallback does). 4.14.3
+        -- (review of 4.14.1, 1): the start of an older search only with the same word again;
+        -- a new word starts where the reader is (from «Ultimi risultati», ↺ went back to the
+        -- old start and dropped the page being read from the location stack)
+        local same = self.cached_query ~= nil and self.query == self.cached_query
+        rs.start_page = (same and self.start_page) or self.here or BS.position(rs)
+        self.start_page = rs.start_page
+        if not same then self.cached_query = nil end
         rs.last_search_text = self.query
         if ui.doc_settings then pcall(ui.doc_settings.saveSetting, ui.doc_settings, "fulltext_search_last_search_text", self.query) end
         local Trapper = require("ui/trapper")
@@ -497,17 +522,19 @@ function BS.pageClass()
             -- KOReader's own list would search again: its cache key differs between versions
             rs.last_search_hash = nil
             rs.findall_results_item_index = nil
-            local max = rs.findall_max_hits
-            self.capped = type(res) == "table" and type(max) == "number" and #res >= max
-            if self.capped then
-                local Notification = require("ui/widget/notification")
-                UIManager:show(Notification:new{ text = "Troppi risultati: ecco i primi " .. #res, timeout = 4 })
-            end
             self:showResults()
         end)
     end
 
     function Page:showResults()
+        -- 4.14.3 (review of 4.14.1, 3): the limit said for every list, also for the results
+        -- of «Altro…» and reopened ones (KOReader says it at each opening of its list)
+        local res, max = self.rs.findall_results, self.rs.findall_max_hits
+        self.capped = type(res) == "table" and type(max) == "number" and #res >= max
+        if self.capped then
+            local Notification = require("ui/widget/notification")
+            require("ui/uimanager"):show(Notification:new{ text = "Troppi risultati: ecco i primi " .. #res, timeout = 4 })
+        end
         local ok, err = pcall(function()
             self.results = self.rs.findall_results and self:prepared() or {}
             self.groups = BS.group(self.results, self:chapter(), self.ui:getCurrentPage())
@@ -544,9 +571,10 @@ end
 -- the field, as KOReader does.
 function BS.show(rs, query, cached)
     local UIManager = require("ui/uimanager")
-    local last = rs.last_search_text ~= "" and rs.last_search_text or nil
-    local page = BS.pageClass():new{ ui = rs.ui, rs = rs, query = query or last,
-        start_page = (cached and rs.start_page) or BS.position(rs) }
+    local last = BS.lastSearch(rs)
+    local here = BS.position(rs)
+    local page = BS.pageClass():new{ ui = rs.ui, rs = rs, query = query or last, here = here,
+        start_page = (cached and rs.start_page) or here, cached_query = cached and (query or last) or nil }
     UIManager:show(page)
     local ok, err = pcall(function()
         if cached and rs.findall_results then
@@ -564,6 +592,28 @@ function BS.show(rs, query, cached)
         error(err, 0)
     end
     return page
+end
+
+--- The last word searched in this book. 4.14.3 (review of 4.14.1, 2): after the book is
+-- opened again too, from its settings, as KOReader's dialog does (readersearch.lua:300).
+function BS.lastSearch(rs)
+    local last = rs.last_search_text
+    if (last == nil or last == "") and rs.ui and rs.ui.doc_settings then
+        local ok, v = pcall(rs.ui.doc_settings.readSetting, rs.ui.doc_settings, "fulltext_search_last_search_text")
+        if ok and type(v) == "string" then last = v end
+    end
+    return last ~= "" and last or nil
+end
+
+--- KOReader's own list of the results this page has prepared (their text and page are set),
+-- at result `idx`. Its cache key, cleared by the page, is set so that it does not search
+-- again; any other search of KOReader changes it and searches anew.
+function BS.nativeList(rs, idx)
+    if not BS._orig_list then return false end
+    rs.last_search_hash = rs.last_search_hash or "librimela"
+    if idx then rs.findall_results_item_index = idx end
+    BS._orig_list(rs)
+    return true
 end
 
 --- Where the reader is now, as KOReader's searchCallback keeps it (page or xpointer).
@@ -603,7 +653,9 @@ function BS.install(ReaderSearch)
     end
     end)
     -- «Ultimi risultati» and the counter of KOReader's result bar: this page
-    H.hook(BS._hooks, ReaderSearch, "onShowFindAllResults", function(orig) return function(self, ...)
+    H.hook(BS._hooks, ReaderSearch, "onShowFindAllResults", function(orig)
+        BS._orig_list = orig
+        return function(self, ...)
         if BS.enabled() and self.findall_results and self.last_search_text then
             local ok, err = pcall(BS.show, self, self.last_search_text, true)
             if ok then return true end
@@ -619,6 +671,7 @@ function BS.uninstall()
     require("librimela/hooks").unhook(BS._hooks)
     BS._hooks = nil
     BS._orig_input = nil
+    BS._orig_list = nil
 end
 
 return BS

@@ -4661,6 +4661,11 @@ do
     G_reader_settings:delSetting("dict_largewindow")
     check("dictionary: «Finestra grande» keeps KOReader's window", dql.align == nil and dql.region == nil
         and dql.dict_frame.radius == 8)
+    -- 4.14.3 (review of 4.14.1, M1): a long press that opens the large window just this once
+    local dqt = inst{ results = { 1 }, word_boxes = { { y = 200, h = 40 } }, temp_large_window = true }
+    DQL.init(dqt)
+    check("dictionary: the large window of a long press keeps KOReader's window", dqt.align == nil
+        and dqt.region == nil and Dict.isLarge(dqt) == true and Dict.isLarge({}) == false)
     G_reader_settings:saveSetting("dict_button_config", { layout = {} })
     local dq2 = inst{ word_boxes = { { y = 1500, h = 40 } } }
     capsuled = nil
@@ -5102,7 +5107,8 @@ do
     check("↺ of the bar: back to the page where the search began", pos == "/body/p[10]", pos)
     check("↺ of the bar: the location stack as before the search", #stack == 0, #stack)
 
-    -- the counter «2 / 7» reopens the page; a new word from there keeps the same start
+    -- the counter «2 / 7» reopens the page; the same word keeps the start, a new word starts
+    -- where the reader is (4.14.3, review of 4.14.1: as KOReader's searchCallback)
     if row then row.callback() end
     calls = {}
     local before_pages = page_calls
@@ -5111,16 +5117,60 @@ do
         and not called("findAllText"))
     check("counter: the pages of the results not computed again (5000 with many results)",
         page_calls - before_pages <= 1, page_calls - before_pages)
+    check("counter: reopened, the start of the first search", rs.start_page == "/body/p[10]", tostring(rs.start_page))
+    local here_now = pos
     again:setQuery("blu")
-    check("counter: a new word keeps the start of the first search", rs.start_page == "/body/p[10]", tostring(rs.start_page))
+    check("counter: a new word starts where the reader is", rs.start_page == here_now, tostring(rs.start_page))
     again:onClose()
+
+    -- review of 4.14.1, E1: «Ultimi risultati» after reading on, a new word, a jump, ↺
+    pos, stack = "/body/p[10]", {}
+    local first = BS.show(rs, "mare")
+    local r1 = find(first, "booksearch:result:2")
+    if r1 then r1.callback() end
+    undo(rs)
+    pos = "/body/p[80]"                       -- read on to p. 80
+    local last_res = BS.show(rs, rs.last_search_text, true)
+    last_res:setQuery("sole")
+    local r2 = find(last_res, "booksearch:result:2")
+    if r2 then r2.callback() end
+    undo(rs)
+    check("E1: ↺ after a new word from «Ultimi risultati» goes back to the page being read",
+        pos == "/body/p[80]" and #stack == 0, pos .. " " .. #stack)
+
+    -- review of 4.14.1, E2: the book opened again, «Cerca nel libro» from the menu
+    local saved_text = rs.last_search_text
+    rs.last_search_text = nil
+    ui.doc_settings = { readSetting = function(_, k) return k == "fulltext_search_last_search_text" and "faro" or nil end,
+        saveSetting = function() end }
+    calls = {}
+    local reopened = BS.show(rs)
+    runTicks()
+    check("E2: after reopening the book the field shows the last search", reopened.query == "faro"
+        and called("keyboard faro"), tostring(reopened.query))
+    reopened:onClose()
+    ui.doc_settings, rs.last_search_text = nil, saved_text
+
+    -- long press on a result: KOReader's own list at that result (its ☰ menu, its long press)
+    local lp = BS.show(rs, "mare")
+    local r3 = find(lp, "booksearch:result:3")
+    -- the result of that row (rows are «nearest first», not in the book's order)
+    local row3_idx
+    for k, e in ipairs(lp.groups and (function() local f = {} for _, g in ipairs(lp.groups) do for _, it in ipairs(g.items) do f[#f + 1] = it.idx end end return f end)() or {}) do
+        if k == 3 then row3_idx = e end
+    end
+    calls = {}
+    if r3 and r3.hold_callback then r3.hold_callback() end
+    check("long press on a result: the page closes, KOReader's list at that result",
+        r3 and not open[lp] and called("native list") and row3_idx ~= nil and rs.findall_results_item_index == row3_idx
+        and rs.last_search_hash ~= nil)
 
     -- opened from the menu or from the 🔍 of the bar: the last search already written
     calls = {}
     local menu = BS.show(rs)
     runTicks()
-    check("menu: the field shows the last search", menu.query == "blu", tostring(menu.query))
-    check("menu: the keyboard opens with the last search", called("keyboard blu"))
+    check("menu: the field shows the last search", menu.query == "mare", tostring(menu.query))
+    check("menu: the keyboard opens with the last search", called("keyboard mare"))
     menu:onClose()
 
     -- the limit of KOReader (findall_max_hits): said, not silent
@@ -5131,6 +5181,12 @@ do
     check("limit: the summary says these are the first ones", BS.summary(4, 2, true) == "Primi 4 risultati in 2 capitoli"
         and BS.summary(4, 1, true) == "Primi 4 risultati" and BS.summary(4, 2) == "4 risultati in 2 capitoli")
     capped:onClose()
+    -- review of 4.14.1, E3: results of KOReader's «Tutti» (or reopened) at the limit
+    calls = {}
+    local capped2 = BS.show(rs, rs.last_search_text, true)
+    check("E3: the limit said for results not searched by the page too", capped2.capped == true
+        and called("show Troppi risultati"))
+    capped2:onClose()
     rs.findall_max_hits, hits = 5000, 7
 
     -- «Altro…»: KOReader's own dialog (◁ ▷, regular expressions), not this page again
@@ -5149,9 +5205,39 @@ do
     p3.build = function() error("boom") end
     calls = {}
     local okE = pcall(function() p3:setQuery("faro") end)
-    check("error while drawing again: no error out, KOReader's dialog, page closed",
-        okE and called("native input") and not open[p3])
+    -- 4.14.3: results already there -> KOReader's list of them (its dialog otherwise)
+    check("error while drawing again: no error out, KOReader's list, page closed",
+        okE and called("native list") and not open[p3])
     p3.build = orig_build
+
+    -- review of 4.14.1, E4: opened without a word, the drawing fails: no keyboard of the
+    -- closed page over KOReader's dialog
+    local saved_last = rs.last_search_text
+    rs.last_search_text = nil
+    local Pg = BS.pageClass()
+    local ob4, or4 = Pg.build, Pg.refresh
+    local fail_next = false
+    Pg.refresh = function(self) if fail_next then return self:fallback("boom") end return or4(self) end
+    calls = {}
+    local e4 = BS.show(rs)
+    e4:fallback("boom")
+    runTicks()
+    check("E4: after an error only KOReader's dialog, not the keyboard of the closed page",
+        called("native input") and not called("keyboard"))
+    Pg.build, Pg.refresh = ob4, or4
+    rs.last_search_text = saved_last
+
+    -- review of 4.14.1, M2: an error while painting the page does not stop KOReader
+    local p5 = BS.show(rs, "mare")
+    local InputContainerS = package.loaded["ui/widget/container/inputcontainer"]
+    local oip = InputContainerS.paintTo
+    InputContainerS.paintTo = function() error("paint boom") end
+    calls = {}
+    local okP5 = pcall(function() p5:paintTo({}, 0, 0) end)
+    InputContainerS.paintTo = oip
+    runTicks()
+    check("M2: an error while painting: no error out, KOReader's list or dialog instead",
+        okP5 and p5._lm_broken == true and (called("native input") or called("native list")))
 
     -- an error while building: the page is never shown (no broken page under KOReader's)
     local Page = BS.pageClass()
