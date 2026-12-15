@@ -4798,6 +4798,12 @@ do
         check("G4-1: " .. f .. ".lua: content taller than the space scrolls above the tab bar",
             src:find("W.scrollIfTaller(", 1, true) ~= nil and src:find("self.cropping_widget", 1, true) ~= nil)
     end
+    do
+        local UIb = loadUi("/librimela/ui.lua")
+        check("4.13 band: the centred text leaves room for the wider button on both sides",
+            UIb and UIb.bandTextWidth and UIb.bandTextWidth(1000, 120, 200, 20, 8) == 1000 - 2 * 228
+            and UIb.bandTextWidth(1000, 300, 0, 20, 8) == 1000 - 2 * 328 and UIb.bandTextWidth(300, 200, 200, 20, 8) == 0)
+    end
     -- review of the 4.12.0 code: UI.iconPx takes pixels and does not scale them again
     -- (a mutation that scaled them survived; the ✓ of 4.12.0 was scaled twice)
     do
@@ -4828,6 +4834,14 @@ do
             ok1 and ok2 and ok3 and table.concat(log, ",") == "mine1,mine2,native2,native3", table.concat(log, ","))
     end
     local Goto, gerr = loadUi("/librimela/goto_sheet.lua")
+    do
+        local f = io.open(PLUGIN_DIR .. "/librimela/sheet.lua", "r")
+        local src = f and f:read("*a") or ""
+        if f then f:close() end
+        check("4.13 drawer: its black rule is inside the area repainted (no rule left on the page)",
+            src:find("self.backdrop = nil", 1, true) == nil
+            and src:find("VerticalGroup:new{ align = \"left\", self.frame, edge } }\n        self[1] = self.backdrop", 1, true) ~= nil)
+    end
     check("4.12.0 goto_sheet.lua loads", Goto and type(Goto.target) == "function", gerr)
     if Goto and Goto.target then
         check("4.12.0 Vai a: keypad digits, no leading 0, at most the page's digits, ⌫",

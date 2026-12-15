@@ -4,6 +4,8 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+- La tendina che scende dall'alto non lascia più la sua riga nera sulla pagina quando cambia o si chiude.
+- Tocco al centro della pagina: il testo della fascia in alto non finisce più sotto «CHIUDI» o «‹ INDIETRO».
 - «Vai a»: «Vai» senza aver scritto niente chiude il foglio e non sposta più la pagina (prima, in Percentuale e Capitolo, la spostava di qualche pagina o all'inizio del capitolo).
 - «Vai a»: tornano «Fissa pagina» (tenendo premuto la toglie) e «Vai alla pagina fissata» della finestra di KOReader. Un libro che mostra i numeri di pagina dell'editore, o che ha flussi nascosti, apre la finestra di KOReader, che li conosce.
 

@@ -477,6 +477,14 @@ function UI.capsButton(o)
         CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, label } }
 end
 
+--- Pure: width left to the band's centred text between its buttons (review of 4.12.0:
+-- «CHIUDI» and «‹ INDIETRO» are wider than the round buttons and covered it). The text
+-- is centred, so the wider side counts on both. Never under 0.
+function UI.bandTextWidth(w, left_w, right_w, pad, gap)
+    local side = math.max(left_w or 0, right_w or 0)
+    return math.max(0, w - 2 * (side + (pad or 0) + (gap or 0)))
+end
+
 function UI.band(o)
     -- `edge` = the screen edge the strip sits on: room there, so ✕ and ☰ don't
     -- touch the bezel (iOS keeps them inside the safe area). The strip keeps its
@@ -489,7 +497,9 @@ function UI.band(o)
         dimen = Geom:new{ w = w, h = h },
         CenterContainer:new{
             dimen = Geom:new{ w = w, h = h },
-            UI.text(o.text or "", 15, { color = UI.COLOR.text2, max_width = w - 2 * (UI.px(UI.SIZE.round) + pad) }),
+            UI.text(o.text or "", 15, { color = UI.COLOR.text2, max_width = math.max(UI.px(20), UI.bandTextWidth(w,
+                o.left_button and o.left_button:getSize().w or UI.px(UI.SIZE.round),
+                o.button and o.button:getSize().w or UI.px(UI.SIZE.round), pad, UI.px(8))) }),
         },
     }
     if o.left_button then

@@ -116,9 +116,12 @@ function Sheet:init()
     }
     if self.from_top then
         -- drawer: the sheet hangs from the top edge, the heavy rule at its bottom (swipe up closes)
+        -- (review of 4.12.0: the area to repaint must hold the rule too, or a rebuild or
+        -- closing left it on the page)
         self.frame.padding_top = pad
-        self[1] = VerticalGroup:new{ align = "left", self.frame, edge }
-        self.backdrop = nil
+        self.backdrop = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0,
+            VerticalGroup:new{ align = "left", self.frame, edge } }
+        self[1] = self.backdrop
     else
         -- the page above, then the rule and the sheet down to the bottom edge
         self.backdrop = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0,
@@ -137,7 +140,7 @@ function Sheet:init()
     end
 end
 
---- The region the sheet covers: the backdrop (bottom sheets) or the card (drawer).
+--- The region the sheet covers, its black rule included.
 function Sheet:area()
     return (self.backdrop and self.backdrop.dimen) or self.frame.dimen
 end
