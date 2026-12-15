@@ -55,6 +55,12 @@ DL.ICONS = {
     ["zoom.column"] = "zoom-column",
     ["zoom.row"] = "zoom-row",
     ["zoom.manual"] = "zoom-manual",
+    -- D98 (Wi-Fi list, reopened by the user): the signal in LibriMela's arcs, the
+    -- bars not reached in light grey, a padlock on protected networks
+    ["wifi.open.0"] = "wifi-open-0", ["wifi.open.25"] = "wifi-open-25", ["wifi.open.50"] = "wifi-open-50",
+    ["wifi.open.75"] = "wifi-open-75", ["wifi.open.100"] = "wifi-open-100",
+    ["wifi.secure.0"] = "wifi-secure-0", ["wifi.secure.25"] = "wifi-secure-25", ["wifi.secure.50"] = "wifi-secure-50",
+    ["wifi.secure.75"] = "wifi-secure-75", ["wifi.secure.100"] = "wifi-secure-100",
 }
 
 -- KOReader windows and the method after which their frame exists

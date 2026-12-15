@@ -13,6 +13,8 @@ Nuovo aspetto «Mela × giornale», scelto dall'utente sui mockup del 15/12/2026
 - Menu in alto del lettore: riga nera sotto le icone e scheda attiva sottolineata in arancio; nella prima scheda il titolo del libro con le grazie e le etichette in maiuscoletto. «Temi e impostazioni» con il titolo con le grazie; barra dell'«Indice» in arancio.
 - Finestre di KOReader (conferme, campi di testo, elenchi): titolo con le grazie e riga nera sotto, come nelle schermate.
 - «Indice e annotazioni»: la stessa testata delle schermate e le schede sottolineate in arancio.
+- Parti di KOReader riaperte su richiesta: tasti della tastiera arrotondati; caselle di spunta (per esempio in «Cerca nel libro») disegnate come quelle di LibriMela; i pulsanti per allungare o accorciare una selezione scritti in parole («‹ Inizio», «Inizio ›», «‹ Fine», «Fine ›»); la parola cercata nel dizionario con le grazie; icone di LibriMela per lo zoom dei PDF e per il segnale delle reti Wi-Fi (con il lucchetto sulle reti protette).
+- «Impostazioni di lettura» (pannello in basso): le schede Schermo · Margini · Adatta… sottolineate in arancio come nelle schermate.
 - Corretto: la pressione lunga sulla scheda grande «Continua a leggere» non apriva il foglio del libro (la prendeva il pulsante «Riprendi» dentro la scheda).
 
 ## 4.10.37 — 14/12/2026
