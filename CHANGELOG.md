@@ -2,7 +2,8 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non rilasciato
+## 4.14.0 — 15/12/2026
+Nel libro: selezione, dizionario e ricerca nello stile nuovo; finestre col bordo nero.
 
 - Selezione nel libro: al posto della griglia di pulsanti di KOReader compare una scheda sotto il testo selezionato (o sopra, se sotto non c'è posto). In alto si scelgono il colore (giallo, arancio, verde, blu, grigio) e lo stile (evidenziato, sottolineato, riquadro); sotto, in una barra nera, Evidenzia, Nota, Copia, Dizionario e «Altro», che apre il menu completo di KOReader. Un tocco fuori dalla scheda la chiude e toglie la selezione.
 - Dizionario: diventa un foglio largo quanto lo schermo, appoggiato in basso (o in alto, se la parola cercata sta in basso), con la riga nera verso la pagina. In alto il nome del dizionario in maiuscoletto e «FINE» al posto della ✕; la parola con le grazie, più grande; sotto, in capsule, Evidenzia, Wikipedia e «Nel libro» (con ‹ › ai lati quando ci sono più risultati) e «Aggiungi al vocabolario» in nero. «Chiudi» non c'è più: si chiude con FINE o toccando fuori. Se in KOReader hai scelto tu i pulsanti del dizionario, restano i tuoi, solo con l'aspetto nuovo.
