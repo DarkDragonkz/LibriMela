@@ -2,6 +2,12 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+
+- Selezione nel libro: al posto della griglia di pulsanti di KOReader compare una scheda sotto il testo selezionato (o sopra, se sotto non c'è posto). In alto si scelgono il colore (giallo, arancio, verde, blu, grigio) e lo stile (evidenziato, sottolineato, riquadro); sotto, in una barra nera, Evidenzia, Nota, Copia, Dizionario e «Altro», che apre il menu completo di KOReader. Un tocco fuori dalla scheda la chiude e toglie la selezione.
+- Dizionario: la parola cercata in alto non esce più come una fila di lettere accentate senza senso quando prende il carattere con le grazie.
+- Il foglio di un libro (pressione lunga su una copertina) ha una sola riga nera sotto il titolo, non due.
+
 ## 4.13.1 — 15/12/2026
 «Vai a» con Scorri e la finestra di KOReader; correzioni dalla revisione della 4.13.0.
 

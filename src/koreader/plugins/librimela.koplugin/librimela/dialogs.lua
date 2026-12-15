@@ -537,7 +537,10 @@ function DL.restyleDictWord(dq)
     local okf, face = pcall(W.serifFace, size, true)
     if not (okf and face) then return false end
     tw.face = face
-    tw:setText(tw.text)
+    -- 4.14.0: KOReader's setText does nothing for the same text, so the glyphs shaped
+    -- with its font were drawn with the serif (the word came out as «ẤẬDẬẾẾẬDÆ»):
+    -- free() drops that shaping and the next paint shapes the word with the serif
+    if type(tw.free) == "function" then tw:free() else tw:setText(tw.text) end
     return true
 end
 

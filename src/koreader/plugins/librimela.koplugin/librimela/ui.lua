@@ -845,10 +845,12 @@ function UI.groupHeight(n, row_h)
 end
 
 --- Rows of a list (was a white rounded card): a black rule on top, a grey rule
--- under each row; white, so it reads over the page too.
+-- under each row; white, so it reads over the page too. `no_top`: no black rule
+-- (4.14.0: a list right under a sheet's title, which has its own black rule).
 function UI.group(o)
     local w = o.width
-    local v = VerticalGroup:new{ align = "left", UI.listRule(w, true) }
+    local v = VerticalGroup:new{ align = "left" }
+    if not o.no_top then table.insert(v, UI.listRule(w, true)) end
     for _, r in ipairs(o.rows) do
         table.insert(v, r)
         table.insert(v, UI.listRule(w))

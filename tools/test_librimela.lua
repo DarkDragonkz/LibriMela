@@ -3873,7 +3873,7 @@ do
         end
         return proxies[path]
     end
-    local mods = { "dialogs", "touch_menu", "annotations", "reader_tab", "goto_sheet" }
+    local mods = { "dialogs", "touch_menu", "annotations", "reader_tab", "goto_sheet", "selection" }
     for _, m in ipairs(mods) do real_require("librimela/" .. m).uninstall() end
     require = function(path) -- luacheck: ignore 121
         if type(path) == "string" and not path:find("^librimela") then return proxy(path) end
@@ -3887,6 +3887,7 @@ do
         assert(AN.install(), "annotations")
         assert(RT.installFM({ path = PLUGIN }), "reader_tab")
         assert(real_require("librimela/goto_sheet").install(), "goto_sheet")
+        assert(real_require("librimela/selection").install(), "selection")
     end)
     require = real_require -- luacheck: ignore 121
     local lines = {}
@@ -4494,6 +4495,174 @@ do
         and Controls.powerTitle({ { name = "suspend" }, { name = "restart" }, { name = "exit" }, { name = "poweroff" } })
             == "Spegni, sospendi, riavvia, esci"
         and ps.title == Controls.powerTitle(Controls.powerActions()))
+end
+
+print("== 4.14.0: no double black rule under a sheet's title")
+do
+    -- emulator, 15/12: the book's sheet (long press on a cover) had the sheet's rule
+    -- under the title and the list's own heavy rule right below it
+    local UIg = require("librimela/ui")
+    local rows = { { name = "r1" } }
+    local with, without = UIg.group{ width = 500, rows = rows }, UIg.group{ width = 500, rows = rows, no_top = true }
+    check("UI.group: black rule on top, none with no_top", with[1][1].name ~= "r1" and without[1][1].name == "r1")
+    local fh = io.open(PLUGIN .. "/librimela/actions.lua", "r"); local asrc = fh:read("*a"); fh:close()
+    check("actions sheet: the list right under the title has no rule of its own",
+        asrc:find("UI.group{ width = w, rows = list, no_top = not long }", 1, true) ~= nil)
+end
+
+print("== 4.14.0: the dictionary word in the serif, shaped again")
+do
+    -- emulator, 15/12: the word came out as «ẤẬDẬẾẾẬDÆ»: KOReader's TextWidget:setText does
+    -- nothing for the same text, so the glyphs shaped with KOReader's font were drawn
+    -- with the serif face; the shaping must be dropped (free) after the face changes
+    local DLd = require("librimela/dialogs")
+    local tw = { text = "caratteri", face = { orig_size = 22 }, _xtext = { free = function() rec("xtext free") end } }
+    function tw:setText(t) if t == self.text then return end self.text = t; self:free() end
+    function tw:free() if self._xtext then self._xtext:free(); self._xtext = nil end self._updated = false end
+    local old_face = tw.face
+    calls = {}
+    local done = DLd.restyleDictWord({ lookup_word_text = tw })
+    check("dictionary word: serif face and the old shaping dropped", done == true and tw.face ~= old_face
+        and tw._xtext == nil and called("xtext free"))
+end
+
+print("== 4.14.0: the selection menu as a card (mockup «Selezione», 15/12)")
+do
+    local ok_mod, Sel = pcall(require, "librimela/selection")
+    check("selection module loads", ok_mod and type(Sel) == "table", Sel)
+    if ok_mod and type(Sel) == "table" then
+        check("caption: no «0 parole» when the selection has no text (some PDFs)",
+            Sel.caption(0) == "Trascina le stanghette" and Sel.caption(1) == "1 parola · trascina le stanghette"
+            and Sel.caption(12) == "12 parole · trascina le stanghette")
+        check("words in the selection", Sel.wordCount("uno  due\ntre") == 3 and Sel.wordCount("") == 0
+            and Sel.wordCount(nil) == 0)
+        -- below the selection when it fits, else above, else in the middle
+        check("card below the selection", Sel.cardY({ { y = 100, h = 30 } }, 1000, 300, 10) == 140)
+        check("card above when there is no room below", Sel.cardY({ { y = 800, h = 30 } }, 1000, 300, 10) == 490)
+        check("card in the middle without boxes or room", Sel.cardY(nil, 1000, 300, 10) == 350
+            and Sel.cardY({ { y = 200, h = 700 } }, 1000, 300, 10) == 350)
+        local names = {}
+        for _, c in ipairs(Sel.colors()) do names[#names + 1] = c.name end
+        check("only colours KOReader knows (and gray)", table.concat(names, ",") == "yellow,green,blue,gray",
+            table.concat(names, ","))
+
+        local function button(key, text, extra)
+            return function(this)
+                local b = { text = text, callback = function() rec("btn " .. key .. " " .. tostring(this.selected_text.color)
+                    .. " " .. tostring(this.selected_text.drawer)); this:onClose() end }
+                for k, v in pairs(extra or {}) do b[k] = v end
+                return b
+            end
+        end
+        local function fakeRh()
+            local rh = {
+                selected_text = { text = "uno due tre", sboxes = { { x = 100, y = 300, w = 400, h = 40 } } },
+                view = { highlight = { saved_color = "yellow", saved_drawer = "lighten" } },
+                hold_pos = { x = 1, y = 1 },
+                _highlight_buttons = {
+                    ["01_select"] = button("select", "Seleziona"),
+                    ["02_highlight"] = button("highlight", "Evidenzia"),
+                    ["03_copy"] = button("copy", "Copia"),
+                    ["04_add_note"] = button("note", "Aggiungi nota"),
+                    ["05_wikipedia"] = button("wiki", "Wikipedia", { show_in_highlight_dialog_func = function() return false end }),
+                    ["06_dictionary"] = button("dict", "Dizionario"),
+                    ["07_translate"] = button("translate", "Traduci"),
+                    ["12_search"] = button("search", "Cerca"),
+                },
+            }
+            function rh:onClose() rec("rh onClose"); UIManager:close(self.highlight_dialog); self.highlight_dialog = nil end
+            function rh:clear() rec("rh clear") end
+            return rh
+        end
+        local function allTexts(w, out, seen)
+            out, seen = out or {}, seen or {}
+            if type(w) ~= "table" or seen[w] then return out end
+            seen[w] = true
+            if type(w.text) == "string" then out[#out + 1] = w.text end
+            for _, c in ipairs(w) do allTexts(c, out, seen) end
+            if rawget(w, "card") then allTexts(w.card, out, seen) end
+            return out
+        end
+        local function has(list, t) for _, x in ipairs(list) do if x == t then return true end end return false end
+
+        local rh = fakeRh()
+        shown, calls = {}, {}
+        local card = Sel.show(rh)
+        check("the card is shown and is the reader's highlight_dialog", card ~= nil and shown[#shown] == card
+            and rh.highlight_dialog == card)
+        local tx = card and allTexts(card) or {}
+        check("caption: words and what «Altro» holds", has(tx, "3 parole · trascina le stanghette")
+            and has(tx, "Altro: Seleziona, Traduci, Cerca"), table.concat(tx, " | "))
+        check("five actions with names", has(tx, "Evidenzia") and has(tx, "Nota") and has(tx, "Copia")
+            and has(tx, "Dizionario") and has(tx, "Altro"))
+        findTap(card, "sel_color_green").callback()
+        findTap(rh.highlight_dialog, "sel_style_underscore").callback()
+        check("colour and style kept on the selection", rh.selected_text.color == "green"
+            and rh.selected_text.drawer == "underscore" and rh.highlight_dialog ~= nil)
+        calls = {}
+        findTap(rh.highlight_dialog, "sel_highlight").callback()
+        check("«Evidenzia» = KOReader's own button, with the colour and style chosen",
+            called("btn highlight green underscore") and called("rh onClose"))
+        for key, name in pairs({ note = "sel_note", copy = "sel_copy", dict = "sel_dict" }) do
+            local r2 = fakeRh()
+            Sel.show(r2)
+            calls = {}
+            findTap(r2.highlight_dialog, name).callback()
+            check("«" .. key .. "» = KOReader's own button", called("btn " .. key .. " "))
+        end
+        -- LibriMela's own reorder (highlights.lua, Apple Books order) renames the keys:
+        -- the card finds the buttons by their name after the number
+        local rk = fakeRh()
+        local HLm = require("librimela/highlights")
+        HLm.reorderSelectionMenu({ highlight = rk })
+        local ck = Sel.show(rk)
+        local tk = ck and allTexts(ck) or {}
+        calls = {}
+        local hk = ck and findTap(ck, "sel_highlight")
+        if hk then hk.callback() end
+        check("keys renamed by LibriMela (01_highlight…): the four actions still in the capsule",
+            hk ~= nil and called("btn highlight ") and findTap(ck, "sel_note") and findTap(ck, "sel_copy")
+            and findTap(ck, "sel_dict") and has(tk, "Altro: Traduci, Cerca, Seleziona"), table.concat(tk, " | "))
+        -- «Altro»: KOReader's menu with every button
+        local r3 = fakeRh()
+        Sel.show(r3)
+        local saved_native = Sel._native
+        Sel._native = function(this, index) rec("native menu " .. tostring(this == r3)) end
+        calls = {}
+        findTap(r3.highlight_dialog, "sel_more").callback()
+        check("«Altro» closes the card and opens KOReader's menu", called("native menu true") and called("close"))
+        Sel._native = saved_native
+        -- a tap outside the card: closed, the selection cleared (as KOReader's menu does)
+        local r4 = fakeRh()
+        local c4 = Sel.show(r4)
+        calls = {}
+        local handled = c4:onTapOutside(nil, { pos = { x = 2, y = 2 } })
+        check("a tap outside closes the card and clears the selection", handled and called("close") and called("rh clear"))
+        -- nothing to build -> nil (KOReader's menu)
+        check("no buttons -> KOReader's menu", Sel.show({ selected_text = { text = "x" }, view = { highlight = {} } }) == nil)
+
+        -- the hook: the card when the redesign is on, KOReader's menu otherwise
+        local RH = { onShowHighlightMenu = function(this) rec("native menu") end }
+        Sel.uninstall()
+        Sel.install(RH)
+        local saved_enabled = Sel.enabled
+        Sel.enabled = function() return true end
+        local r5 = setmetatable(fakeRh(), { __index = RH })
+        calls, shown = {}, {}
+        RH.onShowHighlightMenu(r5)
+        check("hook: the card instead of KOReader's menu", not called("native menu") and r5.highlight_dialog ~= nil)
+        Sel.enabled = function() return false end
+        calls = {}
+        RH.onShowHighlightMenu(fakeRh())
+        check("hook: redesign off -> KOReader's menu", called("native menu"))
+        Sel.enabled = function() return true end
+        calls = {}
+        RH.onShowHighlightMenu({ selected_text = { text = "x" }, view = { highlight = {} } })
+        check("hook: an error or nothing to show -> KOReader's menu", called("native menu"))
+        Sel.enabled = saved_enabled
+        Sel.uninstall()
+        check("uninstall puts KOReader's method back", RH.onShowHighlightMenu ~= nil and Sel._hooks == nil)
+    end
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))

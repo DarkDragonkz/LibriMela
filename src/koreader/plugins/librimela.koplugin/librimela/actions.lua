@@ -113,7 +113,7 @@ function Actions.show(o)
                 end
                 table.insert(list, cell)
             end
-            if #list > 0 then table.insert(vg, UI.group{ width = w, rows = list }) end
+            if #list > 0 then table.insert(vg, UI.group{ width = w, rows = list, no_top = not long }) end
             return vg
         end,
     }
