@@ -64,13 +64,23 @@ function Sheet:init()
     local handle = CenterContainer:new{ dimen = Geom:new{ w = inner, h = UI.px(14) },
         FrameContainer:new{ width = UI.px(46), height = UI.px(5), padding = 0, margin = 0, bordersize = 0,
             radius = UI.px(3), background = hex(Tok.COLOR.border), VerticalSpan:new{ width = 0 } } }
+    -- D98 «Mela × giornale»: serif title, «FINE» in capitals, a black rule under them
     local th = UI.px(46)
+    local rule_h = UI.px(Tok.LENGTH.rule_row)
+    local okW, W = pcall(require, "librimela/standalone/widgets")
+    local title_face = okW and type(W) == "table" and W.serifFace and W.serifFace(Tok.FONT_SIZE.heading + 2, true)
+        or UI.face(20)
+    local done_label = okW and type(W) == "table" and W.capsText and W.capsText("Fine", Tok.FONT_SIZE.label + 1)
+        or UI.text("Fine", 17, { bold = true })
     local done = UI.Tap:new{ name = "sheet_done", callback = function() self:close() end,
-        CenterContainer:new{ dimen = Geom:new{ w = UI.px(80), h = th }, UI.text("Fine", 17, { bold = true }) } }
-    local title_row = OverlapGroup:new{ dimen = Geom:new{ w = inner, h = th },
-        LeftContainer:new{ dimen = Geom:new{ w = inner, h = th },
-            UI.text(self.title or "", 20, { bold = true, max_width = inner - UI.px(100) }) },
-        RightContainer:new{ dimen = Geom:new{ w = inner, h = th }, done },
+        RightContainer:new{ dimen = Geom:new{ w = UI.px(80), h = th - rule_h }, done_label } }
+    local title_row = VerticalGroup:new{ align = "left",
+        OverlapGroup:new{ dimen = Geom:new{ w = inner, h = th - rule_h },
+            LeftContainer:new{ dimen = Geom:new{ w = inner, h = th - rule_h },
+                UI.text(self.title or "", nil, { face = title_face, bold = true, max_width = inner - UI.px(100) }) },
+            RightContainer:new{ dimen = Geom:new{ w = inner, h = th - rule_h }, done },
+        },
+        UI.Block:new{ width = inner, height = rule_h, color = "ink" },
     }
     local function build(width)
         local ok, w = pcall(self.build, self, width)
@@ -103,7 +113,7 @@ function Sheet:init()
     self.frame = FrameContainer:new{
         background = Blitbuffer.COLOR_WHITE,
         bordersize = bs, color = hex(Tok.COLOR.border),
-        radius = UI.px(30), padding = pad, padding_top = UI.px(8), margin = 0,
+        radius = UI.px(Tok.LENGTH.radius_sheet), padding = pad, padding_top = UI.px(8), margin = 0,
         VerticalGroup:new{ align = "left", handle, title_row, VerticalSpan:new{ width = UI.px(6) }, content },
     }
     local row = HorizontalGroup:new{ HorizontalSpan:new{ width = margin }, self.frame }

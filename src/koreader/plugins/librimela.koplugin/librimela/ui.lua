@@ -236,7 +236,7 @@ function UI.text(text, size, opts)
     opts = opts or {}
     return TextWidget:new{
         text = text,
-        face = UI.face(size or 17),
+        face = opts.face or UI.face(size or 17), -- D98: opts.face (a serif title)
         bold = opts.bold,
         fgcolor = opts.color and hex(opts.color) or nil,
         max_width = opts.max_width,
@@ -275,12 +275,25 @@ function Tap:init()
     }
 end
 
+--- D98: KOReader hands a matched gesture down to the children as an event, so a
+-- Tap inside another (the «Riprendi» button inside the reading card) got the outer
+-- one's taps and long presses from anywhere in it and swallowed them. A Tap answers
+-- only a gesture inside its own area; outside, the event goes back to its parent.
+function Tap:owns(ges)
+    if not (ges and ges.pos) then return true end
+    local r, p = self:range(), ges.pos
+    if r == nil then return true end
+    return p.x >= r.x and p.y >= r.y and p.x <= r.x + r.w and p.y <= r.y + r.h
+end
+
 function Tap:onTapSelect(_, ges)
+    if not self:owns(ges) then return false end
     if self.callback then self.callback(ges, self) end
     return true
 end
 
-function Tap:onHoldSelect()
+function Tap:onHoldSelect(_, ges)
+    if not self:owns(ges) then return false end
     if self.hold_callback then self.hold_callback() end
     return true
 end
@@ -662,28 +675,32 @@ function UI.slider(o)
     }
 end
 
---- Segmented capsule: { {text= | icon=, selected=, callback=, name=}, ... }.
+--- Segmented choice: { {text= | icon=, selected=, callback=, name=}, ... }.
+-- D98 «Mela × giornale»: tabs of equal width over a thin rule, the chosen one in
+-- ink with the orange line under it (ink in black and white), the others grey.
 function UI.segmented(o)
     local w, h = o.width, UI.px(o.height or 50)
-    local pad = UI.px(4)
     local n = #o.items
-    local iw = math.floor((w - 2 * pad - (n - 1) * pad) / n)
-    local ih = h - 2 * pad
-    local row = HorizontalGroup:new{ align = "center" }
+    local iw = math.floor(w / n)
+    local bar_h = UI.px(T.LENGTH.accent_bar)
+    local rule_h = UI.px(T.LENGTH.rule)
+    local ih = h - rule_h
+    local row = HorizontalGroup:new{ align = "top" }
     for i, it in ipairs(o.items) do
+        local cw = i < n and iw or (w - iw * (n - 1))
         local content = it.icon and UI.icon(it.icon, it.icon_size or 22)
-            or UI.text(it.text, it.size or 18, { bold = true })
-        table.insert(row, Tap:new{ name = it.name, callback = it.callback, grow_y = pad, -- S-11: the row's height
-            capsule(iw, ih, it.selected and UI.COLOR.card or nil, nil,
-                CenterContainer:new{ dimen = Geom:new{ w = iw, h = ih }, content }) })
-        if i < n then table.insert(row, HorizontalSpan:new{ width = pad }) end
+            or UI.text(it.text, it.size or 18, { bold = true, color = it.selected and UI.COLOR.ink or UI.COLOR.text2,
+                max_width = cw - UI.px(8) })
+        local cell = VerticalGroup:new{ align = "center",
+            CenterContainer:new{ dimen = Geom:new{ w = cw, h = ih - bar_h }, content } }
+        local lw = math.min(cw - UI.px(8), content:getSize().w + UI.px(12))
+        table.insert(cell, it.selected and UI.Block:new{ width = lw, height = bar_h, color = "accent" }
+            or VerticalSpan:new{ width = bar_h })
+        table.insert(row, Tap:new{ name = it.name, callback = it.callback, -- S-11: the cell is the whole height
+            CenterContainer:new{ dimen = Geom:new{ w = cw, h = ih }, cell } })
     end
-    return FrameContainer:new{
-        width = w, height = h, padding = pad, margin = 0,
-        radius = math.floor(h / 2), bordersize = 0,
-        background = hex(T.COLOR.fill),
-        row,
-    }
+    return VerticalGroup:new{ align = "left", row,
+        LineWidget:new{ background = hex(UI.COLOR.rule), dimen = Geom:new{ w = w, h = rule_h } } }
 end
 
 --- iOS switch.
@@ -842,10 +859,11 @@ function UI.emptyState(o)
     end
     if o.action_label and o.on_action then
         table.insert(vg, VerticalSpan:new{ width = UI.px(18) })
-        local label = UI.text(o.action_label, 16, { bold = true })
+        -- D98: the black button (as «Riprendi» in the Home)
+        local label = UI.text(o.action_label, 16, { bold = true, color = T.COLOR.on_accent })
         local bw = label:getSize().w + UI.px(44)
         table.insert(vg, Tap:new{ name = o.name or "empty:action", callback = o.on_action,
-            capsule(bw, UI.px(44), UI.COLOR.fill, UI.COLOR.border,
+            capsule(bw, UI.px(44), UI.COLOR.ink, nil,
                 CenterContainer:new{ dimen = Geom:new{ w = bw, h = UI.px(44) }, label }) })
     end
     local h = o.height or (vg:getSize().h + UI.px(40))

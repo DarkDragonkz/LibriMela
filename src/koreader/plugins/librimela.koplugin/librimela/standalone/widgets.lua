@@ -313,12 +313,16 @@ W.GROUP_H = 50
 function W.groupHeader(label, count, w)
     local h = px(W.GROUP_H)
     local n = count == 1 and "1 titolo" or (count .. " titoli")
-    return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
-            TextWidget:new{ text = label, face = W.serifFace(21, true), bold = true, padding = 0,
-                max_width = w - px(130) } },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = h },
-            TextWidget:new{ text = n, face = UI.face(13), fgcolor = hex(W.C.text2), padding = 0 } } }
+    -- D98: serif name, the count in grey capitals, a thin rule under them
+    local rh = px(T.LENGTH.rule)
+    return VerticalGroup:new{ align = "left",
+        OverlapGroup:new{ dimen = Geom:new{ w = w, h = h - rh },
+            LeftContainer:new{ dimen = Geom:new{ w = w, h = h - rh },
+                TextWidget:new{ text = label, face = W.serifFace(T.FONT_SIZE.heading, true), bold = true, padding = 0,
+                    max_width = w - px(130) } },
+            RightContainer:new{ dimen = Geom:new{ w = w, h = h - rh },
+                W.capsText(n, T.FONT_SIZE.label_small, { color = W.C.text2 }) } },
+        W.rule(w, rh) }
 end
 
 -- S-04: the text under the cover is 44 units high when it has ⋯ (before 40, for the text only)
@@ -579,9 +583,10 @@ end
 --------------------------------------------------------------------------
 -- Section title ("Continua a leggere", "Recenti")
 --------------------------------------------------------------------------
+-- D98: the section label of the Home (orange square, capitals), 46 high
 function W.sectionTitle(label, w)
-    return LeftContainer:new{ dimen = Geom:new{ w = w, h = px(46) },
-        TextWidget:new{ text = label, face = W.serifFace(26, true), bold = true, padding = 0 } }
+    return require("ui/widget/container/bottomcontainer"):new{ dimen = Geom:new{ w = w, h = px(46) },
+        W.sectionLabel(label, w) }
 end
 
 --------------------------------------------------------------------------
@@ -835,16 +840,50 @@ end
 W.LARGE_TITLE_H = 72
 W.SEARCH_FIELD_H = 52
 
---- Large serif title, left aligned (iOS «large title»): 40 pt bold, 72 px row.
-function W.largeTitle(text, w) -- luacheck: ignore 431
-    return LeftContainer:new{ dimen = Geom:new{ w = w, h = px(W.LARGE_TITLE_H) },
-        W.text(text or "", nil, { face = W.serifFace(40, true), bold = true, max_width = w }) }
+--- Head of a screen (D98 «Mela × giornale»): the serif title over the heavy
+-- black rule, W.LARGE_TITLE_H high (the room below the rule included).
+-- o = { right = text (grey caption) | widget, back = callback (a «‹» before the
+-- title, the title answers too), back_name }.
+function W.screenHead(text, w, o) -- luacheck: ignore 431
+    o = o or {}
+    local right = o.right
+    if type(right) == "string" then
+        right = right ~= "" and W.text(right, T.FONT_SIZE.caption, { color = W.C.text2, max_width = math.floor(w * 0.4) }) or nil
+    end
+    local head = W.largeHead(text or "", w, right)
+    if o.back then
+        -- the title row becomes a button: «‹ Statistiche»
+        local BottomContainer = require("ui/widget/container/bottomcontainer")
+        local h = px(W.LARGE_HEAD_H)
+        local title = HorizontalGroup:new{ align = "center",
+            W.text("‹", nil, { face = W.serifFace(T.FONT_SIZE.title_large), color = W.C.text2 }),
+            HorizontalSpan:new{ width = px(10) },
+            W.text(text or "", nil, { face = W.serifFace(T.FONT_SIZE.title_large, true), bold = true,
+                max_width = math.floor(w * 0.6) }) }
+        local tw = title:getSize().w
+        local row = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
+            UI.Tap:new{ name = o.back_name or "back", callback = o.back,
+                BottomContainer:new{ dimen = Geom:new{ w = tw, h = h }, title } } }
+        if right then
+            table.insert(row, BottomContainer:new{ dimen = Geom:new{ w = w, h = h - px(2) },
+                RightContainer:new{ dimen = Geom:new{ w = w, h = right:getSize().h }, right } })
+        end
+        head = VerticalGroup:new{ align = "left", row, VerticalSpan:new{ width = px(8) }, W.heavyRule(w) }
+    end
+    return VerticalGroup:new{ align = "left", head,
+        VerticalSpan:new{ width = px(W.LARGE_TITLE_H) - px(W.LARGE_HEAD_FULL_H) } }
 end
 
---- Grey caption above a group of rows («Lettura», «Dispositivo»…).
+--- Large title (API MINOR 2): since D98 the screen head, serif over the black rule.
+function W.largeTitle(text, w) -- luacheck: ignore 431
+    return W.screenHead(text, w)
+end
+
+--- Caption above a group of rows («LETTURA», «DISPOSITIVO»…): D98, grey capitals.
 function W.groupCaption(label, w)
-    return FrameContainer:new{ padding = 0, padding_left = px(16), padding_bottom = px(6),
-        margin = 0, bordersize = 0, W.text(label or "", 14, { color = W.C.text2, max_width = w - px(16) }) }
+    return FrameContainer:new{ padding = 0, padding_left = px(16), padding_bottom = px(8),
+        margin = 0, bordersize = 0,
+        W.capsText(label or "", T.FONT_SIZE.label, { color = W.C.text2, max_width = w - px(16) }) }
 end
 
 W.CLEAR_W = 56 -- the ✕ area at the right end of the search field

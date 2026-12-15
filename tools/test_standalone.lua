@@ -5202,7 +5202,7 @@ do
     local stat
     for _, it in ipairs(Nav.moreItems(nil, nil, nil)) do if it.text == "Statistiche" then stat = it end end
     check("S-07: Altro › «Statistiche»", stat ~= nil)
-    check("S-07: the screen is called «Statistiche»", src("standalone/insights.lua"):find('W.text("Statistiche"', 1, true) ~= nil
+    check("S-07: the screen is called «Statistiche»", src("standalone/insights.lua"):find('W.screenHead("Statistiche"', 1, true) ~= nil
         and src("standalone/booklist.lua"):find('label = "Statistiche"', 1, true) ~= nil)
     -- «Ridisegna»: «Aggiorna» means only a new version
     check("S-07: «Ridisegna» in the drawer and the quick panel",

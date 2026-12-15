@@ -219,8 +219,8 @@ function Library:build()
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
     add(W.screenStatusBar(w, self.plugin), W.px(30))
 
-    -- title + count
-    local th = W.px(66)
+    -- title + count (D98: the screen head, serif over the black rule)
+    local th = W.px(W.LARGE_TITLE_H)
     local count
     if st.query then
         count = (#self.items == 1 and "1 risultato" or (#self.items .. " risultati"))
@@ -230,11 +230,7 @@ function Library:build()
     else
         count = #self.items == 1 and "1 titolo" or (#self.items .. " titoli")
     end
-    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = th },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
-            W.text("Libreria", nil, { face = W.serifFace(40, true), bold = true }) },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = th }, W.text(count, 14, { color = W.C.text2, max_width = math.floor(w * 0.6) }) },
-    }, th)
+    add(W.screenHead("Libreria", w, { right = count }), th)
 
     -- D7 (mockup «Libreria unificata»): main filters as a full-width segmented
     -- control, then the capsules Recenti (order) · Filtri · Raccolte and the search

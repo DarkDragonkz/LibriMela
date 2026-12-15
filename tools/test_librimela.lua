@@ -4136,7 +4136,25 @@ do
     local seg = UI.segmented{ width = 400, height = 46, items = {
         { text = "a", name = "seg_a", callback = function() end }, { text = "b", name = "seg_b", callback = function() end } } }
     local sa = findTap(seg, "seg_a")
-    check("S-11: a segment answers on the whole height of its row (46, was 38)", sa and sa.grow_y == UI.px(4))
+    -- D98: a tab fills its row (46 less the thin rule): no growth needed
+    check("S-11: a segment answers on the whole height of its row (46, was 38)",
+        sa and sa[1] and sa[1].dimen and sa[1].dimen.h == UI.px(46) - UI.px(1))
+    -- D98: a Tap inside another answers only the gestures inside it (the outer card's
+    -- long press reached the «Riprendi» button inside it and was lost)
+    do
+        local outer_hold, inner_tap = 0, 0
+        local inner = UI.Tap:new{ name = "inner", callback = function() inner_tap = inner_tap + 1 end }
+        inner.dimen = Geom:new{ x = 100, y = 100, w = 50, h = 20 }
+        local outer = UI.Tap:new{ name = "outer", hold_callback = function() outer_hold = outer_hold + 1 end }
+        outer.dimen = Geom:new{ x = 0, y = 0, w = 400, h = 300 }
+        local far = { pos = Geom:new{ x = 10, y = 10, w = 0, h = 0 } }
+        check("D98: a nested Tap lets a long press outside it go back to its parent",
+            inner:onHoldSelect(nil, far) == false and outer:onHoldSelect(nil, far) == true and outer_hold == 1)
+        check("D98: a nested Tap ignores a tap outside it", inner:onTapSelect(nil, far) == false and inner_tap == 0)
+        local near = { pos = Geom:new{ x = 110, y = 105, w = 0, h = 0 } }
+        check("D98: a tap inside it still works", inner:onTapSelect(nil, near) == true and inner_tap == 1)
+        check("D98: without a position (a test, a key) the Tap answers", inner:onTapSelect() == true and inner_tap == 2)
+    end
     local lb = UI.labelledButton{ icon = "restart", label = "Nome", name = "lbx", callback = function() end }
     check("S-11: the name under a round button answers too", findTap(lb, "lbx:label") ~= nil)
     local rui = makeReader("/mnt/us/books/Uno, nessuno e centomila.epub", "crengine")

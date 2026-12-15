@@ -54,9 +54,10 @@ local function stat(value, label, w)
     local VerticalSpan = require("ui/widget/verticalspan")
     return CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(84) },
         VerticalGroup:new{ align = "center",
-            W.text(value, nil, { face = W.serifFace(32, true), bold = true, max_width = w }),
-            VerticalSpan:new{ width = W.px(4) },
-            W.text(label, 13, { color = W.C.text2, max_width = w }) } }
+            -- D98: the big number in the sans (as the Home), the label in grey capitals
+            W.text(value, nil, { face = UI.face(W.T.FONT_SIZE.number), bold = true, max_width = w }),
+            VerticalSpan:new{ width = W.px(6) },
+            W.capsText(label, W.T.FONT_SIZE.label_small, { color = W.C.text2, max_width = w }) } }
 end
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
@@ -86,19 +87,13 @@ function Insights:build()
     add(W.screenStatusBar(w, self.plugin), W.px(30))
 
     -- header: "‹ Lettura" goes back to the tab it was opened from (Home or Altro)
-    local th = W.px(72)
-    local RightContainer = require("ui/widget/container/rightcontainer")
-    local back = UI.Tap:new{ name = "back", callback = function() self:goBack() end,
-        HorizontalGroup:new{ align = "center",
-            W.text("‹", nil, { face = W.serifFace(40, true), color = W.C.text2 }),
-            HorizontalSpan:new{ width = W.px(12) },
-            W.text("Statistiche", nil, { face = W.serifFace(40, true), bold = true }) } } -- S-07
+    -- D98: the screen head, «‹ Statistiche» (S-07) and «OBIETTIVI ›» at the right
+    local th = W.px(W.LARGE_TITLE_H)
+    local goals_label = W.capsText("Obiettivi ›", W.T.FONT_SIZE.label)
     local goals = UI.Tap:new{ name = "goals", callback = function() self:showGoals() end,
-        require("ui/widget/container/centercontainer"):new{ dimen = Geom:new{ w = W.px(140), h = th },
-            W.text("Obiettivi", 16, { color = W.C.text2 }) } }
-    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = th },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = th }, back },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = th }, goals } }, th)
+        require("ui/widget/container/centercontainer"):new{ dimen = Geom:new{ w = goals_label:getSize().w + W.px(16),
+            h = W.px(40) }, goals_label } }
+    add(W.screenHead("Statistiche", w, { right = goals, back = function() self:goBack() end, back_name = "back" }), th)
 
     local d = self.data
     local avail = sh - nav_h - W.px(10)

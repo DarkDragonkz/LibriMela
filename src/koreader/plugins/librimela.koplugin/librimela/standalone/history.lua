@@ -152,13 +152,9 @@ function History:build()
             UI.round{ icon = "more", size = 44, icon_size = 22, name = "history:more",
                 callback = function() self:showMenu() end } },
     }, bh)
-    local th = W.px(66)
+    local th = W.px(W.LARGE_TITLE_H) -- D98: the screen head
     local count = #entries == 1 and "1 titolo" or (#entries .. " titoli")
-    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = th },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
-            W.text("Cronologia", nil, { face = W.serifFace(40, true), bold = true }) },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = th }, W.text(count, 14, { color = W.C.text2 }) },
-    }, th)
+    add(W.screenHead("Cronologia", w, { right = count }), th)
     local bsz = 46
     local seg = {}
     for _, f in ipairs(Data.FILTERS) do

@@ -179,7 +179,6 @@ function BookList:build()
     local LeftContainer = require("ui/widget/container/leftcontainer")
     local LineWidget = require("ui/widget/linewidget")
     local OverlapGroup = require("ui/widget/overlapgroup")
-    local RightContainer = require("ui/widget/container/rightcontainer")
     local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
@@ -200,13 +199,8 @@ function BookList:build()
     local bh = W.px(48)
     add(LeftContainer:new{ dimen = Geom:new{ w = w, h = bh },
         UI.backButton{ label = "Statistiche", name = "booklist:back", callback = function() self:onClose() end } }, bh)
-    local th = W.px(66)
-    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = th },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = th },
-            W.text(BM.title(st.mode, st.year), nil, { face = W.serifFace(40, true), bold = true }) },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = th },
-            W.text(self.no_stats and "" or BM.countLabel(#self.items), 14, { color = W.C.text2 }) },
-    }, th)
+    local th = W.px(W.LARGE_TITLE_H) -- D98: the screen head
+    add(W.screenHead(BM.title(st.mode, st.year), w, { right = self.no_stats and "" or BM.countLabel(#self.items) }), th)
     local seg = {}
     if st.mode == "top" then
         for _, p in ipairs(BM.PERIODS) do
