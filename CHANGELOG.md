@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.14.2 — 15/12/2026
+Nel libro: la fascia in alto non copre più la prima riga.
+
+- Nel libro, con un tocco al centro: la fascia in alto con le pagine rimanenti e «Chiudi» copriva metà della prima riga quando il margine in alto è piccolo, come se la pagina fosse scesa di qualche pixel. Ora si ferma dove comincia il testo.
+
 ## 4.14.1 — 15/12/2026
 Ricerca nel libro: ↺ torna alla pagina di partenza; correzioni dalla revisione della 4.14.0.
 
