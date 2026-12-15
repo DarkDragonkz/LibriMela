@@ -4798,6 +4798,20 @@ do
         check("G4-1: " .. f .. ".lua: content taller than the space scrolls above the tab bar",
             src:find("W.scrollIfTaller(", 1, true) ~= nil and src:find("self.cropping_widget", 1, true) ~= nil)
     end
+    -- review of the 4.12.0 code: UI.iconPx takes pixels and does not scale them again
+    -- (a mutation that scaled them survived; the ✓ of 4.12.0 was scaled twice)
+    do
+        local scr = require("device").screen
+        local s_s, s_iw = scr.scaleBySize, package.loaded["ui/widget/iconwidget"]
+        scr.scaleBySize = function(_, v) return math.floor(v * 2.4 + 0.5) end
+        package.loaded["ui/widget/iconwidget"] = { new = function(_, o) return o end }
+        local UIx = loadUi("/librimela/ui.lua")
+        local a1 = UIx and UIx.iconPx and UIx.iconPx("check", 30)
+        local a2 = UIx and UIx.icon and UIx.icon("check", 30)
+        package.loaded["ui/widget/iconwidget"], scr.scaleBySize = s_iw, s_s
+        check("4.13 UI.iconPx: pixels as given; UI.icon: scaled once",
+            a1 and a1.width == 30 and a2 and a2.width == 72, tostring(a1 and a1.width) .. " " .. tostring(a2 and a2.width))
+    end
     -- review of the 4.12.0 code: an error in our painting (tab faces of the top menu,
     -- the dictionary's frame) must not stop KOReader: KOReader's look is drawn instead
     local Hk = loadUi("/librimela/hooks.lua")
@@ -5544,6 +5558,17 @@ do
                 type(Wd.readingTextWidth) == "function" and Wd.readingTextWidth(p(180)) >= p(Wd.READING_MIN_TEXT_W)
                 and Wd.readingTextWidth(-50) == p(Wd.READING_MIN_TEXT_W)
                 and Wd.readingTextWidth(p(1000)) == p(1000) - 2 * p(Wd.READING_PAD) - p(Wd.READING_COVER_W) - p(20))
+            -- review of the 4.12.0 code: the card itself must use it (a mutation back to the
+            -- old subtraction survived): a narrow card gives its title box the minimum
+            local widths, s_tb = {}, package.loaded["ui/widget/textboxwidget"]
+            package.loaded["ui/widget/textboxwidget"] = { new = function(_, o)
+                table.insert(widths, o.width)
+                return setmetatable(o, { __index = function() return function() return { w = o.width, h = 10 } end end })
+            end }
+            local okc, errc = pcall(Wd.readingCard, { width = p(100), title = "Un titolo", cover = function() return {} end })
+            package.loaded["ui/widget/textboxwidget"] = s_tb
+            check("4.13 card: a narrow card's title box is never under the minimum (built with readingTextWidth)",
+                #widths > 0 and widths[1] >= p(Wd.READING_MIN_TEXT_W), tostring(widths[1]) .. " " .. tostring(okc and "" or errc))
             scr.scaleBySize = s_s
         end
         check("new chapters: «1 nuovo», «3 nuovi», nothing for 0 or none", Wd.newText(1) == "1 nuovo"
