@@ -1883,7 +1883,10 @@ do
     end
     -- review B2: in a book (FileManager closed) the Home is not on screen, but the
     -- building blocks (menu, tokens, icons) are still LibriMela's: available() (MINOR 6)
-    check("UI API: MINOR 8 (S-13: homeAfterReader)", API.MINOR == 8)
+    check("UI API: MINOR 9 (D98: screenHead, sectionLabel, tabs)", API.MINOR == 9
+        and type(API.screenHead) == "function" and type(API.sectionLabel) == "function" and type(API.tabs) == "function")
+    check("UI API 9: bad arguments -> nil, no error", API.screenHead(nil, 100) == nil and API.sectionLabel("x", 0) == nil
+        and API.tabs({ items = {} }) == nil and API.screenHead("x", 100, "no") == nil)
     -- 4.10.28: «Correzione colori» for Tascabile (MINOR 7)
     do
         local CF = require("librimela/colorfix")

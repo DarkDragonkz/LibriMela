@@ -307,6 +307,23 @@ local home = (tonumber(api.MINOR) or 0) >= 8 and type(api.homeAfterReader) == "f
 if state.reopen and not home then --[[ riapri la pagina della serie ]] end
 ```
 
+## Aggiunte della MINOR 9 (LibriMela 4.11.0)
+
+Aspetto «Mela × giornale» (D98). Solo aggiunte: `(api.MINOR or 0) >= 9` **e** la funzione
+che serve. `largeTitle` resta e ora disegna la stessa testata di `screenHead` (titolo con le
+grazie sopra la riga nera spessa): un ospite che la usa cambia aspetto senza cambiare codice.
+
+| Funzione | Cosa fa |
+|---|---|
+| `screenHead(text, width, o)` | testata di una schermata: titolo con le grazie, riga nera di 3 px, alta `lengths().large_title_h` (72). `o.right` = testo grigio o widget a destra (il conteggio «10 titoli», un link); `o.back` = funzione: «‹» prima del titolo e titolo toccabile (`o.back_name` per i test) |
+| `sectionLabel(label, width, right)` | etichetta di sezione: quadratino arancio (nero in bianco e nero) e maiuscoletto, alta `section_label_h` (30); `right = { label, callback, name }` = link in maiuscoletto a destra («TUTTI ›») |
+| `tabs{ items, active, on_tap, width, right }` | schede con le grazie, la riga arancio sotto quella aperta; `items = { { id, label } }`, `on_tap(id)`; alte `tabs_h` (38) |
+
+Nei `tokens()`: `lengths` ha in più `rule_heavy` (3), `accent_bar` (3), `mark` (9),
+`large_title_h`, `section_label_h`, `tabs_h`; `font_sizes` ha `title_large` (42), `label` (12),
+`number` (30). Argomenti sbagliati: `nil`, senza errori. `segmented{ … }` (MINOR 2) ha lo stesso
+contratto di prima, ma ora disegna schede sottolineate invece della capsula grigia.
+
 ## Ciclo di vita e ripiego
 
 - La finestra, i mattoni e le callback sono dell'ospite. I mattoni diventano figli di `root` e

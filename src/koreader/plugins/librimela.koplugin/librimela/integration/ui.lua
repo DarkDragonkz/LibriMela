@@ -22,14 +22,17 @@ inside its own pcall (UI_API.md, review LM-core B9).
 
 local API = {
     API_VERSION = 1,
-    MINOR = 8,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+    MINOR = 9,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
                       -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input;
                       -- 4: global top drawer (isTopDrawerGesture, openTopDrawer, enableTopDrawer, automatic in attach),
                       --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette;
                       -- 5: tokens colors.highlight + highlight_on, roundButton badge_outside,
                       --    menu items `checked`, numeric strings as counts;
                       -- 6: available() - the building blocks also inside a book, where active() is false;
-                      -- 7: «Correzione colori» - colorFix, saturate, refreshMode)
+                      -- 7: «Correzione colori» - colorFix, saturate, refreshMode;
+                      -- 8: homeAfterReader;
+                      -- 9: D98 «Mela × giornale» - screenHead, sectionLabel, tabs; tokens
+                      --    lengths rule_heavy, accent_bar, mark; font_sizes title_large, label, number)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -83,7 +86,8 @@ API.FONT_SIZES = { title = 26, heading = 20, body = 17, caption = 13, tab = 12,
 API.LENGTHS = { margin = Tok.LENGTH.margin, status_h = Tok.LENGTH.status_h, nav_h = Tok.LENGTH.nav_h,
     radius_card = Tok.LENGTH.radius_card, radius_button = Tok.LENGTH.radius_button,
     radius_cover = Tok.LENGTH.radius_cover, gap = Tok.LENGTH.gap, row_h = Tok.LENGTH.row_h,
-    rule_heavy = Tok.LENGTH.rule_heavy, accent_bar = Tok.LENGTH.accent_bar, mark = Tok.LENGTH.mark }
+    rule_heavy = Tok.LENGTH.rule_heavy, accent_bar = Tok.LENGTH.accent_bar, mark = Tok.LENGTH.mark,
+    large_title_h = 72, section_label_h = 30, tabs_h = 38 } -- MINOR 9: heights of screenHead, sectionLabel, tabs
 
 function API.highlightOn()
     local UI = req("librimela/ui")
@@ -467,10 +471,38 @@ end
 
 local function positive(n) return type(n) == "number" and n > 0 end
 
---- Large serif title (40 pt bold, row 72 px logical), left aligned.
+--- Large serif title, row 72 px logical, left aligned (D98: over the black rule, as screenHead).
 function API.largeTitle(text, width)
     if type(text) ~= "string" or not positive(width) then return nil end
     return build_piece("largeTitle", function() return require("librimela/standalone/widgets").largeTitle(text, width) end)
+end
+
+--- MINOR 9 (D98): head of a screen, the serif title over the black rule, as the
+-- screens of LibriMela. o = { right = text | widget, back = function, back_name }.
+-- Height: lengths().large_title_h (72 logical px).
+function API.screenHead(text, width, o)
+    if type(text) ~= "string" or not positive(width) then return nil end
+    if o ~= nil and type(o) ~= "table" then return nil end
+    return build_piece("screenHead", function() return require("librimela/standalone/widgets").screenHead(text, width, o) end)
+end
+
+--- MINOR 9 (D98): section label, orange square + capitals; right = { label, callback, name }
+-- drawn as a capital link («TUTTI ›»).
+function API.sectionLabel(label, width, right)
+    if type(label) ~= "string" or not positive(width) then return nil end
+    if right ~= nil and type(right) ~= "table" then return nil end
+    return build_piece("sectionLabel", function() return require("librimela/standalone/widgets").sectionLabel(label, width, right) end)
+end
+
+--- MINOR 9 (D98): serif tabs with the orange line under the open one.
+-- o = { items = { { id, label } }, active = id, on_tap = function(id), width, right }.
+function API.tabs(o)
+    if type(o) ~= "table" or type(o.items) ~= "table" or type(o.on_tap) ~= "function" or not positive(o.width) then
+        return nil
+    end
+    return build_piece("tabs", function()
+        return require("librimela/standalone/widgets").tabs(o.items, o.active, o.on_tap, o.width, o.right)
+    end)
 end
 
 --- Grey caption above a group of rows.

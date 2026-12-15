@@ -10,15 +10,24 @@ logica propria complessa. Si riaprono solo su richiesta dell'utente.
 
 | ID | Cosa resta di KOReader | Perché |
 |---|---|---|
-| EX-01 | Tasti della tastiera virtuale (la cornice è grigia) | layout e input sono di KOReader per ogni lingua |
-| EX-02 | Contenuto grafico di «Mappa del libro» e «Navigatore di pagina» | disegno delle pagine interno al widget |
-| EX-03 | Testo delle definizioni del dizionario | HTML del dizionario reso da KOReader |
-| EX-04 | Vista a copertine delle raccolte (Cover Browser) | è il plugin Cover Browser |
-| EX-05 | Caselle di spunta di «Cerca nel libro» | widget `CheckButton` con stato proprio |
-| EX-06 | Icone di zoom dei PDF nel menu inferiore | icone dei comandi di KOReader |
-| EX-07 | Icone per estendere o ridurre la selezione nel menu di un'evidenziazione | sono icone di funzione di KOReader (`docs/archivio/UI_AUDIT.md` K02) |
-| EX-08 | Note a piè di pagina (`FootnoteWidget`) e ordinamento (`SortWidget`) | non hanno una cornice da ridisegnare |
+| EX-02 | Contenuto grafico di «Mappa del libro» e «Navigatore di pagina» (il titolo ora è di LibriMela) | disegno delle pagine interno al widget; da decidere con l'utente (4.11.0) |
+| EX-04 | Vista a copertine delle raccolte (Cover Browser); i titoli sono di LibriMela | è il plugin Cover Browser; da decidere con l'utente (4.11.0) |
 | EX-09 | Schermate di KOReader che altri plugin aprono senza passare da LibriMela | LibriMela non le conosce in anticipo |
+
+Riaperte nella 4.11.0 (D98, richiesta dell'utente del 15/12/2026: «tutte»), ognuna con ritorno
+all'aspetto di KOReader se qualcosa non va:
+
+- EX-01: tasti della tastiera arrotondati (`DL.roundKeys`); lettere, lingue e input restano di
+  KOReader. Non verificata nell'emulatore, che usa la tastiera fisica.
+- EX-03: la parola cercata con le grazie (`DL.restyleDictWord`); le definizioni sono già nel
+  carattere senza grazie di KOReader, lo stesso di LibriMela.
+- EX-05: le caselle di spunta (`CheckMark`) disegnate come quelle di LibriMela, stessa misura.
+- EX-06: icone di zoom dei PDF di LibriMela (`lm-zoom-*.svg`).
+- EX-07: i pulsanti «◁▒▒ ▷☓▒ ▒☓◁ ▒▒▷» scritti in parole («‹ Inizio», «Inizio ›», «‹ Fine»,
+  «Fine ›»).
+- EX-08: la riga sopra le note a piè di pagina è già nera e spessa come quelle di LibriMela;
+  `SortWidget` prende il titolo con le grazie e le caselle nuove.
+- Lista Wi-Fi: icone del segnale di LibriMela (`lm-wifi-open-*`, `lm-wifi-secure-*`).
 
 ## 2. Scelte di prodotto
 

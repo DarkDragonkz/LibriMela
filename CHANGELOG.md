@@ -3,6 +3,8 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+
+## 4.11.0 — 15/12/2026
 Nuovo aspetto «Mela × giornale», scelto dall'utente sui mockup del 15/12/2026.
 
 - Un'unica tabella di colori e misure per tutto il plugin: linee e bordi più scuri (si vedevano appena sul Colorsoft), grigi sulla scala dei 16 livelli dello schermo.
@@ -14,6 +16,7 @@ Nuovo aspetto «Mela × giornale», scelto dall'utente sui mockup del 15/12/2026
 - Finestre di KOReader (conferme, campi di testo, elenchi): titolo con le grazie e riga nera sotto, come nelle schermate.
 - «Indice e annotazioni»: la stessa testata delle schermate e le schede sottolineate in arancio.
 - Parti di KOReader riaperte su richiesta: tasti della tastiera arrotondati; caselle di spunta (per esempio in «Cerca nel libro») disegnate come quelle di LibriMela; i pulsanti per allungare o accorciare una selezione scritti in parole («‹ Inizio», «Inizio ›», «‹ Fine», «Fine ›»); la parola cercata nel dizionario con le grazie; icone di LibriMela per lo zoom dei PDF e per il segnale delle reti Wi-Fi (con il lucchetto sulle reti protette).
+- Per Tascabile e gli altri ospiti: UI API MINOR 9 con `screenHead`, `sectionLabel` e `tabs`; `largeTitle` e `segmented` prendono da soli il nuovo aspetto.
 - «Impostazioni di lettura» (pannello in basso): le schede Schermo · Margini · Adatta… sottolineate in arancio come nelle schermate.
 - Corretto: la pressione lunga sulla scheda grande «Continua a leggere» non apriva il foglio del libro (la prendeva il pulsante «Riprendi» dentro la scheda).
 
