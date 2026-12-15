@@ -3873,7 +3873,7 @@ do
         end
         return proxies[path]
     end
-    local mods = { "dialogs", "touch_menu", "annotations", "reader_tab", "goto_sheet", "selection" }
+    local mods = { "dialogs", "touch_menu", "annotations", "reader_tab", "goto_sheet", "selection", "dictionary" }
     for _, m in ipairs(mods) do real_require("librimela/" .. m).uninstall() end
     require = function(path) -- luacheck: ignore 121
         if type(path) == "string" and not path:find("^librimela") then return proxy(path) end
@@ -3888,6 +3888,7 @@ do
         assert(RT.installFM({ path = PLUGIN }), "reader_tab")
         assert(real_require("librimela/goto_sheet").install(), "goto_sheet")
         assert(real_require("librimela/selection").install(), "selection")
+        assert(real_require("librimela/dictionary").install(), "dictionary")
     end)
     require = real_require -- luacheck: ignore 121
     local lines = {}
@@ -4508,6 +4509,183 @@ do
     local fh = io.open(PLUGIN .. "/librimela/actions.lua", "r"); local asrc = fh:read("*a"); fh:close()
     check("actions sheet: the list right under the title has no rule of its own",
         asrc:find("UI.group{ width = w, rows = list, no_top = not long }", 1, true) ~= nil)
+end
+
+print("== 4.14.0: the dictionary as a sheet (mockup «Dizionario»)")
+do
+    local Dict = require("librimela/dictionary")
+    local Tok = require("librimela/tokens")
+    local function e(id, text) return { id = id, text = text or id } end
+    local koreader = { { e("vocabulary") }, { e("prev_dict"), e("highlight"), e("next_dict") },
+        { e("wikipedia"), e("search", "Cerca"), e("close") } }
+    local function ids(rows)
+        local out = {}
+        for _, r in ipairs(rows) do
+            local t = {}
+            for _, x in ipairs(r) do t[#t + 1] = x.id or x.text end
+            out[#out + 1] = table.concat(t, ",")
+        end
+        return table.concat(out, " | ")
+    end
+    local one = Dict.arrange(koreader, { multi = false })
+    check("dictionary buttons: Evidenzia, Wikipedia, Nel libro, then the vocabulary; no Chiudi, no ‹ › with one result",
+        ids(one) == "highlight,wikipedia,search | vocabulary" and one[1][3].text == "Nel libro"
+        and koreader[3][2].text == "Cerca", ids(one))
+    local many = Dict.arrange(koreader, { multi = true, nav_w = 120 })
+    check("dictionary buttons: ‹ › at the ends of the row with more results, narrow",
+        ids(many) == "prev_dict,highlight,wikipedia,search,next_dict | vocabulary"
+        and many[1][1].width == 120 and many[1][5].width == 120 and koreader[2][1].width == nil, ids(many))
+    local extra = Dict.arrange({ { e("highlight"), e("close") }, { e("translate"), e("link"), e("x1"), e("x2") } }, {})
+    check("dictionary buttons: other plugins' buttons kept after, three per row",
+        ids(extra) == "highlight | translate,link,x1 | x2", ids(extra))
+
+    check("dictionary placement: against the bottom when the word is above it",
+        Dict.dock({ { y = 300, h = 40 } }, 1680, 900, 8) == "bottom")
+    check("dictionary placement: against the top when the word is low on the page",
+        Dict.dock({ { y = 1500, h = 40 } }, 1680, 900, 8) == "top")
+    check("dictionary placement: neither edge leaves the word visible -> the edge farther from it",
+        Dict.dock({ { y = 600, h = 40 }, { y = 650, h = 40 } }, 1680, 900, 8) == "bottom"
+        and Dict.dock({ { y = 900, h = 40 } }, 1680, 900, 8) == "top")
+    check("dictionary placement: no word (look-up typed) -> against the bottom", Dict.dock(nil, 1680, 900) == "bottom"
+        and Dict.dock({}, 1680, 900) == "bottom")
+
+    -- capsules: a ButtonTable with two rows and grey separators
+    local function fakeButton(name)
+        local b = { name = name, label_widget = { free = function() end }, margin = 0, bordersize = 0 }
+        function b:init()
+            self.inits = (self.inits or 0) + 1
+            self.frame = { getSize = function() return { w = 200, h = 60 + 2 * self.margin } end }
+        end
+        b:init()
+        return b
+    end
+    local function line() return { dimen = { w = 2, h = 40 }, background = "gray", paintTo = function() end } end
+    local resets = 0
+    local function group(...)
+        local g = { ... }
+        g.resetLayout = function() resets = resets + 1 end
+        return g
+    end
+    local hl, voc = fakeButton("hl"), fakeButton("voc")
+    local l1, l2 = line(), line()
+    local bt = { container = group(l1, group(hl, l2, fakeButton("wiki")), group(voc)), button_by_id = { vocabulary = voc } }
+    local nb = Dict.capsules(bt, "vocabulary")
+    check("dictionary capsules: grey outline with a gap, radius half the height, lines hidden",
+        nb == 3 and hl.margin > 0 and hl.bordersize > 0 and hl.radius == 30 and hl._lm_pill == 30
+        and hl._lm_border == "rgb" .. Tok.COLOR.border and l1.background == "white" and l2.background == "white"
+        and hl.text_font_size == Dict.TEXT_SIZE
+        and resets == 3)
+    check("dictionary capsules: the vocabulary is the black capsule with white text",
+        voc.background == "black" and voc._lm_fg == "white" and voc.bordersize == 0 and voc._lm_border == nil)
+    -- tap feedback: only the capsule, back as it was (KOReader's inverted the whole rectangle)
+    local UIm = require("ui/uimanager")
+    UIm.widgetRepaint = UIm.widgetRepaint or function() rec("repaint") end
+    hl.text, hl.enabled = "Evidenzia", true
+    hl[1] = { dimen = { x = 0, y = 0, w = 200, h = 60 }, background = "white" }
+    hl.label_widget.fgcolor = "black"
+    calls = {}
+    hl:_doFeedbackHighlight()
+    local during = hl[1].background .. "/" .. hl.label_widget.fgcolor
+    hl:_undoFeedbackHighlight()
+    check("dictionary capsules: tap feedback inverts the capsule only and puts it back",
+        during == "black/white" and hl[1].background == "white" and hl.label_widget.fgcolor == "black"
+        and hl[1].invert == nil, during)
+    local nav = fakeButton("nav")
+    Dict.capsules({ container = group(nav) })
+    nav.enabled = false
+    nav[1] = { dimen = { x = 0, y = 0 }, background = "white" }
+    nav:_doFeedbackHighlight()
+    local inv = nav.label_widget.invert
+    nav:_undoFeedbackHighlight()
+    check("dictionary capsules: an icon capsule (‹ ›) inverts its icon, then not",
+        inv == true and nav.label_widget.invert == nil and nav[1].background == "white")
+
+    -- the hooks around KOReader's window
+    local DQL, BT = {}, {}
+    local seen = {}
+    function DQL.init(self)
+        seen.building = Dict.isBuilding(self)
+        seen.width = self.width
+        seen.word_h = self.word_line_height
+        local rows = self:buildButtonLayout()
+        seen.rows = ids(rows)
+        local b = { show_parent = self }
+        BT.init(b)
+        seen.bt = b
+        self.height = 900
+        self.dict_frame = { radius = 8, color = "black", getSize = function(f) return { w = 1264, h = 880 + (f.padding_bottom or 0) } end }
+        self[1] = { align = "center", dimen = {} }
+        self.dict_title = nil
+    end
+    function DQL.buildButtonLayout() return koreader end
+    function BT.init() end
+    local saved_enabled, saved_caps = Dict.enabled, Dict.capsules
+    local capsuled
+    Dict.capsules = function(t) capsuled = t; return 0 end
+    Dict.enabled = function() return true end
+    check("dictionary: hooks installed", Dict.install({ DictQuickLookup = DQL, ButtonTable = BT }) == true)
+    local function inst(o) return setmetatable(o, { __index = DQL }) end
+    local dq = inst{ results = { 1, 2 }, word_boxes = { { y = 200, h = 40 } } }
+    DQL.init(dq)
+    check("dictionary: built as wide as the screen, the word's height of the serif",
+        seen.building == true and seen.width == Screen:getWidth() and type(seen.word_h) == "number")
+    check("dictionary: buttons in the sheet's order while KOReader builds it, capsules on its ButtonTable",
+        seen.rows == "prev_dict,highlight,wikipedia,search,next_dict | vocabulary" and capsuled == seen.bt)
+    check("dictionary: against the bottom edge, square, no side edges, rule on top",
+        dq.align == "bottom" and dq[1].align == "bottom" and dq.region.h == Screen:getHeight()
+        and dq.dict_frame.radius == 0 and dq.dict_frame.color == "white" and dq._lm_rule_bottom == false
+        and dq.dict_frame.padding_bottom > 0)
+    check("dictionary: nothing marked as being built afterwards", Dict.isBuilding(dq) == false)
+    G_reader_settings:saveSetting("dict_button_config", { layout = {} })
+    local dq2 = inst{ word_boxes = { { y = 1500, h = 40 } } }
+    capsuled = nil
+    DQL.init(dq2)
+    check("dictionary: a layout set in KOReader keeps its order (capsules only); word low -> against the top",
+        seen.rows == ids(koreader) and capsuled ~= nil and dq2.align == "top" and dq2._lm_rule_bottom == true)
+    G_reader_settings:delSetting("dict_button_config")
+    Dict.enabled = function() return false end
+    local dq3 = inst{ word_boxes = {} }
+    capsuled = nil
+    DQL.init(dq3)
+    check("dictionary: switch off -> KOReader's window as it is",
+        dq3.width == nil and dq3.align == nil and capsuled == nil and seen.rows == ids(koreader))
+    Dict.uninstall()
+    check("dictionary: uninstall restores KOReader's methods", DQL.init ~= nil and Dict._hooks == nil)
+    Dict.enabled, Dict.capsules = saved_enabled, saved_caps
+
+    -- header
+    local DL = require("librimela/dialogs")
+    local tb = { title = "Dizionario italiano", left_icon = "appbar.menu", with_bottom_line = true }
+    local owner = {}
+    tb.show_parent = owner
+    Dict._building = owner
+    DL.prepareTitle(tb)
+    Dict._building = nil
+    check("dictionary header: the name in capitals, the square and FINE, no line under it",
+        tb.title == "DIZIONARIO ITALIANO" and (tb.left_icon == "librimela.mark" or tb.left_icon == "librimela.mark.accent")
+        and tb.with_bottom_line == false
+        and DL.icon("librimela.fine") == "fine" and DL.icon("librimela.mark") == "mark", tostring(tb.title))
+    local other = { title = "Impostazioni" }
+    DL.prepareTitle(other)
+    check("other windows' titles stay in the serif, not in capitals", other.title == "Impostazioni" and other.right_icon == nil)
+    local set_to
+    local rb = { height = 50, init = function(self) self.inited = self.width end }
+    local tw = { bold = false, _face_adjusted = true, free = function(self) self.freed = true end }
+    local tb2 = { title_widget = tw, right_button = rb, setTitle = function(_, t) set_to = t end }
+    Dict.finishTitle(tb2)
+    tb2:setTitle("Wordnet")
+    check("dictionary header: label bold, next results' names in capitals too, FINE as wide as its letters",
+        tw.bold == true and tw.freed and tw._face_adjusted == nil and set_to == "WORDNET"
+        and rb.icon == "librimela.fine" and rb.inited == math.floor(50 * Dict.FINE_RATIO))
+
+    -- the rule along the bottom when the sheet hangs from the top
+    local frame = { radius = 5, bordersize = 2, dimen = { w = 100, h = 300 }, paintTo = function() end }
+    local win = { movable = { frame }, _lm_rule_bottom = true }
+    DL.restyleSheetFrame(win)
+    local ry
+    frame.paintTo(frame, { paintRect = function(_, _, y) ry = y end }, 0, 10)
+    check("dictionary against the top: the heavy rule along its bottom edge",
+        ry == 10 + 300 - Screen:scaleBySize(Tok.LENGTH.rule_heavy), tostring(ry))
 end
 
 print("== 4.14.0: the dictionary word in the serif, shaped again")

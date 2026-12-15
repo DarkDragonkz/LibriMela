@@ -1754,7 +1754,7 @@ do
     local function read(p) local f = io.open(PLUGIN_DIR .. "/" .. p, "r"); local s = f and f:read("*a") or ""; if f then f:close() end; return s end
     local main, an = read("main.lua"), read("librimela/annotations.lua")
     check("annotations: installed at start, after touch_menu (native lists keep their look)",
-        main:find('{ "touch_menu", "annotations", "dialogs", "goto_sheet", "selection" }', 1, true) ~= nil)
+        main:find('{ "touch_menu", "annotations", "dialogs", "goto_sheet", "selection", "dictionary" }', 1, true) ~= nil)
     check("annotations: hooks KOReader's two lists and falls back to them", an:find("\"onShowToc\", \"toc\"", 1, true) ~= nil
         and an:find("\"onShowBookmark\", \"bookmarks\"", 1, true) ~= nil and an:find("return orig(self, ...)", 1, true) ~= nil)
     check("annotations: switch on by default", Settings.DEFAULTS.annotations_screen == true)

@@ -49,6 +49,10 @@ DL.ICONS = {
     ["chevron.down"] = "chevron-down",
     ["close"] = "close",
     ["appbar.menu"] = "menu",
+    -- 4.14.0: the dictionary's header (dictionary.lua)
+    ["librimela.mark"] = "mark",
+    ["librimela.mark.accent"] = "mark-accent",
+    ["librimela.fine"] = "fine",
     -- D98 (EX-06, reopened by the user): the zoom modes of PDFs and comics
     ["zoom.page"] = "zoom-page",
     ["zoom.content"] = "zoom-content",
@@ -533,7 +537,8 @@ function DL.restyleDictWord(dq)
     if not (type(tw) == "table" and tw.face and type(tw.setText) == "function") then return false end
     local okW, W = pcall(req, "librimela/standalone/widgets")
     if not (okW and type(W) == "table" and W.serifFace) then return false end
-    local size = tw.face.orig_size or 22
+    local okD, Dict = pcall(req, "librimela/dictionary")
+    local size = (okD and Dict.isBuilding(dq) and Dict.WORD_SIZE) or tw.face.orig_size or 22
     local okf, face = pcall(W.serifFace, size, true)
     if not (okf and face) then return false end
     tw.face = face
@@ -558,7 +563,10 @@ function DL.restyleSheetFrame(win)
         paint(self, bb, x, y)
         local d = self.dimen
         if d and d.w then
-            bb:paintRect(x, y, d.w, px(Tok.LENGTH.rule_heavy), hex(DL.COLOR.ink))
+            -- 4.14.0: against the top edge (dictionary.lua) the rule faces the page below
+            local rh = px(Tok.LENGTH.rule_heavy)
+            local ry = rawget(win, "_lm_rule_bottom") and d.h and (y + d.h - rh) or y
+            bb:paintRect(x, ry, d.w, rh, hex(DL.COLOR.ink))
         end
     end, paint, "dictionary frame")
     return true
@@ -627,6 +635,8 @@ function DL.keepTitleLine(tb)
     return n
 end
 function DL.prepareTitle(tb)
+    local okD, Dict = pcall(req, "librimela/dictionary")
+    if okD and Dict.isBuilding(tb.show_parent) then return Dict.prepareTitle(tb) end
     if type(tb.title_face) == "nil" then
         local okW, W = pcall(require, "librimela/standalone/widgets")
         if okW and W.serifFace then
@@ -718,7 +728,12 @@ installAll = function(classes)
             local t = DL.buttonText(rawget(self, "text"))
             if t then self.text = t end
         end
-        return orig(self, ...)
+        local r = orig(self, ...)
+        -- 4.14.0: the dictionary's capsules (dictionary.lua) keep their colours when rebuilt
+        local fg, border = rawget(self, "_lm_fg"), rawget(self, "_lm_border")
+        if fg and type(self.label_widget) == "table" then self.label_widget.fgcolor = fg end
+        if border and type(self.frame) == "table" then self.frame.color = border end
+        return r
     end end)
     after(classes.KeyValuePage, "_populateItems", DL.restyleKeyValuePage, "book information")
     after(classes.BookStatusWidget, "init", DL.restyleBookStatus, "book status")

@@ -136,8 +136,9 @@ function LibriMela:installClassHooks()
     if not LibriMela.standaloneOn() then return false end
     -- D4.7 top menu rows; D7 M-2 «Indice e annotazioni» (after touch_menu: its list look
     -- stays for the native lists behind it); D4.8 KOReader's windows and generic icons
-    -- 4.12.0: «Vai a» as a sheet of LibriMela (goto_sheet); 4.14.0: the selection menu as a card
-    for _, m in ipairs({ "touch_menu", "annotations", "dialogs", "goto_sheet", "selection" }) do
+    -- 4.12.0: «Vai a» as a sheet of LibriMela (goto_sheet); 4.14.0: the selection menu as a card,
+    -- the dictionary as a sheet (dictionary, after dialogs: it wraps its restyle)
+    for _, m in ipairs({ "touch_menu", "annotations", "dialogs", "goto_sheet", "selection", "dictionary" }) do
         local ok, err = pcall(function() require("librimela/" .. m).install() end)
         if not ok then logger.warn("LibriMela: " .. m .. " not installed:", err) end
     end
