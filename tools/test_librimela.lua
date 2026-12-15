@@ -5028,7 +5028,8 @@ do
     local hits = 7
     local doc = { file = "/books/Il mare.epub" }
     function doc.getXPointer() return pos end
-    function doc.getPageFromXPointer(_, x) return tonumber(x:match("%[(%d+)%]")) end
+    local page_calls = 0
+    function doc.getPageFromXPointer(_, x) page_calls = page_calls + 1; return tonumber(x:match("%[(%d+)%]")) end
     function doc.getTextFromXPointers() end
     function doc.findAllText(_, text, _ci, _nb, max)
         rec("findAllText", text)
@@ -5100,9 +5101,12 @@ do
     -- the counter «2 / 7» reopens the page; a new word from there keeps the same start
     if row then row.callback() end
     calls = {}
+    local before_pages = page_calls
     local again = BS.show(rs, rs.last_search_text, true)
     check("counter: the page again, results not searched again", again.results and #again.results == 7
         and not called("findAllText"))
+    check("counter: the pages of the results not computed again (5000 with many results)",
+        page_calls - before_pages <= 1, page_calls - before_pages)
     again:setQuery("blu")
     check("counter: a new word keeps the start of the first search", rs.start_page == "/body/p[10]", tostring(rs.start_page))
     again:onClose()

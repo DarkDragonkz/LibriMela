@@ -182,6 +182,9 @@ function BS.pageClass()
     --- The results with their page and snippet (also what KOReader's own list shows).
     function Page:prepared()
         local rs, ui = self.rs, self.ui
+        -- 4.14.1: the same results again (the counter «7 / N»): their pages are known
+        local memo = rawget(rs, "_lm_prepared")
+        if memo and memo.src == rs.findall_results then return memo.out end
         local TextBoxWidget = require("ui/widget/textboxwidget")
         local PTF = { header = TextBoxWidget.PTF_HEADER or "", bold_start = TextBoxWidget.PTF_BOLD_START or "",
             bold_end = TextBoxWidget.PTF_BOLD_END or "" }
@@ -199,6 +202,7 @@ function BS.pageClass()
                 out[#out + 1] = { idx = i, page = page, item = item }
             end
         end
+        rawset(rs, "_lm_prepared", { src = rs.findall_results, out = out })
         return out
     end
 
