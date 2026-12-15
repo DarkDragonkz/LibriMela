@@ -90,6 +90,12 @@ function BS.summary(n, chapters)
     return s
 end
 
+--- Pure: are chapter labels worth showing? Not for a document without chapters
+-- (one group, no number: a PDF without a table of contents).
+function BS.showLabels(groups)
+    return not (#groups == 1 and groups[1].n == nil)
+end
+
 --- Pure: the chapter label («3 · Il sentiero · dove sei»).
 function BS.groupLabel(g)
     local parts = {}
@@ -303,7 +309,7 @@ function BS.pageClass()
             while i <= #flat do
                 local e = flat[i]
                 local block = VerticalGroup:new{ align = "left" }
-                if e.g ~= shown_group then
+                if e.g ~= shown_group and BS.showLabels(groups) then
                     local label = BS.groupLabel(e.g)
                     local lab
                     if e.g.here then

@@ -4871,6 +4871,8 @@ do
         g[1].items[1].idx == 4 and g[1].items[2].idx == 3 and g[2].items[1].idx == 2 and g[2].items[2].idx == 6)
     local none = BS.group({ { idx = 1, page = 3 } }, function() return nil end, 1)
     check("group: no chapters -> one group without number", #none == 1 and none[1].n == nil and none[1].here == false)
+    check("showLabels: none without chapters, shown with them", BS.showLabels(none) == false and BS.showLabels(g) == true
+        and BS.showLabels({ { n = 1 } }) == true)
 
     check("summary: counts", BS.summary(14, 4) == "14 risultati in 4 capitoli" and BS.summary(1, 1) == "1 risultato"
         and BS.summary(3, 1) == "3 risultati" and BS.summary(0, 0) == "Nessun risultato")
