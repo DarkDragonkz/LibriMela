@@ -98,7 +98,7 @@ function BA.items(fp, info, o)
     }
     local fm = Nav.fm()
     if fm and fm.bookinfo and type(fm.bookinfo.show) == "function" then
-        table.insert(items, { text = "Informazioni sul libro", icon = "text", callback = function() fm.bookinfo:show(fp) end })
+        table.insert(items, { text = "Informazioni sul libro", icon = "info", callback = function() fm.bookinfo:show(fp) end })
     end
     local fav = Data.inCollection(fp, "favorites")
     table.insert(items, { text = fav and "Togli dai Preferiti" or "Aggiungi ai Preferiti",

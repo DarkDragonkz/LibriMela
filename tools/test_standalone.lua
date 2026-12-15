@@ -646,6 +646,10 @@ do
         and Data.heatLevel(2400) == 3 and Data.heatLevel(3600) == 4)
     check("durations", Data.formatDuration(0) == "0 min" and Data.formatDuration(2700) == "45 min"
         and Data.formatDuration(7500) == "2 h 05 min")
+    local T26 = Data.summarize(rows, "2026-12-05", 26)
+    local tail = Data.heatTail(T26.heat, 12)
+    check("calendar 16/12: the last 12 of 26 weeks, today in the last column", tail.weeks == 12 and #tail.cells == 12
+        and tail.cells[12] == T26.heat.cells[26] and Data.heatTail(S.heat, 12) == S.heat and Data.HEAT_WEEKS_MAX == 26)
     local E = Data.summarize({}, "2026-12-05")
     check("no data: zeros, 12-week calendar", E.today_secs == 0 and E.streak == 0 and E.best_streak == 0 and E.heat.weeks == 12)
     check("weekday: 2026-12-07 is Monday", Data.weekday("2026-12-07") == 1 and Data.weekday("2026-12-06") == 7)

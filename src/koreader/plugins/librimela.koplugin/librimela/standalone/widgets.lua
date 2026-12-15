@@ -209,7 +209,8 @@ function W.coverTile(o)
     local text_w = o.width - more_w
     local texts = VerticalGroup:new{
         align = "left",
-        TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = text_w, padding = 0 },
+        -- 16/12/2026: the title takes the whole width, ⋯ sits on the caption's line
+        TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = o.width, padding = 0 },
     }
     -- D98: the Home's shelf shows the title only (o.compact), as the mockup
     if not o.compact then
@@ -222,11 +223,21 @@ function W.coverTile(o)
     local under
     if o.more_callback then
         local th = math.max(px(44), texts:getSize().h)
+        -- the text's touch area stops before ⋯ (the title may run on over it: painted,
+        -- not touched); ⋯ is level with the second line
+        local top = math.floor((th - texts:getSize().h) / 2)
+        local title_h = texts[1]:getSize().h
+        local cap_h = texts:getSize().h - title_h
+        local icon = UI.icon("more", 20)
+        local ih = icon:getSize().h
+        local icon_top = math.max(0, math.min(th - ih, top + title_h + math.floor((cap_h - ih) / 2)))
         under = HorizontalGroup:new{ align = "top",
             UI.Tap:new{ name = o.name and (o.name .. ":text") or nil, callback = o.callback, hold_callback = o.hold_callback,
                 LeftContainer:new{ dimen = Geom:new{ w = text_w, h = th }, texts } },
             UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
-                CenterContainer:new{ dimen = Geom:new{ w = more_w, h = th }, UI.icon("more", 20) } } }
+                VerticalGroup:new{ align = "center", VerticalSpan:new{ width = icon_top },
+                    CenterContainer:new{ dimen = Geom:new{ w = more_w, h = ih }, icon },
+                    VerticalSpan:new{ width = th - icon_top - ih } } } }
     else
         under = UI.Tap:new{ name = o.name and (o.name .. ":text") or nil, callback = o.callback, hold_callback = o.hold_callback, texts }
     end
@@ -539,34 +550,50 @@ function W.readingCard(o)
         table.insert(info, TextWidget:new{ text = W.fitParts(table.concat(by, " · "), W.fitsLine(face, false, text_w)),
             face = face, max_width = text_w, fgcolor = hex(W.C.text2), padding = 0 })
     end
-    local stats = W.cardStats(o)
-    if #stats > 0 then
-        local row = HorizontalGroup:new{ align = "top" }
-        for i, s in ipairs(stats) do
-            if i > 2 then break end
-            if i > 1 then table.insert(row, HorizontalSpan:new{ width = px(28) }) end
-            local bar_w = px(92)
-            table.insert(row, VerticalGroup:new{ align = "left",
-                TextWidget:new{ text = s.pct .. "%", face = UI.face(T.FONT_SIZE.number), bold = true, padding = 0 },
-                VerticalSpan:new{ width = px(4) },
-                W.capsText(s.label, T.FONT_SIZE.label_small, { max_width = math.floor((text_w - px(28)) / 2) }),
-                VerticalSpan:new{ width = px(4) },
-                UI.Track:new{ width = bar_w, height = px(T.LENGTH.track_h), value = s.pct / 100, fill = s.fill } })
-        end
-        table.insert(info, VerticalSpan:new{ width = px(8) })
-        table.insert(info, row)
-    elseif W.hasText(o.caption) then
-        table.insert(info, VerticalSpan:new{ width = px(8) })
-        table.insert(info, TextBoxWidget:new{ text = o.caption, face = UI.face(14), width = text_w,
-            fgcolor = hex(W.C.text2), bgcolor = hex(W.C.card), height = px(40), height_adjust = true,
-            height_overflow_show_ellipsis = true })
+    if W.hasText(o.note) then
+        -- «Aperto oggi alle 21:40»: when the book was last open (16/12/2026, the room
+        -- between the names and the progress line)
+        table.insert(info, VerticalSpan:new{ width = px(10) })
+        table.insert(info, W.capsText(o.note, T.FONT_SIZE.label_small, { color = W.C.text2, max_width = text_w }))
     end
-    -- the button sits at the bottom of the text column
-    local button = W.inkButton(W.resumeLabel(o), text_w, o.callback, { name = o.name and (o.name .. ":resume"), fit = true })
-    local used = info:getSize().h
-    local free = ch - used - button:getSize().h
-    table.insert(info, VerticalSpan:new{ width = math.max(px(8), free) })
-    table.insert(info, button)
+    -- 16/12/2026 (user: «tutto messo uno sopra l'altro»): the bottom of the column is
+    -- one line across its whole width, under it the percent on the left and «Riprendi»
+    -- on the right, both on the bottom edge of the cover
+    local stats = W.cardStats(o)
+    local button = W.inkButton(W.resumeLabel(o), math.floor(text_w * 0.62), o.callback,
+        { name = o.name and (o.name .. ":resume"), fit = true })
+    local bw, bh = button:getSize().w, button:getSize().h
+    local left = HorizontalGroup:new{ align = "center" }
+    local left_w = text_w - bw - px(12)
+    for i, s in ipairs(stats) do
+        if i > 2 then break end
+        if i > 1 then table.insert(left, HorizontalSpan:new{ width = px(16) }) end
+        local num = TextWidget:new{ text = s.pct .. "%", face = UI.face(T.FONT_SIZE.number), bold = true, padding = 0 }
+        table.insert(left, num)
+        if W.hasText(s.label) and left_w - num:getSize().w > px(40) then
+            table.insert(left, HorizontalSpan:new{ width = px(6) })
+            table.insert(left, W.capsText(s.label, T.FONT_SIZE.label_small,
+                { max_width = math.floor((left_w - num:getSize().w) / math.min(2, #stats)) - px(8) }))
+        end
+    end
+    if #stats == 0 and W.hasText(o.caption) then
+        table.insert(left, TextWidget:new{ text = o.caption, face = UI.face(14), max_width = left_w,
+            fgcolor = hex(W.C.text2), padding = 0 })
+    end
+    local lh = math.max(bh, left:getSize().h)
+    local bottom = OverlapGroup:new{ dimen = Geom:new{ w = text_w, h = lh },
+        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = lh }, left },
+        RightContainer:new{ dimen = Geom:new{ w = text_w, h = lh }, button } }
+    local foot = VerticalGroup:new{ align = "left" }
+    if #stats > 0 then
+        table.insert(foot, UI.Track:new{ width = text_w, height = px(T.LENGTH.track_h), value = stats[1].pct / 100,
+            fill = stats[1].fill })
+        table.insert(foot, VerticalSpan:new{ width = px(10) })
+    end
+    table.insert(foot, bottom)
+    local free = ch - info:getSize().h - foot:getSize().h
+    table.insert(info, VerticalSpan:new{ width = math.max(px(10), free) })
+    table.insert(info, foot)
     info:resetLayout() -- measured above: the cached offsets must include the new rows
     -- the card grows with its text (a two-line title), never cuts the button
     local inner_h = math.max(ch, info:getSize().h)

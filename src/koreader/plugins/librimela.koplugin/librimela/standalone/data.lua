@@ -1771,7 +1771,7 @@ function Data.readingInsights()
             if i > 3 then break end
             table.insert(top, { title = e.title, authors = e.authors, secs = e.secs })
         end
-        local out = { summary = Data.summarize(rows, today), books_week = count(week_start),
+        local out = { summary = Data.summarize(rows, today, Data.HEAT_WEEKS_MAX), books_week = count(week_start),
             books_month = count(month_start), books_year = count(year_start), top = top }
         return out
     end)
@@ -2006,6 +2006,19 @@ function Data.continueSplit(entries, n, status_of)
 end
 
 --- Calendar cell under (x, y), relative to the grid's top-left corner, or nil.
+--- 16/12/2026: the calendar keeps half a year; with «Più letti» at its side the
+-- screen shows the last 12 weeks, alone it fills the width with all of them.
+Data.HEAT_WEEKS_MAX = 26
+--- Pure: the last n weeks of a calendar (the same table when it has no more).
+function Data.heatTail(heat, n)
+    if type(heat) ~= "table" or type(heat.cells) ~= "table" then return heat end
+    local weeks = heat.weeks or #heat.cells
+    if weeks <= n then return heat end
+    local cells = {}
+    for c = weeks - n + 1, weeks do table.insert(cells, heat.cells[c]) end
+    return { weeks = n, cells = cells }
+end
+
 function Data.heatCellAt(heat, x, y, c, gap)
     if x < 0 or y < 0 or c <= 0 then return nil end
     local col, row = math.floor(x / (c + gap)) + 1, math.floor(y / (c + gap)) + 1

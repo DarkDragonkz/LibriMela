@@ -277,9 +277,26 @@ function Home:card(fp, w)
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
         percent = info.percent, percent_label = info.percent_label, -- S-12
         caption = info.caption, new_count = info.new_count, width = w, cover = self:coverFn(fp, info),
+        note = Home.lastReadText(Data.lastReadMap()[fp], os.time()),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showBookActions(fp, info) end,
     }
+end
+
+Home.MONTHS = { "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic" }
+--- Pure: when a book was last open, for the big card: «Aperto oggi alle 21:40»,
+-- «Aperto ieri alle 8:05», «Aperto 3 giorni fa», «Aperto il 2 dic». nil without a time.
+function Home.lastReadText(ts, now)
+    ts, now = tonumber(ts), tonumber(now)
+    if not ts or ts <= 0 or not now then return nil end
+    local t, n = os.date("*t", ts), os.date("*t", now)
+    local day = function(d) return os.time{ year = d.year, month = d.month, day = d.day, hour = 12 } end
+    local days = math.floor((day(n) - day(t)) / 86400 + 0.5)
+    local hm = ("%d:%02d"):format(t.hour, t.min)
+    if days <= 0 then return "Aperto oggi alle " .. hm end
+    if days == 1 then return "Aperto ieri alle " .. hm end
+    if days < 7 then return ("Aperto %d giorni fa"):format(days) end
+    return ("Aperto il %d %s"):format(t.day, Home.MONTHS[t.month])
 end
 
 function Home:row(fp, w)

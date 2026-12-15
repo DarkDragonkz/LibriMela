@@ -3,6 +3,10 @@
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
 ## Non rilasciato
+- Home: la scheda «Continua a leggere» usa tutta la larghezza. La barra di avanzamento va da un lato all'altro, sotto ci sono la percentuale a sinistra e «Riprendi» a destra, e una riga dice quando il libro è stato aperto l'ultima volta («Aperto oggi alle 21:40»).
+- Libreria: il titolo sotto la copertina usa tutta la larghezza; «•••» è sulla riga del tipo.
+- Statistiche: senza «Più letti» accanto, il calendario occupa tutta la larghezza e mostra sei mesi invece di tre.
+- Foglio del libro: «Informazioni sul libro» ha l'icona «i».
 
 ## 4.11.1 — 15/12/2026
 Correzioni dalla revisione di LibriMela 4.10.37 con Tascabile 0.43.2.

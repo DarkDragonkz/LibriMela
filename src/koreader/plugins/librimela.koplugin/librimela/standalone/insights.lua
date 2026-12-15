@@ -135,7 +135,12 @@ function Insights:build()
         -- 4.10.16: in landscape the room left can be tiny or negative: the calendar
         -- keeps a readable size and the screen scrolls (below)
         local grid_max_h = math.max(W.px(96), math.min(W.px(160), avail - used - totals_h - legend_h))
-        local grid, c, gap = W.heatmap(s.heat, math.floor(w * 0.56) - letters_w, grid_max_h, Data.heatLevel, today)
+        -- 16/12/2026: alone, the calendar takes the whole width (half a year); with
+        -- «Più letti» at its side, the last 12 weeks
+        local has_top = d.top and #d.top > 0
+        local heat = has_top and Data.heatTail(s.heat, 12) or s.heat
+        local grid, c, gap = W.heatmap(heat, (has_top and math.floor(w * 0.56) or w) - letters_w, grid_max_h,
+            Data.heatLevel, today)
         local gsize = grid:getSize()
         local letters = VerticalGroup:new{ align = "left" }
         for r = 1, 7 do
@@ -148,14 +153,14 @@ function Insights:build()
                 callback = function(ges)
                     local pos, gd = ges and ges.pos, grid.dimen
                     if not (pos and gd and gd.x) then return end
-                    local cell = Data.heatCellAt(s.heat, pos.x - gd.x, pos.y - gd.y, c, gap)
+                    local cell = Data.heatCellAt(heat, pos.x - gd.x, pos.y - gd.y, c, gap)
                     if cell then self:showDay(cell.day) end
                 end, grid } },
             LeftContainer:new{ dimen = Geom:new{ w = letters_w + gsize.w, h = legend_h },
                 HorizontalGroup:new{ align = "center", HorizontalSpan:new{ width = letters_w }, W.heatLegend(W.px(12)) } } }
         local block = HorizontalGroup:new{ align = "top", cal }
         local side_w = w - letters_w - gsize.w - side_gap
-        if d.top and #d.top > 0 and side_w >= W.px(150) then
+        if has_top and side_w >= W.px(150) then
             local row_h = W.px(46)
             local side = VerticalGroup:new{ align = "left",
                 W.text("Più letti · ultimi 7 giorni ›", 13, { color = W.C.text2, max_width = side_w }),
