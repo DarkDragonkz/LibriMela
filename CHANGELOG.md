@@ -2,7 +2,8 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
-## Non rilasciato
+## 4.13.1 — 15/12/2026
+«Vai a» con Scorri e la finestra di KOReader; correzioni dalla revisione della 4.13.0.
 
 - Aggiornamenti: «ultima» compare solo quando la versione è più nuova di quella installata (prima Tascabile poteva mostrare «Installata 0.43.4 · ultima 0.36.2», da un controllo vecchio).
 - «Vai a»: sotto la barra, oltre a «Fissa pagina» e «Vai alla fissata», ci sono «Scorri» (la finestra di KOReader per scorrere il libro) e «Altro…», che apre la finestra «Vai a» di KOReader per i salti relativi (+20, −5) e le percentuali con i decimali.
