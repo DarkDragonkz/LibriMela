@@ -4118,6 +4118,36 @@ do
     check("too tall: the rest in a scrolling box as high as the room left", sc and sc.dimen and sc[1] and sc[1][1] and sc[1][1][1] == rows[3])
 end
 
+print("== Aa panel: a choice keeps the rows where they were (review 4.10.37 + 0.43.2, 15/12/2026)")
+do
+    local Panel = require("librimela/panel")
+    local function box(y)
+        local s = { y = y }
+        function s:getScrolledOffset() return { x = 0, y = self.y } end
+        function s:setScrolledOffset(p) self.y = p.y end
+        return s
+    end
+    local fake = { _scroll = box(240), _scroll_max = 600, free = function() end }
+    fake.init = function(self) self._scroll = box(0); self._scroll_max = self.next_max or 600 end
+    Panel.rebuild(fake)
+    check("rebuild: the rows stay scrolled as before", fake._scroll.y == 240)
+    fake._scroll, fake.next_max = box(500), 300
+    Panel.rebuild(fake)
+    check("rebuild: never past the end when the rows got shorter", fake._scroll.y == 300)
+    fake._scroll = nil
+    Panel.rebuild(fake)
+    check("rebuild: a panel that did not scroll starts at the top", fake._scroll.y == 0)
+    local function w(h) return { getSize = function() return { w = 400, h = h } end } end
+    local rows = setmetatable({ w(50), w(16), w(900), w(900) }, { __index = {
+        getSize = function() return { w = 400, h = 1866 } end } })
+    local parent = {}
+    local out = Panel.fit(rows, 1500, parent)
+    check("fit: the scrolling box is kept on the panel, with its end",
+        parent._scroll == out[2] and type(parent._scroll_max) == "number" and parent._scroll_max >= 0)
+    Panel.fit(rows, 2000, parent)
+    check("fit: rows that fit leave no box behind", parent._scroll == nil)
+end
+
 print("== S-11: touch areas and names under the controls (UX analysis, 14/12/2026)")
 do
     local UI = require("librimela/ui")

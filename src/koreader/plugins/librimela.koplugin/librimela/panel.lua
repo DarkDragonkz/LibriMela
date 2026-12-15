@@ -218,6 +218,7 @@ end
 --- `rows` as they are when they fit in `max_h`; else the title row (and its space)
 -- above a ScrollableContainer with the rest (`scrollbar_w` set on the result).
 function Panel.fit(rows, max_h, parent)
+    if parent then parent._scroll, parent._scroll_max = nil, nil end
     local ok, size = pcall(function() return rows:getSize() end)
     if not ok or not size or size.h <= max_h or #rows < 3 then return rows end
     local okS, ScrollableContainer = pcall(require, "ui/widget/container/scrollablecontainer")
@@ -235,6 +236,9 @@ function Panel.fit(rows, max_h, parent)
         show_parent = parent, bg }
     local out = VerticalGroup:new{ align = "left", head, scroll }
     out.scrollbar_w = sbw
+    if parent then -- Panel:rebuild puts the rows back where they were
+        parent._scroll, parent._scroll_max = scroll, math.max(0, body:getSize().h - scroll.dimen.h)
+    end
     return out
 end
 
@@ -350,10 +354,15 @@ function Panel:onTapClose(_, ges)
     return true
 end
 
---- Rebuild in place (after a change) without closing.
+--- Rebuild in place (after a change) without closing. A panel that scrolls keeps
+-- its rows where they were (review 4.10.37: each choice went back to the top).
 function Panel:rebuild()
+    local off = self._scroll and self._scroll.getScrolledOffset and self._scroll:getScrolledOffset()
     self:free()
     self:init()
+    if off and self._scroll and self._scroll.setScrolledOffset then
+        self._scroll:setScrolledOffset({ x = 0, y = math.min(off.y or 0, self._scroll_max or 0) })
+    end
     UIManager:setDirty(self, "ui")
 end
 
