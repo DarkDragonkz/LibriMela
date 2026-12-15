@@ -2440,10 +2440,16 @@ do
         and frame.color == "hex#000000" and frame.bordersize == 4)
     local painted = {}
     frame.dimen = { w = 300, h = 120 }
+    local now_h = 120
+    frame.getSize = function() return { w = 300, h = now_h } end
     local fbb = { paintBorder = function(_, ...) painted[#painted + 1] = { ... } end }
     frame:paintTo(fbb, 10, 20)
     check("restyleWindow: the border painted again over the buttons (rounded corners)",
         #painted == 1 and painted[1][1] == 10 and painted[1][3] == 300 and painted[1][5] == 4 and painted[1][7] == 44)
+    -- 4.14.1: a window that grows keeps dimen of its first paint; the border follows its size of now
+    now_h = 180
+    frame:paintTo(fbb, 10, 20)
+    check("borderOnTop: the size of now, not the first paint's", #painted == 2 and painted[2][4] == 180, painted[2] and painted[2][4])
     check("borderOnTop: once per frame", DL.borderOnTop(frame) == false)
     local dframe = { radius = 4, bordersize = 1, paintTo = function() end }
     check("restyleWindow: the dictionary sheet keeps KOReader's border width",

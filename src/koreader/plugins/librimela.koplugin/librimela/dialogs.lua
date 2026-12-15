@@ -399,11 +399,11 @@ function DL.borderOnTop(frame)
     frame.paintTo = req("librimela/hooks").guardPaint(function(self, bb, x, y)
         paint(self, bb, x, y)
         local bs = self.bordersize or 0
-        local d = self.dimen
-        if bs > 0 and (self.radius or 0) > 0 and d and d.w then
+        if bs > 0 and (self.radius or 0) > 0 then
+            -- 4.14.1: the size of now (dimen keeps the one of the first paint)
+            local size = self:getSize()
             local m = self.margin or 0
-            local w, h = (self.width or d.w), (self.height or d.h)
-            bb:paintBorder(x + m, y + m, w - 2 * m, h - 2 * m, bs, self.color, self.radius, true)
+            bb:paintBorder(x + m, y + m, size.w - 2 * m, size.h - 2 * m, bs, self.color, self.radius, true)
         end
     end, paint, "window border")
     return true
