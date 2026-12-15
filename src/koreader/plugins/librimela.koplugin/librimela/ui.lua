@@ -566,8 +566,9 @@ local function capsule(w, h, bg, border, child)
 end
 
 --- Grey capsule with centred text (D7, mockup: «Recenti», «Filtri», «Raccolte»).
--- o = { text, width, height (46), size (15), name, callback, active }: `active` =
--- something is applied (black capsule, white text).
+-- o = { text, width, height (46), size (15), name, callback, active, outline }: `active` =
+-- something is applied (black capsule, white text); `outline` (4.14.0, «Cerca nel libro»):
+-- when off, white with a grey outline instead of grey.
 function UI.capsuleButton(o)
     local h = UI.px(o.height or 46)
     local w = o.width
@@ -575,8 +576,10 @@ function UI.capsuleButton(o)
     local fg = o.disabled and T.COLOR.text3 or (o.active and T.COLOR.surface or UI.COLOR.ink)
     local label = TextWidget:new{ text = o.text, face = UI.face(o.size or 15), bold = true, padding = 0,
         max_width = math.max(UI.px(10), w - 2 * UI.px(10)), fgcolor = hex(fg) }
-    local frame = capsule(w, h, o.active and UI.COLOR.ink or UI.COLOR.fill, o.active and UI.COLOR.ink or nil,
-        CenterContainer:new{ dimen = Geom:new{ w = w - (o.active and 2 * bs or 0), h = h - (o.active and 2 * bs or 0) }, label })
+    local bordered = o.active or o.outline
+    local frame = capsule(w, h, o.active and UI.COLOR.ink or (o.outline and T.COLOR.surface or UI.COLOR.fill),
+        o.active and UI.COLOR.ink or (o.outline and UI.COLOR.rule or nil),
+        CenterContainer:new{ dimen = Geom:new{ w = w - (bordered and 2 * bs or 0), h = h - (bordered and 2 * bs or 0) }, label })
     -- 4.13.1: a button that is off is only drawn (grey text, no tap)
     if o.disabled then return frame end
     return Tap:new{ callback = o.callback, name = o.name, frame }

@@ -1022,17 +1022,20 @@ end
 
 W.CLEAR_W = 56 -- the ✕ area at the right end of the search field
 --- Search field: grey capsule with the magnifier. o = { width, text, placeholder,
--- on_tap, on_clear, name }. With text and on_clear, a ✕ on the right clears it.
+-- on_tap, on_clear, name, outline }. With text and on_clear, a ✕ on the right clears it.
+-- `outline` (4.14.0, «Cerca nel libro»): white with the black outline, the ✕ in a grey circle.
 function W.searchField(o)
     local w, fh = o.width, px(W.SEARCH_FIELD_H)
     local has = type(o.text) == "string" and o.text ~= ""
+    local b = o.outline and px(2) or 0
     local field = FrameContainer:new{
-        width = w, height = fh, padding = 0, margin = 0, bordersize = 0,
-        radius = math.floor(fh / 2), background = hex(UI.COLOR.fill),
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = fh },
+        width = w, height = fh, padding = 0, margin = 0, bordersize = b,
+        color = o.outline and hex(W.C.ink) or nil,
+        radius = math.floor(fh / 2), background = hex(o.outline and W.C.surface or UI.COLOR.fill),
+        LeftContainer:new{ dimen = Geom:new{ w = w - 2 * b, h = fh - 2 * b },
             HorizontalGroup:new{ align = "center",
                 HorizontalSpan:new{ width = px(16) }, UI.icon("search", 22), HorizontalSpan:new{ width = px(12) },
-                W.text(has and o.text or (o.placeholder or "Cerca"), 17,
+                W.text(has and o.text or (o.placeholder or "Cerca"), o.outline and 18 or 17,
                     { color = has and W.C.ink or W.C.text2, max_width = math.max(px(W.MIN_TEXT_W), w - px(120)) }) } },
     }
     -- D6.1 (audit P-001): the field's tap covers the whole capsule and comes first,
@@ -1049,7 +1052,11 @@ function W.searchField(o)
     if has and o.on_clear then
         table.insert(row, RightContainer:new{ dimen = Geom:new{ w = w - px(8), h = fh },
             UI.Tap:new{ name = o.clear_name or "search:clear", callback = o.on_clear,
-                CenterContainer:new{ dimen = Geom:new{ w = px(44), h = fh }, UI.icon("close", 18) } } })
+                CenterContainer:new{ dimen = Geom:new{ w = px(44), h = fh }, o.outline
+                    and FrameContainer:new{ padding = 0, margin = 0, bordersize = 0, radius = px(18),
+                        background = hex(UI.COLOR.fill),
+                        CenterContainer:new{ dimen = Geom:new{ w = px(36), h = px(36) }, UI.icon("close", 16) } }
+                    or UI.icon("close", 18) } } })
     end
     return row
 end

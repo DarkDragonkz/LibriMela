@@ -3873,7 +3873,7 @@ do
         end
         return proxies[path]
     end
-    local mods = { "dialogs", "touch_menu", "annotations", "reader_tab", "goto_sheet", "selection", "dictionary" }
+    local mods = { "dialogs", "touch_menu", "annotations", "reader_tab", "goto_sheet", "selection", "dictionary", "book_search" }
     for _, m in ipairs(mods) do real_require("librimela/" .. m).uninstall() end
     require = function(path) -- luacheck: ignore 121
         if type(path) == "string" and not path:find("^librimela") then return proxy(path) end
@@ -3889,6 +3889,7 @@ do
         assert(real_require("librimela/goto_sheet").install(), "goto_sheet")
         assert(real_require("librimela/selection").install(), "selection")
         assert(real_require("librimela/dictionary").install(), "dictionary")
+        assert(real_require("librimela/book_search").install(), "book_search")
     end)
     require = real_require -- luacheck: ignore 121
     local lines = {}
@@ -4839,6 +4840,90 @@ do
         Sel.uninstall()
         check("uninstall puts KOReader's method back", RH.onShowHighlightMenu ~= nil and Sel._hooks == nil)
     end
+end
+
+print("== 4.14.0: «Cerca nel libro» (mockup «Cerca»)")
+do
+    local BS = require("librimela/book_search")
+    local toc = {
+        { title = "Prologo", page = 1, depth = 1 },
+        { title = "Il porto", page = 5, depth = 1 },
+        { title = "Una sezione", page = 7, depth = 2 },
+        { title = "Il sentiero", page = 20, depth = 1 },
+        { title = "Il faro", page = 40, depth = 1 },
+    }
+    local n, title = BS.chapterOf(toc, 8)
+    check("chapterOf: the top-level chapter (a section counts in its chapter)", n == 2 and title == "Il porto", n)
+    check("chapterOf: the first page of a chapter", (BS.chapterOf(toc, 20)) == 3)
+    check("chapterOf: no table of contents / page before it -> nil",
+        BS.chapterOf(nil, 3) == nil and BS.chapterOf({ { title = "A", page = 4, depth = 1 } }, 2) == nil)
+    check("chapterOf: depths starting at 2 still give the top level", (BS.chapterOf({ { title = "A", page = 1, depth = 2 },
+        { title = "B", page = 9, depth = 3 }, { title = "C", page = 10, depth = 2 } }, 11)) == 2)
+
+    local chap = function(p) return BS.chapterOf(toc, p) end
+    local items = { { idx = 1, page = 2 }, { idx = 2, page = 6 }, { idx = 3, page = 24 }, { idx = 4, page = 21 },
+        { idx = 5, page = 45 }, { idx = 6, page = 6 } }
+    local g = BS.group(items, chap, 22)
+    check("group: the chapter you are in first, marked", g[1].n == 3 and g[1].here == true and g[2].here == false)
+    check("group: then by the nearest result (5 at page 6, 6 at 45: 16 vs 23; 1 at 2: 20)",
+        g[2].n == 2 and g[3].n == 1 and g[4].n == 4, g[2].n .. g[3].n .. g[4].n)
+    check("group: inside a chapter by page, then by order found",
+        g[1].items[1].idx == 4 and g[1].items[2].idx == 3 and g[2].items[1].idx == 2 and g[2].items[2].idx == 6)
+    local none = BS.group({ { idx = 1, page = 3 } }, function() return nil end, 1)
+    check("group: no chapters -> one group without number", #none == 1 and none[1].n == nil and none[1].here == false)
+
+    check("summary: counts", BS.summary(14, 4) == "14 risultati in 4 capitoli" and BS.summary(1, 1) == "1 risultato"
+        and BS.summary(3, 1) == "3 risultati" and BS.summary(0, 0) == "Nessun risultato")
+    check("groupLabel: number, title, «dove sei»", BS.groupLabel({ n = 3, title = "Il sentiero", here = true })
+        == "3 · Il sentiero · dove sei" and BS.groupLabel({ n = 1, title = "Prologo" }) == "1 · Prologo"
+        and BS.groupLabel({}) == "Prima dei capitoli")
+
+    local PTF = { header = "H", bold_start = "<", bold_end = ">" }
+    check("snippet: KOReader's Poor Text Formatting, the word in bold",
+        BS.snippet({ prev_text = "il", matched_text = "mar", matched_word_suffix = "e", next_text = ", poi" }, PTF)
+            == "Hil <mare>, poi"
+        and BS.snippet({ prev_text = "il ", matched_text = "mare", next_text = "blu" }, PTF) == "Hil <mare> blu")
+    check("snippet: one flow, no space before an empty context",
+        BS.snippet({ prev_text = "", matched_text = "Capitolo", next_text = " 2\nQuesto è" }, PTF) == "H<Capitolo> 2 Questo è"
+        and BS.snippet({ prev_text = "reale.\n", matched_text = "Capitolo" }, PTF) == "Hreale. <Capitolo>")
+
+    check("options: v2026.03 has only the case", BS.options({}).case and not BS.options({}).whole)
+    local o = BS.options({ whole_words = false, search_types = { { flags = 0x01FF } } })
+    check("options: v2026.07+ whole words and accents", o.whole and o.accents)
+
+    -- hooks: the page instead of KOReader's dialog and list; KOReader's on error or when off
+    local RS = {}
+    function RS.onShowFulltextSearchInput() rec("native input") end
+    function RS.onShowFindAllResults() rec("native list") end
+    local saved_show, saved_enabled = BS.show, BS.enabled
+    local shown
+    BS.show = function(rs, q, cached) shown = { rs = rs, q = q, cached = cached } end
+    BS.enabled = function() return true end
+    check("install on ReaderSearch", BS.install(RS) == true)
+    local rs = setmetatable({ ui = { document = {} } }, { __index = RS })
+    calls = {}
+    check("hook: the search opens the page", rs:onShowFulltextSearchInput("mare") == true and shown.q == "mare"
+        and not called("native input"))
+    shown = nil
+    rs:onShowFindAllResults()
+    check("hook: no results yet -> KOReader's list (that asks)", shown == nil and called("native list"))
+    rs.findall_results, rs.last_search_text = { {} }, "mare"
+    calls = {}
+    rs:onShowFindAllResults()
+    check("hook: last results -> the page, cached", shown and shown.cached == true and shown.q == "mare"
+        and not called("native list"))
+    BS.show = function() error("boom") end
+    calls = {}
+    rs:onShowFulltextSearchInput()
+    check("hook: an error -> KOReader's dialog", called("native input"))
+    BS.show = saved_show
+    BS.enabled = function() return false end
+    calls = {}
+    rs:onShowFulltextSearchInput()
+    check("hook: restyle off -> KOReader's dialog", called("native input"))
+    BS.enabled = saved_enabled
+    BS.uninstall()
+    check("uninstall puts KOReader's methods back", BS._hooks == nil and rawget(RS, "onShowFulltextSearchInput") ~= nil)
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))
