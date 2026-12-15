@@ -2,6 +2,10 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+
+- Aggiornamenti: «ultima» compare solo quando la versione è più nuova di quella installata (prima Tascabile poteva mostrare «Installata 0.43.4 · ultima 0.36.2», da un controllo vecchio).
+
 ## 4.13.0 — 15/12/2026
 Altro e «Spegni» nello stile nuovo; «Vai a» più sicuro.
 

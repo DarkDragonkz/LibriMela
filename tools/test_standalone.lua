@@ -3815,6 +3815,13 @@ print("== Richieste 7-12 di Tascabile (UI API 1.5)")
 do
     local API = require("librimela/integration/ui")
     local UC = require("librimela/standalone/update_center")
+    -- review of 4.13.0: a stale «latest» older than the installed version (Tascabile
+    -- 0.43.4 with 0.36.2 from an old check) showed «ultima 0.36.2»: only when newer
+    check("4.13.1 Aggiornamenti: «ultima» only when newer", UC.subtitle({ installed = "0.43.4", latest = "0.36.2" }) == "Installata 0.43.4"
+        and UC.subtitle({ installed = "4.12.0", latest = "4.13.0" }) == "Installata 4.12.0 · ultima 4.13.0"
+        and UC.subtitle({ installed = "4.13.0", latest = "4.13.0" }) == "Installata 4.13.0"
+        and UC.subtitle({ installed = "2026.07.2-363", latest = "2026.08" }) == "Installata 2026.07.2-363 · ultima 2026.08",
+        UC.subtitle({ installed = "0.43.4", latest = "0.36.2" }))
     local Nav = require("librimela/standalone/nav")
     local Actions = require("librimela/actions")
     check("MINOR 5", API.MINOR >= 5 and type(API.highlightOn) == "function")

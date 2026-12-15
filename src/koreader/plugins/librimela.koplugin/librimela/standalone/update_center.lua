@@ -24,6 +24,18 @@ function UC.when(t, now)
     return string.format("%d %s %d", d.day, UC.MONTHS[d.month], d.year)
 end
 
+--- «ultima X» only when X is newer than the installed version (review of 4.13.0: an
+-- old check left Tascabile 0.43.4 with «ultima 0.36.2»). Versions that are not
+-- x.y.z (KOReader's 2026.07.2-363): when they differ, as before.
+function UC.showLatest(installed, latest)
+    if not latest or latest == installed then return false end
+    local U = require("librimela/updater")
+    if installed and U.parseVersion(installed) and U.parseVersion(latest) then
+        return U.newer(latest, installed)
+    end
+    return true
+end
+
 --- Grey lines of a row from a status table (pure, tested):
 -- { installed, latest, state, checked, error, note } ->
 -- { "Installata 4.2.0 · ultima 4.3.0", "Aggiornamento disponibile · controllo oggi 12:05", note / error }.
@@ -32,7 +44,7 @@ function UC.lines(st, now)
     local lines = {}
     local v = {}
     if st.installed then v[#v + 1] = "Installata " .. st.installed end
-    if st.latest and st.latest ~= st.installed then v[#v + 1] = "ultima " .. st.latest end
+    if UC.showLatest(st.installed, st.latest) then v[#v + 1] = "ultima " .. st.latest end
     if #v > 0 then lines[#lines + 1] = table.concat(v, " · ") end
     local s = {}
     local w = UC.when(st.checked, now)
