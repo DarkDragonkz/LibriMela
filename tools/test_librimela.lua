@@ -4258,5 +4258,220 @@ do
     check("S-11: the name is inside the button (the whole button answers)", inside["Vai a"] == true)
 end
 
+print("== 4.13.1: the fixes of the 4.12.0 and 4.13.0 reviews, through the code that uses them")
+do
+    local Goto = require("librimela/goto_sheet")
+    local Sheet = require("librimela/sheet")
+    local UI = require("librimela/ui")
+    local Controls = require("librimela/controls")
+    local function texts(w, out, seen)
+        out, seen = out or {}, seen or {}
+        if type(w) ~= "table" or seen[w] then return out end
+        seen[w] = true
+        if type(w.text) == "string" then out[#out + 1] = w.text end
+        for _, c in ipairs(w) do texts(c, out, seen) end
+        for _, k in ipairs({ "frame", "backdrop" }) do if rawget(w, k) then texts(w[k], out, seen) end end
+        return out
+    end
+    local function gotoUi(o)
+        o = o or {}
+        return {
+            document = { getPageCount = function() return 200 end, hasHiddenFlows = function() return o.flows end },
+            pagemap = o.labels and { wantsPageLabels = function() return true end } or nil,
+            getCurrentPage = function() return 10 end,
+            toc = { getTocTicksFlattened = function() return { 1, 50, 100, 150 } end,
+                getTocTitleByPage = function() return "Capitolo" end },
+            link = { location_stack = {}, addCurrentLocationToStack = function() rec("stack") end },
+            doc_settings = { has = function(_, k) return o.pinned and k == "pinned_page" end },
+            handleEvent = function(_, ev) rec("event", ev.name, tostring(ev.args[1])) end,
+        }
+    end
+    local function fakeRg()
+        return {
+            onPinPage = function(_, p, remove) rec(remove and "unpin" or "pin") end,
+            onGoToPinnedPage = function() rec("gotopinned") end,
+            onShowSkimtoDialog = function() rec("skim") end,
+        }
+    end
+    local function show(ui, rg)
+        shown = {}
+        local res = Goto.show(ui, rg)
+        return res, shown[#shown]
+    end
+
+    -- R1: «Vai» with nothing typed does not move the page (Percentuale and Capitolo too)
+    for _, mode in ipairs({ "percent", "chapter", "page" }) do
+        calls = {}
+        local _, sh = show(gotoUi(), fakeRg())
+        local tab = sh and findTap(sh, "goto_tab_" .. mode)
+        if tab and mode ~= "page" then tab.callback() end
+        local go = sh and findTap(sh, "goto_go")
+        if go then go.callback() end
+        check("R1 «Vai a» " .. mode .. ": «Vai» with nothing typed closes, no GotoPage",
+            go ~= nil and not called("event GotoPage") and called("close"))
+    end
+    calls = {}
+    do
+        local _, sh = show(gotoUi(), fakeRg())
+        findTap(sh, "goto_key_2").callback()
+        findTap(sh, "goto_key_5").callback()
+        findTap(sh, "goto_go").callback()
+        check("R1 «Vai a»: «2» «5» «Vai» goes to page 25, the place left saved first (Torna a p. N)",
+            called("event GotoPage 25") and calls[1] ~= nil and called("stack"))
+    end
+    -- R2: publisher's page numbers or hidden flows: KOReader's window
+    local r_labels, s_labels = show(gotoUi({ labels = true }), fakeRg())
+    local r_flows = Goto.show(gotoUi({ flows = true }), fakeRg())
+    check("R2 «Vai a»: publisher's numbers / hidden flows -> no sheet (KOReader's window)",
+        r_labels == nil and s_labels == nil and r_flows == nil)
+    -- R3: «Fissa pagina», long press to remove, «Vai alla fissata», «Scorri»
+    calls = {}
+    local _, sp = show(gotoUi({ pinned = true }), fakeRg())
+    findTap(sp, "goto_pin").callback()
+    check("R3 «Fissa pagina» pins the page", called("pin") and not called("unpin"))
+    calls = {}
+    _, sp = show(gotoUi({ pinned = true }), fakeRg())
+    findTap(sp, "goto_pin").hold_callback()
+    local box = shown[#shown]
+    if box and box.ok_callback then box.ok_callback() end
+    check("R3b long press on «Fissa pagina» asks, then removes the pin", box ~= sp and called("unpin"))
+    calls = {}
+    _, sp = show(gotoUi({ pinned = true }), fakeRg())
+    local gp = findTap(sp, "goto_pinned")
+    if gp then gp.callback() end
+    check("R3 «Vai alla fissata» with a pinned page", gp ~= nil and called("gotopinned"))
+    local _, snp = show(gotoUi(), fakeRg())
+    local function anyNamed(w, name, seen)
+        seen = seen or {}
+        if type(w) ~= "table" or seen[w] then return false end
+        seen[w] = true
+        if w.name == name then return true end
+        for _, c in ipairs(w) do if anyNamed(c, name, seen) then return true end end
+        return false
+    end
+    local off
+    for _, b in ipairs(Goto.extraButtons(gotoUi(), fakeRg(), function() end)) do
+        if b.name == "goto_pinned" then off = b end
+    end
+    check("N9 / 4.13.0 #4: without a pinned page «Vai alla fissata» is off: no callback, no tap area",
+        off and off.disabled == true and off.callback == nil
+        and not anyNamed(snp, "goto_pinned") and findTap(snp, "goto_pin") ~= nil)
+    calls = {}
+    findTap(snp, "goto_skim").callback()
+    check("4.13.0 #1: «Scorri» opens KOReader's skim window", called("skim"))
+    -- R3c and «Altro…»: the hook passes ReaderGoto to the sheet, «Altro…» opens KOReader's window
+    Goto.uninstall()
+    local RG = { onShowGotoDialog = function() rec("native goto") end }
+    Goto.install(RG)
+    local saved_enabled = Goto.enabled
+    Goto.enabled = function() return true end
+    local rg = setmetatable({ ui = gotoUi() }, { __index = function(_, k) return fakeRg()[k] or RG[k] end })
+    calls = {}
+    shown = {}
+    RG.onShowGotoDialog(rg)
+    local hs = shown[#shown]
+    check("R3c the hook shows the sheet with ReaderGoto's buttons", hs and findTap(hs, "goto_pin") ~= nil
+        and not called("native goto"))
+    local nat = hs and findTap(hs, "goto_native")
+    if nat then nat.callback() end
+    check("4.13.0 #1: «Altro…» opens KOReader's own window (+20, −5, decimals)", nat ~= nil and called("native goto"))
+    Goto.enabled = saved_enabled
+    Goto.uninstall()
+    -- 4.13.0 #3: in landscape the sheet fits (no scrolling, «⌫ 0 Vai» on screen)
+    local saved_w, saved_h = Screen.getWidth, Screen.getHeight
+    Screen.getWidth, Screen.getHeight = function() return 1680 end, function() return 1264 end
+    local used
+    local saved_m = Goto.metrics
+    Goto.metrics = function(...) used = { ... }; return saved_m(...) end
+    show(gotoUi(), fakeRg())
+    Goto.metrics = saved_m
+    check("4.13.0 #3 «Vai a» in landscape: the build takes the landscape sizes, which fit in 463",
+        used and used[1] == 1680 and used[2] == 1264
+        and Goto.contentHeight(Goto.metrics(1680, 1264)) <= 463 and Goto.contentHeight(Goto.metrics(1264, 1680)) > 463)
+
+    -- R8: the «Libro» tab takes RT.layout (cover 84 in landscape, 132 upright)
+    local RT = require("librimela/reader_tab")
+    local W = require("librimela/standalone/widgets")
+    local function coverH()
+        local got
+        local saved_cover = W.cover
+        W.cover = function(_, _, _, _, h) got = h; error("stop here") end
+        pcall(RT.buildPanel, { width = 1200 }, { path = PLUGIN, ui = { document = { file = "/a.epub" } } })
+        W.cover = saved_cover
+        return got
+    end
+    local land = coverH()
+    Screen.getWidth, Screen.getHeight = saved_w, saved_h
+    local up = coverH()
+    local bd = RT.bookData({ document = { file = "/a.epub", provider = "crengine", getPageCount = function() return 400 end },
+        getCurrentPage = function() return 10 end,
+        toc = { getTocTicks = function(_, l) return l == 1 and { 1, 200 } or nil end,
+            getTocTicksFlattened = function() return { 1, 50, 100, 200, 300 } end } })
+    check("4.13.0 #6 «Libro» tab: the bar's marks are the first-level chapters",
+        bd and bd.bar_ticks and #bd.bar_ticks == 2 and #bd.ticks == 5)
+    check("R8 «Libro» tab: cover 84 in landscape, 132 upright", land == Screen:scaleBySize(84)
+        and up == Screen:scaleBySize(132), tostring(land) .. " " .. tostring(up))
+
+    -- R4: an error inside a top-menu tab face draws KOReader's icon instead
+    local TMR = require("librimela/touch_menu")
+    local orig = { getSize = function() return { w = 200, h = 200 } end, paintTo = function() rec("orig paint") end }
+    local ib = { width = 200, height = 200, image = orig, horizontal_group = { "span", orig }, menu = { cur_tab = 1 } }
+    local made = TMR.faceButton(ib, "book", "Libro", 1, 220)
+    ib.image.icon = setmetatable({}, { __index = function() error("broken icon") end })
+    calls = {}
+    local okp = pcall(ib.image.paintTo, ib.image, {}, 0, 0)
+    check("R4 tab face: an error while painting -> KOReader's icon, KOReader keeps going",
+        made and okp and called("orig paint"))
+    -- R5: the dictionary frame: an error in our rule -> KOReader's frame
+    local DL = require("librimela/dialogs")
+    local frame = { radius = 5, bordersize = 2, dimen = { w = 100 }, paintTo = function() rec("frame paint") end }
+    local restyled = DL.restyleSheetFrame({ movable = { frame } })
+    calls = {}
+    local okd = pcall(frame.paintTo, frame, { paintRect = function() error("broken rule") end }, 0, 0)
+    check("R5 dictionary frame: an error in the rule -> KOReader's frame, no error out",
+        restyled == true and frame.radius == 0 and okd and called("frame paint"))
+
+    -- R6: the drawer from the top repaints its black rule too
+    local dr = Sheet:new{ from_top = true, title = "T", build = function() return {} end }
+    dr.backdrop.dimen, dr.frame.dimen = { tag = "all" }, { tag = "card" }
+    check("R6 drawer: the area repainted is the card and its rule", dr:area().tag == "all"
+        and dr[1] == dr.backdrop and dr.backdrop[1][1] == dr.frame and dr.backdrop[1][2] ~= nil)
+    -- R7: the band's text leaves room for the real buttons
+    local wide = { getSize = function() return { w = 300, h = 40 } end }
+    local band = UI.band{ width = 1200, text = "Capitolo 4", button = wide, left_button = wide }
+    local maxw
+    local function findText(w, seen)
+        seen = seen or {}
+        if type(w) ~= "table" or seen[w] then return end
+        seen[w] = true
+        if w.text == "Capitolo 4" then maxw = w.max_width end
+        for _, c in ipairs(w) do findText(c, seen) end
+    end
+    findText(band)
+    check("R7 band: the text stays out of «CHIUDI» / «‹ INDIETRO»", maxw ~= nil and maxw <= 1200 - 2 * 300, tostring(maxw))
+
+    -- N4-N7 and the power sheet's title
+    local ps = Controls.PowerSheet:new{ above_bar = true }
+    check("N4 power sheet in the Home: the whole bar free under it (black line included)",
+        ps.bottom_gap == Screen:scaleBySize(76))
+    local gs = Sheet:new{ title = "T", bottom_gap = 50, build = function() return {} end }
+    local col = gs[1] and gs[1][1]
+    check("N5 Sheet: bottom_gap leaves that space under the sheet", col and col[1] == gs.backdrop and col[2]
+        and col[2].width == 50)
+    local acts = { { icon = "exit", label = "Esci", name = "exit", callback = function() end } }
+    local c_top, c_no = UI.actionCard{ width = 500, actions = acts }, UI.actionCard{ width = 500, actions = acts, no_top = true }
+    check("N6 actionCard: the black rule on top, none with no_top (under a sheet's title)",
+        c_top[1][1].callback == nil and c_no[1][1].callback ~= nil)
+    local done = findTap(ps, "sheet_done")
+    local has_annulla = false
+    for _, t in ipairs(texts(done)) do if t:lower() == "annulla" then has_annulla = true end end
+    check("N7 power sheet: «ANNULLA», not «FINE»", has_annulla)
+    check("4.13.0 #5: the title follows the actions", Controls.powerTitle({ { name = "suspend" }, { name = "restart" },
+        { name = "exit" } }) == "Sospendi, riavvia, esci"
+        and Controls.powerTitle({ { name = "suspend" }, { name = "restart" }, { name = "exit" }, { name = "poweroff" } })
+            == "Spegni, sospendi, riavvia, esci"
+        and ps.title == Controls.powerTitle(Controls.powerActions()))
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

@@ -5,6 +5,11 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 ## Non rilasciato
 
 - Aggiornamenti: «ultima» compare solo quando la versione è più nuova di quella installata (prima Tascabile poteva mostrare «Installata 0.43.4 · ultima 0.36.2», da un controllo vecchio).
+- «Vai a»: sotto la barra, oltre a «Fissa pagina» e «Vai alla fissata», ci sono «Scorri» (la finestra di KOReader per scorrere il libro) e «Altro…», che apre la finestra «Vai a» di KOReader per i salti relativi (+20, −5) e le percentuali con i decimali.
+- «Vai a»: «Vai alla fissata» senza una pagina fissata è grigio e non risponde (prima prendeva i tocchi nell'angolo in alto a sinistra dello schermo).
+- «Vai a» in orizzontale entra nello schermo: tasti e spazi più bassi, la riga «⌫ 0 Vai» resta in vista.
+- Il foglio «Spegni» si chiama come le azioni che mostra: sul Kindle, che non si spegne da KOReader, «Sospendi, riavvia, esci» (anche la voce in Altro). Le azioni sono tre; con «Spegni» quattro. Nella Home il foglio non copre più la riga nera della barra in basso.
+- Scheda «Libro»: i segni sulla barra sono i capitoli di primo livello; in un indice con moltissime voci ne resta una parte, a distanza regolare (prima, oltre una cinquantina di voci, la barra restava senza segni).
 
 ## 4.13.0 — 15/12/2026
 Altro e «Spegni» nello stile nuovo; «Vai a» più sicuro.
