@@ -2,6 +2,19 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.14.1 — 15/12/2026
+Ricerca nel libro: ↺ torna alla pagina di partenza; correzioni dalla revisione della 4.14.0.
+
+- Cerca nel libro: dopo aver toccato un risultato, ↺ nella barra «1 / N» riporta alla pagina da cui è partita la ricerca (prima restava sul risultato, o andava alla pagina di una ricerca vecchia, e toglieva anche il punto di ritorno di «Indietro»).
+- Cerca nel libro: aperta dal menu o dalla 🔍 della barra, il campo ha già l'ultima parola cercata, come in KOReader.
+- Cerca nel libro: la capsula «Altro…» apre la finestra di ricerca di KOReader, con ◁ ▷ (cerca avanti e indietro da qui) e le espressioni regolari.
+- Cerca nel libro: quando KOReader si ferma al suo limite (5000) compare «Troppi risultati» e il riassunto dice «Primi 5000 risultati».
+- Cerca nel libro: riaperta dal contatore «7 / N», la pagina compare subito anche con migliaia di risultati.
+- Selezione: da «…» su un'evidenziazione già fatta la scheda non offre più «Evidenzia» e «Nota» (KOReader li spegne lì: creavano una seconda evidenziazione uguale).
+- Selezione: in modalità notte i pallini dei colori hanno il colore giusto. La didascalia dice solo quante parole sono selezionate (le «stanghette da trascinare» non esistono).
+- Dizionario: il foglio non copre più la riga di stato del libro; con «Finestra grande» di KOReader resta la finestra di KOReader.
+- Se qualcosa va storto nella pagina di ricerca, nella scheda della selezione o nel riscontro al tocco del dizionario, compare la finestra di KOReader invece di fermarsi.
+
 ## 4.14.0 — 15/12/2026
 Nel libro: selezione, dizionario e ricerca nello stile nuovo; finestre col bordo nero.
 
