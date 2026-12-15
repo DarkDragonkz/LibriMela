@@ -540,44 +540,31 @@ end
 
 --- Pure (review 4.11.3 + 0.43.4): which numbers and labels of a card fit in `left_w`.
 -- items = { { num = width, label = natural width or 0 }, ... } (at most two), g = {
--- between (space between two stats), label_gap (number to label), min_label }.
--- Returns one { label = width (0 = no label) } per number shown, from the first: the
--- second number gives up before the first, labels share the room left (a short one
--- keeps its width) and the second gives up when a share would be under min_label.
--- Everything shown fits in left_w.
+-- between (space between two stats), label_gap (number to label) }. Returns one
+-- { label = width (0 = no label) } per stat shown, from the first. A label is never
+-- cut («CAP.…» told nothing): both stats with their labels, or the first alone with
+-- its label, or its number alone, or nothing; two numbers without names would not
+-- say which is which. Everything shown fits in left_w.
 function W.statsFit(left_w, items, g)
-    local out = {}
     left_w = tonumber(left_w) or 0
-    local shown = math.min(#items, 2)
-    local function numsW(k)
+    local function width(k, labels)
         local w = 0
-        for i = 1, k do w = w + items[i].num + (i > 1 and g.between or 0) end
+        for i = 1, k do
+            w = w + items[i].num + (i > 1 and g.between or 0)
+            if labels and (items[i].label or 0) > 0 then w = w + g.label_gap + items[i].label end
+        end
         return w
     end
-    while shown > 0 and numsW(shown) > left_w do shown = shown - 1 end
-    if shown == 0 then return out end
-    local room = left_w - numsW(shown)
-    local want = {}
-    for i = 1, shown do
-        out[i] = { label = 0 }
-        if (items[i].label or 0) > 0 then table.insert(want, i) end
+    local function out(k, labels)
+        local t = {}
+        for i = 1, k do t[i] = { label = labels and (items[i].label or 0) or 0 } end
+        return t
     end
-    for k = #want, 1, -1 do
-        local idx = {}
-        for j = 1, k do idx[j] = want[j] end
-        table.sort(idx, function(x, y) return items[x].label < items[y].label end)
-        local rest, alloc, ok = room - k * g.label_gap, {}, true
-        for j, i in ipairs(idx) do
-            local a = math.min(items[i].label, math.floor(rest / (k - j + 1)))
-            alloc[i], rest = a, rest - a
-            if a < math.min(g.min_label, items[i].label) then ok = false end -- a short label whole is fine
-        end
-        if ok then
-            for i, a in pairs(alloc) do out[i].label = a end
-            return out
-        end
-    end
-    return out
+    local n = math.min(#items, 2)
+    if n == 2 and width(2, true) <= left_w then return out(2, true) end
+    if n >= 1 and width(1, true) <= left_w then return out(1, true) end
+    if n >= 1 and width(1, false) <= left_w then return out(1, false) end
+    return {}
 end
 
 --- Pure: width of the text column of the reading card, never under READING_MIN_TEXT_W
@@ -626,7 +613,7 @@ function W.readingCard(o)
     -- one line across its whole width, under it the percent on the left and «Riprendi»
     -- on the right, both on the bottom edge of the cover
     local stats = W.cardStats(o)
-    local g = { between = px(16), label_gap = px(6), min_label = px(40) }
+    local g = { between = px(16), label_gap = px(6) }
     local nums, items = {}, {}
     for i, st in ipairs(stats) do
         if i > 2 then break end

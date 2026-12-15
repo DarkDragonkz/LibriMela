@@ -16,7 +16,7 @@ Nel libro: menu e pannelli nello stile nuovo.
 - «Vai a» è un foglio di LibriMela sopra la pagina: schede Pagina, Percentuale e Capitolo, il numero grande, la barra del libro (toccala o trascinala: la pagina dietro cambia subito, così vedi dove arrivi), il tastierino e «Vai». «Torna a p. N» riporta dov'eri prima. Si apre da ogni punto: menu, gesti, controlli al centro. Con un libro senza numeri di pagina resta la finestra di KOReader.
 - Dizionario: angoli dritti e una riga nera in alto, come i fogli.
 - Indice: il capitolo che stai leggendo è su grigio, col quadratino arancio e «SEI QUI · PAGINA 128» sotto il titolo. Il titolo del menu Indice e segnalibri, con le grazie, è più grande.
-- Home, scheda «Continua a leggere» di una serie: «Riprendi» non copre più il secondo numero. Numeri ed etichette («CAP. 182», «SERIE») si dividono lo spazio che resta; se non basta, «Riprendi» lascia il nome del capitolo, poi l'etichetta che non ci sta si toglie intera invece di essere tagliata.
+- Home, scheda «Continua a leggere» di una serie: «Riprendi» non copre più il secondo numero. Se manca spazio, «Riprendi» lascia il nome del capitolo; se ancora non bastasse, resta il primo numero con il suo nome intero («CAP. 182»), mai un nome tagliato come «CAP.…».
 - Con un DPI personalizzato molto alto la scheda e le altre righe della Home non mandano più in errore KOReader: i testi hanno una larghezza minima.
 - Finestre di KOReader con caselle (per esempio la ricerca nel libro): la ✓ sta dentro la casella; prima era grande quasi il doppio.
 - Il messaggio della prima installazione spiega i menu di adesso (non parla più di «stile Apple Books» né della scheda «Tipografia»).

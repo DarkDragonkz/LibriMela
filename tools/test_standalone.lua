@@ -5461,40 +5461,39 @@ do
         -- review 4.11.3 + 0.43.4 (15/12/2026): in a series' card «Riprendi» covered the second
         -- number, SERIE was missing and CAP. cut: numbers and labels share what is left
         -- of the button, and what does not fit gives up whole
-        local g = { between = 16, label_gap = 6, min_label = 40 }
+        local g = { between = 16, label_gap = 6 }
         local two = { { num = 60, label = 80 }, { num = 60, label = 60 } }
         local function labels(f) local t = {} for i, x in ipairs(f) do t[i] = x.label end return table.concat(t, ",") end
-        check("4.12.0 card numbers: room for all, labels at their width", type(Wd.statsFit) == "function"
+        check("4.12.0 card numbers: room for all, labels whole", type(Wd.statsFit) == "function"
             and #Wd.statsFit(400, two, g) == 2 and labels(Wd.statsFit(400, two, g)) == "80,60")
         if type(Wd.statsFit) == "function" then
-            check("4.12.0 card numbers: tight, both labels share the room (cut, not hidden)",
-                #Wd.statsFit(250, two, g) == 2 and labels(Wd.statsFit(250, two, g)) == "51,51")
-            check("4.12.0 card numbers: a short label keeps its width, the other gets the rest",
-                labels(Wd.statsFit(260, { { num = 60, label = 30 }, { num = 60, label = 200 } }, g)) == "30,82")
-            check("4.12.0 card numbers: tighter, the second label gives up, the first keeps its room",
-                #Wd.statsFit(200, two, g) == 2 and labels(Wd.statsFit(200, two, g)) == "58,0")
-            check("4.12.0 card numbers: no room for labels, both numbers", labels(Wd.statsFit(140, two, g)) == "0,0")
-            check("4.12.0 card numbers: no room for two numbers, the first alone", #Wd.statsFit(100, two, g) == 1
-                and labels(Wd.statsFit(100, two, g)) == "0")
-            check("4.12.0 card numbers: not even one number, nothing (never under the button)", #Wd.statsFit(50, two, g) == 0
+            check("4.12.0 card numbers: no room for both with names, the first with its whole name (never «CAP.…»)",
+                labels(Wd.statsFit(287, two, g)) == "80" and labels(Wd.statsFit(288, two, g)) == "80,60"
+                and labels(Wd.statsFit(200, two, g)) == "80")
+            check("4.12.0 card numbers: no room for the first name, its number alone",
+                #Wd.statsFit(140, two, g) == 1 and labels(Wd.statsFit(140, two, g)) == "0"
+                and labels(Wd.statsFit(60, two, g)) == "0")
+            check("4.12.0 card numbers: not even one number, nothing (never under the button)", #Wd.statsFit(59, two, g) == 0
                 and #Wd.statsFit(-20, two, g) == 0)
             check("4.12.0 card numbers: a stat without label takes no label room",
-                labels(Wd.statsFit(220, { { num = 60, label = 0 }, { num = 60, label = 80 } }, g)) == "0,78")
+                labels(Wd.statsFit(222, { { num = 60, label = 0 }, { num = 60, label = 80 } }, g)) == "0,80"
+                and labels(Wd.statsFit(221, { { num = 60, label = 0 }, { num = 60, label = 80 } }, g)) == "0")
             local over
             for lw = -10, 420, 3 do
                 for _, items in ipairs({ two, { { num = 60, label = 30 }, { num = 60, label = 200 } }, { { num = 70, label = 90 } } }) do
                     local f, used = Wd.statsFit(lw, items, g), 0
+                    if #f == 2 and (f[1].label ~= items[1].label or f[2].label ~= items[2].label) then over = lw end
                     for i, x in ipairs(f) do
                         used = used + items[i].num + (i > 1 and g.between or 0)
                         if x.label > 0 then
                             used = used + g.label_gap + x.label
-                            if x.label < math.min(g.min_label, items[i].label) or x.label > items[i].label then over = lw end
+                            if x.label ~= items[i].label then over = lw end
                         end
                     end
                     if used > math.max(0, lw) then over = lw end
                 end
             end
-            check("4.12.0 card numbers: at every width they fit, labels never under the minimum or over their width",
+            check("4.12.0 card numbers: at every width they fit, labels only whole, two numbers only with their names",
                 over == nil, over)
             local scr = require("device").screen
             local s_s = scr.scaleBySize
