@@ -162,8 +162,8 @@ function Dict.capsules(bt, primary_id)
             w._lm_pill = w.radius
             if type(w.label_widget.free) == "function" then w.label_widget:free() end
             w:init()
-            w._doFeedbackHighlight = Dict.feedbackOn
-            w._undoFeedbackHighlight = Dict.feedbackOff
+            w._doFeedbackHighlight = Dict.guardFeedback(Dict.feedbackOn, "_doFeedbackHighlight")
+            w._undoFeedbackHighlight = Dict.guardFeedback(Dict.feedbackOff, "_undoFeedbackHighlight")
             n = n + 1
             return
         end
@@ -177,6 +177,20 @@ function Dict.capsules(bt, primary_id)
     walk(bt.container or bt[1], 0)
     for i = #groups, 1, -1 do groups[i]:resetLayout() end
     return n
+end
+
+--- 4.14.1: the feedback runs inside a tap; at an error, KOReader's own feedback for this
+-- button from then on (the error would stop KOReader).
+function Dict.guardFeedback(mine, field)
+    return function(b, ...)
+        local ok, err = pcall(mine, b, ...)
+        if ok then return end
+        logger.warn("LibriMela dictionary: KOReader's tap feedback kept:", err)
+        rawset(b, "_doFeedbackHighlight", nil)
+        rawset(b, "_undoFeedbackHighlight", nil)
+        local native = b[field]
+        if type(native) == "function" then pcall(native, b, ...) end
+    end
 end
 
 --- Tap feedback of a capsule: only the capsule changes colour. KOReader's own
@@ -264,12 +278,25 @@ function Dict.finishTitle(tb)
 end
 Dict.FINE_RATIO = 1.4 -- icons/lm-fine.svg is 42 × 30
 
+--- KOReader's «Finestra grande» (its own test in DictQuickLookup:init, a local there).
+function Dict.isLarge(dq)
+    if dq.is_wiki_fullpage or dq.temp_large_window then return true end
+    local ok, on = pcall(function() return G_reader_settings:isTrue("dict_largewindow") end) -- luacheck: ignore
+    return ok and on == true
+end
+
 --- The sheet in place: full width, docked; the rule along the edge that faces the page.
+-- 4.14.1: above the book's status bar when it is shown (KOReader's window leaves it).
 function Dict.place(dq)
     local Screen = require("device").screen
     local Geom = require("ui/geometry")
-    if dq.is_large_window or dq.is_wiki_fullpage or type(dq[1]) ~= "table" then return false end
+    if Dict.isLarge(dq) or type(dq[1]) ~= "table" then return false end
     local sw, sh = Screen:getWidth(), Screen:getHeight()
+    local view = dq.ui and dq.ui.view
+    if type(view) == "table" and view.footer_visible and type(view.footer) == "table" then
+        local okF, fh = pcall(view.footer.getHeight, view.footer)
+        if okF and type(fh) == "number" and fh > 0 and fh < sh / 4 then sh = sh - fh end
+    end
     local frame = dq.dict_frame
     if type(frame) ~= "table" then return false end
     -- room under the last capsule (KOReader's window ends on its buttons)

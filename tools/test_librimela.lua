@@ -4600,6 +4600,19 @@ do
     nav:_undoFeedbackHighlight()
     check("dictionary capsules: an icon capsule (‹ ›) inverts its icon, then not",
         inv == true and nav.label_widget.invert == nil and nav[1].background == "white")
+    -- 4.14.1: an error in our feedback (inside a tap) gives KOReader's back, it does not stop KOReader
+    local bad = fakeButton("bad")
+    Dict.capsules({ container = group(bad) })
+    local native_fb = {}
+    setmetatable(bad, { __index = { _doFeedbackHighlight = function() native_fb[#native_fb + 1] = "on" end,
+        _undoFeedbackHighlight = function() native_fb[#native_fb + 1] = "off" end } })
+    bad[1] = { dimen = { x = 0, y = 0, w = 10, h = 10 } }
+    bad.label_widget = setmetatable({}, { __newindex = function() error("boom") end })
+    bad.text = "Wikipedia"
+    local okF = pcall(function() bad:_doFeedbackHighlight(); bad:_undoFeedbackHighlight() end)
+    check("dictionary capsules: an error in the feedback -> KOReader's feedback, no error out",
+        okF and native_fb[1] == "on" and native_fb[2] == "off" and rawget(bad, "_doFeedbackHighlight") == nil,
+        table.concat(native_fb, ","))
 
     -- the hooks around KOReader's window
     local DQL, BT = {}, {}
@@ -4635,6 +4648,19 @@ do
         and dq.dict_frame.radius == 0 and dq.dict_frame.color == "white" and dq._lm_rule_bottom == false
         and dq.dict_frame.padding_bottom > 0)
     check("dictionary: nothing marked as being built afterwards", Dict.isBuilding(dq) == false)
+    -- 4.14.1: the status bar of the book stays visible (as KOReader's window leaves it)
+    local dqf = inst{ results = { 1 }, word_boxes = { { y = 200, h = 40 } },
+        ui = { view = { footer_visible = true, footer = { getHeight = function() return 40 end } } } }
+    DQL.init(dqf)
+    check("dictionary: the status bar stays visible under the sheet", dqf.region.y == 0
+        and dqf.region.h == Screen:getHeight() - 40, dqf.region and dqf.region.h)
+    -- «Finestra grande» (KOReader's setting): KOReader's window as it is
+    G_reader_settings:saveSetting("dict_largewindow", true)
+    local dql = inst{ results = { 1 }, word_boxes = { { y = 200, h = 40 } } }
+    DQL.init(dql)
+    G_reader_settings:delSetting("dict_largewindow")
+    check("dictionary: «Finestra grande» keeps KOReader's window", dql.align == nil and dql.region == nil
+        and dql.dict_frame.radius == 8)
     G_reader_settings:saveSetting("dict_button_config", { layout = {} })
     local dq2 = inst{ word_boxes = { { y = 1500, h = 40 } } }
     capsuled = nil
