@@ -1,4 +1,4 @@
-# Content Provider API di LibriMela (versione 1, MINOR 3)
+# Content Provider API di LibriMela (versione 1, MINOR 4)
 
 Permette a un altro plugin (oggi Tascabile) di mostrare i suoi contenuti nella Home,
 nella Libreria e in Cerca di LibriMela, **una voce per contenuto** (per esempio una
@@ -37,7 +37,7 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 |---|---|---|---|
 | `id` | parola (lettere, cifre, `_`, `-`) | sì | chiave del fornitore; una seconda registrazione con lo stesso id sostituisce la prima |
 | `label` | stringa | no | titolo del menu delle azioni («One Piece · Tascabile») |
-| `items()` | `→ { voce, … }` | sì | elenco delle voci; **solo memoria o file locali, mai rete**; tenuto in cache finché il fornitore chiama `changed(id)` |
+| `items(opts)` | `→ { voce, … }` | sì | elenco delle voci; **solo memoria o file locali, mai rete**; tenuto in cache finché il fornitore chiama `changed(id)`. Dalla MINOR 4 (LibriMela 4.11.1) `opts = { new_badge = true }`: LibriMela mostra da sé `new_count` («1 nuovo», «3 nuovi»), quindi la `caption` non deve ripeterlo. Un fornitore che non legge `opts` funziona come prima |
 | `open(key, ctx)` | funzione | sì | tocco su una voce; `ctx = { origin = "home" \| "library" }`; la finestra del fornitore si apre **sopra** la schermata di LibriMela, che resta sotto per il ritorno |
 | `actions(key, ctx)` | `→ { { text, callback }, … }` | no | **ignorato dalla 4.10.25** (D89): le azioni si dichiarano con `item_actions` e `run` (MINOR 1) |
 | `owns(path)` | `→ bool` | no | un file locale che appartiene a una voce (capitolo scaricato, file temporaneo): escluso da Libreria, Continua a leggere, Recenti, Da leggere, Aggiunti |
@@ -153,7 +153,7 @@ Compatibilità: `unread = true` vale `status = "unread"`; `offline = true/false`
 
 | Funzione | Descrizione |
 |---|---|
-| `MINOR` | `2` (dalla 4.10.10: campo facoltativo `updated_time`) |
+| `MINOR` | `4` (2 dalla 4.10.10: `updated_time`; 3 dalla 4.10.37: `progress_label`; 4 dalla 4.11.1: `items(opts)` con `new_badge`) |
 | `ACTION_INFO`, `ACTION_ORDER`, `STATUSES`, `STORAGE`, `STORAGE_LABEL` | tabelle delle azioni standard, degli stati e delle provenienze |
 | `capabilities(p)` | insieme delle capacità |
 | `itemActions(p, key, origin)` | azioni normalizzate di una voce (mai vuoto: «Apri») |

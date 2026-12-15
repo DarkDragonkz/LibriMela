@@ -422,7 +422,7 @@ function Library:tile(it, tw)
     local info = Data.bookInfo(fp)
     return W.coverTile{
         name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent,
-        caption = Library.tileCaption(info, self.homonyms and self.homonyms[fp]),
+        caption = Library.tileCaption(info, self.homonyms and self.homonyms[fp]), new_count = info.new_count,
         width = tw, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
         hold_callback = function() self:showBookActions(fp, info) end,

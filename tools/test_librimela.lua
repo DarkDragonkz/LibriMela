@@ -3717,7 +3717,7 @@ do
         and src:find("local inner_h = math.max(ch, info:getSize().h)", 1, true) and true or false)
     check("card: authors via authorsText; tile caption via fitParts",
         src:find("W.authorsText(o.authors)", 1, true)
-        and src:find("W.fitParts(o.caption or", 1, true) and true or false)
+        and src:find("W.fitParts(W.withNew(o.caption or", 1, true) and true or false)
 end
 
 do -- backup: a copy counts only if it really happened (S-11)
@@ -4116,6 +4116,20 @@ do
     check("too tall: the title row stays on top", head and head[1] == rows[1] and head[2] == rows[2])
     local sc = out[2]
     check("too tall: the rest in a scrolling box as high as the room left", sc and sc.dimen and sc[1] and sc[1][1] and sc[1][1][1] == rows[3])
+end
+
+print("== Content API MINOR 4: items() is told that LibriMela shows the new chapters (S-12, 15/12/2026)")
+do
+    local R = require("librimela/content/registry")
+    local got
+    R.register({ id = "nb_test", items = function(o) got = o; return { { key = "a", title = "A" } } end, open = function() end })
+    R.changed("nb_test")
+    local list = R.items("nb_test")
+    check("items(opts): new_badge = true", type(got) == "table" and got.new_badge == true and #list == 1)
+    check("Content API MINOR 4", R.MINOR >= 4)
+    local old_items_ok = R.register({ id = "nb_old", items = function() return { { key = "b", title = "B" } } end, open = function() end })
+    check("a provider that ignores opts works as before", old_items_ok and #R.items("nb_old") == 1)
+    R.unregister("nb_test"); R.unregister("nb_old")
 end
 
 print("== Aa panel: a choice keeps the rows where they were (review 4.10.37 + 0.43.2, 15/12/2026)")

@@ -276,7 +276,7 @@ function Home:card(fp, w)
     return W.readingCard{
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
         percent = info.percent, percent_label = info.percent_label, -- S-12
-        caption = info.caption, width = w, cover = self:coverFn(fp, info),
+        caption = info.caption, new_count = info.new_count, width = w, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showBookActions(fp, info) end,
     }
@@ -286,7 +286,7 @@ function Home:row(fp, w)
     local info = Data.bookInfo(fp)
     return W.readingRow{
         name = "book:" .. fp, title = info.title, kind = info.kind, caption = info.caption,
-        percent = info.percent, width = w, cover = self:coverFn(fp, info),
+        new_count = info.new_count, percent = info.percent, width = w, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showBookActions(fp, info) end,
     }

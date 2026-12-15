@@ -170,6 +170,23 @@ function W.fitParts(text, fits, sep) -- luacheck: ignore 431
     return parts[1]
 end
 
+--- Pure: «1 nuovo» / «3 nuovi» for a provider's new chapters; nil when there are none.
+function W.newText(n)
+    n = tonumber(n) or 0
+    if n <= 0 then return nil end
+    return n == 1 and "1 nuovo" or (n .. " nuovi")
+end
+
+--- Pure: `line` with the new chapters as its last part, so that a short line drops
+-- them before the chapter's percent (S-12, review 4.10.37 + 0.43.2). Content API
+-- MINOR 4: the provider leaves them out of its caption (items{ new_badge = true }).
+function W.withNew(line, n)
+    local nt = W.newText(n)
+    if not nt then return line end
+    if not W.hasText(line) then return nt end
+    return line .. " · " .. nt
+end
+
 --- fits(text) for one line of `face` (bold or not) within max_w pixels.
 function W.fitsLine(face, bold, max_w)
     return function(t)
@@ -196,8 +213,8 @@ function W.coverTile(o)
     }
     -- D98: the Home's shelf shows the title only (o.compact), as the mockup
     if not o.compact then
-        table.insert(texts, TextWidget:new{ text = W.fitParts(o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")),
-                W.fitsLine(UI.face(12), false, text_w)), face = UI.face(12),
+        table.insert(texts, TextWidget:new{ text = W.fitParts(W.withNew(o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")),
+                o.new_count), W.fitsLine(UI.face(12), false, text_w)), face = UI.face(12),
             fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 })
     end
     local cover = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
@@ -230,6 +247,7 @@ function W.listMeta(o)
     if o.ext then
         if W.hasText(o.source) then table.insert(parts, o.source) end
         if W.hasText(o.caption) then table.insert(parts, o.caption) end
+        if W.newText(o.new_count) then table.insert(parts, W.newText(o.new_count)) end
         if W.hasText(o.status_label) then table.insert(parts, o.status_label) end
         if W.hasText(o.storage_label) then table.insert(parts, o.storage_label)
         elseif o.offline == true then table.insert(parts, "Scaricato")
@@ -460,14 +478,27 @@ end
 -- { pct = 0..100, label = "NUMERO 2" | "SERIE" | "LETTO", fill = "accent"|"ink" }.
 -- A provider caption «Numero 2 · 12%» gives the chapter's percent first, then the
 -- series' (S-12); a book has one: its own percent.
+--- Pure: «Numero 2», 12 from «Numero 2 · 12%»: the parts before the first «NN%»
+-- part, and that percent. Whatever follows («· 1 nuovo») does not count (15/12/2026).
+function W.captionPercent(cap)
+    if type(cap) ~= "string" then return nil end
+    local head = {}
+    for part in (cap .. " · "):gmatch("(.-)%s*·%s*") do
+        local p = part:match("^%s*(%d+)%%%s*$")
+        if p then
+            if #head == 0 then return nil end
+            return table.concat(head, " · "), tonumber(p)
+        end
+        if part ~= "" then table.insert(head, part) end
+    end
+    return nil
+end
+
 function W.cardStats(info)
     local out = {}
-    local cap = type(info.caption) == "string" and info.caption or nil
-    if cap then
-        local head, p = cap:match("^(.-)%s*·%s*(%d+)%%%s*$")
-        if head and head ~= "" then
-            table.insert(out, { pct = tonumber(p), label = head, fill = "accent" })
-        end
+    local head, p = W.captionPercent(info.caption)
+    if head then
+        table.insert(out, { pct = p, label = head, fill = "accent" })
     end
     if info.percent then
         local pct = math.floor(info.percent * 100 + 0.5)
@@ -479,9 +510,8 @@ end
 
 --- Pure: the button's label: «Riprendi · Numero 2» when the caption names where to go on.
 function W.resumeLabel(info)
-    local cap = type(info.caption) == "string" and info.caption or nil
-    local head = cap and cap:match("^(.-)%s*·%s*%d+%%%s*$")
-    if head and head ~= "" then return "Riprendi · " .. head .. "  →" end
+    local head = W.captionPercent(info.caption)
+    if head then return "Riprendi · " .. head .. "  →" end
     return "Riprendi  →"
 end
 
@@ -502,6 +532,7 @@ function W.readingCard(o)
     local by = {}
     if W.hasText(o.authors) then table.insert(by, W.authorsText(o.authors)) end
     if W.hasText(o.kind) then table.insert(by, o.kind) end
+    if W.newText(o.new_count) then table.insert(by, W.newText(o.new_count)) end
     if #by > 0 then
         local face = UI.face(15)
         table.insert(info, VerticalSpan:new{ width = px(4) })
@@ -560,13 +591,14 @@ function W.readingRow(o)
     local title = TextWidget:new{ text = o.title or "", face = UI.face(T.FONT_SIZE.body), bold = true, padding = 0,
         max_width = math.floor(text_w * 0.7) }
     local rest = text_w - title:getSize().w - px(12)
-    local meta = (o.caption and o.caption ~= "") and o.caption or o.kind
+    local meta = W.withNew((o.caption and o.caption ~= "") and o.caption or o.kind, o.new_count)
     local line = HorizontalGroup:new{ align = "center",
         o.cover(cw, ch), HorizontalSpan:new{ width = gap }, title }
     if W.hasText(meta) and rest > px(40) then
         table.insert(line, HorizontalSpan:new{ width = px(12) })
-        table.insert(line, TextWidget:new{ text = meta, face = UI.face(T.FONT_SIZE.caption), padding = 0,
-            max_width = rest, fgcolor = hex(W.C.text2) })
+        -- whole parts: the new chapters give way first, the chapter's percent stays (15/12/2026)
+        table.insert(line, TextWidget:new{ text = W.fitParts(meta, W.fitsLine(UI.face(T.FONT_SIZE.caption), false, rest)),
+            face = UI.face(T.FONT_SIZE.caption), padding = 0, max_width = rest, fgcolor = hex(W.C.text2) })
     end
     local group = OverlapGroup:new{ dimen = Geom:new{ w = o.width, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = o.width, h = h }, line } }

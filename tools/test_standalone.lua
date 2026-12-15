@@ -5248,7 +5248,7 @@ do
     -- D98: the big card names each number under it («12%» over «NUMERO 2», «17%» over «SERIE»)
     check("S-12: the card names each percent", src("standalone/widgets.lua"):find("info.percent_label or", 1, true) ~= nil
         and src("standalone/home.lua"):find("percent_label = info.percent_label", 1, true) ~= nil)
-    check("S-12: Content API MINOR 3", require("librimela/content/registry").MINOR == 3)
+    check("S-12: Content API MINOR 3", require("librimela/content/registry").MINOR >= 3)
 end
 
 -- D98 (15/12/2026): one table of colours and lengths; greys on the 16-level scale
@@ -5321,6 +5321,21 @@ do
         check("D98: a caption without a percent is not a number", #Wd.cardStats({ caption = "1 nuovo" }) == 0)
         check("D98: «Riprendi · Numero 2» from the caption", Wd.resumeLabel({ caption = "Numero 2 · 12%" }) == "Riprendi · Numero 2  →")
         check("D98: a book: «Riprendi»", Wd.resumeLabel({}) == "Riprendi  →")
+        -- review 4.10.37 + 0.43.2 (15/12/2026): Tascabile puts «N nuovi» last; the chapter's
+        -- percent is the first «· NN%» part, wherever the caption goes on
+        st = Wd.cardStats({ caption = "Cap. 182 · 5% · 1 nuovo", percent = 0.3, percent_label = "serie" })
+        check("S-12: «Cap. 182 · 5% · 1 nuovo»: the chapter's percent is found before the badge",
+            #st == 2 and st[1].pct == 5 and st[1].label == "Cap. 182" and st[2].pct == 30)
+        check("S-12: «Riprendi · Cap. 182» with the badge at the end",
+            Wd.resumeLabel({ caption = "Cap. 182 · 5% · 1 nuovo" }) == "Riprendi · Cap. 182  →")
+        check("S-12: a percent alone is not a chapter", #Wd.cardStats({ caption = "5%" }) == 0)
+        check("new chapters: «1 nuovo», «3 nuovi», nothing for 0 or none", Wd.newText(1) == "1 nuovo"
+            and Wd.newText(3) == "3 nuovi" and Wd.newText(0) == nil and Wd.newText(nil) == nil)
+        check("new chapters go last, so a short line drops them before the percent",
+            Wd.withNew("Cap. 182 · 5%", 2) == "Cap. 182 · 5% · 2 nuovi" and Wd.withNew("Cap. 182 · 5%", 0) == "Cap. 182 · 5%"
+            and Wd.withNew(nil, 1) == "1 nuovo" and Wd.withNew("Manga", nil) == "Manga")
+        check("list row: the new chapters right after the caption",
+            Wd.listMeta({ ext = true, caption = "Cap. 182 · 5%", new_count = 1, offline = true }) == "Cap. 182 · 5% · 1 nuovo · Scaricato")
         check("D98: capitals", Wd.caps("oggi") == "OGGI" and Wd.caps(nil) == nil)
         local okT, dT = pcall(function() return Wd.tileHeight(100) - Wd.tileHeight(100, true) end)
         check("D98: the Home's tiles: title only, less text under the cover", not okT or dT > 0, tostring(dT))

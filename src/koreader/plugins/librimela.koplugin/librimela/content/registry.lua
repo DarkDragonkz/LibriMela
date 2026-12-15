@@ -40,6 +40,8 @@ e.g. "MangaWorld": homonymous series of two sources stay apart and the Libreria
 filters on it) and new_count (number of new chapters, for "Con capitoli nuovi").
 since 4.10.10 (MINOR 2, optional): updated_time (seconds, last new content), for
 the Libreria order "Aggiornati"; without it the item counts as updated when added.
+since 4.11.1 (MINOR 4): items(opts) gets opts = { new_badge = true }: LibriMela shows
+new_count itself («1 nuovo», «3 nuovi»), so the caption need not repeat it.
 ]]
 
 local logger = require("logger")
@@ -176,7 +178,7 @@ function R.items(id)
     if cache[id] then return cache[id] end
     local p = R.get(id)
     if not p then return {} end
-    local ok, list = pcall(p.items)
+    local ok, list = pcall(p.items, { new_badge = true })
     if not ok then
         logger.warn("LibriMela: provider", id, "items failed:", list)
         list = {}
@@ -265,7 +267,9 @@ end
 -- MINOR 3 (LibriMela 4.10.37, S-12): optional item field `progress_label` (short name of
 -- what `progress` measures, written before the percent of the Continua card); without
 -- it a comic or manga is «serie».
-R.MINOR = 3
+-- MINOR 4 (LibriMela 4.11.1): items(opts) with opts.new_badge = true: LibriMela shows
+-- new_count itself, the caption need not say «N nuovi» (review 4.10.37 + 0.43.2).
+R.MINOR = 4
 
 --- Standard action ids, with LibriMela's own text and icon. A provider may
 -- give its own `text`; ids outside this list need `text`.
