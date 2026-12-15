@@ -4928,5 +4928,165 @@ do
     check("uninstall puts KOReader's methods back", BS._hooks == nil and rawget(RS, "onShowFulltextSearchInput") ~= nil)
 end
 
+print("== 4.14.1: «Cerca nel libro», la pagina vera (stub) e il ↺ della barra")
+do
+    local BS = require("librimela/book_search")
+    -- modules this page needs that the generic stubs lack (given back at the end)
+    local saved_mods = {}
+    local function use(name, mod) saved_mods[name] = { package.loaded[name] }; package.loaded[name] = mod end
+    local InputDialogS = widget()
+    function InputDialogS:getInputText() return self.input end
+    function InputDialogS:onShowKeyboard() rec("keyboard", self.input or "") end
+    use("ui/widget/inputdialog", InputDialogS)
+    use("ui/widget/container/topcontainer", widget())
+    use("ui/trapper", { wrap = function(_, f) f() end,
+        dismissableRunInSubprocess = function(_, f) return true, f() end })
+    use("ffi/utf8proc", { normalize_NFC = function(s) return s end })
+    local UIM = package.loaded["ui/uimanager"]
+    local open = {}
+    local o_show, o_close, o_force = UIM.show, UIM.close, UIM.forceRePaint
+    UIM.forceRePaint = function() end
+    UIM.show = function(self, w) open[w] = true; return o_show(self, w) end
+    UIM.close = function(self, w) if w then open[w] = nil end; return o_close(self, w) end
+
+    -- a fake rolling book: one result every 3 pages, «page» = the number in the xpointer
+    local pos = "/body/p[10]"
+    local stack = {}
+    local hits = 7
+    local doc = { file = "/books/Il mare.epub" }
+    function doc.getXPointer() return pos end
+    function doc.getPageFromXPointer(_, x) return tonumber(x:match("%[(%d+)%]")) end
+    function doc.getTextFromXPointers() end
+    function doc.findAllText(_, text, _ci, _nb, max)
+        rec("findAllText", text)
+        local r = {}
+        for i = 1, math.min(hits, max) do
+            r[i] = { start = "/body/p[" .. (i * 3) .. "]", prev_text = "il ", matched_text = text, next_text = " blu" }
+        end
+        return r
+    end
+    local ui = { document = doc, doc_props = { display_title = "Il mare" }, view = { state = {} },
+        rolling = { onGotoXPointer = function(_, x) pos = x end },
+        link = { addCurrentLocationToStack = function() stack[#stack + 1] = pos end,
+                 popFromLocationStack = function() table.remove(stack) end },
+        annotation = { getPageRef = function() return nil end },
+        toc = { toc = { { title = "Uno", page = 1, depth = 1 }, { title = "Due", page = 9, depth = 1 } } } }
+    function ui.getCurrentPage() return doc:getPageFromXPointer(pos) end
+    -- KOReader's ReaderSearch, the parts the page uses (readersearch.lua, v2026.07.2)
+    local RS = { findall_max_hits = 5000, findall_nb_context_words = 3 }
+    RS.__index = RS
+    function RS:onShowFulltextSearchInput(s) rec("native input", s or "") end
+    function RS:onShowFindAllResults() rec("native list") end
+    function RS:gotoResultsItem(idx, save)
+        local item = self.result_menu.item_table[idx]
+        if save then self.ui.link:addCurrentLocationToStack() end
+        self.ui.rolling:onGotoXPointer(item.start)
+        self.findall_results_item_index = idx
+    end
+    function RS:onGoToStartPage()
+        if self.start_page then self.ui.rolling:onGotoXPointer(self.start_page) end
+    end
+    -- ↺ of the «1 / N» bar (readersearch.lua:1039-1043)
+    local function undo(rs) rs:onGoToStartPage(); rs.ui.link:popFromLocationStack() end
+    local saved_enabled = BS.enabled
+    BS.enabled = function() return true end
+    BS.install(RS)
+    local rs = setmetatable({ ui = ui, view = ui.view, case_insensitive = true,
+        start_page = "/body/p[99]", last_search_hash = "mare" .. "true" }, RS)   -- left by KOReader's dialog
+
+    local function find(w, name, seen)
+        seen = seen or {}
+        if type(w) ~= "table" or seen[w] then return nil end
+        seen[w] = true
+        if w.name == name then return w end
+        for k, v in pairs(w) do
+            if type(v) == "table" and k ~= "ui" and k ~= "rs" and k ~= "show_parent" and k ~= "dimen" then
+                local f = find(v, name, seen)
+                if f then return f end
+            end
+        end
+    end
+
+    calls = {}
+    local okS, page = pcall(BS.show, rs, "mare")
+    check("page: opens and searches without errors", okS and page and called("findAllText mare"), tostring(page))
+    check("page: 7 results, shown", okS and page.results and #page.results == 7 and open[page])
+    check("page: the start page is where the search began (p. 10, not p. 99 of an older search)",
+        rs.start_page == "/body/p[10]", tostring(rs.start_page))
+    check("page: KOReader's cache key cleared (its list must not reuse other results)", rs.last_search_hash == nil)
+    local row = okS and find(page, "booksearch:result:2")
+    check("page: the rows can be tapped", row ~= nil and type(row.callback) == "function")
+    local okT, errT = pcall(function() row.callback() end)
+    check("tap on a result: KOReader jumps there with its own bar", okT and pos ~= "/body/p[10]"
+        and rs.result_menu and rs.result_menu.item_table == rs.findall_results and not open[page], tostring(errT))
+    check("tap on a result: the start is in the location stack («Indietro»)", #stack == 1 and stack[1] == "/body/p[10]")
+    undo(rs)
+    check("↺ of the bar: back to the page where the search began", pos == "/body/p[10]", pos)
+    check("↺ of the bar: the location stack as before the search", #stack == 0, #stack)
+
+    -- the counter «2 / 7» reopens the page; a new word from there keeps the same start
+    if row then row.callback() end
+    calls = {}
+    local again = BS.show(rs, rs.last_search_text, true)
+    check("counter: the page again, results not searched again", again.results and #again.results == 7
+        and not called("findAllText"))
+    again:setQuery("blu")
+    check("counter: a new word keeps the start of the first search", rs.start_page == "/body/p[10]", tostring(rs.start_page))
+    again:onClose()
+
+    -- opened from the menu or from the 🔍 of the bar: the last search already written
+    calls = {}
+    local menu = BS.show(rs)
+    runTicks()
+    check("menu: the field shows the last search", menu.query == "blu", tostring(menu.query))
+    check("menu: the keyboard opens with the last search", called("keyboard blu"))
+    menu:onClose()
+
+    -- the limit of KOReader (findall_max_hits): said, not silent
+    rs.findall_max_hits, hits = 4, 9
+    calls = {}
+    local capped = BS.show(rs, "mare")
+    check("limit: KOReader's «too many» notice", called("show Troppi risultati"))
+    check("limit: the summary says these are the first ones", BS.summary(4, 2, true) == "Primi 4 risultati in 2 capitoli"
+        and BS.summary(4, 1, true) == "Primi 4 risultati" and BS.summary(4, 2) == "4 risultati in 2 capitoli")
+    capped:onClose()
+    rs.findall_max_hits, hits = 5000, 7
+
+    -- «Altro…»: KOReader's own dialog (◁ ▷, regular expressions), not this page again
+    local p2 = BS.show(rs, "mare")
+    local more = find(p2, "booksearch:native")
+    check("«Altro…»: present", more ~= nil and type(more.callback) == "function")
+    calls = {}
+    if more then more.callback() end
+    check("«Altro…»: the page closes and KOReader's dialog opens with the word", not open[p2] and called("native input mare"))
+
+    -- an error after the page is open: back to KOReader's dialog, the page closed
+    local p3 = BS.show(rs, "mare")
+    local orig_build = p3.build
+    p3.build = function() error("boom") end
+    calls = {}
+    local okE = pcall(function() p3:setQuery("faro") end)
+    check("error while drawing again: no error out, KOReader's dialog, page closed",
+        okE and called("native input") and not open[p3])
+    p3.build = orig_build
+
+    -- an error while building: the page is never shown (no broken page under KOReader's)
+    local Page = BS.pageClass()
+    local ob = Page.build
+    Page.build = function() error("boom") end
+    local before = 0
+    for _ in pairs(open) do before = before + 1 end
+    local okB = pcall(BS.show, rs, "mare")
+    local after = 0
+    for _ in pairs(open) do after = after + 1 end
+    check("error while building: BS.show fails before showing anything", not okB and after == before)
+    Page.build = ob
+
+    BS.uninstall()
+    BS.enabled = saved_enabled
+    UIM.show, UIM.close, UIM.forceRePaint = o_show, o_close, o_force
+    for name, v in pairs(saved_mods) do package.loaded[name] = v[1] end
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

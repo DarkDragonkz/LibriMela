@@ -83,9 +83,10 @@ function BS.group(items, chapter, current)
 end
 
 --- Pure: «14 risultati in 4 capitoli», «1 risultato», «Nessun risultato».
-function BS.summary(n, chapters)
+-- `capped`: KOReader stopped at its limit (findall_max_hits), these are the first ones.
+function BS.summary(n, chapters, capped)
     if not n or n == 0 then return "Nessun risultato" end
-    local s = n == 1 and "1 risultato" or (n .. " risultati")
+    local s = capped and ("Primi " .. n .. " risultati") or (n == 1 and "1 risultato" or (n .. " risultati"))
     if chapters and chapters > 1 then s = s .. " in " .. chapters .. " capitoli" end
     return s
 end
@@ -146,7 +147,8 @@ local Page
 --- The page class, made on first use (KOReader's InputContainer).
 function BS.pageClass()
     if Page then return Page end
-    Page = require("ui/widget/container/inputcontainer"):extend{
+    local InputContainer = require("ui/widget/container/inputcontainer")
+    Page = InputContainer:extend{
         name = "librimela_book_search",
         covers_fullscreen = true,
         ui = nil,
@@ -252,14 +254,14 @@ function BS.pageClass()
         -- the options as capsules (black when on)
         local opts = BS.options(self.rs)
         local chips = HorizontalGroup:new{ align = "center" }
-        local function chip(text, on, name, toggle)
+        local function chip(text, on, name, toggle, on_tap)
             local TextWidget = require("ui/widget/textwidget")
             local tw = TextWidget:new{ text = text, face = UI.face(14), bold = true }
             local cw = tw:getSize().w + px(28)
             tw:free()
             if #chips > 0 then chips[#chips + 1] = HorizontalSpan:new{ width = px(8) } end
             chips[#chips + 1] = UI.capsuleButton{ text = text, width = cw, height = 36, size = 14, active = on, outline = true, name = name,
-                callback = function() toggle(); self:search() end }
+                callback = on_tap or function() toggle(); self:search() end }
         end
         local rs = self.rs
         chip("Maiuscole uguali", rs.case_insensitive == false, "booksearch:case",
@@ -270,6 +272,10 @@ function BS.pageClass()
         if opts.accents and self.ui.rolling then
             chip("Ignora accenti", self.ignore_accents, "booksearch:accents", function() self.ignore_accents = not self.ignore_accents end)
         end
+        -- «Altro…»: KOReader's own dialog (◁ ▷ page by page, regular expressions)
+        if BS._orig_input then
+            chip("Altro…", false, "booksearch:native", nil, function() self:native() end)
+        end
         add(VerticalSpan:new{ width = px(12) }, px(12))
         add(chips, px(36))
 
@@ -279,7 +285,7 @@ function BS.pageClass()
             add(VerticalSpan:new{ width = px(18) }, px(18))
             local head = OverlapGroup:new{ dimen = Geom:new{ w = w, h = px(26) },
                 LeftContainer:new{ dimen = Geom:new{ w = w, h = px(26) },
-                    W.capsText(BS.summary(#list, #groups), Tok.FONT_SIZE.label, { max_width = math.floor(w * 0.65) }) } }
+                    W.capsText(BS.summary(#list, #groups, self.capped), Tok.FONT_SIZE.label, { max_width = math.floor(w * 0.65) }) } }
             if #list > 0 then
                 head[#head + 1] = RightContainer:new{ dimen = Geom:new{ w = w, h = px(26) },
                     W.text("Dal più vicino", Tok.FONT_SIZE.caption, { color = W.C.text2 }) }
@@ -383,10 +389,35 @@ function BS.pageClass()
                 TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, content } } }
     end
 
+    --- Drawn again; at an error, the page closes and KOReader's dialog opens (4.14.1).
     function Page:refresh()
         self:free()
-        self:build()
+        local ok, err = pcall(self.build, self)
+        if not ok then return self:fallback(err) end
         require("librimela/ui").refresh(self, "ui")
+    end
+
+    function Page:fallback(err)
+        logger.warn("LibriMela book search: KOReader's dialog instead:", err)
+        self._lm_broken = true
+        require("ui/uimanager"):close(self)
+        if BS._orig_input then pcall(BS._orig_input, self.rs, self.query) end
+    end
+
+    --- KOReader's own search dialog, with the word of this page.
+    function Page:native()
+        require("ui/uimanager"):close(self)
+        if BS._orig_input then BS._orig_input(self.rs, self.query) end
+    end
+
+    --- An error while painting would stop KOReader at each repaint: KOReader's dialog instead.
+    function Page:paintTo(bb, x, y)
+        if self._lm_broken then return end
+        local ok, err = pcall(InputContainer.paintTo, self, bb, x, y)
+        if not ok then
+            self._lm_broken = true
+            require("ui/uimanager"):nextTick(function() self:fallback(err) end)
+        end
     end
 
     --- KOReader's input dialog (LibriMela's look) and keyboard.
@@ -441,6 +472,8 @@ function BS.pageClass()
             end
         end
         rs.use_regex = false
+        -- ↺ of KOReader's bar goes back here (as KOReader's searchCallback does)
+        rs.start_page = self.start_page or BS.position(rs)
         rs.last_search_text = self.query
         if ui.doc_settings then pcall(ui.doc_settings.saveSetting, ui.doc_settings, "fulltext_search_last_search_text", self.query) end
         local Trapper = require("ui/trapper")
@@ -459,13 +492,22 @@ function BS.pageClass()
             -- KOReader's own list would search again: its cache key differs between versions
             rs.last_search_hash = nil
             rs.findall_results_item_index = nil
+            local max = rs.findall_max_hits
+            self.capped = type(res) == "table" and type(max) == "number" and #res >= max
+            if self.capped then
+                local Notification = require("ui/widget/notification")
+                UIManager:show(Notification:new{ text = "Troppi risultati: ecco i primi " .. #res, timeout = 4 })
+            end
             self:showResults()
         end)
     end
 
     function Page:showResults()
-        self.results = self.rs.findall_results and self:prepared() or {}
-        self.groups = BS.group(self.results, self:chapter(), self.ui:getCurrentPage())
+        local ok, err = pcall(function()
+            self.results = self.rs.findall_results and self:prepared() or {}
+            self.groups = BS.group(self.results, self:chapter(), self.ui:getCurrentPage())
+        end)
+        if not ok then return self:fallback(err) end
         self.offset, self.back = 1, nil
         self:refresh()
     end
@@ -476,7 +518,8 @@ function BS.pageClass()
         local rs = self.rs
         rs.result_menu = { item_table = rs.findall_results }
         UIManager:close(self)
-        rs:gotoResultsItem(idx, true)
+        local ok, err = pcall(rs.gotoResultsItem, rs, idx, true)
+        if not ok then logger.warn("LibriMela book search: jump failed:", err) end
     end
 
     function Page:onClose()
@@ -491,21 +534,42 @@ function BS.pageClass()
 end
 
 --- Open the page (`query` given: search at once; none: the keyboard at once).
+-- 4.14.1: the start page is where the page was opened from (a reopening from the counter
+-- keeps the one of the first search); opened from the menu, the last search is written in
+-- the field, as KOReader does.
 function BS.show(rs, query, cached)
     local UIManager = require("ui/uimanager")
-    local page = BS.pageClass():new{ ui = rs.ui, rs = rs, query = query or rs.last_search_text }
+    local last = rs.last_search_text ~= "" and rs.last_search_text or nil
+    local page = BS.pageClass():new{ ui = rs.ui, rs = rs, query = query or last,
+        start_page = (cached and rs.start_page) or BS.position(rs) }
     UIManager:show(page)
-    if cached and rs.findall_results then
-        page.focus_idx = rs.findall_results_item_index
-        page:showResults()
-    elseif query and query ~= "" then
-        page:search()
-    else
-        page.query = nil
-        page:refresh()
-        UIManager:nextTick(function() page:ask() end)
+    local ok, err = pcall(function()
+        if cached and rs.findall_results then
+            page.focus_idx = rs.findall_results_item_index
+            page:showResults()
+        elseif query and query ~= "" then
+            page:search()
+        else
+            page:refresh()
+            UIManager:nextTick(function() page:ask() end)
+        end
+    end)
+    if not ok then
+        UIManager:close(page)
+        error(err, 0)
     end
     return page
+end
+
+--- Where the reader is now, as KOReader's searchCallback keeps it (page or xpointer).
+function BS.position(rs)
+    local ui = rs.ui
+    if ui.paging then
+        local view = rs.view or ui.view
+        return view and view.state and view.state.page or nil
+    end
+    local ok, xp = pcall(ui.document.getXPointer, ui.document)
+    return ok and xp or nil
 end
 
 --------------------------------------------------------------------------
@@ -522,14 +586,17 @@ function BS.install(ReaderSearch)
     if type(ReaderSearch) ~= "table" then return false end
     local H = require("librimela/hooks")
     BS._hooks = {}
-    H.hook(BS._hooks, ReaderSearch, "onShowFulltextSearchInput", function(orig) return function(self, search_string, ...)
+    H.hook(BS._hooks, ReaderSearch, "onShowFulltextSearchInput", function(orig)
+        BS._orig_input = orig
+        return function(self, search_string, ...)
         if BS.enabled() and self.ui and self.ui.document then
             local ok, err = pcall(BS.show, self, search_string)
             if ok then return true end
             logger.warn("LibriMela book search: KOReader's dialog kept:", err)
         end
         return orig(self, search_string, ...)
-    end end)
+    end
+    end)
     -- «Ultimi risultati» and the counter of KOReader's result bar: this page
     H.hook(BS._hooks, ReaderSearch, "onShowFindAllResults", function(orig) return function(self, ...)
         if BS.enabled() and self.findall_results and self.last_search_text then
@@ -546,6 +613,7 @@ function BS.uninstall()
     if not BS._hooks then return end
     require("librimela/hooks").unhook(BS._hooks)
     BS._hooks = nil
+    BS._orig_input = nil
 end
 
 return BS
