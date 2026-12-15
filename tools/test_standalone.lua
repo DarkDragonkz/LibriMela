@@ -1883,7 +1883,7 @@ do
     end
     -- review B2: in a book (FileManager closed) the Home is not on screen, but the
     -- building blocks (menu, tokens, icons) are still LibriMela's: available() (MINOR 6)
-    check("UI API: MINOR 9 (D98: screenHead, sectionLabel, tabs)", API.MINOR == 9
+    check("UI API: MINOR 9 (D98: screenHead, sectionLabel, tabs)", API.MINOR >= 9
         and type(API.screenHead) == "function" and type(API.sectionLabel) == "function" and type(API.tabs) == "function")
     check("UI API 9: bad arguments -> nil, no error", API.screenHead(nil, 100) == nil and API.sectionLabel("x", 0) == nil
         and API.tabs({ items = {} }) == nil and API.screenHead("x", 100, "no") == nil)
@@ -4993,6 +4993,20 @@ else
 end
 
 print("== S-13: the house in a book always goes to the Home (UX analysis 14/12/2026)")
+print("== UI API MINOR 10: autoUpdateCheck (S-05, review 4.10.37 + 0.43.2, 15/12/2026)")
+do
+    local API = require("librimela/integration/ui")
+    local Settings = require("librimela/settings")
+    check("UI API MINOR 10: autoUpdateCheck", (tonumber(API.MINOR) or 0) >= 10 and type(API.autoUpdateCheck) == "function")
+    local was = Settings.isOn("auto_update_check")
+    Settings.save("auto_update_check", false)
+    check("autoUpdateCheck: LibriMela's switch off -> false (the guest's automatic check does not start)",
+        API.autoUpdateCheck() == false)
+    Settings.save("auto_update_check", true)
+    check("autoUpdateCheck: switch on -> true", API.autoUpdateCheck() == true)
+    Settings.save("auto_update_check", was)
+end
+
 do
     local API = require("librimela/integration/ui")
     local mode0 = Router.isStandalone()

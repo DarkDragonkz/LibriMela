@@ -1428,7 +1428,7 @@ function LibriMela:advancedMenu()
         sub_item_table = {
             { text = "Controlla ora (installata: " .. VERSION .. ")", keep_menu_open = true, callback = function() self:checkUpdatesNow() end },
             featureToggle("Controlla da solo una volta al giorno (solo con Wi-Fi acceso)", "auto_update_check", nil,
-                "Le nuove versioni arrivano dalle release di GitHub (DarkDragonkz/LibriMela). Il controllo non accende mai il Wi-Fi e l'installazione chiede sempre conferma. Il pacchetto viene verificato (SHA-256) e, se qualcosa va storto, resta la versione di prima."),
+                "Le nuove versioni arrivano dalle release di GitHub (DarkDragonkz/LibriMela). Il controllo non accende mai il Wi-Fi e l'installazione chiede sempre conferma. Il pacchetto viene verificato (SHA-256) e, se qualcosa va storto, resta la versione di prima. Vale anche per il controllo automatico di Tascabile E-Ink."),
         },
     })
     table.insert(items, { text = "Funzioni attive", sub_item_table_func = function() return self:featuresMenu() end })

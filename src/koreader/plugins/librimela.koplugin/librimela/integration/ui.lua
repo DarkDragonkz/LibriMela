@@ -22,7 +22,7 @@ inside its own pcall (UI_API.md, review LM-core B9).
 
 local API = {
     API_VERSION = 1,
-    MINOR = 9,        -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+    MINOR = 10,       -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
                       -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input;
                       -- 4: global top drawer (isTopDrawerGesture, openTopDrawer, enableTopDrawer, automatic in attach),
                       --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette;
@@ -32,7 +32,8 @@ local API = {
                       -- 7: «Correzione colori» - colorFix, saturate, refreshMode;
                       -- 8: homeAfterReader;
                       -- 9: D98 «Mela × giornale» - screenHead, sectionLabel, tabs; tokens
-                      --    lengths rule_heavy, accent_bar, mark; font_sizes title_large, label, number)
+                      --    lengths rule_heavy, accent_bar, mark; font_sizes title_large, label, number;
+                      -- 10: autoUpdateCheck)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -388,6 +389,17 @@ end
 function API.homeAfterReader()
     local ok, Router = pcall(require, "librimela/standalone/router")
     return ok and Router.isStandalone() and Router.state.go_home == true or false
+end
+
+--- MINOR 10 (4.11.1, S-05, review 4.10.37 + 0.43.2): LibriMela's «Controlla da solo una
+-- volta al giorno» (auto_update_check). Inside LibriMela a guest's own update settings are
+-- not shown, so its automatic check follows this switch; its «Controlla» always stays.
+function API.autoUpdateCheck()
+    local ok, Settings = pcall(require, "librimela/settings")
+    if not ok or type(Settings) ~= "table" or type(Settings.isOn) ~= "function" then return true end
+    local okv, on = pcall(Settings.isOn, "auto_update_check")
+    if not okv then return true end
+    return on and true or false
 end
 
 --- Is a guest window on top of everything (it came back first after the reader)?

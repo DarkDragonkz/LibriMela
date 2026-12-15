@@ -324,6 +324,23 @@ Nei `tokens()`: `lengths` ha in più `rule_heavy` (3), `accent_bar` (3), `mark` 
 `number` (30). Argomenti sbagliati: `nil`, senza errori. `segmented{ … }` (MINOR 2) ha lo stesso
 contratto di prima, ma ora disegna schede sottolineate invece della capsula grigia.
 
+## Aggiunte della MINOR 10 (LibriMela 4.11.1)
+
+Solo aggiunte: `(api.MINOR or 0) >= 10` **e** `type(api.autoUpdateCheck) == "function"`,
+chiamata dentro `pcall`.
+
+| Funzione | Cosa fa |
+|---|---|
+| `autoUpdateCheck()` | `true`/`false`: l'interruttore di LibriMela «Controlla da solo una volta al giorno (solo con Wi-Fi acceso)» (`auto_update_check`, acceso di serie). Dentro LibriMela le impostazioni degli aggiornamenti di un ospite non si vedono (S-05), quindi il suo controllo automatico segue questo valore: con `false` non parte. Il controllo a mano («Controlla») resta sempre |
+
+```lua
+local auto = true
+if (tonumber(api.MINOR) or 0) >= 10 and type(api.autoUpdateCheck) == "function" then
+    local ok, v = pcall(api.autoUpdateCheck)
+    if ok then auto = v end
+end
+```
+
 ## Ciclo di vita e ripiego
 
 - La finestra, i mattoni e le callback sono dell'ospite. I mattoni diventano figli di `root` e
