@@ -174,7 +174,7 @@ function Search:build()
         on_tap = function() self:ask() end, on_clear = function() self:setQuery(nil) end }, W.px(W.SEARCH_FIELD_H))
 
     local tail = self:elsewhere()
-    local tail_h = W.px(18 + 26) + #tail * (W.px(52) + 1)
+    local tail_h = W.px(18 + 26) + UI.groupHeight(#tail, W.px(52))
     local avail = sh - nav_h - W.px(12)
 
     if self.query then
@@ -195,7 +195,8 @@ function Search:build()
     else
         local recent = Search.recent()
         -- 4.10.6: only the recent searches that fit above "Altri posti dove cercare"
-        local fit = Nav.fitRows(#recent, avail - used - tail_h - W.px(18 + 26), W.px(52) + 1)
+        local fit = Nav.fitRows(#recent, avail - used - tail_h - W.px(18 + 26) - UI.groupHeight(0, 0),
+            UI.groupHeight(1, W.px(52)) - UI.groupHeight(0, 0))
         if fit > 0 then
             section("Ricerche recenti")
             local rows = {}
@@ -204,7 +205,7 @@ function Search:build()
                 table.insert(rows, UI.row{ width = w, icon = "clock", label = q, chevron = true, name = "search:recent:" .. i,
                     callback = function() self:setQuery(q) end })
             end
-            add(UI.group{ width = w, rows = rows }, #rows * (W.px(52) + 1))
+            add(UI.group{ width = w, rows = rows }, UI.groupHeight(#rows, W.px(52)))
         end
     end
 
@@ -213,7 +214,7 @@ function Search:build()
     for _, r in ipairs(tail) do
         table.insert(rows, UI.row{ width = w, icon = r.icon, label = r.label, chevron = true, name = r.name, callback = r.callback })
     end
-    add(UI.group{ width = w, rows = rows }, #rows * (W.px(52) + 1))
+    add(UI.group{ width = w, rows = rows }, UI.groupHeight(#rows, W.px(52)))
 
     local bottom = W.navBar(sw, Nav.tabs(), "search",
         function(id) Nav.go(self.plugin, id, self, "search") end)

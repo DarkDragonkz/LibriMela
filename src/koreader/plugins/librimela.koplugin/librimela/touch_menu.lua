@@ -198,10 +198,19 @@ local function tabFaceClass()
         text:paintTo(bb, x + math.floor((self.width - ts.w) / 2), top + is.h + gap)
     end, function(self, bb, x, y)
         self.dimen = Geom:new{ x = x, y = y, w = self.width, h = self.height }
-        if self.orig then self.orig:paintTo(bb, x, y) end
+        local o = self.orig
+        if not o then return end
+        -- review of 4.13.0: centred in the box, as KOReader draws it in its button
+        local s = o.getSize and o:getSize() or { w = self.width, h = self.height }
+        o:paintTo(bb, x + math.max(0, math.floor((self.width - s.w) / 2)), y + math.max(0, math.floor((self.height - s.h) / 2)))
     end, "top menu tab")
+    -- review of 4.13.0: everything the face holds (KOReader frees the button's image,
+    -- which is now this face: its own icon is in `orig`)
     function TabFace:free()
-        if self.icon and self.icon.free then self.icon:free() end
+        for _, k in ipairs({ "icon", "orig", "label", "label_on" }) do
+            local w = rawget(self, k)
+            if type(w) == "table" and type(w.free) == "function" then pcall(w.free, w) end
+        end
     end
     return TabFace
 end

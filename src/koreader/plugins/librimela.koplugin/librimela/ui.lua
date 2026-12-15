@@ -838,6 +838,12 @@ function UI.listRule(w, heavy)
     return LineWidget:new{ background = hex(heavy and UI.COLOR.ink or UI.COLOR.rule), dimen = Geom:new{ w = w, h = h } }
 end
 
+--- Height of a UI.group of `n` rows `row_h` px high (screen px): its black rule and,
+-- under every row, a grey one (4.13.2: Cerca counted the rows only).
+function UI.groupHeight(n, row_h)
+    return UI.px(T.LENGTH.rule_row) + (tonumber(n) or 0) * ((tonumber(row_h) or 0) + Screen:scaleBySize(1))
+end
+
 --- Rows of a list (was a white rounded card): a black rule on top, a grey rule
 -- under each row; white, so it reads over the page too.
 function UI.group(o)

@@ -3838,6 +3838,13 @@ do
         and UC.subtitle({ installed = "4.13.0", latest = "4.13.0" }) == "Installata 4.13.0"
         and UC.subtitle({ installed = "2026.07.2-363", latest = "2026.08" }) == "Installata 2026.07.2-363 · ultima 2026.08",
         UC.subtitle({ installed = "0.43.4", latest = "0.36.2" }))
+    -- review of 4.13.0 (low): Cerca counted its lists as rows only; a list is also its
+    -- black rule on top and a grey rule after every row
+    -- (UI.groupHeight itself: tools/test_librimela.lua, with the real ui module)
+    local fhs = io.open(PLUGIN .. "/librimela/standalone/search.lua", "r"); local ssrc = fhs:read("*a"); fhs:close()
+    local _, uses = ssrc:gsub("UI%.groupHeight%(", "")
+    check("4.13.2 Cerca: the lists measured with UI.groupHeight, not rows only", uses >= 3
+        and not ssrc:find("#rows * (W.px(52) + 1)", 1, true), uses)
     local Nav = require("librimela/standalone/nav")
     local Actions = require("librimela/actions")
     check("MINOR 5", API.MINOR >= 5 and type(API.highlightOn) == "function")

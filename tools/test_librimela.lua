@@ -4422,6 +4422,29 @@ do
     local okp = pcall(ib.image.paintTo, ib.image, {}, 0, 0)
     check("R4 tab face: an error while painting -> KOReader's icon, KOReader keeps going",
         made and okp and called("orig paint"))
+    -- review of 4.13.0 (low): the fallback draws KOReader's icon centred in the box, and
+    -- free() releases what the face holds (its icon, KOReader's and the two names)
+    local at
+    local small = { getSize = function() return { w = 100, h = 60 } end, paintTo = function(_, _, x, y) at = { x, y } end }
+    local ib2 = { width = 200, height = 200, image = small, horizontal_group = { "span", small }, menu = { cur_tab = 1 } }
+    TMR.faceButton(ib2, "book", "Libro", 1, 220)
+    local face = ib2.image
+    face.icon = setmetatable({}, { __index = function() error("broken icon") end })
+    pcall(face.paintTo, face, {}, 10, 20)
+    check("4.13.2 tab face fallback: KOReader's icon centred in the box", at and at[1] == 10 + 50 and at[2] == 20 + 70,
+        at and (at[1] .. "," .. at[2]))
+    local freed = {}
+    local function freeable(n) return { free = function() freed[#freed + 1] = n end } end
+    face.icon, face.orig, face.label, face.label_on = freeable("icon"), freeable("orig"), freeable("label"), freeable("label_on")
+    face:free()
+    table.sort(freed)
+    check("4.13.2 tab face: free() releases icon, KOReader's icon and both names",
+        table.concat(freed, ",") == "icon,label,label_on,orig", table.concat(freed, ","))
+    -- review of 4.13.0 (low): Cerca counted its lists as rows only
+    local one = Screen:scaleBySize(1)
+    check("4.13.2 UI.groupHeight: black rule + every row with its grey rule", type(UI.groupHeight) == "function"
+        and UI.groupHeight(3, UI.px(52)) == UI.px(2) + 3 * (UI.px(52) + one)
+        and UI.groupHeight(0, UI.px(52)) == UI.px(2))
     -- R5: the dictionary frame: an error in our rule -> KOReader's frame
     local DL = require("librimela/dialogs")
     local frame = { radius = 5, bordersize = 2, dimen = { w = 100 }, paintTo = function() rec("frame paint") end }
