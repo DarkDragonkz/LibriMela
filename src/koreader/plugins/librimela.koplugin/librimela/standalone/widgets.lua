@@ -1014,9 +1014,10 @@ end
 
 --- Caption above a group of rows («LETTURA», «DISPOSITIVO»…): D98, grey capitals.
 function W.groupCaption(label, w)
-    return FrameContainer:new{ padding = 0, padding_left = px(16), padding_bottom = px(8),
+    -- 4.13: flush with the list's black rule under it (the rows are no longer a card)
+    return FrameContainer:new{ padding = 0, padding_left = px(4), padding_bottom = px(6),
         margin = 0, bordersize = 0,
-        W.capsText(label or "", T.FONT_SIZE.label, { color = W.C.text2, max_width = math.max(px(W.MIN_TEXT_W), w - px(16)) }) }
+        W.capsText(label or "", T.FONT_SIZE.label, { color = W.C.text2, max_width = math.max(px(W.MIN_TEXT_W), w - px(4)) }) }
 end
 
 W.CLEAR_W = 56 -- the ✕ area at the right end of the search field

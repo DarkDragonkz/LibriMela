@@ -38,6 +38,8 @@ local Sheet = InputContainer:extend{
     on_close = nil,
     from_top = false, -- 4.1.1: the card hangs from the top edge (drawer pulled down)
     name = "librimela_sheet",
+    done_text = "Fine", -- 4.13: «Annulla» for a sheet of actions («Spegni, riavvia»)
+    bottom_gap = 0,     -- 4.13: px left free under the sheet (LibriMela's tab bar shows)
 }
 
 Sheet.PAD = 22
@@ -69,8 +71,8 @@ function Sheet:init()
     local okW, W = pcall(require, "librimela/standalone/widgets")
     local title_face = okW and type(W) == "table" and W.serifFace and W.serifFace(Tok.FONT_SIZE.heading + 2, true)
         or UI.face(20)
-    local done_label = okW and type(W) == "table" and W.capsText and W.capsText("Fine", Tok.FONT_SIZE.label + 1)
-        or UI.text("Fine", 17, { bold = true })
+    local done_label = okW and type(W) == "table" and W.capsText and W.capsText(self.done_text or "Fine", Tok.FONT_SIZE.label + 1)
+        or UI.text(self.done_text or "Fine", 17, { bold = true })
     local done = UI.Tap:new{ name = "sheet_done", callback = function() self:close() end,
         RightContainer:new{ dimen = Geom:new{ w = UI.px(80), h = th - rule_h }, done_label } }
     local title_row = VerticalGroup:new{ align = "left",
@@ -126,9 +128,13 @@ function Sheet:init()
         -- the page above, then the rule and the sheet down to the bottom edge
         self.backdrop = FrameContainer:new{ bordersize = 0, margin = 0, padding = 0,
             VerticalGroup:new{ align = "left", edge, self.frame } }
+        local bottom = self.backdrop
+        if (self.bottom_gap or 0) > 0 then
+            bottom = VerticalGroup:new{ align = "left", self.backdrop, VerticalSpan:new{ width = self.bottom_gap } }
+        end
         self[1] = BottomContainer:new{
             dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh },
-            self.backdrop,
+            bottom,
         }
     end
     self.ges_events = {

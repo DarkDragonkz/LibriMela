@@ -501,6 +501,16 @@ function RT.coverCache(menu, file, w, color, load)
     return cache
 end
 
+--- Sizes of the «Libro» tab (logical px). Review of 4.12.0: in landscape the tab
+-- was taller than the screen and the menu's last row was cut off: there a smaller
+-- cover and tighter gaps.
+function RT.layout(sw, sh)
+    if tonumber(sw) and tonumber(sh) and sw > sh then
+        return { cover_h = 84, gap = 8, top = 8 }
+    end
+    return { cover_h = 132, gap = 16, top = 14 }
+end
+
 function RT.buildPanel(menu, plugin)
     local Blitbuffer = require("ffi/blitbuffer")
     local Device = require("device")
@@ -541,7 +551,9 @@ function RT.buildPanel(menu, plugin)
         if menu.item_table and menu.item_table._lm_reader_tab then menu:updateItems() end
     end
 
-    add(VerticalSpan:new{ width = px(14) })
+    local Screen = Device.screen
+    local L = RT.layout(Screen and Screen:getWidth(), Screen and Screen:getHeight())
+    add(VerticalSpan:new{ width = px(L.top) })
 
     -- outside a book (the file manager's top menu, 4.1.1): only the system part
     if ui.document then
@@ -549,7 +561,7 @@ function RT.buildPanel(menu, plugin)
     --    (thin bar inside the text column: no separate block)
     local d = RT.bookData(ui, Registry and Registry.describe) or {}
     local p = RT.progressLines(d)
-    local cover_h = px(132)
+    local cover_h = px(L.cover_h)
     local cover_w = math.floor(cover_h * 2 / 3)
     local file = ui.document and ui.document.file
     -- the cover is read once per menu: a light or Wi-Fi change rebuilds the panel
@@ -590,7 +602,7 @@ function RT.buildPanel(menu, plugin)
     line(d.status_label, Tok.FONT_SIZE.label_small, { caps = true, color = UI.COLOR.text2, gap = 8 })
     local info_h = math.max(cover_h, info:getSize().h)
     add(HorizontalGroup:new{ align = "center", cover, HorizontalSpan:new{ width = px(18) },
-        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = info_h }, info } }, px(16))
+        LeftContainer:new{ dimen = Geom:new{ w = text_w, h = info_h }, info } }, px(L.gap))
     -- 4.12.0 (reader mockups): big numbers (read, left in the chapter, left in the book)
     local cells = RT.statCells(d)
     if #cells > 0 then
@@ -618,7 +630,7 @@ function RT.buildPanel(menu, plugin)
                 table.insert(bar, tick)
             end
         end
-        add(bar, px(16))
+        add(bar, px(L.gap))
     end
     rule()
     end

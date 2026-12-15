@@ -526,36 +526,28 @@ end
 
 --- Card of actions: { {icon=, label=, callback=, bold=}, ... }.
 function UI.actionCard(o)
+    -- 4.13 «Mela × giornale»: a list under a black rule, grey rules between the rows
+    -- (was a rounded card); white, so it reads over the page too
     local w = o.width
     local row_h = UI.px(52)
-    local pad = UI.px(20)
-    local bs = Screen:scaleBySize(1)
-    local iw = w - 2 * bs
-    local group = VerticalGroup:new{ align = "left" }
-    for i, a in ipairs(o.actions) do
+    local pad = UI.px(4)
+    -- `no_top`: under a sheet's title, whose black rule is already there
+    local group = VerticalGroup:new{ align = "left", not o.no_top and UI.listRule(w, true) or nil }
+    for _, a in ipairs(o.actions) do
         local row = HorizontalGroup:new{
             align = "center",
             UI.icon(a.icon, 22),
             HorizontalSpan:new{ width = UI.px(14) },
-            UI.text(a.label, 17, { bold = a.bold, max_width = w - 2 * pad - UI.px(40) }),
+            UI.text(a.label, 17, { bold = a.bold, max_width = math.max(UI.px(40), w - 2 * pad - UI.px(40)) }),
         }
         table.insert(group, Tap:new{
             callback = a.callback, name = a.name,
-            LeftContainer:new{ dimen = Geom:new{ w = iw, h = row_h }, HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, row } },
+            LeftContainer:new{ dimen = Geom:new{ w = w, h = row_h }, HorizontalGroup:new{ HorizontalSpan:new{ width = pad }, row } },
         })
-        if i < #o.actions then
-            table.insert(group, LineWidget:new{ background = hex(UI.COLOR.rule), dimen = Geom:new{ w = iw, h = bs } })
-        end
+        table.insert(group, UI.listRule(w))
     end
-    return FrameContainer:new{
-        width = w,
-        padding = 0, margin = 0,
-        radius = UI.px(UI.SIZE.radius_card),
-        bordersize = bs,
-        color = hex(T.COLOR.border),
-        background = hex(UI.COLOR.card),
-        group,
-    }
+    return FrameContainer:new{ width = w, padding = 0, margin = 0, bordersize = 0,
+        background = hex(UI.COLOR.card), group }
 end
 
 --------------------------------------------------------------------------
@@ -790,7 +782,8 @@ end
 function UI.row(o)
     local nsub = type(o.subtitle) == "table" and #o.subtitle or (o.subtitle and 1 or 0)
     local w, h = o.width, UI.px(o.height or (nsub > 0 and (46 + 20 * nsub) or 52))
-    local pad = UI.px(16)
+    -- 4.13: rows sit on the rules of a list, not inside a card: a small inset
+    local pad = UI.px(o.pad or 4)
     local left = HorizontalGroup:new{ align = "center" }
     if o.icon then
         -- LibriMela svg icon in a fixed column, so labels of a group line up (D5)
@@ -835,23 +828,24 @@ function UI.row(o)
     return row
 end
 
---- White rounded card holding rows (thin rules between them).
+--- 4.13 «Mela × giornale»: the rule of a list, as wide as it. `heavy`: the black rule
+-- on top of a list; otherwise the thin grey one between and under its rows.
+function UI.listRule(w, heavy)
+    local h = heavy and UI.px(T.LENGTH.rule_row) or Screen:scaleBySize(1)
+    return LineWidget:new{ background = hex(heavy and UI.COLOR.ink or UI.COLOR.rule), dimen = Geom:new{ w = w, h = h } }
+end
+
+--- Rows of a list (was a white rounded card): a black rule on top, a grey rule
+-- under each row; white, so it reads over the page too.
 function UI.group(o)
     local w = o.width
-    local bs = Screen:scaleBySize(1)
-    local v = VerticalGroup:new{ align = "left" }
-    for i, r in ipairs(o.rows) do
+    local v = VerticalGroup:new{ align = "left", UI.listRule(w, true) }
+    for _, r in ipairs(o.rows) do
         table.insert(v, r)
-        if i < #o.rows then
-            table.insert(v, LineWidget:new{ background = hex(UI.COLOR.rule), dimen = Geom:new{ w = w - 2 * bs, h = bs } })
-        end
+        table.insert(v, UI.listRule(w))
     end
-    return FrameContainer:new{
-        width = w, padding = 0, margin = 0,
-        radius = UI.px(18), bordersize = bs,
-        color = hex(T.COLOR.border), background = hex(UI.COLOR.card),
-        v,
-    }
+    return FrameContainer:new{ width = w, padding = 0, margin = 0, bordersize = 0,
+        background = hex(UI.COLOR.card), v }
 end
 
 --- Progress bar (Libreria and Home style, API 1.3): black on light grey, rounded;

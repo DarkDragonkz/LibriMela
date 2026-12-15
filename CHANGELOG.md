@@ -4,6 +4,9 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 
 ## Non rilasciato
 
+- Altro, Cerca, Aggiornamenti e Personalizza: le liste prendono lo stile «Mela × giornale»: una riga nera sopra, righe grigie tra le voci, niente più riquadri arrotondati.
+- «Spegni, riavvia, sospendi» è un foglio come gli altri: titolo, «ANNULLA» in alto a destra e le quattro azioni in lista. Resta sopra la barra in basso della Home.
+- Nel libro, in orizzontale, la scheda «Libro» del menu in alto entra nello schermo (prima l'ultima riga del menu era tagliata): copertina più piccola e spazi più stretti.
 - La tendina che scende dall'alto non lascia più la sua riga nera sulla pagina quando cambia o si chiude.
 - Tocco al centro della pagina: il testo della fascia in alto non finisce più sotto «CHIUDI» o «‹ INDIETRO».
 - «Vai a»: «Vai» senza aver scritto niente chiude il foglio e non sposta più la pagina (prima, in Percentuale e Capitolo, la spostava di qualche pagina o all'inizio del capitolo).

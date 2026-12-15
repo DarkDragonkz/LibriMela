@@ -3604,7 +3604,7 @@ do
     shown = {}
     fmp:onLibriMelaPower()
     local sheet = shown[#shown]
-    check("library: ⏻ opens the power sheet", sheet and find(sheet, "poweroff") and find(sheet, "cancel"))
+    check("library: ⏻ opens the power sheet (4.13: «Annulla» is the sheet's own)", sheet and find(sheet, "poweroff") and find(sheet, "sheet_done"))
     calls = {}
     find(sheet, "exit").callback()
     runTicks()

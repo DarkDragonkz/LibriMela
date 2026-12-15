@@ -345,7 +345,11 @@ end
 --------------------------------------------------------------------------
 -- ⏻ on its own (library / gesture, no book open)
 --------------------------------------------------------------------------
-local PowerSheet = InputContainer:extend{ above_bar = false }
+local PowerSheet = require("librimela/sheet"):extend{
+    -- 4.13 «Mela × giornale»: a LibriMela sheet (serif title, «ANNULLA», rows on rules),
+    -- no more a rounded card with an «Annulla» pill
+    title = "Spegni, riavvia, sospendi", name = "librimela_power", done_text = "Annulla", above_bar = false,
+}
 
 --- Seconds on a monotonic clock (KOReader's ui/time), or nil when it is missing.
 function Controls.clock()
@@ -367,9 +371,6 @@ function Controls.tapReady(shown_at, now)
 end
 
 function PowerSheet:init()
-    local sw, sh = Screen:getWidth(), Screen:getHeight()
-    self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
-    local w = math.floor(sw * 0.78)
     -- D6.1: no action for a tap that arrives right after the sheet opened (a second tap
     -- meant for the bar or the row under it): Riavvia and Esci act without asking
     local actions = Controls.powerActions(function() UIManager:close(self) end)
@@ -377,27 +378,13 @@ function PowerSheet:init()
         local cb = a.callback
         a.callback = function(...) if Controls.tapReady(self._shown_at) then return cb(...) end end
     end
-    local card = UI.actionCard{ width = w, actions = actions }
-    local cancel = UI.pill{ width = w, name = "cancel", label = "Annulla", callback = function() UIManager:close(self) end }
-    self[1] = BottomContainer:new{
-        dimen = Geom:new{ w = sw, h = sh },
-        VerticalGroup:new{
-            align = "center",
-            card,
-            VerticalSpan:new{ width = UI.px(UI.SIZE.gap) },
-            cancel,
-            -- D6.1 (audit LM-036): above LibriMela's bottom bar, not over its tabs
-            VerticalSpan:new{ width = UI.px(UI.SIZE.pad) + (self.above_bar and UI.px(74) or 0) },
-        },
-    }
-    self._shown_at = Controls.clock()
-    self.ges_events = { TapClose = { GestureRange:new{ ges = "tap", range = Geom:new{ x = 0, y = 0, w = sw, h = sh } } } }
-    if Device:hasKeys() then self.key_events = { Close = { { Device.input.group.Back } } } end
+    self.build = function(_, w) return UI.actionCard{ width = w, actions = actions, no_top = true } end
+    -- D6.1 (audit LM-036): above LibriMela's bottom bar, not over its tabs
+    self.bottom_gap = self.above_bar and UI.px(74) or 0
+    require("librimela/sheet").init(self)
+    self._shown_at = self._shown_at or Controls.clock()
 end
-function PowerSheet:onShow() UIManager:setDirty(self, "ui") end
-function PowerSheet:onCloseWidget() UIManager:setDirty(nil, "ui") end
-function PowerSheet:onTapClose() UIManager:close(self); return true end
-function PowerSheet:onClose() UIManager:close(self); return true end
+
 Controls.PowerSheet = PowerSheet
 
 return Controls

@@ -1079,6 +1079,12 @@ do
     cells = RT.statCells({ page = 50, pages = 200, percent = 0.25 })
     check("4.12.0 statCells: without statistics, the book in pages (no chapter)",
         #cells == 2 and cells[2].value == "150 pag." and cells[2].label == "Al libro")
+    -- review of 4.12.0: in landscape the «Libro» tab was taller than the screen (the
+    -- menu's last row cut off): smaller cover and tighter gaps there
+    check("4.13 Libro tab: compact layout in landscape", type(RT.layout) == "function"
+        and RT.layout(1696, 1272).cover_h < RT.layout(1272, 1696).cover_h
+        and RT.layout(1696, 1272).gap < RT.layout(1272, 1696).gap
+        and RT.layout(1272, 1696).cover_h == 132 and RT.layout(nil, nil).cover_h == 132)
     cells = RT.statCells({ page = 5, pages = 20, percent = 0.25, provider = true, chapter_left = 3 })
     check("4.12.0 statCells: a provider's file is one chapter", #cells == 2 and cells[2].label == "Al capitolo"
         and cells[2].value == "15 pag.")
@@ -4803,6 +4809,28 @@ do
         check("4.13 band: the centred text leaves room for the wider button on both sides",
             UIb and UIb.bandTextWidth and UIb.bandTextWidth(1000, 120, 200, 20, 8) == 1000 - 2 * 228
             and UIb.bandTextWidth(1000, 300, 0, 20, 8) == 1000 - 2 * 328 and UIb.bandTextWidth(300, 200, 200, 20, 8) == 0)
+    end
+    -- 4.13 «Mela × giornale» for Altro and «Spegni, riavvia»: the lists are rules, not
+    -- rounded cards (a black rule on top, grey rules between and under the rows)
+    do
+        local f = io.open(PLUGIN_DIR .. "/librimela/ui.lua", "r")
+        local usrc = f and f:read("*a") or ""
+        if f then f:close() end
+        local function body(name)
+            local i = usrc:find("function " .. name .. "(o)", 1, true)
+            local j = i and usrc:find("\nend\n", i, true)
+            return i and j and usrc:sub(i, j) or ""
+        end
+        local g, ac = body("UI.group"), body("UI.actionCard")
+        check("4.13 lists: UI.group and UI.actionCard have no rounded frame, a black rule on top",
+            g ~= "" and ac ~= "" and not g:find("radius", 1, true) and not ac:find("radius", 1, true)
+            and g:find("UI.listRule", 1, true) ~= nil and ac:find("UI.listRule", 1, true) ~= nil)
+        local fc = io.open(PLUGIN_DIR .. "/librimela/controls.lua", "r")
+        local csrc = fc and fc:read("*a") or ""
+        if fc then fc:close() end
+        check("4.13 «Spegni, riavvia» is a sheet with its title, no «Annulla» pill",
+            csrc:find('"librimela/sheet"):extend{', 1, true) ~= nil and csrc:find('title = "Spegni, riavvia, sospendi"', 1, true) ~= nil
+            and csrc:find('label = "Annulla"', 1, true) == nil)
     end
     -- review of the 4.12.0 code: UI.iconPx takes pixels and does not scale them again
     -- (a mutation that scaled them survived; the ✓ of 4.12.0 was scaled twice)
