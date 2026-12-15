@@ -5191,7 +5191,7 @@ do
     -- S-11: touch areas of at least 44
     -- (the tap growth itself is tested in test_librimela: UI.Tap grow_y / grow_bottom)
     check("S-11: the status bar answers on 44 (draws 30)",
-        src("widgets.lua"):find("grow_bottom = px(14)", 1, true) ~= nil)
+        src("widgets.lua"):find("grow_bottom = below and px(14)", 1, true) ~= nil)
     for _, name in ipairs({ "library.lua", "history.lua", "booklist.lua" }) do
         check("S-11: page arrows of 44 in " .. name, src(name):find("local ab = 44", 1, true) ~= nil)
     end

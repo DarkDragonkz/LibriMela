@@ -307,7 +307,7 @@ local function build(window)
     local m = W.px(API.LENGTHS.margin)
     local status = FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
         VerticalGroup:new{ align = "left", VerticalSpan:new{ width = area.y - W.px(30) },
-            W.screenStatusBar(sw - 2 * m, API._plugin) } }
+            W.screenStatusBar(sw - 2 * m, API._plugin, { below_free = false }) } } -- the guest's «‹» may be right under it
     -- painted last and opaque: it covers whatever the guest painted below area()
     local nav = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
         W.navBar(sw, Nav.tabs(), o.tab, function(id) onTab(window, id) end) }

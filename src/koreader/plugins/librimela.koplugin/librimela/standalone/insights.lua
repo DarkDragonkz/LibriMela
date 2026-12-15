@@ -84,7 +84,7 @@ function Insights:build()
     local function add(widget, h) table.insert(content, widget); used = used + h end
 
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
-    add(W.screenStatusBar(w, self.plugin), W.px(30))
+    add(W.screenStatusBar(w, self.plugin, { below_free = false }), W.px(30)) -- «‹ Statistiche» under it
 
     -- header: "‹ Lettura" goes back to the tab it was opened from (Home or Altro)
     -- D98: the screen head, «‹ Statistiche» (S-07) and «OBIETTIVI ›» at the right

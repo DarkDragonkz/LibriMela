@@ -4199,6 +4199,27 @@ do
         check("D98: a tap inside it still works", inner:onTapSelect(nil, near) == true and inner_tap == 1)
         check("D98: without a position (a test, a key) the Tap answers", inner:onTapSelect() == true and inner_tap == 2)
     end
+    -- review 4.10.37 + 0.43.2 (15/12/2026): the status bar's extra 14 under it took the top
+    -- of the «‹» row below it; where something answers below, «‹» wins
+    do
+        local W = require("librimela/standalone/widgets")
+        local top = UI.Tap:new{ grow_top = 6 }
+        top.dimen = Geom:new{ x = 0, y = 100, w = 50, h = 30 }
+        local rt = rangeOf(top)
+        check("status bar: a tap area can grow upwards only", rt.y == 94 and rt.h == 36)
+        local free = W.statusBar(400, function() end)
+        check("status bar: empty space below -> it answers 14 lower too", free.grow_bottom == W.px(14))
+        local busy = W.statusBar(400, function() end, { below_free = false })
+        check("status bar: «‹» below -> it does not answer on it, only on the space above",
+            (busy.grow_bottom or 0) == 0 and busy.grow_top == W.px(6))
+        local function read(f) local h = io.open(PLUGIN .. "/" .. f, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
+        local ok = true
+        for _, f in ipairs({ "librimela/standalone/booklist.lua", "librimela/standalone/history.lua",
+                "librimela/standalone/insights.lua", "librimela/standalone/updates.lua", "librimela/integration/ui.lua" }) do
+            if not read(f):find("screenStatusBar%([^)]*below_free = false") then ok = false; print("    no below_free in " .. f) end
+        end
+        check("status bar: the screens with «‹» (or a guest) right under it say so", ok)
+    end
     local lb = UI.labelledButton{ icon = "restart", label = "Nome", name = "lbx", callback = function() end }
     check("S-11: the name under a round button answers too", findTap(lb, "lbx:label") ~= nil)
     local rui = makeReader("/mnt/us/books/Uno, nessuno e centomila.epub", "crengine")

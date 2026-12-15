@@ -274,11 +274,12 @@ local Tap = InputContainer:extend{ callback = nil, hold_callback = nil }
 
 --- S-11 (14/12/2026): `grow_y` (above and below) and `grow_bottom` make the area that
 -- answers taller than what is drawn, for targets of at least 44 (segments, status bar).
+-- `grow_top` (15/12/2026): above only, for the status bar over a «‹».
 function Tap:range()
     local d = self.dimen
-    local gy, gb = self.grow_y or 0, self.grow_bottom or 0
-    if not d or (gy == 0 and gb == 0) then return d end
-    return Geom:new{ x = d.x, y = d.y - gy, w = d.w, h = d.h + 2 * gy + gb }
+    local gy, gb, gt = self.grow_y or 0, self.grow_bottom or 0, self.grow_top or 0
+    if not d or (gy == 0 and gb == 0 and gt == 0) then return d end
+    return Geom:new{ x = d.x, y = d.y - gy - gt, w = d.w, h = d.h + 2 * gy + gb + gt }
 end
 
 function Tap:init()

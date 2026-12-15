@@ -142,7 +142,7 @@ function History:build()
     local used = 0
     local function add(widget, h) table.insert(content, widget); used = used + h end
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
-    add(W.screenStatusBar(w, self.plugin), W.px(30))
+    add(W.screenStatusBar(w, self.plugin, { below_free = false }), W.px(30)) -- «‹ Altro» under it
     -- ‹ Altro on the left, ⋯ (history actions) on the right
     local bh = W.px(48)
     add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = bh },

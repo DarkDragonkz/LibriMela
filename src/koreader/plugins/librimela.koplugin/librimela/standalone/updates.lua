@@ -52,7 +52,7 @@ function Updates:build()
     local w = sw - 2 * m
     local content = VerticalGroup:new{ align = "left" }
     table.insert(content, VerticalSpan:new{ width = W.px(6) })
-    table.insert(content, W.screenStatusBar(w, self.plugin))
+    table.insert(content, W.screenStatusBar(w, self.plugin, { below_free = false })) -- «‹ Altro» under it
     table.insert(content, UI.backButton{ label = "Altro", name = "updates:back", callback = function() self:onClose() end })
     table.insert(content, W.largeTitle("Aggiornamenti", w))
     table.insert(content, VerticalSpan:new{ width = W.px(8) })

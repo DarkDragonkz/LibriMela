@@ -195,7 +195,7 @@ function BookList:build()
     local used = 0
     local function add(widget, h) table.insert(content, widget); used = used + h end
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
-    add(W.screenStatusBar(w, self.plugin), W.px(30))
+    add(W.screenStatusBar(w, self.plugin, { below_free = false }), W.px(30)) -- «‹ Statistiche» under it
     local bh = W.px(48)
     add(LeftContainer:new{ dimen = Geom:new{ w = w, h = bh },
         UI.backButton{ label = "Statistiche", name = "booklist:back", callback = function() self:onClose() end } }, bh)

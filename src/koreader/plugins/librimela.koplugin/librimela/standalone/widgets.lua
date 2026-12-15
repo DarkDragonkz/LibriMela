@@ -652,7 +652,8 @@ function W.clockText()
 end
 
 -- on_tap (optional): a tap anywhere on the bar (LibriMela: the quick panel).
-function W.statusBar(w, on_tap)
+-- o.below_free = false: something answers right under the bar (a «‹», a guest's screen).
+function W.statusBar(w, on_tap, o)
     local h = px(30)
     local left, right = W.statusText()
     local bar = OverlapGroup:new{
@@ -661,13 +662,15 @@ function W.statusBar(w, on_tap)
         RightContainer:new{ dimen = Geom:new{ w = w, h = h }, text(right, 13, { color = W.C.text2 }) },
     }
     if not on_tap then return bar end
-    -- S-11: it draws 30 and answers on 44 (the space under it is empty)
-    return UI.Tap:new{ name = "status", callback = on_tap, grow_bottom = px(14), bar }
+    -- S-11: it draws 30 and answers on 44: 6 above (the margin of the screen) and 14 under it,
+    -- but only when that space is empty; else «‹» wins (review 4.10.37 + 0.43.2, 15/12/2026)
+    local below = not (o and o.below_free == false)
+    return UI.Tap:new{ name = "status", callback = on_tap, grow_top = px(6), grow_bottom = below and px(14) or nil, bar }
 end
 
 --- Status bar of a LibriMela screen: a tap opens the quick panel.
-function W.screenStatusBar(w, plugin)
-    return W.statusBar(w, function() require("librimela/standalone/quick").show(plugin) end)
+function W.screenStatusBar(w, plugin, o)
+    return W.statusBar(w, function() require("librimela/standalone/quick").show(plugin) end, o)
 end
 
 --------------------------------------------------------------------------
