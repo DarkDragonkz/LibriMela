@@ -18,6 +18,7 @@ Nel libro: menu e pannelli nello stile nuovo.
 - Indice: il capitolo che stai leggendo è su grigio, col quadratino arancio e «SEI QUI · PAGINA 128» sotto il titolo. Il titolo del menu Indice e segnalibri, con le grazie, è più grande.
 - Home, scheda «Continua a leggere» di una serie: «Riprendi» non copre più il secondo numero. Numeri ed etichette («CAP. 182», «SERIE») si dividono lo spazio che resta; se non basta, «Riprendi» lascia il nome del capitolo, poi l'etichetta che non ci sta si toglie intera invece di essere tagliata.
 - Con un DPI personalizzato molto alto la scheda e le altre righe della Home non mandano più in errore KOReader: i testi hanno una larghezza minima.
+- Finestre di KOReader con caselle (per esempio la ricerca nel libro): la ✓ sta dentro la casella; prima era grande quasi il doppio.
 - Il messaggio della prima installazione spiega i menu di adesso (non parla più di «stile Apple Books» né della scheda «Tipografia»).
 
 ## 4.11.3 — 15/12/2026

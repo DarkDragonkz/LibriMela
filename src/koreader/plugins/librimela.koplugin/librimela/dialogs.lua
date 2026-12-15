@@ -497,6 +497,14 @@ end
 --- D98 (EX-05, reopened by the user): KOReader's check box (CheckMark, the
 -- glyphs "▢" and "✓") drawn as LibriMela's: a rounded box, the check icon inside
 -- when ticked; same size as KOReader's, so rows keep their layout.
+--- Pure: side and border of the box, size of the ✓ inside it, all in pixels, for a
+-- CheckMark of w × h (review 4.11.3 + 0.43.4: the ✓ fits inside the border).
+function DL.checkBoxSizes(w, h)
+    local side = math.min(math.min(w, h), math.max(px(10), math.floor(math.min(w, h) * 0.72)))
+    local bs = math.min(px(2), math.floor(side / 6))
+    return side, bs, math.max(1, math.floor((side - 2 * bs) * 0.8))
+end
+
 function DL.restyleCheckMark(cm)
     if not (type(cm) == "table" and cm.checkable and type(cm.dimen) == "table") then return false end
     local w, h = cm.dimen.w or 0, cm.dimen.h or 0
@@ -507,14 +515,13 @@ function DL.restyleCheckMark(cm)
     local CenterContainer = req("ui/widget/container/centercontainer")
     local LeftContainer = req("ui/widget/container/leftcontainer")
     local VerticalSpan = req("ui/widget/verticalspan")
-    local side = math.max(px(10), math.floor(math.min(w, h) * 0.72))
-    local bs = px(2)
+    local side, bs, icon = DL.checkBoxSizes(w, h)
     local on = cm.checked and true or false
     local box = FrameContainer:new{ width = side, height = side, padding = 0, margin = 0, bordersize = bs,
         radius = px(4), color = hex(cm.enabled == false and DL.COLOR.border or DL.COLOR.ink),
         background = hex(Tok.COLOR.surface),
         CenterContainer:new{ dimen = Geom:new{ w = side - 2 * bs, h = side - 2 * bs },
-            on and UI.icon("check", math.floor(side * 0.8)) or VerticalSpan:new{ width = 0 } } }
+            on and UI.iconPx("check", icon) or VerticalSpan:new{ width = 0 } } }
     cm[1] = LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, box }
     return true
 end

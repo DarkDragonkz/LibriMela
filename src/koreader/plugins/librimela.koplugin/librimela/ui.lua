@@ -258,7 +258,11 @@ function UI.titleFace(size)
 end
 
 function UI.icon(name, size)
-    local s = UI.px(size or 24)
+    return UI.iconPx(name, UI.px(size or 24))
+end
+
+--- An icon whose size is already in pixels (not scaled again).
+function UI.iconPx(name, s)
     return IconWidget:new{
         file = UI.path .. "/icons/lm-" .. name .. ".svg",
         width = s, height = s,

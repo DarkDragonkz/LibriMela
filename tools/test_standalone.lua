@@ -2700,6 +2700,22 @@ do
     check("EX-01: the keys get a radius, nothing else", DL.roundKeys({ { key, other } }, 6) == 1
         and kframe.radius == 6 and other[1].radius == 0)
     check("EX-05: a check box that is not checkable stays KOReader's", DL.restyleCheckMark({ checkable = false }) == false)
+    -- review 4.11.3 + 0.43.4: the ✓ was scaled twice (UI.icon scales its size again), about
+    -- 1.7 times the box: its size is in pixels already and must fit inside the border
+    check("EX-05: the ✓ fits inside the box", type(DL.checkBoxSizes) == "function" and (function()
+        for _, wh in ipairs({ { 40, 40 }, { 60, 52 }, { 120, 80 }, { 24, 30 } }) do
+            local side, bs, icon = DL.checkBoxSizes(wh[1], wh[2])
+            if not (side <= math.min(wh[1], wh[2]) and icon > 0 and icon <= side - 2 * bs) then return false end
+        end
+        return true
+    end)())
+    do
+        local f = io.open(PLUGIN_DIR .. "/librimela/dialogs.lua", "r")
+        local src = f and f:read("*a") or ""
+        if f then f:close() end
+        check("EX-05: the ✓ is not given to UI.icon (which scales again)", src ~= ""
+            and not src:find('UI.icon("check", math.floor(side', 1, true) and src:find("UI.iconPx", 1, true) ~= nil)
+    end
     check("EX-03: a dictionary window without the word stays KOReader's", DL.restyleDictWord({}) == false)
     local keyw, valw = { text = "Titolo:", face = 1 }, { text = "Dune", face = 1 }
     local page = { main_content = { { key = "Titolo:", { { keyw, valw } } }, { line = true } } }
