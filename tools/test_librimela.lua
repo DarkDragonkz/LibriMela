@@ -5020,7 +5020,11 @@ do
     local o_show, o_close, o_force = UIM.show, UIM.close, UIM.forceRePaint
     UIM.forceRePaint = function() end
     UIM.show = function(self, w) open[w] = true; return o_show(self, w) end
-    UIM.close = function(self, w) if w then open[w] = nil end; return o_close(self, w) end
+    local close_mode = {}
+    UIM.close = function(self, w, mode)
+        if w then open[w] = nil; close_mode[w] = mode or false end
+        return o_close(self, w, mode)
+    end
 
     -- a fake rolling book: one result every 3 pages, «page» = the number in the xpointer
     local pos = "/body/p[10]"
@@ -5136,6 +5140,8 @@ do
     calls = {}
     if more then more.callback() end
     check("«Altro…»: the page closes and KOReader's dialog opens with the word", not open[p2] and called("native input mare"))
+    -- emulator, 15/12: closed with no refresh, the page stayed on screen around KOReader's dialog
+    check("«Altro…»: the whole screen refreshed as the page closes", close_mode[p2] == "ui", tostring(close_mode[p2]))
 
     -- an error after the page is open: back to KOReader's dialog, the page closed
     local p3 = BS.show(rs, "mare")

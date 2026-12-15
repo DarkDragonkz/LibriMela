@@ -404,13 +404,14 @@ function BS.pageClass()
     function Page:fallback(err)
         logger.warn("LibriMela book search: KOReader's dialog instead:", err)
         self._lm_broken = true
-        require("ui/uimanager"):close(self)
+        require("ui/uimanager"):close(self, "ui")
         if BS._orig_input then pcall(BS._orig_input, self.rs, self.query) end
     end
 
-    --- KOReader's own search dialog, with the word of this page.
+    --- KOReader's own search dialog, with the word of this page. The whole screen refreshed:
+    -- KOReader's dialog refreshes only its own rectangle, the page stayed around it.
     function Page:native()
-        require("ui/uimanager"):close(self)
+        require("ui/uimanager"):close(self, "ui")
         if BS._orig_input then BS._orig_input(self.rs, self.query) end
     end
 
