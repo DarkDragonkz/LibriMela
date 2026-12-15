@@ -4440,6 +4440,32 @@ do
         require = real_require
         return ok and mod or nil, mod
     end
+    -- 4.14.2: the top strip of the reading controls stops where the text starts (it was
+    -- 60 tall whatever the book and covered half of the first line with a small margin)
+    do
+        local Ctl, cerr = loadUi("/librimela/controls.lua")
+        check("4.14.2 controls.lua loads for topRoom", Ctl and type(Ctl.topRoom) == "function", cerr)
+        if Ctl and Ctl.topRoom then
+            local function doc(top, header, provider, mode)
+                return { document = { provider = provider or "crengine",
+                    getPageMargins = function() return { left = 10, top = top, right = 10, bottom = 20 } end,
+                    getHeaderHeight = function() return header end },
+                    view = { view_mode = mode or "page" } }
+            end
+            check("4.14.2 topRoom: KOReader's header plus the top margin",
+                Ctl.topRoom(doc(40, 66)) == 106 and Ctl.topRoom(doc(40, 0)) == 40)
+            check("4.14.2 topRoom: nothing for scroll mode and PDF",
+                Ctl.topRoom(doc(40, 66, "crengine", "scroll")) == nil and Ctl.topRoom(doc(40, 66, "mupdf")) == nil)
+            check("4.14.2 topBandHeight: lower with less room, never under the minimum",
+                Ctl.topBandHeight(135, 106, 60) == 106 and Ctl.topBandHeight(135, 300, 60) == 135
+                and Ctl.topBandHeight(135, 20, 60) == 60 and Ctl.topBandHeight(135, nil, 60) == 135)
+            local fc = io.open(PLUGIN .. "/librimela/controls.lua", "r")
+            local src = fc and fc:read("*a") or ""
+            if fc then fc:close() end
+            check("4.14.2 the top strip uses topRoom", src:find("height_px = top_h", 1, true) ~= nil
+                and src:find("Controls.topBandHeight(UI.px(UI.SIZE.band_h), Controls.topRoom(ui)", 1, true) ~= nil)
+        end
+    end
     local Lib, err = loadUi("/librimela/standalone/library.lua")
     check("library.lua loads for gridFit", Lib and type(Lib.gridFit) == "function", err)
     if Lib and Lib.gridFit then

@@ -83,6 +83,31 @@ function Controls.pageColor(ui)
     return Blitbuffer.COLOR_WHITE
 end
 
+--- 4.14.2: pixels above the first line of text (KOReader's header and the top margin)
+-- in paged EPUB, FB2…; nil elsewhere (PDF, comics, scroll mode). The top strip was 60
+-- tall whatever the book: with a small top margin it covered half of the first line,
+-- as if the page had slid down.
+function Controls.topRoom(ui)
+    local doc = ui and ui.document
+    if not (doc and doc.provider == "crengine") or Controls.isScroll(ui) then return nil end
+    if type(doc.getPageMargins) ~= "function" then return nil end
+    local ok, m = pcall(doc.getPageMargins, doc)
+    if not (ok and type(m) == "table" and type(m.top) == "number") then return nil end
+    local header = 0
+    if type(doc.getHeaderHeight) == "function" then
+        local okh, hh = pcall(doc.getHeaderHeight, doc)
+        if okh and type(hh) == "number" and hh > 0 then header = hh end
+    end
+    return math.floor(m.top + header)
+end
+
+--- Pure: height of the top strip: the usual one, lower when the text starts higher, but
+-- never so low that its line of text does not fit.
+function Controls.topBandHeight(band, room, min)
+    if type(room) ~= "number" then return band end
+    return math.max(min, math.min(band, room))
+end
+
 function Controls.annotationCount(ui)
     if ui.annotation and ui.annotation.getNumberOfAnnotations then
         local ok, n = pcall(ui.annotation.getNumberOfAnnotations, ui.annotation)
@@ -122,11 +147,14 @@ function Controls:init()
     -- link, the index, a search): KOReader's location stack, GoBackLink
     local stack = ui.link and ui.link.location_stack
     local can_go_back = chrome and type(stack) == "table" and #stack > 0
+    local top_h = Controls.topBandHeight(UI.px(UI.SIZE.band_h), Controls.topRoom(ui), UI.px(30))
+    local top_edge = math.min(UI.px(UI.SIZE.edge), math.floor(top_h / 5))
+    local caps_h = math.min(UI.px(UI.SIZE.round_small), top_h - top_edge)
     self.top = UI.band{
-        width = sw, text = info.left_text, bg = bg, edge = "top",
+        width = sw, text = info.left_text, bg = bg, edge = "top", height_px = top_h,
         -- 4.12.0 (reader mockups): words in capitals instead of round ✕ / ☰ / ‹
-        left_button = can_go_back and UI.capsButton{ label = "‹ Indietro", name = "back", callback = function() self:run("GoBackLink", true) end } or nil,
-        button = chrome and UI.capsButton{ label = "Chiudi", name = "close", callback = function() self:closeBook() end } or nil,
+        left_button = can_go_back and UI.capsButton{ label = "‹ Indietro", name = "back", height_px = caps_h, callback = function() self:run("GoBackLink", true) end } or nil,
+        button = chrome and UI.capsButton{ label = "Chiudi", name = "close", height_px = caps_h, callback = function() self:closeBook() end } or nil,
     }
     self.bottom = UI.band{
         width = sw, text = info.page_text, bg = bg, edge = "bottom",

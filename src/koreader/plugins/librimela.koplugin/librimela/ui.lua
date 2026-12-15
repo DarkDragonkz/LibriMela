@@ -471,7 +471,7 @@ function UI.capsButton(o)
     local okW, W = pcall(require, "librimela/standalone/widgets")
     local caps = okW and type(W) == "table" and W.caps or string.upper
     local label = UI.text(caps(o.label or ""), T.FONT_SIZE.label + 1, { bold = true })
-    local h = UI.px(o.height or UI.SIZE.round_small)
+    local h = o.height_px or UI.px(o.height or UI.SIZE.round_small)
     local w = label:getSize().w + 2 * UI.px(12)
     return UI.Tap:new{ name = o.name, callback = o.callback,
         CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, label } }
@@ -490,8 +490,11 @@ function UI.band(o)
     -- touch the bezel (iOS keeps them inside the safe area). The strip keeps its
     -- total height (it must not cover the first or last line of text): the
     -- buttons in it use the small round size.
-    local edge = o.edge and UI.px(UI.SIZE.edge) or 0
-    local w, h = o.width, UI.px(o.height or UI.SIZE.band_h) - edge
+    -- 4.14.2: `height_px` = total height in pixels (the reading controls give the room
+    -- above the text, so a small top margin keeps the first line uncovered)
+    local total = o.height_px or UI.px(o.height or UI.SIZE.band_h)
+    local edge = o.edge and math.min(UI.px(UI.SIZE.edge), math.floor(total / 5)) or 0
+    local w, h = o.width, total - edge
     local pad = UI.px(UI.SIZE.pad)
     local group = OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h },
