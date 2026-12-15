@@ -155,9 +155,35 @@ do -- review LM-core B6 (4.10.18): librimela.lua is written once per start, not 
     Router.noteStart(false, "mode")
     local native = n
     Settings.flush = real_flush
-    check("B6: Home start -> one write (the crash guard's), not three", standalone == 1, standalone)
+    -- 15/12/2026: two writes, the guard's before the Home and its clearing once the Home is up
+    check("B6: Home start -> two writes (the crash guard's, before and after the Home), not three", standalone == 2, standalone)
     check("B6: native start -> no write just for the start note", native == 0, native)
     check("guard: B6: the note is still there for the diagnostics", Settings.read("last_start").reason == "mode")
+    Settings.save("home_boot_pending", nil)
+end
+do -- 15/12/2026 (Tascabile's E-3 on the Kindle copy): «Riavvia» after updating LibriMela, then
+    -- Tascabile, then another start: KOReader's file manager came, because bootDone cleared
+    -- the counter only in memory and a restart asked by an update never wrote it
+    local real_flush, disk = Settings.flush, {}
+    Settings.flush = function(...) disk.pending = Settings.read("home_boot_pending"); return real_flush(...) end
+    local function restart() -- UIManager:restartKOReader(): what is only in memory is lost
+        Settings.save("home_boot_pending", disk.pending); Router._reset()
+    end
+    local function startToHome()
+        local s, w = Router.decideOnFileManager()
+        if s then Router.bootBegin(); Router.bootDone() end
+        return s, w
+    end
+    Settings.save("home_boot_pending", nil); Settings.flush()
+    startToHome()          -- LibriMela updated, «Riavvia»: the Home
+    restart()              -- Tascabile updated, its «Riavvia»
+    local s1, w1 = startToHome()
+    restart()              -- one more restart
+    local s2, w2 = Router.decideOnFileManager()
+    Settings.flush = real_flush
+    check("two update restarts in a row: the Home each time, not KOReader's file manager",
+        s1 and w1 == "start" and s2 and w2 == "start", tostring(w1) .. "/" .. tostring(w2))
+    check("the Home on screen: the counter is cleared on disk too", disk.pending == nil, disk.pending)
     Settings.save("home_boot_pending", nil)
 end
 Settings.save("home_at_start", false)
