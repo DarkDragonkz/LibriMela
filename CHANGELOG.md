@@ -7,6 +7,7 @@ Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe 
 - Libreria: il titolo sotto la copertina usa tutta la larghezza; «•••» è sulla riga del tipo.
 - Statistiche: senza «Più letti» accanto, il calendario occupa tutta la larghezza e mostra sei mesi invece di tre.
 - Foglio del libro: «Informazioni sul libro» ha l'icona «i».
+- Dopo due «Riavvia» di seguito (per esempio aggiornando LibriMela e poi Tascabile) KOReader non si apre più nel suo file manager: torna la Home.
 
 ## 4.11.1 — 15/12/2026
 Correzioni dalla revisione di LibriMela 4.10.37 con Tascabile 0.43.2.
