@@ -56,6 +56,9 @@ function Updates:build()
     table.insert(content, UI.backButton{ label = "Altro", name = "updates:back", callback = function() self:onClose() end })
     table.insert(content, W.largeTitle("Aggiornamenti", w))
     table.insert(content, VerticalSpan:new{ width = W.px(8) })
+    -- 4.14.5: a caption between the title's rule and the list's, as in Altro (the
+    -- two black rules were drawn one under the other)
+    table.insert(content, W.groupCaption("Componenti", w))
     local rows = {}
     for _, c in ipairs(Updates.components(self.plugin, Nav.fm(), Device)) do
         local action = c.action

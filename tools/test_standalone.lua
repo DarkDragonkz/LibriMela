@@ -3999,6 +3999,10 @@ do
     check("7: watch started after the action, stopped when the screen closes",
         src:find("if c.watch then self:watchStatus() end", 1, true) ~= nil
         and src:find("if self._watch then UIManager:unschedule(self._watch); self._watch = nil end", 1, true) ~= nil)
+    check("4.14.5: Aggiornamenti has a caption between the title's rule and the list's",
+        src:find('W.largeTitle("Aggiornamenti", w)', 1, true) ~= nil
+        and src:find('W.groupCaption("Componenti", w)', 1, true) ~= nil
+        and src:find('W.groupCaption("Componenti", w)', 1, true) < src:find("UI.group{ width = w, rows = rows }", 1, true))
     -- 8: Altro › Tascabile E-Ink
     check("8: no Tascabile -> no row", Nav.tascabileItem(nil) == false and Nav.tascabileItem({}) == false)
     local opened
