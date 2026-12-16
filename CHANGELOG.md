@@ -2,6 +2,14 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.14.8 — 16/12/2026
+Piccole correzioni dalla revisione della 4.14.6.
+
+- Lingua: se nelle impostazioni la lingua è «en», LibriMela non la cambia più in inglese britannico («en_GB»). La correzione «it» → «it_IT» resta.
+- «Progressi di lettura» in orizzontale: le intestazioni («Settimana scorsa», «Sessione», «Oggi») tengono l'altezza di KOReader, così l'ultima riga della pagina non esce dal fondo.
+- La riga nera sotto il menu in alto e quella sotto i titoli a tutto schermo: se un giorno il disegno dà errore, resta quello di KOReader invece di ripetere l'errore a ogni apertura.
+- Un errore nel controllo della lingua non toglie più le traduzioni di LibriMela.
+
 ## 4.14.7 — 16/12/2026
 «Aggiornamenti» dice «Riavvia» dopo un aggiornamento; la lista delle reti Wi-Fi nello stile di LibriMela.
 
