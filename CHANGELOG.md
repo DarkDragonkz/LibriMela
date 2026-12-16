@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.14.7 — 16/12/2026
+«Aggiornamenti» dice «Riavvia» dopo un aggiornamento; la lista delle reti Wi-Fi nello stile di LibriMela.
+
+- «Aggiornamenti»: dopo aver installato LibriMela o Tascabile, finché KOReader non riparte la riga dice «Da riavviare» e il pulsante è «Riavvia», non più «Aggiorna» (che lo avrebbe scaricato di nuovo).
+- Cerca nel libro: una riga sotto i risultati dice che tenendo premuto un risultato si apre l'elenco di KOReader. In quell'elenco le pagine dopo quella che stai leggendo sono in grigio, come quando KOReader cerca da solo.
+- Lista delle reti Wi-Fi: titolo «Reti Wi-Fi», righe bianche con una linea sottile invece delle strisce grigie; la barra grigia resta solo con più di una pagina di reti.
+
 ## 4.14.6 — 16/12/2026
 Cerca nel libro: ↺ non fa più perdere il punto di lettura neanche con la stessa parola.
 
