@@ -396,7 +396,10 @@ function DL.sectionHeading(vg, titles, width, pad)
         table.insert(row, HorizontalSpan:new{ width = pad })
         table.insert(row, W.sectionLabel(tostring(t or ""), lw))
     end
-    vg[idx] = CenterContainer:new{ dimen = Geom:new{ w = width, h = math.max(h, px(W.SECTION_LABEL_H)) },
+    -- 4.14.8 (review of the 4.14.6 code, 5): KOReader's row height, also when it is
+    -- lower than the label (ReaderProgress in landscape: screen_height / 25), so the
+    -- full-screen page that does not scroll keeps its last rows; the label is centred
+    vg[idx] = CenterContainer:new{ dimen = Geom:new{ w = width, h = (h > 0) and h or px(W.SECTION_LABEL_H) },
         HorizontalGroup:new{ align = "center", row, HorizontalSpan:new{ width = pad } } }
     if type(vg.resetLayout) == "function" then vg:resetLayout() end
     return true
@@ -762,11 +765,12 @@ DL.TITLE_SIZE = { fullscreen = 28, window = 20 }
 -- bottom edge, over the empty padding between the title and the line.
 function DL.heavyLine(line, h, color)
     local orig = line.paintTo
-    line.paintTo = function(l, bb, x, y)
+    -- 4.14.8 (review of the 4.14.6 code, 6): at the first error, KOReader's line
+    line.paintTo = req("librimela/hooks").guardPaint(function(l, bb, x, y)
         local lh = type(l.dimen) == "table" and l.dimen.h or 0
         if lh <= 0 or lh >= h or type(bb.paintRect) ~= "function" then return orig(l, bb, x, y) end
         bb:paintRect(x, y + lh - h, l.dimen.w, h, color)
-    end
+    end, orig, "title rule")
 end
 
 --- 4.14.4: a title across the whole screen (KOReader's `fullscreen`, or as wide as the

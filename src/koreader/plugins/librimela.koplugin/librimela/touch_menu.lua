@@ -461,11 +461,12 @@ end
 -- a heavy black rule is drawn at the bottom, inside the frame.
 function TMR.heavyBottom(frame, h, color)
     local orig = frame.paintTo
-    frame.paintTo = function(f, bb, x, y)
+    -- 4.14.8 (review of the 4.14.6 code, 6): at the first error, KOReader's menu frame
+    frame.paintTo = req("librimela/hooks").guardPaint(function(f, bb, x, y)
         orig(f, bb, x, y)
         local okS, size = pcall(f.getSize, f)
         if okS and size and size.h > h then bb:paintRect(x, y + size.h - h, size.w, h, color) end
-    end
+    end, orig, "top menu rule")
 end
 
 function TMR.restyleFrame(menu)

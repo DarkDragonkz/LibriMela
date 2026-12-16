@@ -63,7 +63,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.14.7"
+local VERSION = "4.14.8"
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -190,11 +190,11 @@ function LibriMela:init()
     -- 4.10.7: none in the native interface, see installStandaloneHooks
     self:installClassHooks()
     -- LM-056-T2, LM-094, LM-106: Italian for KOReader strings left in English
-    local okL, errL = pcall(function()
-        local L10n = require("librimela/l10n")
-        L10n.fixLanguage()
-        L10n.install()
-    end)
+    -- 4.14.8 (review of the 4.14.6 code, 6): an error in fixLanguage does not take
+    -- LibriMela's translations away with it
+    local okF, errF = pcall(function() require("librimela/l10n").fixLanguage() end)
+    if not okF then logger.warn("LibriMela: KOReader language not checked:", errF) end
+    local okL, errL = pcall(function() require("librimela/l10n").install() end)
     if not okL then logger.warn("LibriMela: translations not added:", errL) end
 
     if self.ui.document then

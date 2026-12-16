@@ -2257,6 +2257,21 @@ do
         local r = painted.rect
         check("4.14.4 top menu: KOReader's frame, then the heavy black rule across its bottom",
             painted.frame and r and r[1] == 0 and r[2] == 593 and r[3] == 1272 and r[4] == 7 and r[5] == "ink")
+        -- 4.14.8 (review of the 4.14.6 code, 6): an error in our rule leaves KOReader's
+        -- frame / line, with no error out, then never ours again
+        local n = 0
+        local fr2 = { paintTo = function() n = n + 1 end, getSize = function() return { w = 10, h = 600 } end }
+        TMR.heavyBottom(fr2, 7, "ink")
+        local bad = { paintRect = function() error("broken") end }
+        local ok1 = pcall(fr2.paintTo, fr2, bad, 0, 0)
+        local ok2 = pcall(fr2.paintTo, fr2, bad, 0, 0)
+        check("4.14.8 top menu rule: an error -> KOReader's frame, no error out", ok1 and ok2 and n == 3)
+        local DLx = require("librimela/dialogs")
+        local m = 0
+        local line = { dimen = { w = 100, h = 2 }, paintTo = function() m = m + 1 end }
+        DLx.heavyLine(line, 7, "ink")
+        local okL = pcall(line.paintTo, line, bad, 0, 0)
+        check("4.14.8 title rule: an error -> KOReader's line, no error out", okL and m == 1)
     end
     check("menu frame: no frame, no error", pcall(TMR.restyleFrame, {}) and pcall(TMR.restyleFrame, nil))
     local k = TMR.kind({ checked_func = function() end }, { enabled = true, checkable = true, checked = true })
@@ -2929,6 +2944,44 @@ do
     t = { fullscreen = true }; TitleBar.init(t)
     no = {}; Notification.init(no)
     check("switch off: KOReader's title and notification", t.built_face == nil and no.frame.radius == 0)
+    do -- 4.14.8 (review of the 4.14.6 code, LM-d): switched off, no rule under the file manager's title
+        local rect
+        local fmt = { fullscreen = "true", left_icon = "home", right_icon = "plus",
+            getSize = function() return { w = 1272, h = 173 } end, paintTo = function() end }
+        DL.fileManagerRule(fmt)
+        local bb = { paintRect = function(_, x, y, w, h) rect = { x, y, w, h } end }
+        fmt:paintTo(bb, 0, 0)
+        check("4.14.8 switch off: the file manager's title as KOReader paints it, no black rule", rect == nil)
+        Settings.save("menu_restyle", nil)
+        fmt:paintTo(bb, 0, 0)
+        check("4.14.8 switch on again: the rule is back", rect ~= nil and rect[2] + rect[4] == 173)
+        Settings.save("menu_restyle", false)
+    end
+    do -- 4.14.8 (LM-e): switched off, the book status headings stay KOReader's
+        DL.uninstall()
+        local BSW = { genHeader = function(_, title)
+            return { { getSize = function() return { w = 0, h = 20 } end },
+                { "line", title, "line", getSize = function() return { w = 1272, h = 64 } end } }
+        end }
+        local dev = package.loaded["device"]
+        package.loaded["device"] = { screen = { getWidth = function() return 1272 end } }
+        DL.install({ TitleBar = TitleBar, InputText = InputText, Notification = Notification, NumberPicker = Picker,
+            Button = Btn, BookStatusWidget = BSW, windows = {} })
+        local _, off = withHeadingMods(function() return BSW.genHeader({ padding = 20 }, "Statistiche") end)
+        check("4.14.8 switch off: KOReader's book status heading", off and off[2] and off[2].dimen == nil and off[2][2] == "Statistiche")
+        Settings.save("menu_restyle", nil)
+        local _, on = withHeadingMods(function() return BSW.genHeader({ padding = 20 }, "Statistiche") end)
+        check("4.14.8 switch on: LibriMela's section label", on and on[2] and on[2].dimen ~= nil)
+        Settings.save("menu_restyle", false)
+        package.loaded["device"] = dev
+    end
+    do -- 4.14.8 (review, 5): a heading lower than the label keeps KOReader's height
+        local vg = { { getSize = function() return { w = 0, h = 10 } end },
+            { "line", "Oggi", "line", getSize = function() return { w = 2000, h = 51 } end } }
+        local _, ok, done = true, withHeadingMods(function() return DL.sectionHeading(vg, { "Oggi" }, 2000, 20) end)
+        check("4.14.8 reading progress in landscape: the heading stays 51 px high (label centred)",
+            ok and done and vg[2].dimen and vg[2].dimen.h == 51)
+    end
     Settings.save("menu_restyle", nil)
     DL.uninstall()
     check("uninstall: TitleBar and InputText restored", TitleBar.init == tb_init and InputText.unfocus == it_unfocus)
@@ -3974,8 +4027,9 @@ do
         and L.lang({ current_lang = "it_IT.UTF-8" }) == "it")
     L.uninstall()
     local f = io.open(PLUGIN_DIR .. "/main.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
-    check("main.lua: added at start-up, errors contained",
-        src:find('L10n.fixLanguage()\n        L10n.install()', 1, true) ~= nil)
+    check("main.lua: added at start-up, errors contained, each on its own (4.14.8)",
+        src:find('pcall(function() require("librimela/l10n").fixLanguage() end)', 1, true) ~= nil
+        and src:find('pcall(function() require("librimela/l10n").install() end)', 1, true) ~= nil)
     do -- 4.14.4: "it" (no catalogue) becomes "it_IT", saved and loaded
         local saved, loaded = {}, nil
         local st = { v = { language = "it" } }
@@ -3996,6 +4050,13 @@ do
         check("4.14.4 language: two regional catalogues, no choice made", L.fixLanguage(GT, st, fs) == nil and saved.language == nil)
         st.v.language = "en_US"
         check("4.14.4 language: English stays English", L.fixLanguage(GT, st, fs) == nil)
+        -- 4.14.8 (review of the 4.14.6 code, 2): «en» with only en_GB is not made British
+        files["l10n/en_GB/koreader.mo"] = true
+        local list = fs.list
+        fs.list = function() local l = list(); l[#l + 1] = "en_GB"; return l end
+        st.v.language = "en"; saved = {}
+        check("4.14.8 language: «en» stays «en» (no en_GB for good)", L.fixLanguage(GT, st, fs) == nil and saved.language == nil)
+        fs.list = list
     end
 end
 print("== Ordine per autore con molti libri (Fase E, 4.9.2)")

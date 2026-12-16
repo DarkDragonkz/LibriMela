@@ -154,6 +154,9 @@ function L.fixLanguage(GetText, settings, exists)
     if type(GetText) ~= "table" or not settings then return nil end
     local lang = settings:readSetting("language")
     if type(lang) ~= "string" or not lang:match("^%a%a%a?$") then return nil end
+    -- 4.14.8 (review of the 4.14.6 code, 2): English needs no catalogue; «en» is not
+    -- turned into British English (en_GB) for good
+    if lang == "en" then return nil end
     local dir = GetText.dirname or "l10n"
     local domain = GetText.textdomain or "koreader"
     if not exists then
