@@ -2441,7 +2441,7 @@ do
 
     -- restyleWindow with KOReader's modules stubbed
     local saved_bb, saved_dev = package.loaded["ffi/blitbuffer"], package.loaded["device"]
-    package.loaded["ffi/blitbuffer"] = { COLOR_GRAY = GRAY, COLOR_BLACK = BLACK,
+    package.loaded["ffi/blitbuffer"] = { COLOR_GRAY = GRAY, COLOR_BLACK = BLACK, COLOR_WHITE = "white",
         colorFromString = function(c) return "hex" .. c end }
     package.loaded["device"] = { screen = { scaleBySize = function(_, v) return v * 2 end } }
     sep.background, title_line.background = GRAY, BLACK
@@ -2475,6 +2475,39 @@ do
         and popup.padding == 22 and popup.bordersize == 4)
     check("restyleNetworkList: once; no popup -> false", DL.restyleNetworkList(nwin) == false
         and DL.restyleNetworkList({}) == false and DL.restyleNetworkList(nil) == false)
+    -- 4.14.7: inside, white rows with a light rule, a serif title instead of the grey bar
+    do
+    local saved_tb = package.loaded["ui/widget/titlebar"]
+    package.loaded["ui/widget/titlebar"] = { new = function(_, o) o.kind = "titlebar" return o end }
+    local function netwin(pages)
+        local rows = {}
+        for k = 1, 3 do
+            rows[k] = { background = k % 2 == 0 and "grey" or "white", { background = k % 2 == 0 and "grey" or "white" },
+                dimen = { w = 300, h = 40 }, paintTo = function() end }
+        end
+        local list = { items = rows, width = 300, pages = pages }
+        local pag = { kind = "pagination" }
+        local w = { pagination = pag, popup = { bordersize = 3, padding = 0, paintTo = function() end, { pag, list } } }
+        return w, rows, list, pag
+    end
+    local w1, rows1, list1 = netwin(1)
+    DL.restyleNetworkList(w1)
+    local g1 = w1.popup[1]
+    local rects = {}
+    rows1[2]:paintTo({ paintRect = function(_, x, y, w, h, c) rects[#rects + 1] = { x, y, w, h, c } end }, 5, 100)
+    check("4.14.7 Wi-Fi list: white rows (no grey stripes), KOReader rebuilds them white too",
+        rows1[2].background == "white" and rows1[2][1].background == "white")
+    check("4.14.7 Wi-Fi list: a light rule under each row", #rects == 1 and rects[1][2] == 100 + 40 - 2
+        and rects[1][3] == 300 and rects[1][5] == "hex" .. DL.COLOR.line, rects[1] and rects[1][2])
+    check("4.14.7 Wi-Fi list: title «Reti Wi-Fi», one page: no grey bar",
+        #g1 == 2 and g1[1].kind == "titlebar" and g1[1].title == "Reti Wi-Fi" and g1[1].with_bottom_line and g1[2] == list1)
+    local w2, _, list2, pag2 = netwin(3)
+    DL.restyleNetworkList(w2)
+    local g2 = w2.popup[1]
+    check("4.14.7 Wi-Fi list: more pages, the bar stays under the title",
+        #g2 == 3 and g2[1].kind == "titlebar" and g2[2] == pag2 and g2[3] == list2)
+    package.loaded["ui/widget/titlebar"] = saved_tb
+    end
     local has_net = false
     for _, w in ipairs(DL.WINDOWS) do if w[1] == "ui/widget/networksetting" and w[3] == "network" then has_net = true end end
     check("windows: the Wi-Fi list is hooked after init", has_net)
@@ -3464,6 +3497,31 @@ do
         and rows[2].action_label == "Aggiorna")
     rows[2].action()
     check("... the action is Tascabile's updater (sandboxed method)", tasc_checks == 1)
+    -- 4.14.7: installed, KOReader not restarted: «Riavvia», never «Aggiorna» again
+    local restarted = 0
+    local UIMr = require("ui/uimanager")
+    local o_restart = UIMr.restartKOReader
+    UIMr.restartKOReader = function() restarted = restarted + 1 end
+    local pending_tasc = { onTascabileOpen = Sandboxed, onTascabileCheckUpdates = new_tasc.onTascabileCheckUpdates,
+        librimelaUpdateStatus = setmetatable({}, { __call = function()
+            return { installed = "0.44.3", latest = "0.44.4", state = "restart", checked = now } end }) }
+    local lm_pending = { updateStatus = function() return { installed = "4.14.6", latest = "4.14.7", state = "restart" } end,
+        checkUpdatesNow = function() checked = checked + 100 end }
+    local prow = U.components(lm_pending, { tascabile = pending_tasc }, nil)
+    check("4.14.7: LibriMela installed, not restarted: «Riavvia», the line says so",
+        prow[1].action_label == "Riavvia" and U.subtitle(prow[1].status, now):find("Da riavviare", 1, true) ~= nil)
+    check("4.14.7: Tascabile installed, not restarted: «Riavvia»", prow[2].action_label == "Riavvia")
+    local c0, t0 = checked, tasc_checks
+    prow[1].action(); prow[2].action()
+    check("4.14.7: «Riavvia» restarts KOReader, nothing installed again",
+        restarted == 2 and checked == c0 and tasc_checks == t0, restarted)
+    local old_note = { onTascabileOpen = Sandboxed, onTascabileCheckUpdates = new_tasc.onTascabileCheckUpdates,
+        librimelaUpdateStatus = setmetatable({}, { __call = function()
+            return { installed = "0.44.2", latest = "0.44.3", state = "available",
+                note = "Installata la 0.44.3: riavvia KOReader" } end }) }
+    prow = U.components(nil, { tascabile = old_note }, nil)
+    check("4.14.7: Tascabile 0.44.3 and older (its note): «Riavvia» too", prow[1].action_label == "Riavvia")
+    UIMr.restartKOReader = o_restart
     check("KOReader with OTA: action through KOReader's manager", rows[3].action ~= nil)
     local bad = { onTascabileCheckUpdates = Sandboxed,
         librimelaUpdateStatus = setmetatable({}, { __call = function() error("boom") end }) }

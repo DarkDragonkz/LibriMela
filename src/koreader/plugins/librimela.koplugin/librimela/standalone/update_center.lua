@@ -7,7 +7,23 @@ local UC = {}
 UC.STATE_TEXT = {
     current = "Aggiornato", available = "Aggiornamento disponibile", error = "Controllo non riuscito",
     unknown = "Mai controllato", offline = "Senza connessione", incompatible = "Versione non compatibile",
+    -- 4.14.7: installed, KOReader not restarted yet (the row offers «Riavvia», not «Aggiorna»)
+    restart = "Da riavviare",
 }
+
+--- 4.14.7: installed and waiting for a restart? `restart` state, or (Tascabile 0.44.3 and
+-- older) «available» with its note «Installata la X: riavvia KOReader».
+function UC.needsRestart(st)
+    if type(st) ~= "table" then return false end
+    if st.state == "restart" then return true end
+    return st.state == "available" and type(st.note) == "string" and st.note:find("riavvia KOReader", 1, true) ~= nil
+end
+
+--- Restart KOReader (as the dialog after an update does).
+function UC.restart()
+    local UIManager = require("ui/uimanager")
+    if type(UIManager.restartKOReader) == "function" then UIManager:restartKOReader() else UIManager:askForRestart() end
+end
 
 --- "oggi 12:05", "ieri 21:10", "3 dic 2026" (pure, tested; `now` for the tests).
 UC.MONTHS = { "gen", "feb", "mar", "apr", "mag", "giu", "lug", "ago", "set", "ott", "nov", "dic" }
@@ -79,10 +95,12 @@ function UC.components(plugin, f, Dev)
     local rows = {}
     if plugin and type(plugin.updateStatus) == "function" then
         local ok, st = pcall(plugin.updateStatus, plugin)
+        local restart = ok and UC.needsRestart(st)
         rows[#rows + 1] = { id = "librimela", label = "LibriMela", status = ok and st or { state = "error", error = st },
-            action_label = (ok and st and st.state == "available") and "Aggiorna" or "Controlla",
+            action_label = restart and "Riavvia" or ((ok and st and st.state == "available") and "Aggiorna" or "Controlla"),
             -- S-09 (14/12/2026): a row that says «Aggiorna» installs, without a second question
-            action = type(plugin.checkUpdatesNow) == "function" and function(done)
+            action = restart and function() UC.restart() end
+                or type(plugin.checkUpdatesNow) == "function" and function(done)
                 plugin:checkUpdatesNow(done, (ok and st and st.state == "available") and { install = true } or nil)
             end or nil }
     end
@@ -97,7 +115,11 @@ function UC.components(plugin, f, Dev)
             st = { installed = type(ctx) == "table" and type(ctx.VERSION) == "string" and ctx.VERSION or nil }
         end
         local row = { id = "tascabile", label = "Tascabile E-Ink", status = st }
-        if callable(tasc.onTascabileCheckUpdates) then
+        if UC.needsRestart(st) then
+            -- 4.14.7: installed, waiting for the restart: «Aggiorna» would install it again
+            row.action_label = "Riavvia"
+            row.action = function() UC.restart() end
+        elseif callable(tasc.onTascabileCheckUpdates) then
             row.action_label = st.state == "available" and "Aggiorna" or "Controlla"
             -- `done` for a Tascabile that calls it back; the screen also re-reads the
             -- state while the check runs (Tascabile request 7: its check is asynchronous)

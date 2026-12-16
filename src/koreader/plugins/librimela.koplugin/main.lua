@@ -63,7 +63,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.14.6"
+local VERSION = "4.14.7"
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -369,6 +369,11 @@ function LibriMela:updateStatus()
             st.state, st.latest = "current", VERSION
         end
     end
+    -- 4.14.7: installed in this session, KOReader not restarted yet
+    local pending = LibriMela.installed_pending
+    if type(pending) == "string" and Updater.newer(pending, VERSION) then
+        st.state, st.latest, st.error = "restart", pending, nil
+    end
     return st
 end
 
@@ -457,6 +462,8 @@ function LibriMela:installUpdate(rel)
     end
     Settings.save("update_skipped", nil)
     Settings.flush()
+    -- 4.14.7: «Aggiornamenti» offers «Riavvia» until the restart (not «Aggiorna» again)
+    LibriMela.installed_pending = rel.version
     UIManager:show(ConfirmBox:new{
         text = "LibriMela aggiornato alla versione " .. rel.version .. " (SHA-256 verificato)."
             .. (note and ("\n" .. note) or "") .. "\nRiavviare KOReader ora per usarla?",

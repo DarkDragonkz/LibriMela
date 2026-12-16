@@ -3447,6 +3447,13 @@ do
     local last_text = shown[#shown] and shown[#shown].text or ""
     check("install from the menu", inst == true and shown[#shown].ok_text == "Riavvia"
         and pu._updater_env.fs["/k/plugins/librimela.koplugin/main.lua"] == "new main", (last_text:gsub("%c", " | ")))
+    -- 4.14.7: installed, KOReader not restarted: «Aggiornamenti» says «Da riavviare» (not «Aggiorna»)
+    local pst = pu:updateStatus()
+    check("4.14.7: after the install, the status waits for the restart", pst.state == "restart"
+        and pst.latest == pu.installed_pending, tostring(pst.state))
+    local cls = getmetatable(pu) and getmetatable(pu).__index
+    if type(cls) == "table" then cls.installed_pending = nil end
+    check("4.14.7: without an install in this session, the saved check as before", pu:updateStatus().state ~= "restart")
     local items = {}
     pu:addToMainMenu(items)
     local found = false
@@ -5201,6 +5208,38 @@ do
     check("LM2: another page count (font changed), the pages of the results computed again",
         page_calls - c0 >= 7, page_calls - c0)
     doc.getPageCount = nil
+
+    -- 4.14.7 (review of 4.14.3, 6): KOReader's list shows the pages after the one being read in
+    -- grey, as when KOReader prepares the results; one line says what the long press does
+    local dimp = BS.show(rs, "mare")
+    local o_cur = ui.getCurrentPage
+    local cur_page = math.huge
+    for _, e in ipairs(dimp.results or {}) do cur_page = math.min(cur_page, e.page) end
+    ui.getCurrentPage = function() return cur_page end
+    local dim_ok, n_after, n_before = true, 0, 0
+    for _, e in ipairs(dimp.results or {}) do
+        local f = e.item.mandatory_dim_func
+        local d = type(f) == "function" and f()
+        if d ~= (e.page > cur_page) then dim_ok = false end
+        if e.page > cur_page then n_after = n_after + 1 else n_before = n_before + 1 end
+    end
+    cur_page = 10000
+    local none_after = true
+    for _, e in ipairs(dimp.results or {}) do if type(e.item.mandatory_dim_func) ~= "function" or e.item.mandatory_dim_func() then none_after = false end end
+    ui.getCurrentPage = o_cur
+    check("6: KOReader's list, pages after the current one in grey, the others not",
+        dim_ok and n_after > 0 and n_before > 0 and none_after, n_after .. " " .. n_before)
+    local function hasText(wd, t, seen)
+        if type(wd) ~= "table" then return false end
+        seen = seen or {}
+        if seen[wd] then return false end
+        seen[wd] = true
+        if type(rawget(wd, "text")) == "string" and wd.text:find(t, 1, true) then return true end
+        for _, c in ipairs(wd) do if hasText(c, t, seen) then return true end end
+        return false
+    end
+    check("6: a line under the results says what the long press does", hasText(dimp, "Tieni premuto"))
+    dimp:onClose()
 
     -- review of 4.14.1, E2: the book opened again, «Cerca nel libro» from the menu
     local saved_text = rs.last_search_text

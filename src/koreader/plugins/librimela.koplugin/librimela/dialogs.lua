@@ -484,6 +484,50 @@ function DL.restyleNetworkList(win)
     p.color = hex(DL.COLOR.ink)
     p.bordersize = px(DL.WINDOW_BORDER)
     p.padding = math.floor(r / 2)
+    pcall(DL.restyleNetworkRows, win, p)
+    return true
+end
+
+--- 4.14.7 (screen tour): the inside of the Wi-Fi list as LibriMela's lists. White rows with a
+-- light rule under each (not KOReader's grey stripes), a title «Reti Wi-Fi» in the serif in
+-- place of the grey page bar; the bar stays, under the title, only with more than one page.
+DL.NETWORK_TITLE = "Reti Wi-Fi"
+function DL.restyleNetworkRows(win, p)
+    local group = p[1]
+    if type(group) ~= "table" then return false end
+    local list, bar
+    for _, w in ipairs(group) do
+        if type(w) == "table" and type(w.items) == "table" then list = w
+        elseif w == win.pagination then bar = w end
+    end
+    if not list then return false end
+    local Blitbuffer = req("ffi/blitbuffer")
+    local rule = hex(DL.COLOR.line)
+    local thin = math.max(1, px(1))
+    for _, item in ipairs(list.items) do
+        if type(item) == "table" then
+            item.background = Blitbuffer.COLOR_WHITE -- KOReader builds the row again from it
+            if type(item[1]) == "table" then item[1].background = Blitbuffer.COLOR_WHITE end
+            local paint = item.paintTo
+            if type(paint) == "function" and not rawget(item, "_lm_rule") then
+                item._lm_rule = true
+                item.paintTo = function(this, bb, x, y)
+                    paint(this, bb, x, y)
+                    local d = this.dimen or this:getSize()
+                    if d and d.w and d.h then bb:paintRect(x, y + d.h - thin, d.w, thin, rule) end
+                end
+            end
+        end
+    end
+    local TitleBar = req("ui/widget/titlebar")
+    local title = TitleBar:new{ width = list.width or group:getSize().w, title = DL.NETWORK_TITLE,
+        with_bottom_line = true, show_parent = win, align = "left" }
+    local new = { title }
+    if bar and (tonumber(list.pages) or 1) > 1 then new[#new + 1] = bar end
+    new[#new + 1] = list
+    for k = #group, 1, -1 do group[k] = nil end
+    for k, w in ipairs(new) do group[k] = w end
+    if type(group.resetLayout) == "function" then group:resetLayout() else group._size = nil end
     return true
 end
 

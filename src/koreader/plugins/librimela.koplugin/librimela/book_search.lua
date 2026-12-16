@@ -21,6 +21,9 @@ local BS = {}
 BS.MARGIN = 28
 BS.ROW_GAP = 14
 BS.MORE_H = 52
+--- 4.14.7: the line under the results (review of 4.14.3, 6: nothing said what the long press does).
+BS.HINT = "Tieni premuto un risultato per l'elenco di KOReader"
+BS.HINT_H = 24
 
 function BS.enabled()
     local ok, TMR = pcall(require, "librimela/touch_menu")
@@ -202,6 +205,13 @@ function BS.pageClass()
                 item.text = BS.snippet(item, PTF)
                 local okR, ref = pcall(function() return ui.annotation:getPageRef(item.start, page) end)
                 item.mandatory = okR and ref or page
+                -- 4.14.7 (review of 4.14.3, 6): in KOReader's own list the pages after the
+                -- one being read are grey, as when KOReader prepares the results itself
+                local p = page
+                item.mandatory_dim_func = function()
+                    local okC, cur = pcall(ui.getCurrentPage, ui)
+                    return okC and type(cur) == "number" and p > cur or false
+                end
                 out[#out + 1] = { idx = i, page = page, item = item }
             end
         end
@@ -317,6 +327,9 @@ function BS.pageClass()
             local page_w = px(64)
             local text_w = w - page_w - px(BS.ROW_GAP)
             local shown_group
+            -- 4.14.7 (review of 4.14.3, 6): one grey line under the list says what the long
+            -- press does; its room is kept on every page, so the rows do not move
+            local hint_h = #flat > 0 and px(BS.HINT_H) or 0
             local i = self.offset
             local last
             while i <= #flat do
@@ -355,7 +368,7 @@ function BS.pageClass()
                 block[#block + 1] = W.rule(w)
                 local bh = block:getSize().h
                 local more_room = (i < #flat or self.offset > 1) and px(BS.MORE_H) or 0
-                if used + bh + more_room > avail and i > self.offset then break end
+                if used + bh + more_room + hint_h > avail and i > self.offset then break end
                 add(block, bh)
                 shown_group = e.g
                 last = i
@@ -392,6 +405,10 @@ function BS.pageClass()
                                 W.text(#stack > 0 and "Precedenti" or "Primi risultati", 14, { bold = true }) } } } }
             end
             if #nav > 0 then add(nav, px(BS.MORE_H)) end
+            if hint_h > 0 and used + hint_h <= sh then
+                add(CenterContainer:new{ dimen = Geom:new{ w = w, h = hint_h },
+                    W.text(BS.HINT, Tok.FONT_SIZE.caption, { color = W.C.text2, max_width = w }) }, hint_h)
+            end
         end
 
         self[1] = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
