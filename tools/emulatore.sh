@@ -25,7 +25,9 @@
 #                                  fonts/applebooks, plugins/tascabile, git-rev),
 #                                  DIR/Books = libri con le cartelle .sdr
 #   KINDLE=1 emulatore.sh start    usa la copia del Kindle: stesse impostazioni, stessi font,
-#                                  stesso Tascabile, stessi libri e posizioni
+#                                  stesso Tascabile, stessi libri e posizioni; i plugin vengono
+#                                  solo dall'emulatore (la cartella plugins della copia non
+#                                  si legge più: prima ogni plugin si caricava due volte)
 #   COLORSOFT_SIM=1 emulatore.sh start
 #                                  simulazione dello schermo Colorsoft dal vivo: ogni refresh
 #                                  usa il waveform che userebbe il Kindle e passa per il modello
@@ -155,6 +157,7 @@ kindle_import() {
     # the Kindle's KOReader takes its language from the system (Italian here) when
     # settings.reader.lua has none; the emulator would fall back to English
     grep -q '\["language"\]' "$s" || sed -i "0,/^return {/s//return {\n    [\"language\"] = \"${KINDLE_LANG:-it}\",/" "$s"
+    kindle_plugin_paths
     kindle_rev
     echo "copia del Kindle pronta in $KINDLE_US"
 }
@@ -178,6 +181,25 @@ kindle_plugins() {
     done
 }
 
+# One plugins folder only (16/12/2026). When its data folder is not its install folder,
+# KOReader also scans <data folder>/plugins and remembers it in extra_plugin_paths (on the
+# Kindle the two are the same folder, so it never does). With the Kindle copy as KO_HOME,
+# every plugin was loaded twice: from the emulator (LibriMela of this repository, the
+# built-in ones, the Tascabile linked by kindle_plugins) and from the copy (the Kindle's
+# LibriMela, Tascabile and built-in ones). An empty list keeps the install's folder only.
+kindle_plugin_paths() {
+    local s="$KINDLE_US/koreader/settings.reader.lua" tmp
+    [ -e "$s" ] || return 0
+    tmp="$(mktemp)"
+    awk '
+        skip { if ($0 ~ /^    \},?$/) skip = 0; next }
+        /^    \["extra_plugin_paths"\] = / { if ($0 ~ /\{$/) skip = 1; next }
+        { print }
+        /^return \{$/ && !done { print "    [\"extra_plugin_paths\"] = {},"; done = 1 }
+    ' "$s" > "$tmp" && cat "$tmp" > "$s"
+    rm -f "$tmp"
+}
+
 x() { DISPLAY=$DISP "$@"; }
 
 case "${1:-}" in
@@ -186,7 +208,7 @@ case "${1:-}" in
         [ "${NOSYNC:-0}" = 1 ] || sync_plugin
         if [ "${KINDLE:-0}" = 1 ]; then
             [ -e "$KO_HOME_LM/settings.reader.lua" ] || { echo "prima: emulatore.sh kindle DIR"; exit 1; }
-            kindle_plugins; kindle_rev
+            kindle_plugins; kindle_plugin_paths; kindle_rev
         else
             profile
         fi
