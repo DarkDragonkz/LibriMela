@@ -988,11 +988,15 @@ function W.screenHead(text, w, o) -- luacheck: ignore 431
         -- the title row becomes a button: «‹ Statistiche»
         local BottomContainer = require("ui/widget/container/bottomcontainer")
         local h = px(W.LARGE_HEAD_H)
+        -- 4.14.4 (screen tour, 16/12/2026): the title takes the room the right part leaves
+        -- (was 60 % of the width: «Impostazioni Tascabile» became «Impostazioni…»)
+        local chev = W.text("‹", nil, { face = W.serifFace(T.FONT_SIZE.title_large), color = W.C.text2 })
+        local room = w - chev:getSize().w - px(10) - (right and (right:getSize().w + px(16)) or 0)
         local title = HorizontalGroup:new{ align = "center",
-            W.text("‹", nil, { face = W.serifFace(T.FONT_SIZE.title_large), color = W.C.text2 }),
+            chev,
             HorizontalSpan:new{ width = px(10) },
             W.text(text or "", nil, { face = W.serifFace(T.FONT_SIZE.title_large, true), bold = true,
-                max_width = math.floor(w * 0.6) }) }
+                max_width = math.max(math.floor(w * 0.4), room) }) }
         local tw = title:getSize().w
         local row = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
             UI.Tap:new{ name = o.back_name or "back", callback = o.back,

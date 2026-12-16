@@ -2246,8 +2246,18 @@ do
     TMR.restyleFrame(fm_)
     local c1 = fm_.menu_frame.color
     fm_.menu_frame.color = "x"; TMR.restyleFrame(fm_)
-    check("menu frame (D5): grey border set once, also for the drawer tab", c1 ~= nil and fm_._lm_frame == true
+    check("menu frame (D5): border set once, also for the drawer tab", c1 ~= nil and fm_._lm_frame == true
         and fm_.menu_frame.color == "x")
+    do -- 4.14.4: the menu ends on a heavy black rule drawn inside the frame, at the bottom
+        local painted = {}
+        local fr = { paintTo = function() painted.frame = true end, getSize = function() return { w = 1272, h = 600 } end }
+        TMR.heavyBottom(fr, 7, "ink")
+        local bb = { paintRect = function(_, x, y, w, h, c) painted.rect = { x, y, w, h, c } end }
+        fr:paintTo(bb, 0, 0)
+        local r = painted.rect
+        check("4.14.4 top menu: KOReader's frame, then the heavy black rule across its bottom",
+            painted.frame and r and r[1] == 0 and r[2] == 593 and r[3] == 1272 and r[4] == 7 and r[5] == "ink")
+    end
     check("menu frame: no frame, no error", pcall(TMR.restyleFrame, {}) and pcall(TMR.restyleFrame, nil))
     local k = TMR.kind({ checked_func = function() end }, { enabled = true, checkable = true, checked = true })
     check("kind: on/off option -> switch on the right", k.right == "switch" and k.left == nil and k.checked)
@@ -2725,7 +2735,36 @@ do
     local tb = { fullscreen = true }
     DL.prepareTitle(tb)
     -- D98: black line under titles, the windows' titles in the serif too
-    check("title: full screen -> serif, black line", tb.title_face == "serif24true" and tb.bottom_line_color == "hex#000000")
+    check("title: full screen -> serif, black line", tb.title_face == "serif28true" and tb.bottom_line_color == "hex#000000")
+    tb = { fullscreen = true, with_bottom_line = true, bottom_line_color = "darkgrey" }
+    DL.prepareTitle(tb)
+    check("4.14.4 title: a full-screen title ends on black even when KOReader asks for grey (book information)",
+        tb.bottom_line_color == "hex#000000")
+    do
+        local drawn
+        local line = { style = "solid", background = BLACK, dimen = { w = 1200, h = 1 }, paintTo = function() drawn = "thin" end }
+        DL.keepTitleLine({ fullscreen = true, with_bottom_line = true, { line } })
+        local bb = { paintRect = function(_, x, y, w, h, c) drawn = { x, y, w, h, c } end }
+        line:paintTo(bb, 10, 100)
+        check("4.14.4 title: full-screen line painted as the heavy rule, upward from its bottom edge",
+            type(drawn) == "table" and drawn[1] == 10 and drawn[2] + drawn[4] == 101 and drawn[4] > 1 and drawn[3] == 1200)
+        drawn = nil
+        local wline = { style = "solid", background = BLACK, dimen = { w = 500, h = 3 }, paintTo = function() drawn = "thin" end }
+        DL.keepTitleLine({ fullscreen = false, with_bottom_line = true, { wline } })
+        wline:paintTo(bb, 0, 0)
+        check("4.14.4 title: a window's line stays KOReader's", drawn == "thin")
+    end
+    do -- 4.14.4: a title as wide as the screen (SortWidget) is a screen's title
+        local scr = require("device").screen
+        local saved_w = scr.getWidth
+        scr.getWidth = function() return 1272 end
+        local wide = { width = 1272, with_bottom_line = true, bottom_line_color = "grey" }
+        DL.prepareTitle(wide)
+        check("4.14.4 title: as wide as the screen -> the screen title (serif 28, black line)",
+            wide.title_face == "serif28true" and wide.bottom_line_color == "hex#000000"
+            and DL.fullTitle({ width = 1232 }) == false and DL.fullTitle({}) == false)
+        scr.getWidth = saved_w
+    end
     tb = { fullscreen = false, bottom_line_color = 5 }
     DL.prepareTitle(tb)
     check("title: window title in the smaller serif; a chosen line colour stays", tb.title_face == "serif20true" and tb.bottom_line_color == 5)
@@ -2769,6 +2808,48 @@ do
     check("book information: key grey, value black", DL.restyleKeyValuePage(page) == 1
         and keyw.fgcolor == "hex#444444" and valw.fgcolor == nil)
     check("book information: page without rows", DL.restyleKeyValuePage({}) == 0)
+    do -- 4.14.4: KOReader's file manager title ends on the heavy black rule, inside the bar
+        local painted, rect = 0, nil
+        local fmt = { fullscreen = "true", left_icon = "home", right_icon = "plus",
+            getSize = function() return { w = 1272, h = 173 } end,
+            paintTo = function() painted = painted + 1 end }
+        check("4.14.4 file manager: its title bar is recognised, the others not", DL.isFileManagerTitle(fmt)
+            and not DL.isFileManagerTitle({ fullscreen = true, left_icon = "appbar.menu", right_icon = "close" })
+            and not DL.isFileManagerTitle({ fullscreen = true, with_bottom_line = true, left_icon = "home", right_icon = "plus" }))
+        check("4.14.4 file manager: the rule is added once", DL.fileManagerRule(fmt) and not DL.fileManagerRule(fmt))
+        fmt:paintTo({ paintRect = function(_, x, y, w, h, c) rect = { x, y, w, h, c } end }, 0, 0)
+        check("4.14.4 file manager: KOReader's bar, then the black rule across its bottom, inside it",
+            painted == 1 and rect and rect[2] + rect[4] == 173 and rect[4] > 1 and rect[3] == 1272 and rect[5] == "hex#000000")
+    end
+    -- 4.14.4: KOReader's widgets the headings use (stand-ins, put back after)
+    local heading_mods = { "ui/widget/horizontalgroup", "ui/widget/horizontalspan",
+        "ui/widget/container/centercontainer", "ui/geometry", "librimela/standalone/widgets" }
+    local function withHeadingMods(fn)
+        local saved = {}
+        local plain = { new = function(_, o) return o or {} end }
+        for _, m in ipairs(heading_mods) do saved[m] = package.loaded[m]; package.loaded[m] = plain end
+        package.loaded["librimela/standalone/widgets"] = { SECTION_LABEL_H = 30,
+            sectionLabel = function(label, w) return { label = label, w = w } end }
+        local r = { pcall(fn) }
+        for _, m in ipairs(heading_mods) do package.loaded[m] = saved[m] end
+        return (table.unpack or unpack)(r)
+    end
+    do -- 4.14.4: the grey headings between two lines become section labels, same height
+        local function heading()
+            return { { getSize = function() return { w = 0, h = 20 } end },
+                { "line", "title", "line", getSize = function() return { w = 1272, h = 64 } end },
+                { getSize = function() return { w = 0, h = 10 } end } }
+        end
+        local vg = heading()
+        local _, ok, done = true, withHeadingMods(function() return DL.sectionHeading(vg, { "Statistiche" }, 1272, 20) end)
+        check("4.14.4 book status: the heading row becomes LibriMela's section label, same height",
+            ok and done and vg[2].dimen and vg[2].dimen.h == 64 and vg[2].dimen.w == 1272)
+        vg = heading()
+        ok, done = withHeadingMods(function() return DL.sectionHeading(vg, { "Sessione", "Oggi" }, 1272, 20) end)
+        check("4.14.4 reading progress: two headings side by side", ok and done and vg[2].dimen.h == 64)
+        check("4.14.4 headings: nothing to change -> false", DL.sectionHeading({}, { "x" }, 100, 0) == false
+            and DL.sectionHeading(nil, { "x" }, 100, 0) == false)
+    end
 
     -- hooks
     local TitleBar = { init = function(self) self.built_face = self.title_face end }
@@ -2782,13 +2863,27 @@ do
     Router.setMode("standalone"); Settings.save("enabled", true); Settings.save("menu_restyle", nil)
     DL.install({ TitleBar = TitleBar, InputText = InputText, Notification = Notification, NumberPicker = Picker, Button = Btn, windows = {} })
     local t = { fullscreen = true }; TitleBar.init(t)
-    check("hook: TitleBar gets the serif before KOReader builds it", t.built_face == "serif24true")
+    check("hook: TitleBar gets the serif before KOReader builds it", t.built_face == "serif28true")
     local it = { focused = false }; InputText.initTextBox(it)
     check("hook: text field after initTextBox", it._frame_textwidget.radius == 24)
     InputText.unfocus(it)
     check("hook: text field after unfocus", it._frame_textwidget.color == "hex#888888")
     local no = {}; Notification.init(no)
     check("hook: notification", no.frame.radius == 24)
+    do -- 4.14.4: the statistics plugin's reading progress, hooked when it is loaded
+        local made = {}
+        local RP = {
+            genSingleHeader = function(_, title) local v = { { "l", title, "l", getSize = function() return { w = 9, h = 40 } end } }; made[#made + 1] = v; return v end,
+            genDoubleHeader = function(_, a) local v = { { "l", a, "l", getSize = function() return { w = 9, h = 40 } end } }; return v end,
+        }
+        check("4.14.4 reading progress: hooked once", DL.hookProgress(RP) and not DL.hookProgress(RP))
+        local _, v = withHeadingMods(function() return RP.genSingleHeader({ screen_width = 1272, padding = 20 }, "Settimana scorsa") end)
+        check("4.14.4 reading progress: «Settimana scorsa» as a section label", v[1].dimen and v[1].dimen.w == 1272)
+        DL.uninstall()
+        check("4.14.4 reading progress: uninstall gives KOReader's headings back", RP._lm_headings == nil
+            and RP.genSingleHeader({}, "x")[1].dimen == nil)
+        DL.install({ TitleBar = TitleBar, InputText = InputText, Notification = Notification, NumberPicker = Picker, Button = Btn, windows = {} })
+    end
     local pk = {}; Picker.init(pk)
     check("hook: number picker arrows", pk[1][1].icon == "chevron.up")
     local pill = { _lm_pill = 24, { radius = 24 } }
@@ -3822,7 +3917,28 @@ do
     L.uninstall()
     local f = io.open(PLUGIN_DIR .. "/main.lua", "r"); local src = f and f:read("*a") or ""; if f then f:close() end
     check("main.lua: added at start-up, errors contained",
-        src:find('pcall(function() require("librimela/l10n").install() end)', 1, true) ~= nil)
+        src:find('L10n.fixLanguage()\n        L10n.install()', 1, true) ~= nil)
+    do -- 4.14.4: "it" (no catalogue) becomes "it_IT", saved and loaded
+        local saved, loaded = {}, nil
+        local st = { v = { language = "it" } }
+        function st:readSetting(k) return self.v[k] end
+        function st:saveSetting(k, v) saved[k] = v; self.v[k] = v end
+        local GT = { dirname = "l10n", textdomain = "koreader", changeLang = function(l) loaded = l; return true end }
+        local files = { ["l10n/it_IT/koreader.mo"] = true, ["l10n/pt_BR/koreader.mo"] = true,
+            ["l10n/pt_PT/koreader.mo"] = true, ["l10n/de/koreader.mo"] = true }
+        local fs = { file = function(p) return files[p] == true end,
+            list = function() return { "it_IT", "pt_BR", "pt_PT", "de", "README.md" } end }
+        check("4.14.4 language: «it» without a catalogue becomes «it_IT», saved and loaded",
+            L.fixLanguage(GT, st, fs) == "it_IT" and saved.language == "it_IT" and loaded == "it_IT")
+        st.v.language = "it_IT"; saved = {}
+        check("4.14.4 language: «it_IT» is left alone", L.fixLanguage(GT, st, fs) == nil and saved.language == nil)
+        st.v.language = "de"
+        check("4.14.4 language: a code with its own catalogue is left alone", L.fixLanguage(GT, st, fs) == nil)
+        st.v.language = "pt"
+        check("4.14.4 language: two regional catalogues, no choice made", L.fixLanguage(GT, st, fs) == nil and saved.language == nil)
+        st.v.language = "en_US"
+        check("4.14.4 language: English stays English", L.fixLanguage(GT, st, fs) == nil)
+    end
 end
 print("== Ordine per autore con molti libri (Fase E, 4.9.2)")
 do
@@ -5001,7 +5117,10 @@ do
     if Sheet and Sheet.maxContentHeight then
         local px = function(v) return v end
         check("sheet 4.12.0: content space = screen minus the page left visible, heavy rule, title row and paddings",
-            Sheet.maxContentHeight(1272, 46, px) == 1272 - 60 - 3 - 6 - 46 - 6 - 16)
+            Sheet.maxContentHeight(1272, 46, px) == 1272 - 94 - 3 - 6 - 46 - 6 - 16)
+        local okW, Wd = pcall(dofile, PLUGIN .. "/librimela/standalone/widgets.lua")
+        check("4.14.4 sheet: a tall sheet stops on the rule under the screen title, not across the title",
+            Sheet.TOP_ROOM == 6 + 30 + (okW and type(Wd) == "table" and Wd.LARGE_HEAD_H or 50) + 8)
         local ssrc = io.open(PLUGIN .. "/librimela/sheet.lua"):read("*a")
         check("sheet 4.12.0: no grab handle nor rounded card, a straight heavy rule as wide as the screen",
             not ssrc:find("radius", 1, true) and not ssrc:find("handle", 1, true)

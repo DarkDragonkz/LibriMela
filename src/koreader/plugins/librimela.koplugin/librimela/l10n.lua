@@ -139,6 +139,49 @@ function L.install(GetText)
     return #keys
 end
 
+--- 4.14.4 (screen tour on the Kindle copy, 16/12/2026): the Kindle had the language
+-- "it", which KOReader has no catalogue for (only l10n/it_IT): `changeLang("it")` at
+-- start emptied the Italian loaded from LANG, so all of KOReader's menus, settings, file
+-- manager and lists were in English. A bare code ("it") with no catalogue of its own and
+-- exactly one regional one ("it_IT") becomes that one: saved for the next start and loaded
+-- now. `exists(path)` and `settings` can be given by tests. Returns the new code or nil.
+function L.fixLanguage(GetText, settings, exists)
+    if GetText == nil then
+        local ok, G = pcall(require, "gettext")
+        GetText = ok and G or nil
+    end
+    settings = settings or rawget(_G, "G_reader_settings")
+    if type(GetText) ~= "table" or not settings then return nil end
+    local lang = settings:readSetting("language")
+    if type(lang) ~= "string" or not lang:match("^%a%a%a?$") then return nil end
+    local dir = GetText.dirname or "l10n"
+    local domain = GetText.textdomain or "koreader"
+    if not exists then
+        local okl, lfs = pcall(require, "libs/libkoreader-lfs")
+        if not okl then return nil end
+        exists = function(p) return lfs.attributes(p, "mode") ~= nil end
+        exists = { file = exists, list = function(d)
+            local out = {}
+            pcall(function() for e in lfs.dir(d) do out[#out + 1] = e end end)
+            return out
+        end }
+    end
+    if exists.file(dir .. "/" .. lang .. "/" .. domain .. ".mo") then return nil end
+    local found
+    for _, e in ipairs(exists.list(dir)) do
+        if e:sub(1, #lang + 1) == lang .. "_" and exists.file(dir .. "/" .. e .. "/" .. domain .. ".mo") then
+            if found then return nil end -- "pt": pt_BR or pt_PT, not ours to choose
+            found = e
+        end
+    end
+    if not found then return nil end
+    settings:saveSetting("language", found)
+    if type(settings.flush) == "function" then pcall(settings.flush, settings) end
+    pcall(function() require("logger").info("LibriMela: KOReader language", lang, "->", found) end)
+    if type(GetText.changeLang) == "function" then pcall(GetText.changeLang, found) end
+    return found
+end
+
 --- Takes back the entries added by install (only if still ours).
 function L.uninstall()
     local a = L._added

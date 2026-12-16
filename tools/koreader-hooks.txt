@@ -20,6 +20,7 @@ apps/reader/modules/readermenu setUpdateItemTable
 apps/reader/modules/readersearch onShowFindAllResults
 apps/reader/modules/readersearch onShowFulltextSearchInput
 apps/reader/modules/readertoc onShowToc
+ui/widget/bookstatuswidget genHeader
 ui/widget/bookstatuswidget init
 ui/widget/button _undoFeedbackHighlight
 ui/widget/button init

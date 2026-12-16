@@ -162,6 +162,7 @@ function Dict.capsules(bt, primary_id)
             w._lm_pill = w.radius
             if type(w.label_widget.free) == "function" then w.label_widget:free() end
             w:init()
+            Dict.insetFill(w.frame)
             w._doFeedbackHighlight = Dict.guardFeedback(Dict.feedbackOn, "_doFeedbackHighlight")
             w._undoFeedbackHighlight = Dict.guardFeedback(Dict.feedbackOff, "_undoFeedbackHighlight")
             n = n + 1
@@ -177,6 +178,31 @@ function Dict.capsules(bt, primary_id)
     walk(bt.container or bt[1], 0)
     for i = #groups, 1, -1 do groups[i]:resetLayout() end
     return n
+end
+
+--- 4.14.4 (screen tour): KOReader fills a frame's background over its margin too, while
+-- the outline stays inside it: the black «Aggiungi al vocabolario personale» was wider
+-- than the outlined capsules above it, and a tapped capsule flashed wider than itself.
+-- The fill keeps inside the margin, with the capsule's radius.
+function Dict.insetFill(f)
+    if type(f) ~= "table" or type(f.paintTo) ~= "function" or rawget(f, "_lm_inset") then return false end
+    f._lm_inset = true
+    local paint = f.paintTo
+    f.paintTo = require("librimela/hooks").guardPaint(function(self, bb, x, y)
+        local bg, m = self.background, self.margin or 0
+        if type(bg) == "nil" or m <= 0 then return paint(self, bb, x, y) end
+        local s = self:getSize()
+        local w, h = self.width or s.w, self.height or s.h
+        local okB, Blitbuffer = pcall(require, "ffi/blitbuffer")
+        local rgb = okB and type(Blitbuffer.isColor8) == "function" and not Blitbuffer.isColor8(bg)
+        local fill = rgb and bb.paintRoundedRectRGB32 or bb.paintRoundedRect
+        fill(bb, x + m, y + m, w - 2 * m, h - 2 * m, bg, self.radius)
+        self.background = nil
+        local ok, err = pcall(paint, self, bb, x, y)
+        self.background = bg
+        if not ok then error(err, 0) end
+    end, paint, "capsule fill")
+    return true
 end
 
 --- 4.14.1: the feedback runs inside a tap; at an error, KOReader's own feedback for this

@@ -46,7 +46,10 @@ Sheet.PAD = 22
 -- 4.12.0 (reader mockups, 15/12/2026): the sheet is as wide as the screen, with a
 -- straight heavy black rule on top instead of rounded corners and a grab bar;
 -- the page stays visible above it (at least TOP_ROOM).
-Sheet.TOP_ROOM = 60
+-- 4.14.4 (screen tour on the Kindle copy, 16/12/2026): 60 cut the serif title of the
+-- screen in half («Ordina e filtra» in Libreria). 94 = screen margin 6 + status bar 30 +
+-- title row W.LARGE_HEAD_H 50 + 8: a tall sheet lays its rule on the title's rule.
+Sheet.TOP_ROOM = 94
 Sheet.PAD_TOP = 6
 Sheet.PAD_BOTTOM = 16
 

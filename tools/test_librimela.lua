@@ -4578,6 +4578,26 @@ do
         and resets == 3)
     check("dictionary capsules: the vocabulary is the black capsule with white text",
         voc.background == "black" and voc._lm_fg == "white" and voc.bordersize == 0 and voc._lm_border == nil)
+    do -- 4.14.4: the fill keeps inside the margin (the black capsule was wider than the outlined ones)
+        local seen_bg
+        local f = { margin = 5, radius = 25, background = "black",
+            getSize = function() return { w = 200, h = 60 } end,
+            paintTo = function(self) seen_bg = self.background end }
+        local rect
+        check("dictionary capsules: the fill is wrapped once", Dict.insetFill(f) and not Dict.insetFill(f))
+        f:paintTo({ paintRoundedRect = function(_, x, y, w, h, c, r) rect = { x, y, w, h, c, r } end }, 10, 20)
+        check("dictionary capsules: the fill inside the margin, with the radius; KOReader paints the rest without it",
+            rect and rect[1] == 15 and rect[2] == 25 and rect[3] == 190 and rect[4] == 50 and rect[5] == "black"
+            and rect[6] == 25 and seen_bg == nil and f.background == "black")
+        check("dictionary capsules: a frame without paintTo is left alone", Dict.insetFill({}) == false)
+        -- a KOReader colour (cdata) compared to nil raises: the Button hook tests the type
+        local f2 = io.open(PLUGIN .. "/librimela/dialogs.lua", "r")
+        local src = f2 and f2:read("*a") or ""
+        if f2 then f2:close() end
+        check("dictionary capsules: the rebuilt button's colours are tested with type(), never compared to nil",
+            src:find('type(fg) ~= "nil" or type(border) ~= "nil"', 1, true) ~= nil
+            and src:find("fg ~= nil", 1, true) == nil and src:find("border ~= nil", 1, true) == nil)
+    end
     -- tap feedback: only the capsule, back as it was (KOReader's inverted the whole rectangle)
     local UIm = require("ui/uimanager")
     UIm.widgetRepaint = UIm.widgetRepaint or function() rec("repaint") end

@@ -190,7 +190,11 @@ function LibriMela:init()
     -- 4.10.7: none in the native interface, see installStandaloneHooks
     self:installClassHooks()
     -- LM-056-T2, LM-094, LM-106: Italian for KOReader strings left in English
-    local okL, errL = pcall(function() require("librimela/l10n").install() end)
+    local okL, errL = pcall(function()
+        local L10n = require("librimela/l10n")
+        L10n.fixLanguage()
+        L10n.install()
+    end)
     if not okL then logger.warn("LibriMela: translations not added:", errL) end
 
     if self.ui.document then
@@ -514,6 +518,8 @@ function LibriMela:onCloseDocument()
 end
 
 function LibriMela:onReaderReady()
+    -- 4.14.4: the statistics plugin is loaded now: its reading progress headings
+    pcall(function() require("librimela/dialogs").hookProgress() end)
     -- 4.10.31 (review of 4.10.30, R5): the provider covers kept for the screens go back
     -- to the reader's memory
     pcall(function() require("librimela/standalone/data").freeImages() end)

@@ -453,11 +453,28 @@ function TMR.restyle(menu)
     TMR.restyleFrame(menu)
 end
 
---- The menu's outer border in LibriMela grey (KOReader: black). Shared with the
--- drawer tab of reader_tab.lua, which kept the black frame (found in the D5 audit).
+--- The menu's outer border. Shared with the drawer tab of reader_tab.lua.
+-- 4.14.4 (screen tour on the Kindle copy, 16/12/2026): a grey hairline ended the menu
+-- over the page, against the new style (D98: what hangs from the top ends on the heavy
+-- black rule, as the sheets and the screen titles). KOReader's border goes white (its
+-- size, and so the menu's height and refresh area, stay as KOReader computed them) and
+-- a heavy black rule is drawn at the bottom, inside the frame.
+function TMR.heavyBottom(frame, h, color)
+    local orig = frame.paintTo
+    frame.paintTo = function(f, bb, x, y)
+        orig(f, bb, x, y)
+        local okS, size = pcall(f.getSize, f)
+        if okS and size and size.h > h then bb:paintRect(x, y + size.h - h, size.w, h, color) end
+    end
+end
+
 function TMR.restyleFrame(menu)
     if menu and menu.menu_frame and not menu._lm_frame then
-        menu.menu_frame.color = hex(TMR.COLOR.group)
+        local frame = menu.menu_frame
+        frame.color = hex(Tok.COLOR.surface)
+        if type(frame.paintTo) == "function" then
+            TMR.heavyBottom(frame, px(Tok.LENGTH.rule_heavy), hex(TMR.COLOR.ink))
+        end
         menu._lm_frame = true
     end
 end

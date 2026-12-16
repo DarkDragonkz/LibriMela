@@ -369,6 +369,65 @@ function DL.restyleBookStatus(w)
     return true
 end
 
+--- 4.14.4 (screen tour): the grey headings between two grey lines of KOReader's book
+-- status («Statistiche», «Recensione», «Aggiorna stato») and reading progress
+-- («Settimana scorsa», «Sessione | Oggi») become LibriMela's section labels: orange
+-- square and capitals, on the left. `vg` is KOReader's heading (spans around a row);
+-- the row is replaced by labels of its own height, so the page keeps its layout.
+-- `titles`: one or two texts (two: side by side, each over half of the width).
+function DL.sectionHeading(vg, titles, width, pad)
+    if type(vg) ~= "table" or type(titles) ~= "table" or #titles == 0 then return false end
+    local idx
+    for i, c in ipairs(vg) do
+        if type(c) == "table" and type(c.getSize) == "function" and #c > 1 then idx = i break end
+    end
+    if not idx then return false end
+    local W = req("librimela/standalone/widgets")
+    local h = vg[idx]:getSize().h
+    pad = pad or 0
+    local n = #titles
+    local lw = math.floor((width - pad * (n + 1)) / n)
+    local HorizontalGroup = req("ui/widget/horizontalgroup")
+    local HorizontalSpan = req("ui/widget/horizontalspan")
+    local CenterContainer = req("ui/widget/container/centercontainer")
+    local Geom = req("ui/geometry")
+    local row = HorizontalGroup:new{ align = "center" }
+    for _, t in ipairs(titles) do
+        table.insert(row, HorizontalSpan:new{ width = pad })
+        table.insert(row, W.sectionLabel(tostring(t or ""), lw))
+    end
+    vg[idx] = CenterContainer:new{ dimen = Geom:new{ w = width, h = math.max(h, px(W.SECTION_LABEL_H)) },
+        HorizontalGroup:new{ align = "center", row, HorizontalSpan:new{ width = pad } } }
+    if type(vg.resetLayout) == "function" then vg:resetLayout() end
+    return true
+end
+
+--- 4.14.4: ReaderProgress lives in the statistics plugin (`readerprogress`, loaded
+-- with it): its headings are hooked once the plugin is there (onReaderReady).
+function DL.hookProgress(RP)
+    RP = RP or package.loaded["readerprogress"]
+    if not DL._hooks or type(RP) ~= "table" or rawget(RP, "_lm_headings") then return false end
+    if type(RP.genSingleHeader) ~= "function" or type(RP.genDoubleHeader) ~= "function" then return false end
+    RP._lm_headings = true
+    DL._progress = RP
+    local function heading(n)
+        return function(orig) return function(self, ...)
+            local r = orig(self, ...)
+            if DL.enabled() then
+                local titles = { ... }
+                for i = #titles, n + 1, -1 do titles[i] = nil end
+                local ok, err = pcall(DL.sectionHeading, r, titles, self.screen_width or req("device").screen:getWidth(), self.padding)
+                if not ok then logger.warn("LibriMela reading progress: KOReader's heading kept:", err) end
+            end
+            return r
+        end end
+    end
+    local H = req("librimela/hooks")
+    H.hook(DL._hooks, RP, "genSingleHeader", heading(1))
+    H.hook(DL._hooks, RP, "genDoubleHeader", heading(2))
+    return true
+end
+
 --- One window, after KOReader built it. Returns true if restyled. 4.14.0: the frame
 -- of the selection card (black, 2 units); `kind` "dict": the dictionary sheet keeps
 -- KOReader's border width (dictionary.lua paints it white).
@@ -647,34 +706,89 @@ end
 --- Before TitleBar:init: titles in LibriMela's serif (D98: the windows' titles
 -- too, smaller); the line under them black, as under the screens' titles
 -- (D98 «Mela × giornale»; it was light grey before).
-DL.TITLE_SIZE = { fullscreen = 24, window = 20 }
+-- 4.14.4 (screen tour, 16/12/2026): full-screen windows 28, as KOReader's lists
+-- restyled by touch_menu (Indice, raccolte), nearer to the screens' large titles.
+DL.TITLE_SIZE = { fullscreen = 28, window = 20 }
 
 --- After TitleBar:init: its line stays black (the windows' thin lines turn grey,
 -- DL.recolorLines skips the ones marked here). Returns how many were marked.
+-- 4.14.4: under a full-screen title the line is the screens' heavy black rule
+-- (Tok.LENGTH.rule_heavy). KOReader's line keeps its size (the title bar's height and
+-- what is laid out under it stay KOReader's): the rule is painted upward from its
+-- bottom edge, over the empty padding between the title and the line.
+function DL.heavyLine(line, h, color)
+    local orig = line.paintTo
+    line.paintTo = function(l, bb, x, y)
+        local lh = type(l.dimen) == "table" and l.dimen.h or 0
+        if lh <= 0 or lh >= h or type(bb.paintRect) ~= "function" then return orig(l, bb, x, y) end
+        bb:paintRect(x, y + lh - h, l.dimen.w, h, color)
+    end
+end
+
+--- 4.14.4: a title across the whole screen (KOReader's `fullscreen`, or as wide as the
+-- screen: SortWidget, «Ordina») is a screen's title, not a window's.
+function DL.fullTitle(tb)
+    if tb.fullscreen then return true end
+    local w = tonumber(tb.width)
+    if not w then return false end
+    local ok, sw = pcall(function() return req("device").screen:getWidth() end)
+    return ok and type(sw) == "number" and w >= sw
+end
+
 function DL.keepTitleLine(tb)
     local n, seen = 0, {}
+    local heavy = DL.fullTitle(tb) and tb.with_bottom_line
     local function walk(w, d)
         if type(w) ~= "table" or seen[w] or d > 6 then return end
         seen[w] = true
         if w.style ~= nil and type(w.dimen) == "table" and type(w.background) ~= "nil" then -- (a colour compared to nil raises)
             w._lm_keep = true
             n = n + 1
+            if heavy and type(w.paintTo) == "function" then
+                w.background = hex(DL.COLOR.ink)
+                DL.heavyLine(w, px(Tok.LENGTH.rule_heavy), w.background)
+            end
         end
         for _, c in ipairs(w) do walk(c, d + 1) end
     end
     walk(tb, 0)
     return n
 end
+--- 4.14.4 (screen tour): KOReader's file manager (its title bar: home on the left,
+-- «+» on the right) had no line under its title: the black rule as the other full-screen
+-- titles, painted inside the bar (the list under it keeps its place).
+function DL.isFileManagerTitle(tb)
+    return type(tb) == "table" and tb.fullscreen and not tb.with_bottom_line
+        and tb.left_icon == "home" and tb.right_icon == "plus"
+end
+
+function DL.fileManagerRule(tb)
+    if not DL.isFileManagerTitle(tb) or rawget(tb, "_lm_rule") or type(tb.paintTo) ~= "function" then return false end
+    tb._lm_rule = true
+    local paint = tb.paintTo
+    local h, color = px(Tok.LENGTH.rule_heavy), hex(DL.COLOR.ink)
+    tb.paintTo = req("librimela/hooks").guardPaint(function(self, bb, x, y)
+        paint(self, bb, x, y)
+        if not DL.enabled() then return end
+        local size = self:getSize()
+        if size.h > h then bb:paintRect(x, y + size.h - h, size.w, h, color) end
+    end, paint, "file manager title")
+    return true
+end
+
 function DL.prepareTitle(tb)
     local okD, Dict = pcall(req, "librimela/dictionary")
     if okD and Dict.isBuilding(tb.show_parent) then return Dict.prepareTitle(tb) end
     if type(tb.title_face) == "nil" then
         local okW, W = pcall(require, "librimela/standalone/widgets")
         if okW and W.serifFace then
-            tb.title_face = W.serifFace(tb.fullscreen and DL.TITLE_SIZE.fullscreen or DL.TITLE_SIZE.window, true)
+            tb.title_face = W.serifFace(DL.fullTitle(tb) and DL.TITLE_SIZE.fullscreen or DL.TITLE_SIZE.window, true)
         end
     end
     if type(tb.bottom_line_color) == "nil" then tb.bottom_line_color = hex(DL.COLOR.ink) end
+    -- 4.14.4: KeyValuePage (book information, statistics) asks for dark grey: a
+    -- full-screen title always ends on black, as the screens
+    if DL.fullTitle(tb) and tb.with_bottom_line then tb.bottom_line_color = hex(DL.COLOR.ink) end
 end
 
 --------------------------------------------------------------------------
@@ -692,7 +806,15 @@ function DL.install(classes)
     if DL._hooks then return true end
     DL._hooks = {}
     local ok, err = pcall(installAll, classes)
-    if ok then return true end
+    if ok then
+        pcall(DL.hookProgress)
+        -- the file manager is built before the plugins: its title bar already exists
+        pcall(function()
+            local FM = package.loaded["apps/filemanager/filemanager"]
+            if type(FM) == "table" and FM.instance then DL.fileManagerRule(FM.instance.title_bar) end
+        end)
+        return true
+    end
     DL.uninstall()
     logger.warn("LibriMela windows: not installed, KOReader's look kept:", err)
     return false
@@ -744,6 +866,7 @@ installAll = function(classes)
         if on then pcall(DL.prepareTitle, self) end
         local r = orig(self, ...)
         if on then pcall(DL.keepTitleLine, self) end
+        pcall(DL.fileManagerRule, self)
         return r
     end end)
     -- number pickers: ▲▼ as pills with chevrons (also when the picker is alone)
@@ -764,10 +887,24 @@ installAll = function(classes)
         local fg, border = rawget(self, "_lm_fg"), rawget(self, "_lm_border")
         if fg and type(self.label_widget) == "table" then self.label_widget.fgcolor = fg end
         if border and type(self.frame) == "table" then self.frame.color = border end
+        -- 4.14.4: a rebuilt dictionary capsule keeps its fill inside the margin
+        -- (type(): a colour compared to nil raises, LuaJIT calls __eq on cdata)
+        if type(fg) ~= "nil" or type(border) ~= "nil" then
+            pcall(function() req("librimela/dictionary").insetFill(self.frame) end)
+        end
         return r
     end end)
     after(classes.KeyValuePage, "_populateItems", DL.restyleKeyValuePage, "book information")
     after(classes.BookStatusWidget, "init", DL.restyleBookStatus, "book status")
+    -- 4.14.4: its headings («Statistiche», «Recensione») as section labels
+    hook(classes.BookStatusWidget, "genHeader", function(orig) return function(self, title, ...)
+        local r = orig(self, title, ...)
+        if DL.enabled() then
+            local ok, err = pcall(DL.sectionHeading, r, { title }, req("device").screen:getWidth(), self.padding)
+            if not ok then logger.warn("LibriMela book status: KOReader's heading kept:", err) end
+        end
+        return r
+    end end)
     -- KOReader's tap feedback on a coloured button ends with square corners
     -- (radius = nil): our pills get their radius back and are repainted
     hook(classes.Button, "_undoFeedbackHighlight", function(orig) return function(self, ...)
@@ -810,6 +947,8 @@ end
 function DL.uninstall()
     if not DL._hooks then return end
     require("librimela/hooks").unhook(DL._hooks)
+    if type(DL._progress) == "table" then DL._progress._lm_headings = nil end
+    DL._progress = nil
     DL._hooks = nil
 end
 
