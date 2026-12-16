@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.14.5 — 16/12/2026
+«Aggiornamenti»: un'etichetta tra il titolo e l'elenco, come in Altro.
+
+- Altro › Aggiornamenti: sotto il titolo c'è l'etichetta «Componenti»; prima la riga nera del titolo e quella dell'elenco erano una sotto l'altra.
+
 ## 4.14.4 — 16/12/2026
 Le finestre di KOReader nello stile di LibriMela; KOReader in italiano anche con la lingua «it».
 
