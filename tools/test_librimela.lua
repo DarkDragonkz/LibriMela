@@ -5158,6 +5158,50 @@ do
     check("E1: ↺ after a new word from «Ultimi risultati» goes back to the page being read",
         pos == "/body/p[80]" and #stack == 0, pos .. " " .. #stack)
 
+    -- review of 4.14.3, 1 (R1, R2): from «Ultimi risultati» after reading on, the SAME word
+    -- again, or an option touched, starts where the reader is too (as KOReader)
+    local function from_last_results(act)
+        pos, stack = "/body/p[10]", {}
+        local s1 = BS.show(rs, "mare")
+        local a = find(s1, "booksearch:result:2")
+        if a then a.callback() end
+        undo(rs)
+        pos = "/body/p[80]"
+        local lr = BS.show(rs, rs.last_search_text, true)
+        act(lr)
+        local b = find(lr, "booksearch:result:2")
+        if b then b.callback() end
+        undo(rs)
+        return pos, #stack
+    end
+    local p1, n1 = from_last_results(function(lr) lr:setQuery("mare") end)
+    check("R2: the same word again from «Ultimi risultati», ↺ goes back to the page being read",
+        p1 == "/body/p[80]" and n1 == 0, p1 .. " " .. n1)
+    local p2, n2 = from_last_results(function(lr)
+        local chip = find(lr, "booksearch:case")
+        if chip then chip.callback() end
+    end)
+    check("R1: «Maiuscole uguali» touched in «Ultimi risultati», ↺ goes back to the page being read",
+        p2 == "/body/p[80]" and n2 == 0, p2 .. " " .. n2)
+    rs.case_insensitive = true
+
+    -- review of 4.14.3, LM2: after a change of font (other page count) the pages of the
+    -- results are computed again when the counter reopens the page
+    pos = "/body/p[10]"
+    local npages = 300
+    doc.getPageCount = function() return npages end
+    local f1 = BS.show(rs, "mare")
+    f1:onClose()
+    local c0 = page_calls
+    BS.show(rs, rs.last_search_text, true):onClose()
+    check("LM2: same font, the pages of the results are not computed again", page_calls - c0 <= 1, page_calls - c0)
+    npages = 420
+    c0 = page_calls
+    BS.show(rs, rs.last_search_text, true):onClose()
+    check("LM2: another page count (font changed), the pages of the results computed again",
+        page_calls - c0 >= 7, page_calls - c0)
+    doc.getPageCount = nil
+
     -- review of 4.14.1, E2: the book opened again, «Cerca nel libro» from the menu
     local saved_text = rs.last_search_text
     rs.last_search_text = nil
@@ -5184,6 +5228,15 @@ do
     check("long press on a result: the page closes, KOReader's list at that result",
         r3 and not open[lp] and called("native list") and row3_idx ~= nil and rs.findall_results_item_index == row3_idx
         and rs.last_search_hash ~= nil)
+    -- review of 4.14.3, 6 (R5): without KOReader's list the long press leaves the page open
+    local lp2 = BS.show(rs, "mare")
+    local r5 = find(lp2, "booksearch:result:3")
+    local saved_list = BS._orig_list
+    BS._orig_list = nil
+    if r5 and r5.hold_callback then pcall(r5.hold_callback) end
+    BS._orig_list = saved_list
+    check("R5: long press without KOReader's list, the page stays open", r5 ~= nil and open[lp2] == true)
+    lp2:onClose()
 
     -- opened from the menu or from the 🔍 of the bar: the last search already written
     calls = {}

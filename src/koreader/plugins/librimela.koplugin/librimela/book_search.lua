@@ -420,6 +420,8 @@ function BS.pageClass()
 
     --- KOReader's own list of these results, at result `idx`.
     function Page:nativeList(idx)
+        -- 4.14.6 (review of 4.14.3, 6): without KOReader's list the page stays open
+        if not BS._orig_list then return end
         require("ui/uimanager"):close(self, "ui")
         local ok, err = pcall(BS.nativeList, self.rs, idx)
         if not ok then logger.warn("LibriMela book search: KOReader's list failed:", err) end
@@ -496,14 +498,14 @@ function BS.pageClass()
             end
         end
         rs.use_regex = false
-        -- ↺ of KOReader's bar goes back here (as KOReader's searchCallback does). 4.14.3
-        -- (review of 4.14.1, 1): the start of an older search only with the same word again;
-        -- a new word starts where the reader is (from «Ultimi risultati», ↺ went back to the
-        -- old start and dropped the page being read from the location stack)
-        local same = self.cached_query ~= nil and self.query == self.cached_query
-        rs.start_page = (same and self.start_page) or self.here or BS.position(rs)
+        -- ↺ of KOReader's bar goes back here. 4.14.6 (review of 4.14.3, 1): every search
+        -- starts where the reader is, whatever the word or the options, as KOReader's
+        -- searchCallback does (readersearch.lua:255). The same word again from «Ultimi
+        -- risultati», or an option touched there, kept the start of the old search: ↺ went
+        -- back to it and dropped the page being read from the location stack. Only a
+        -- reopening without a search (the counter «7 / N») keeps the old start.
+        rs.start_page = self.here or BS.position(rs)
         self.start_page = rs.start_page
-        if not same then self.cached_query = nil end
         rs.last_search_text = self.query
         if ui.doc_settings then pcall(ui.doc_settings.saveSetting, ui.doc_settings, "fulltext_search_last_search_text", self.query) end
         local Trapper = require("ui/trapper")
@@ -574,7 +576,7 @@ function BS.show(rs, query, cached)
     local last = BS.lastSearch(rs)
     local here = BS.position(rs)
     local page = BS.pageClass():new{ ui = rs.ui, rs = rs, query = query or last, here = here,
-        start_page = (cached and rs.start_page) or here, cached_query = cached and (query or last) or nil }
+        start_page = (cached and rs.start_page) or here }
     UIManager:show(page)
     local ok, err = pcall(function()
         if cached and rs.findall_results then
