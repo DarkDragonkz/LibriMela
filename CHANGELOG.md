@@ -2,6 +2,17 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.14.4 — 16/12/2026
+Le finestre di KOReader nello stile di LibriMela; KOReader in italiano anche con la lingua «it».
+
+- KOReader in italiano: se nelle impostazioni la lingua era «it» (senza la regione), KOReader non trovava la traduzione e i suoi menu restavano in inglese. LibriMela la corregge in «it_IT» e la salva: dopo l'aggiornamento e il riavvio i menu di KOReader sono in italiano.
+- I fogli alti (per esempio «Ordina e filtra» in Libreria) si fermano sulla riga nera sotto il titolo della schermata, invece di tagliarlo a metà.
+- Il menu in alto di KOReader (nel libro e nelle impostazioni) finisce sulla riga nera spessa, non più su un filo grigio.
+- I titoli a tutto schermo di KOReader (informazioni sul libro, raccolte, «Ordina», mappa del libro, file manager) hanno il serif più grande e la riga nera spessa sotto.
+- «Stato di lettura del libro» e «Progressi di lettura»: le intestazioni grigie tra due linee («Statistiche», «Recensione», «Settimana scorsa», «Sessione», «Oggi») sono etichette di sezione con il quadratino arancione.
+- Dizionario: la pillola nera «Aggiungi al vocabolario personale» è larga quanto le tre sopra, e una pillola toccata non si allarga più oltre il suo bordo.
+- Le schermate con «‹ titolo» di Tascabile prendono tutta la larghezza libera per il titolo («Impostazioni Tascabile» non è più tagliato in «Impostazioni…»).
+
 ## 4.14.3 — 16/12/2026
 Cerca nel libro: ↺ non fa più perdere il punto di lettura; correzioni dalla revisione della 4.14.1.
 
