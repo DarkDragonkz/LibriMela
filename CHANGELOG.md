@@ -2,6 +2,16 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.16.0 — 18/12/2026
+Dall'intervista sull'interfaccia: testata più bassa, Libreria con una fila sola di comandi, rimandi tra le impostazioni.
+
+- Testata più bassa in tutte le schermate con il titolo grande (Home, Libreria, Cerca, Altro, Statistiche, Cronologia, Più letti, Aggiornamenti e le pagine di Tascabile 0.47): titolo più piccolo, stessa misura ovunque, la riga nera resta. Nella Home lo spazio guadagnato va tra i blocchi, senza contenuti in più.
+- Libreria: una fila sola con Tutti / Libri / Manga / Comics, «Ordina e filtra» e la lente. Il foglio «Ordina e filtra» raccoglie l'ordine, i filtri e le Raccolte.
+- In fondo alle impostazioni di LibriMela: «Impostazioni di Tascabile ›» (con Tascabile 0.47) e «Impostazioni di KOReader ›»; da Tascabile 0.47 si arriva a quelle di LibriMela.
+- Cronologia, Più letti e Aggiornamenti: una testata sola «‹ titolo» al posto della riga «‹ Altro» o «‹ Statistiche» sopra il titolo.
+- La proposta automatica di un aggiornamento che non può comparire (un avviso, Tascabile o un dialogo in cima) torna entro pochi secondi quando riapri una schermata di LibriMela, invece del giorno dopo.
+- Per chi sviluppa: UI API MINOR 12 (`LENGTHS.head_row`, `head_button`, `openSettings`).
+
 ## 4.15.1 — 17/12/2026
 Dalla revisione della 4.15.0.
 
