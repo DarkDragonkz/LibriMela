@@ -375,6 +375,8 @@ intervista UX del 18/12/2026): titolo con le grazie 26 (era 42), riga del titolo
 | `LENGTHS.head_button` | 30: pulsanti tondi della testata, che stanno nella riga (nuova) |
 | `screenHead(text, width, { right })` | la riga cresce **sempre** fino a un `right` più alto (prima solo con `grow`): niente sale sopra la testata. `grow` resta accettato |
 
+| `openSettings(which)` | (L-5) `"librimela"`: apre il menu in alto di KOReader sulla scheda con «LibriMela» ed entra nelle sue impostazioni; `"koreader"`: il menu sulla scheda dell'ingranaggio. Nel libro aperto se c'è, altrimenti nel file manager. `true` se si sono aperte, mai un errore |
+
 Un ospite che mette pulsanti nella testata li fa di `head_button` e scrive il nome accanto
 invece che sotto, così la testata resta alta come quella delle altre schermate (Tascabile 0.47:
 Esplora, Download, scheda della serie). Con un LibriMela più vecchio `head_button` manca:

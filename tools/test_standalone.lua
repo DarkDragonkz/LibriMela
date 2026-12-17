@@ -2108,6 +2108,30 @@ do
     check("on_refresh: an error is contained", API._hostChanged() == false)
     g2:onCloseWidget()
     check("on_refresh: nothing when no guest is open", API._hostChanged() == false and refreshed == 1)
+    -- MINOR 12 (L-5): the other settings from a guest
+    do
+        local sRUI, sFM = package.loaded["apps/reader/readerui"], package.loaded["apps/filemanager/filemanager"]
+        package.loaded["apps/reader/readerui"], package.loaded["apps/filemanager/filemanager"] = nil, nil
+        check("L-5 openSettings: bad argument or no KOReader window -> false",
+            API.openSettings("tascabile") == false and API.openSettings(nil) == false and API.openSettings("koreader") == false)
+        local shown_tab
+        local lm_item = { librimela_settings = true }
+        local fm_menu = { tab_item_table = { { icon = "appbar.settings", lm_item } },
+            onShowMenu = function(self, i) shown_tab = i; self.menu_container = { { onMenuSelect = function() end } } end }
+        package.loaded["apps/filemanager/filemanager"] = { instance = { menu = fm_menu } }
+        check("L-5 openSettings: KOReader's and LibriMela's in the file browser",
+            API.openSettings("koreader") == true and shown_tab == 1 and API.openSettings("librimela") == true)
+        local reader_tab
+        package.loaded["apps/reader/readerui"] = { instance = { menu = { tab_item_table = { { icon = "appbar.settings" } },
+            onShowMenu = function(_, i) reader_tab = i end } } }
+        check("L-5 openSettings: in the book open first; LibriMela's item missing there -> false",
+            API.openSettings("koreader") == true and reader_tab == 1 and API.openSettings("librimela") == false)
+        package.loaded["apps/reader/readerui"] = { instance = { menu = { tab_item_table = {}, onShowMenu = function() error("boom") end,
+            } } }
+        package.loaded["apps/reader/readerui"].instance.menu.tab_item_table = { { icon = "appbar.settings" } }
+        check("L-5 openSettings: an error inside -> false", API.openSettings("koreader") == false)
+        package.loaded["apps/reader/readerui"], package.loaded["apps/filemanager/filemanager"] = sRUI, sFM
+    end
     -- MINOR 2: building blocks of LibriMela's screens for the guest
     check("UI API: MINOR 2 (building blocks)", API.MINOR >= 2 and type(API.largeTitle) == "function"
         and type(API.groupCaption) == "function" and type(API.searchField) == "function" and type(API.group) == "function")
@@ -3502,6 +3526,34 @@ do
         onShowMenu = function(self, idx) shown = idx end }
     check("openKOReaderSettings opens on the gear tab", Nav.openKOReaderSettings({ menu = menu }) and shown == 2)
     check("openKOReaderSettings without a menu", Nav.openKOReaderSettings({}) == false)
+
+    -- L-5 (4.16.0): LibriMela's settings opened from elsewhere, and the rows towards the others
+    local lm_item = { text = "LibriMela", librimela_settings = true }
+    local tabs = { { icon = "appbar.filebrowser", { text = "x" } }, { icon = "appbar.settings", lm_item, { text = "Rete" } } }
+    local pi, pit = Nav.librimelaSettingsPlace(tabs)
+    check("L-5: LibriMela's item found in its tab", pi == 2 and pit == lm_item)
+    check("L-5: no item / bad input -> nil", Nav.librimelaSettingsPlace({ { { text = "x" } } }) == nil
+        and Nav.librimelaSettingsPlace(nil) == nil and Nav.librimelaSettingsPlace({ "x", 3 }) == nil)
+    local opened, selected
+    local tm = { onMenuSelect = function(_, it) selected = it end }
+    local lmenu = { tab_item_table = tabs, onShowMenu = function(self, idx) opened = idx; self.menu_container = { tm } end }
+    check("L-5: openLibriMelaSettings: the menu on its tab, then into «LibriMela»",
+        Nav.openLibriMelaSettings({ menu = lmenu }) == true and opened == 2 and selected == lm_item)
+    opened, selected = nil, nil
+    check("L-5: openLibriMelaSettings without the item or a menu: false, nothing opened",
+        Nav.openLibriMelaSettings({ menu = { tab_item_table = { { icon = "x" } }, onShowMenu = function() opened = true end } }) == false
+        and Nav.openLibriMelaSettings({}) == false and Nav.openLibriMelaSettings(nil) == false and opened == nil)
+    local tasc_opened = 0
+    local ui = { menu = menu, tascabile = { onTascabileOpenSettings = function() tasc_opened = tasc_opened + 1 end } }
+    local rows = Nav.otherSettingsItems(ui)
+    check("L-5: rows at the bottom of LibriMela's settings: Tascabile, KOReader",
+        #rows == 2 and rows[1].text == "Impostazioni di Tascabile ›" and rows[2].text == "Impostazioni di KOReader ›")
+    shown = nil
+    rows[1].callback(); rows[2].callback()
+    check("L-5: they open Tascabile's settings and KOReader's gear tab", tasc_opened == 1 and shown == 2)
+    local only = Nav.otherSettingsItems({ menu = menu })
+    check("L-5: without Tascabile only KOReader", #only == 1 and only[1].text == "Impostazioni di KOReader ›"
+        and #Nav.otherSettingsItems({ menu = menu, tascabile = {} }) == 1)
 
     check("P-001: tap on the ✕ end of the field clears", Nav.searchFieldHit(10, 600, 10 + 600 - 20, 112) == "clear")
     check("P-001: tap on the text opens the keyboard", Nav.searchFieldHit(10, 600, 100, 112) == "field"
@@ -6228,7 +6280,7 @@ do
         src:find("if self._asking then", 1, true) ~= nil and src:find("if Router.state.search_ask == true then self._asking = true end", 1, true) ~= nil)
 end
 
-print("== 4.16.0 L-1 / L-2: a lower head on every screen with a large title; one row in the Libreria")
+print("== 4.16.0 L-1 / L-2 / L-5: lower head; one row in the Libreria; the other settings")
 do
     local Tok = dofile(PLUGIN .. "/librimela/tokens.lua")
     check("L-1 tokens: title 26 (was 42), row 32, head 49 (was 72), buttons 30",
@@ -6263,6 +6315,10 @@ do
         and not lib:find("function Library:showSort", 1, true) and select(2, lib:gsub("UI%.capsuleButton{", "")) == 1)
     check("L-2 «Ordina e filtra»: the collections open from the sheet (it closes first)",
         lib:find('label = "Raccolte", icon = "collections", chevron = true,\n            name = "collections", callback = function()\n                sheet:close()\n                require("librimela/standalone/nav").showCollections(self.plugin, self)', 1, true) ~= nil)
+    local main = read("main.lua")
+    check("L-5: LibriMela's menu item is marked; its settings end with the rows towards the others",
+        main:find("librimela_settings = true,", 1, true) ~= nil
+        and main:find('menu[#menu].separator = true\n    for _, it in ipairs(require("librimela/standalone/nav").otherSettingsItems(self.ui)) do add(it) end\n    return menu', 1, true) ~= nil)
     check("L-1 Statistiche: «Obiettivi ›» as tall as the lower row",
         read("librimela/standalone/insights.lua"):find("h = W.px(W.LARGE_HEAD_H) - W.px(2) }, goals_label", 1, true) ~= nil)
     local ui = read("librimela/integration/ui.lua")

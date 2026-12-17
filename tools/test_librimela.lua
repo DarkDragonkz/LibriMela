@@ -2754,7 +2754,9 @@ do
     local menu = items.librimela.sub_item_table_func()
     local names = {}
     for _, it in ipairs(menu) do names[it.text] = true end
-    check("reader menu: 13 grouped entries (with Home e interfaccia)", #menu == 13, #menu)
+    -- 4.16.0 (L-5): + «Impostazioni di KOReader ›» at the bottom (no Tascabile here)
+    check("reader menu: 14 grouped entries (with Home e interfaccia, the way to KOReader's)", #menu == 14
+        and menu[14].text == "Impostazioni di KOReader ›" and menu[13].separator == true, #menu)
     local all = table.concat(menuTexts(menu, {}, 0), "\n")
     check("4.10.23: the LibriMela menu names SimpleUI nowhere", not all:find("SimpleUI", 1, true),
         all:match("[^\n]*SimpleUI[^\n]*"))

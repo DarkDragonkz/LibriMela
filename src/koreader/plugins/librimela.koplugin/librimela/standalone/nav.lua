@@ -185,6 +185,54 @@ function Nav.openKOReaderSettings(f)
     return true
 end
 
+--- L-5 (4.16.0): the tab of KOReader's top menu that holds LibriMela's settings and
+-- that item (marked `librimela_settings` in main.lua). nil if not there. Pure, tested.
+function Nav.librimelaSettingsPlace(tabs)
+    if type(tabs) ~= "table" then return nil end
+    for i, t in ipairs(tabs) do
+        if type(t) == "table" then
+            for _, it in ipairs(t) do
+                if type(it) == "table" and it.librimela_settings then return i, it end
+            end
+        end
+    end
+    return nil
+end
+
+--- L-5: LibriMela's settings opened from elsewhere (Tascabile's settings): KOReader's top
+-- menu on their tab (Impostazioni in the file browser, Composizione in a book), then into
+-- «LibriMela». false if the menu or the item is not there.
+function Nav.openLibriMelaSettings(ui)
+    local menu = ui and ui.menu
+    if type(menu) ~= "table" or type(menu.onShowMenu) ~= "function" then return false end
+    if menu.tab_item_table == nil and type(menu.setUpdateItemTable) == "function" then
+        pcall(menu.setUpdateItemTable, menu)
+    end
+    local i, item = Nav.librimelaSettingsPlace(menu.tab_item_table)
+    if not i then return false end
+    menu:onShowMenu(i)
+    local tm = type(menu.menu_container) == "table" and menu.menu_container[1]
+    if type(tm) == "table" and type(tm.onMenuSelect) == "function" then tm:onMenuSelect(item) end
+    return true
+end
+
+--- L-5: the rows at the bottom of LibriMela's settings towards the other two («Impostazioni
+-- di Tascabile ›» only with a Tascabile that opens its settings). `ui` is
+-- the FileManager or the ReaderUI the menu belongs to. Each opens after the menu closed.
+function Nav.otherSettingsItems(ui)
+    local items = {}
+    local tasc = type(ui) == "table" and type(ui.tascabile) == "table" and ui.tascabile or nil
+    if tasc and Nav.callable(tasc.onTascabileOpenSettings) then
+        items[#items + 1] = { text = "Impostazioni di Tascabile ›", callback = function()
+            UIManager:nextTick(function() tasc:onTascabileOpenSettings() end)
+        end }
+    end
+    items[#items + 1] = { text = "Impostazioni di KOReader ›", callback = function()
+        UIManager:nextTick(function() Nav.openKOReaderSettings(ui) end)
+    end }
+    return items
+end
+
 --- Where a tap on the search field landed (audit P-001): "clear" when it is in the
 -- ✕ area (`clear_w` px at the right end of the capsule x0..x0+w), else "field". Pure, tested.
 function Nav.searchFieldHit(x0, w, x, clear_w)

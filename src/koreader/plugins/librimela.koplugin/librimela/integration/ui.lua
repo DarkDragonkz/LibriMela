@@ -36,7 +36,8 @@ local API = {
                       -- 10: autoUpdateCheck;
                       -- 11: screenHead o.grow, the head as tall as a taller `right`;
                       -- 12: lower head (L-1): title_large 28, lengths head_row, head_button,
-                      --     large_title_h from the tokens; the head always as tall as its `right`)
+                      --     large_title_h from the tokens; the head always as tall as its `right`;
+                      --     openSettings("librimela" | "koreader"), L-5)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -404,6 +405,24 @@ function API.autoUpdateCheck()
     local okv, on = pcall(Settings.isOn, "auto_update_check")
     if not okv then return true end
     return on and true or false
+end
+
+--- MINOR 12 (4.16.0, L-5): the other settings from a guest's own («Altre impostazioni:
+-- LibriMela › · KOReader ›» at the bottom of Tascabile's). `which` = "librimela" (its
+-- item of KOReader's top menu, opened) or "koreader" (the menu on its settings tab), in
+-- the book open or else in the file browser. true if they opened; never an error.
+function API.openSettings(which)
+    if which ~= "librimela" and which ~= "koreader" then return false end
+    local ok, opened = pcall(function()
+        local RUI = package.loaded["apps/reader/readerui"]
+        local FM = package.loaded["apps/filemanager/filemanager"]
+        local ui = (type(RUI) == "table" and RUI.instance) or (type(FM) == "table" and FM.instance)
+        if not ui then return false end
+        local Nav = require("librimela/standalone/nav")
+        if which == "librimela" then return Nav.openLibriMelaSettings(ui) end
+        return Nav.openKOReaderSettings(ui)
+    end)
+    return ok and opened == true
 end
 
 --- Is a guest window on top of everything (it came back first after the reader)?

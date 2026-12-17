@@ -1075,6 +1075,7 @@ end
 function LibriMela:addToMainMenu(menu_items)
     menu_items.librimela = {
         text = "LibriMela",
+        librimela_settings = true, -- L-5: found by Nav.openLibriMelaSettings
         -- fallback placement if the menu order could not be extended
         sorting_hint = self.ui.document and "typeset" or "setting",
         sub_item_table_func = function() return self:buildMenu() end,
@@ -1582,6 +1583,10 @@ function LibriMela:buildMenu()
     add({ text = "Salvaschermo e libreria", sub_item_table_func = function() return self:sleepLibraryMenu() end })
     add({ text = "Accortezze", sub_item_table_func = function() return self:extrasMenu() end, separator = true })
     add({ text = "Avanzate", sub_item_table_func = function() return self:advancedMenu() end })
+    -- L-5 (4.16.0, UX interview 18/12/2026): at the bottom, the way to the other settings
+    -- (the user did not know in which of the three a setting is)
+    menu[#menu].separator = true
+    for _, it in ipairs(require("librimela/standalone/nav").otherSettingsItems(self.ui)) do add(it) end
     return menu
 end
 
