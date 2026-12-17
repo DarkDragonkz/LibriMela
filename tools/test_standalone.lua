@@ -6228,7 +6228,7 @@ do
         src:find("if self._asking then", 1, true) ~= nil and src:find("if Router.state.search_ask == true then self._asking = true end", 1, true) ~= nil)
 end
 
-print("== 4.16.0 L-1: a lower head on every screen with a large title")
+print("== 4.16.0 L-1 / L-2: a lower head on every screen with a large title; one row in the Libreria")
 do
     local Tok = dofile(PLUGIN .. "/librimela/tokens.lua")
     check("L-1 tokens: title 26 (was 42), row 32, head 49 (was 72), buttons 30",
@@ -6251,6 +6251,18 @@ do
     check("L-1 Cronologia: one head «‹ Cronologia» (no row «‹ Altro» above it), ⋯ at its right",
         hist:find('back_name = "history:back"', 1, true) ~= nil and not hist:find('UI.backButton{ label = "Altro"', 1, true)
         and hist:find("size = W.T.LENGTH.head_button", 1, true) ~= nil)
+    -- L-2: the Libreria has one row of commands: tabs, «Ordina e filtra», the search
+    local lib = read("librimela/standalone/library.lua")
+    local row = lib:match("add%(HorizontalGroup:new{ align = \"center\",\n        UI%.segmented{ width = seg_w.-}, bw%)") or ""
+    check("L-2 Libreria: one row: tabs, «Ordina e filtra» (with the count of filters), search",
+        row:find('name = "filters", callback = function() self:showFilters() end', 1, true) ~= nil
+        and row:find('name = "search"', 1, true) ~= nil
+        and lib:find('local filt_text = n_sec > 0 and ("Ordina e filtra · " .. n_sec) or "Ordina e filtra"', 1, true) ~= nil)
+    check("L-2 Libreria: no second row of capsules (Recenti, Filtri, Raccolte), no full-width tabs",
+        not lib:find('name = "sort"', 1, true) and not lib:find("UI.segmented{ width = w,", 1, true)
+        and not lib:find("function Library:showSort", 1, true) and select(2, lib:gsub("UI%.capsuleButton{", "")) == 1)
+    check("L-2 «Ordina e filtra»: the collections open from the sheet (it closes first)",
+        lib:find('label = "Raccolte", icon = "collections", chevron = true,\n            name = "collections", callback = function()\n                sheet:close()\n                require("librimela/standalone/nav").showCollections(self.plugin, self)', 1, true) ~= nil)
     check("L-1 Statistiche: «Obiettivi ›» as tall as the lower row",
         read("librimela/standalone/insights.lua"):find("h = W.px(W.LARGE_HEAD_H) - W.px(2) }, goals_label", 1, true) ~= nil)
     local ui = read("librimela/integration/ui.lua")

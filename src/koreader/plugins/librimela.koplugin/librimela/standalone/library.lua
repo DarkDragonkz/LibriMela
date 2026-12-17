@@ -232,34 +232,26 @@ function Library:build()
     end
     add(W.screenHead("Libreria", w, { right = count }), th)
 
-    -- D7 (mockup «Libreria unificata»): main filters as a full-width segmented
-    -- control, then the capsules Recenti (order) · Filtri · Raccolte and the search
+    -- L-2 (4.16.0, UX interview 18/12/2026): one row of commands. The main filters as
+    -- tabs, then «Ordina e filtra» (order, filters and the collections in one sheet) and
+    -- the search; was a second row of capsules Recenti · Filtri · Raccolte (D7)
     local bsz = 46
     local bw = W.px(bsz)
+    local cgap = W.px(10)
+    local filt_text = n_sec > 0 and ("Ordina e filtra · " .. n_sec) or "Ordina e filtra"
+    local filt_w = W.text(filt_text, 15, { bold = true }):getSize().w + W.px(28)
+    local seg_w = w - filt_w - bw - 2 * cgap - W.px(6)
     local seg = {}
     for _, f in ipairs(Data.FILTERS) do
         table.insert(seg, { text = Data.FILTER_LABELS[f], size = 15, selected = st.filter == f,
             name = "filter:" .. f, callback = function() self:setFilter(f) end })
     end
-    add(UI.segmented{ width = w, height = bsz, items = seg }, bw)
-    add(VerticalSpan:new{ width = W.px(12) }, W.px(12))
-    local cgap = W.px(10)
-    local cw = w - bw - 2 * cgap - W.px(24)
-    local w_sort, w_filt = math.floor(cw * 0.36), math.floor(cw * 0.28)
-    local w_coll = cw - w_sort - w_filt
-    local filt_text = n_sec > 0 and ("Filtri · " .. n_sec) or "Filtri"
     add(HorizontalGroup:new{ align = "center",
-        UI.capsuleButton{ text = Data.SORT_LABELS[st.sort] or "Recenti", width = w_sort, height = bsz,
-            name = "sort", callback = function() self:showSort() end },
-        HorizontalSpan:new{ width = cgap },
-        UI.capsuleButton{ text = filt_text, width = w_filt, height = bsz, active = n_sec > 0,
+        UI.segmented{ width = seg_w, height = bsz, items = seg },
+        HorizontalSpan:new{ width = cgap + W.px(6) },
+        UI.capsuleButton{ text = filt_text, width = filt_w, height = bsz, active = n_sec > 0,
             name = "filters", callback = function() self:showFilters() end },
         HorizontalSpan:new{ width = cgap },
-        -- KOReader's collections, one tap away (D4.10)
-        UI.capsuleButton{ text = "Raccolte", width = w_coll, height = bsz, name = "collections", callback = function()
-            require("librimela/standalone/nav").showCollections(self.plugin, self)
-        end },
-        HorizontalSpan:new{ width = W.px(24) },
         UI.round{ icon = "search", size = bsz, icon_size = 22, name = "search", selected = st.query ~= nil,
             callback = function() self:showSearch() end },
     }, bw)
@@ -528,17 +520,8 @@ Library.CATEGORY_LABELS = BA.CATEGORY_LABELS
 
 --- "Ordina e filtra" sheet: order, view, reading status, format, collection, offline.
 -- Every choice applies at once (the Libreria below is redrawn) and is saved.
---- «Recenti» capsule (D7): the order, as a sheet with the current one ticked.
-function Library:showSort()
-    local st = self:state()
-    local items = {}
-    for _, k in ipairs(Data.SORTS) do
-        table.insert(items, { text = Data.SORT_LABELS[k], icon = st.sort == k and "check" or nil,
-            callback = function() self:setSort(k) end })
-    end
-    require("librimela/actions").show{ title = "Ordina per", items = items }
-end
-
+-- L-2 (4.16.0): the only button for them (the capsules «Recenti», «Filtri» and
+-- «Raccolte» are gone): the collections are opened from here too (Libreria.openCollections).
 function Library:showFilters()
     local Sheet = require("librimela/sheet")
     local VerticalGroup = require("ui/widget/verticalgroup")
@@ -580,6 +563,14 @@ function Library:showFilters()
                 callback = apply(function() st.sort = k end) })
         end
         sec("Ordina per", items)
+        -- L-2: KOReader's collections (and Tascabile's), one tap from the Libreria as
+        -- the «Raccolte» capsule was: the sheet closes and the collections open
+        table.insert(vg, UI.row{ width = w, label = "Raccolte", icon = "collections", chevron = true,
+            name = "collections", callback = function()
+                sheet:close()
+                require("librimela/standalone/nav").showCollections(self.plugin, self)
+            end })
+        table.insert(vg, VerticalSpan:new{ width = W.px(8) })
         items = {}
         for _, c in ipairs(Data.COLS) do
             table.insert(items, { text = "Griglia " .. c, size = 15, selected = st.view ~= "list" and (st.cols or Library.COLS) == c,
@@ -652,24 +643,6 @@ end
 --- Secondary filters and search back to "everything" (order and view stay).
 function Library:resetFilters()
     Router.clearLibraryFilters(self:state())
-    self:savePrefs()
-    self:refresh()
-end
-
-function Library:setSort(s)
-    local st = self:state()
-    if st.sort == s then return end
-    st.sort = s
-    st.page = 1
-    self:savePrefs()
-    self:refresh()
-end
-
-function Library:setView(v)
-    local st = self:state()
-    if (st.view or "grid") == v then return end
-    st.view = v
-    st.page = 1
     self:savePrefs()
     self:refresh()
 end
