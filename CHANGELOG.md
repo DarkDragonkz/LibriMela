@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.15.1 — 17/12/2026
+Dalla revisione della 4.15.0.
+
+- La proposta automatica di un aggiornamento compare solo sopra una schermata di LibriMela: se nel frattempo hai aperto Tascabile, un foglio o un libro, resta in Altro › Aggiornamenti e non interrompe.
+
 ## 4.15.0 — 17/12/2026
 Nel fumetto di Tascabile il capitolo ha un nome e i suoi pulsanti; le raccolte di Tascabile si vedono in Libreria; la Home non aspetta più GitHub.
 
