@@ -52,9 +52,10 @@ function Updates:build()
     local w = sw - 2 * m
     local content = VerticalGroup:new{ align = "left" }
     table.insert(content, VerticalSpan:new{ width = W.px(6) })
-    table.insert(content, W.screenStatusBar(w, self.plugin, { below_free = false })) -- «‹ Altro» under it
-    table.insert(content, UI.backButton{ label = "Altro", name = "updates:back", callback = function() self:onClose() end })
-    table.insert(content, W.largeTitle("Aggiornamenti", w))
+    table.insert(content, W.screenStatusBar(w, self.plugin, { below_free = false })) -- «‹ Aggiornamenti» under it
+    -- L-1 (4.16.0): one lower head, «‹ Aggiornamenti» as «‹ Statistiche» (was a row
+    -- «‹ Altro» over the head); back goes to Altro
+    table.insert(content, W.screenHead("Aggiornamenti", w, { back = function() self:onClose() end, back_name = "updates:back" }))
     table.insert(content, VerticalSpan:new{ width = W.px(8) })
     -- 4.14.5: a caption between the title's rule and the list's, as in Altro (the
     -- two black rules were drawn one under the other)

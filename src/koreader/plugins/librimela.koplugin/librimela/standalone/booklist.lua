@@ -176,7 +176,6 @@ function BookList:build()
     local FrameContainer = require("ui/widget/container/framecontainer")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
-    local LeftContainer = require("ui/widget/container/leftcontainer")
     local LineWidget = require("ui/widget/linewidget")
     local OverlapGroup = require("ui/widget/overlapgroup")
     local TopContainer = require("ui/widget/container/topcontainer")
@@ -195,12 +194,12 @@ function BookList:build()
     local used = 0
     local function add(widget, h) table.insert(content, widget); used = used + h end
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
-    add(W.screenStatusBar(w, self.plugin, { below_free = false }), W.px(30)) -- «‹ Statistiche» under it
-    local bh = W.px(48)
-    add(LeftContainer:new{ dimen = Geom:new{ w = w, h = bh },
-        UI.backButton{ label = "Statistiche", name = "booklist:back", callback = function() self:onClose() end } }, bh)
-    local th = W.px(W.LARGE_TITLE_H) -- D98: the screen head
-    add(W.screenHead(BM.title(st.mode, st.year), w, { right = self.no_stats and "" or BM.countLabel(#self.items) }), th)
+    add(W.screenStatusBar(w, self.plugin, { below_free = false }), W.px(30)) -- «‹ Più letti» under it
+    -- L-1 (4.16.0): one lower head, «‹ Più letti» as «‹ Statistiche» (was a row «‹ Statistiche»
+    -- over the head); back goes to the Statistiche
+    local head = W.screenHead(BM.title(st.mode, st.year), w, { right = self.no_stats and "" or BM.countLabel(#self.items),
+        back = function() self:onClose() end, back_name = "booklist:back" })
+    add(head, head:getSize().h)
     local seg = {}
     if st.mode == "top" then
         for _, p in ipairs(BM.PERIODS) do

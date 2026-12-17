@@ -4194,8 +4194,9 @@ do
     check("7: watch started after the action, stopped when the screen closes",
         src:find("if c.watch then self:watchStatus() end", 1, true) ~= nil
         and src:find("if self._watch then UIManager:unschedule(self._watch); self._watch = nil end", 1, true) ~= nil)
-    check("4.14.5: Aggiornamenti has a caption between the title's rule and the list's",
-        src:find('W.largeTitle("Aggiornamenti", w)', 1, true) ~= nil
+    check("4.14.5 / L-1: Aggiornamenti: one head «‹ Aggiornamenti», a caption between its rule and the list's",
+        src:find('W.screenHead("Aggiornamenti", w, { back = function() self:onClose() end, back_name = "updates:back" })', 1, true) ~= nil
+        and not src:find("UI.backButton", 1, true)
         and src:find('W.groupCaption("Componenti", w)', 1, true) ~= nil
         and src:find('W.groupCaption("Componenti", w)', 1, true) < src:find("UI.group{ width = w, rows = rows }", 1, true))
     -- 8: Altro › Tascabile E-Ink
@@ -5849,8 +5850,9 @@ do
     local stat
     for _, it in ipairs(Nav.moreItems(nil, nil, nil)) do if it.text == "Statistiche" then stat = it end end
     check("S-07: Altro › «Statistiche»", stat ~= nil)
+    -- L-1 (4.16.0): «Più letti» has its own head «‹ Più letti», back to the Statistiche
     check("S-07: the screen is called «Statistiche»", src("standalone/insights.lua"):find('W.screenHead("Statistiche"', 1, true) ~= nil
-        and src("standalone/booklist.lua"):find('label = "Statistiche"', 1, true) ~= nil)
+        and src("standalone/booklist.lua"):find('back_name = "booklist:back"', 1, true) ~= nil)
     -- «Ridisegna»: «Aggiorna» means only a new version
     check("S-07: «Ridisegna» in the drawer and the quick panel",
         src("reader_tab.lua"):find('label = "Ridisegna"', 1, true) ~= nil
@@ -6280,6 +6282,39 @@ do
         src:find("if self._asking then", 1, true) ~= nil and src:find("if Router.state.search_ask == true then self._asking = true end", 1, true) ~= nil)
 end
 
+print("== 4.16.0 L-4: Statistiche, time per title and pages / chapters read")
+do
+    local function read(p) local f = io.open(PLUGIN_DIR .. "/" .. p, "r"); local s = f and f:read("*a") or ""; if f then f:close() end; return s end
+    local BM = require("librimela/standalone/booklist_model")
+    local book = { title = "Dune", secs = 2220, pages = 57, series = false, md5s = { "a" } }
+    local series = { title = "Berserk", secs = 600, pages = 40, series = true, md5s = { "c1", "c2", "c3" } }
+    local a = Data.readAmount(book)
+    check("L-4: a book counts its pages", a.pages == 57 and a.chapters == 0)
+    a = Data.readAmount(series)
+    check("L-4: a series counts its chapters (one file each), not the pages", a.pages == 0 and a.chapters == 3)
+    check("L-4: nothing -> zero", Data.readAmount(nil).pages == 0 and Data.readAmount(nil).chapters == 0)
+    local t = Data.readTotals({ book, series, { title = "x", secs = 5, pages = 1 } })
+    check("L-4: totals add pages and chapters", t.pages == 58 and t.chapters == 3, t.pages .. "/" .. t.chapters)
+    check("L-4: «58 pagine · 3 capitoli»", Data.amountText(t) == "58 pagine · 3 capitoli", Data.amountText(t))
+    check("L-4: singulars", Data.amountText({ pages = 1, chapters = 0 }) == "1 pagina"
+        and Data.amountText({ pages = 0, chapters = 1 }) == "1 capitolo")
+    check("L-4: nothing read -> no line", Data.amountText({ pages = 0, chapters = 0 }) == nil and Data.amountText(nil) == nil)
+    check("L-4: «Più letti» rows: a series with its chapters, a book with its pages",
+        BM.topLine(series, Data.formatDuration) == "10 min · 3 capitoli"
+        and BM.topLine(book, Data.formatDuration) == "37 min · 57 pagine", BM.topLine(series, Data.formatDuration))
+    local ins = read("librimela/standalone/insights.lua")
+    check("L-4: under the minutes of today and of 7 days, what was read",
+        ins:find("Data.amountText(d.today_read), Data.amountText(d.week_read)", 1, true) ~= nil)
+    check("L-4: «Per titolo · ultimi 7 giorni ›» with time · pages/chapters",
+        ins:find('"Per titolo · ultimi 7 giorni ›"', 1, true) ~= nil
+        and ins:find('Data.formatDuration(b.secs) .. (amount and (" · " .. amount) or "")', 1, true) ~= nil)
+    local dsrc = read("librimela/standalone/data.lua")
+    check("L-4: read only: the statistics are only read (no INSERT/UPDATE/DELETE)",
+        not dsrc:find("INSERT ", 1, true) and not dsrc:find("UPDATE ", 1, true) and not dsrc:find("DELETE ", 1, true))
+    check("L-4: today_read and week_read in the data of the screen",
+        dsrc:find("week_read = Data.readTotals(week), today_read = Data.readTotals(", 1, true) ~= nil)
+end
+
 print("== 4.16.0 L-1 / L-2 / L-5: lower head; one row in the Libreria; the other settings")
 do
     local Tok = dofile(PLUGIN .. "/librimela/tokens.lua")
@@ -6319,6 +6354,10 @@ do
     check("L-5: LibriMela's menu item is marked; its settings end with the rows towards the others",
         main:find("librimela_settings = true,", 1, true) ~= nil
         and main:find('menu[#menu].separator = true\n    for _, it in ipairs(require("librimela/standalone/nav").otherSettingsItems(self.ui)) do add(it) end\n    return menu', 1, true) ~= nil)
+    local bl = read("librimela/standalone/booklist.lua")
+    check("L-1 Più letti / Finiti: one head «‹ Più letti» (no row «‹ Statistiche» above it)",
+        bl:find('back = function() self:onClose() end, back_name = "booklist:back" })', 1, true) ~= nil
+        and not bl:find("UI.backButton", 1, true))
     check("L-1 Statistiche: «Obiettivi ›» as tall as the lower row",
         read("librimela/standalone/insights.lua"):find("h = W.px(W.LARGE_HEAD_H) - W.px(2) }, goals_label", 1, true) ~= nil)
     local ui = read("librimela/integration/ui.lua")

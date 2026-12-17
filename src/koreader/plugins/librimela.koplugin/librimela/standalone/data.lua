@@ -1776,9 +1776,40 @@ function Data.formatDuration(secs)
     return string.format("%d h %02d min", math.floor(m / 60), m % 60)
 end
 
+--- L-4 (4.16.0): what was read of a merged entry (Data.mergeBooks): the chapters of a
+-- series (one file each, `md5s`), the pages of a book. Pure.
+function Data.readAmount(e)
+    if type(e) ~= "table" then return { pages = 0, chapters = 0 } end
+    if e.series then return { pages = 0, chapters = type(e.md5s) == "table" and #e.md5s or 0 } end
+    return { pages = tonumber(e.pages) or 0, chapters = 0 }
+end
+
+--- L-4: the pages and chapters of a list of merged entries, added up. Pure.
+function Data.readTotals(list)
+    local out = { pages = 0, chapters = 0 }
+    for _, e in ipairs(list or {}) do
+        local a = Data.readAmount(e)
+        out.pages, out.chapters = out.pages + a.pages, out.chapters + a.chapters
+    end
+    return out
+end
+
+--- L-4: «42 pagine · 3 capitoli», «1 pagina», «3 capitoli»; nil when nothing. Pure.
+function Data.amountText(a)
+    if type(a) ~= "table" then return nil end
+    local p, c = tonumber(a.pages) or 0, tonumber(a.chapters) or 0
+    local parts = {}
+    if p > 0 then parts[#parts + 1] = p == 1 and "1 pagina" or (p .. " pagine") end
+    if c > 0 then parts[#parts + 1] = c == 1 and "1 capitolo" or (c .. " capitoli") end
+    return #parts > 0 and table.concat(parts, " · ") or nil
+end
+
+Data.TOP_N = 5 -- titles of the last 7 days on the Statistiche (as many as fit are shown)
+
 --- Everything the Statistics screen shows, or nil without the statistics database.
 -- { summary (Data.summarize), books_week, books_month, books_year,
---   top = { { title, authors, secs }, ... } (last 7 days, at most 3) }
+--   top = { { title, authors, secs, pages, chapters }, ... } (last 7 days, at most TOP_N),
+--   today_read, week_read = { pages, chapters } (L-4, 4.16.0) }
 function Data.readingInsights()
     local res = withStats(function(conn)
         local today = os.date("%Y-%m-%d")
@@ -1786,15 +1817,16 @@ function Data.readingInsights()
         local aliases = Data.statsAliases(nil, conn)
         -- books read since a time, merged (a series of chapters counts once)
         local function books(since, with_time)
+            -- L-4: also the pages read of each book (KOReader counts a page once per period)
             local r = conn:exec(string.format([[
-                SELECT p.id_book, b.md5, b.title, b.authors, sum(p.duration) FROM page_stat_data p
+                SELECT p.id_book, b.md5, b.title, b.authors, sum(p.duration), count(DISTINCT p.page) FROM page_stat_data p
                 JOIN book b ON b.id = p.id_book WHERE p.start_time >= %d GROUP BY p.id_book;]], since))
             local rows = {}
             if r and r[1] then
                 for i = 1, #r[1] do
                     table.insert(rows, { id = r[1][i], md5 = r[2][i] and tostring(r[2][i]) or nil,
                         title = tostring(r[3][i] or ""), authors = r[4][i] and tostring(r[4][i]) or nil,
-                        secs = with_time and tonumber(r[5][i]) or 0 })
+                        secs = with_time and tonumber(r[5][i]) or 0, pages = r[6] and tonumber(r[6][i]) or 0 })
                 end
             end
             return Data.mergeBooks(rows, aliases)
@@ -1811,12 +1843,15 @@ function Data.readingInsights()
         local month_start = os.time{ year = t.year, month = t.month, day = 1, hour = 0 }
         local year_start = os.time{ year = t.year, month = 1, day = 1, hour = 0 }
         local top = {}
-        for i, e in ipairs(books(week_start, true)) do
-            if i > 3 then break end
-            table.insert(top, { title = e.title, authors = e.authors, secs = e.secs })
+        local week = books(week_start, true)
+        for i, e in ipairs(week) do
+            if i > Data.TOP_N then break end
+            local a = Data.readAmount(e)
+            table.insert(top, { title = e.title, authors = e.authors, secs = e.secs, pages = a.pages, chapters = a.chapters })
         end
-        local out = { summary = Data.summarize(rows, today, Data.HEAT_WEEKS_MAX), books_week = count(week_start),
-            books_month = count(month_start), books_year = count(year_start), top = top }
+        local out = { summary = Data.summarize(rows, today, Data.HEAT_WEEKS_MAX), books_week = #week,
+            books_month = count(month_start), books_year = count(year_start), top = top,
+            week_read = Data.readTotals(week), today_read = Data.readTotals(books(Data.dayStart(nil, 0), true)) }
         return out
     end)
     return res
