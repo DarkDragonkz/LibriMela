@@ -40,18 +40,12 @@ function BM.periodStart(period, now)
     return 0
 end
 
---- "2 h 05 min · 120 pagine" (pages only when known); L-4 (4.16.0): a series of
--- chapters (merged entry with `md5s`, one per chapter) «· 3 capitoli» instead.
+--- "2 h 05 min · 120 pagine" (pages only when known).
 function BM.topLine(e, format_duration)
     local secs = tonumber(e and e.secs) or 0
     local parts = { (secs > 0 and secs < 30) and "meno di 1 min" or format_duration(secs) }
-    local c = e and e.series and type(e.md5s) == "table" and #e.md5s or 0
     local p = tonumber(e and e.pages) or 0
-    if c > 0 then
-        table.insert(parts, c == 1 and "1 capitolo" or (c .. " capitoli"))
-    elseif p > 0 then
-        table.insert(parts, p == 1 and "1 pagina" or (p .. " pagine"))
-    end
+    if p > 0 then table.insert(parts, p == 1 and "1 pagina" or (p .. " pagine")) end
     return table.concat(parts, " · ")
 end
 

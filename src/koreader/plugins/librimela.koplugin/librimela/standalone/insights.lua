@@ -47,27 +47,17 @@ function Insights:loadData()
     if not ok then logger.warn("LibriMela: finished books not readable", n) end
 end
 
-Insights.STAT_H = 84
-Insights.STAT_SUB_H = 104 -- L-4: with the pages or chapters under the label
-
---- One "big number over a label" block; `sub` (L-4, 4.16.0): a grey line under the label
--- («42 pagine · 3 capitoli»), `h` the height of the row of blocks.
-local function stat(value, label, w, sub, h)
+--- One "big number over a label" block.
+local function stat(value, label, w)
     local CenterContainer = require("ui/widget/container/centercontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
-    local vg = VerticalGroup:new{ align = "center",
-        -- D98: the big number in the sans (as the Home), the label in grey capitals
-        W.text(value, nil, { face = UI.face(W.T.FONT_SIZE.number), bold = true, max_width = w }),
-        VerticalSpan:new{ width = W.px(6) },
-        W.capsText(label, W.T.FONT_SIZE.label_small, { color = W.C.text2, max_width = w }) }
-    if sub or (h or 0) > W.px(Insights.STAT_H) then
-        -- the blocks without a line keep its room, so the three numbers stay on one line
-        local line = W.text(sub or " ", 13, { color = W.C.text2, max_width = w - W.px(8) })
-        table.insert(vg, VerticalSpan:new{ width = W.px(4) })
-        table.insert(vg, sub and line or VerticalSpan:new{ width = line:getSize().h })
-    end
-    return CenterContainer:new{ dimen = Geom:new{ w = w, h = h or W.px(Insights.STAT_H) }, vg }
+    return CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(84) },
+        VerticalGroup:new{ align = "center",
+            -- D98: the big number in the sans (as the Home), the label in grey capitals
+            W.text(value, nil, { face = UI.face(W.T.FONT_SIZE.number), bold = true, max_width = w }),
+            VerticalSpan:new{ width = W.px(6) },
+            W.capsText(label, W.T.FONT_SIZE.label_small, { color = W.C.text2, max_width = w }) } }
 end
 
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
@@ -123,14 +113,11 @@ function Insights:build()
         local today_label = goal_min > 0 and ("oggi · obiettivo " .. goal_min .. " min") or "oggi"
         local streak_label = (s.streak == 1 and "giorno di fila" or "giorni di fila")
             .. ((s.best_streak or 0) > s.streak and (" · record " .. s.best_streak) or "")
-        -- L-4 (4.16.0, UX interview 18/12/2026): the pages (chapters of a series) under the minutes
-        local today_sub, week_sub = Data.amountText(d.today_read), Data.amountText(d.week_read)
-        local stat_h = (today_sub or week_sub) and W.px(Insights.STAT_SUB_H) or W.px(Insights.STAT_H)
         add(HorizontalGroup:new{ align = "center",
             UI.Tap:new{ name = "goal:daily", callback = function() self:chooseGoal("daily") end,
-                stat(Data.formatDuration(s.today_secs), today_label, cw, today_sub, stat_h) },
-            stat(Data.formatDuration(s.week_secs), "ultimi 7 giorni", cw, week_sub, stat_h),
-            stat(tostring(s.streak), streak_label, w - 2 * cw, nil, stat_h) }, stat_h)
+                stat(Data.formatDuration(s.today_secs), today_label, cw) },
+            stat(Data.formatDuration(s.week_secs), "ultimi 7 giorni", cw),
+            stat(tostring(s.streak), streak_label, w - 2 * cw) }, W.px(84))
         add(VerticalSpan:new{ width = W.px(14) }, W.px(14))
         add(LineWidget:new{ background = W.hex(W.C.rule), dimen = Geom:new{ w = w, h = W.px(1) } }, W.px(1))
 
@@ -175,16 +162,15 @@ function Insights:build()
         local side_w = w - letters_w - gsize.w - side_gap
         if has_top and side_w >= W.px(150) then
             local row_h = W.px(46)
-            -- L-4: the time of each title and what was read of it (was «Più letti», author · time)
             local side = VerticalGroup:new{ align = "left",
-                W.text("Per titolo · ultimi 7 giorni ›", 13, { color = W.C.text2, max_width = side_w }),
+                W.text("Più letti · ultimi 7 giorni ›", 13, { color = W.C.text2, max_width = side_w }),
                 VerticalSpan:new{ width = W.px(10) } }
             local room = gsize.h + legend_h - W.px(30)
             for _, b in ipairs(d.top) do
                 if room < row_h then break end
                 room = room - row_h
-                local amount = Data.amountText(b)
-                local line2 = Data.formatDuration(b.secs) .. (amount and (" · " .. amount) or "")
+                local who = (b.authors and b.authors ~= "" and b.authors ~= "N/A") and (b.authors:gsub("%c+", ", ")) or nil
+                local line2 = (who and (who .. " · ") or "") .. Data.formatDuration(b.secs)
                 table.insert(side, LeftContainer:new{ dimen = Geom:new{ w = side_w, h = row_h },
                     VerticalGroup:new{ align = "left",
                         W.text(b.title ~= "" and b.title or "Senza titolo", 15, { bold = true, max_width = side_w }),

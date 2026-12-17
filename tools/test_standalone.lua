@@ -6282,39 +6282,6 @@ do
         src:find("if self._asking then", 1, true) ~= nil and src:find("if Router.state.search_ask == true then self._asking = true end", 1, true) ~= nil)
 end
 
-print("== 4.16.0 L-4: Statistiche, time per title and pages / chapters read")
-do
-    local function read(p) local f = io.open(PLUGIN_DIR .. "/" .. p, "r"); local s = f and f:read("*a") or ""; if f then f:close() end; return s end
-    local BM = require("librimela/standalone/booklist_model")
-    local book = { title = "Dune", secs = 2220, pages = 57, series = false, md5s = { "a" } }
-    local series = { title = "Berserk", secs = 600, pages = 40, series = true, md5s = { "c1", "c2", "c3" } }
-    local a = Data.readAmount(book)
-    check("L-4: a book counts its pages", a.pages == 57 and a.chapters == 0)
-    a = Data.readAmount(series)
-    check("L-4: a series counts its chapters (one file each), not the pages", a.pages == 0 and a.chapters == 3)
-    check("L-4: nothing -> zero", Data.readAmount(nil).pages == 0 and Data.readAmount(nil).chapters == 0)
-    local t = Data.readTotals({ book, series, { title = "x", secs = 5, pages = 1 } })
-    check("L-4: totals add pages and chapters", t.pages == 58 and t.chapters == 3, t.pages .. "/" .. t.chapters)
-    check("L-4: «58 pagine · 3 capitoli»", Data.amountText(t) == "58 pagine · 3 capitoli", Data.amountText(t))
-    check("L-4: singulars", Data.amountText({ pages = 1, chapters = 0 }) == "1 pagina"
-        and Data.amountText({ pages = 0, chapters = 1 }) == "1 capitolo")
-    check("L-4: nothing read -> no line", Data.amountText({ pages = 0, chapters = 0 }) == nil and Data.amountText(nil) == nil)
-    check("L-4: «Più letti» rows: a series with its chapters, a book with its pages",
-        BM.topLine(series, Data.formatDuration) == "10 min · 3 capitoli"
-        and BM.topLine(book, Data.formatDuration) == "37 min · 57 pagine", BM.topLine(series, Data.formatDuration))
-    local ins = read("librimela/standalone/insights.lua")
-    check("L-4: under the minutes of today and of 7 days, what was read",
-        ins:find("Data.amountText(d.today_read), Data.amountText(d.week_read)", 1, true) ~= nil)
-    check("L-4: «Per titolo · ultimi 7 giorni ›» with time · pages/chapters",
-        ins:find('"Per titolo · ultimi 7 giorni ›"', 1, true) ~= nil
-        and ins:find('Data.formatDuration(b.secs) .. (amount and (" · " .. amount) or "")', 1, true) ~= nil)
-    local dsrc = read("librimela/standalone/data.lua")
-    check("L-4: read only: the statistics are only read (no INSERT/UPDATE/DELETE)",
-        not dsrc:find("INSERT ", 1, true) and not dsrc:find("UPDATE ", 1, true) and not dsrc:find("DELETE ", 1, true))
-    check("L-4: today_read and week_read in the data of the screen",
-        dsrc:find("week_read = Data.readTotals(week), today_read = Data.readTotals(", 1, true) ~= nil)
-end
-
 print("== 4.16.0 L-1 / L-2 / L-5: lower head; one row in the Libreria; the other settings")
 do
     local Tok = dofile(PLUGIN .. "/librimela/tokens.lua")
