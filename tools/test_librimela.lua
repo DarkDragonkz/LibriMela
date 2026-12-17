@@ -3394,6 +3394,38 @@ do
     if box.cancel_callback then box.cancel_callback() end -- KOReader's default does nothing
     -- S-11 (14/12/2026): «Non ora» postpones to the next automatic check (a day later)
     check("'Non ora' on the automatic offer: no version skipped", Settings.read("update_skipped") == nil)
+    -- 4.15.1 (review of 4.15.0, N3 and problem 4): the offer only over LibriMela's own screen
+    do
+        local UIMgr = require("ui/uimanager")
+        local origTop = UIMgr.getTopmostVisibleWidget
+        local okR, ReaderUI = pcall(require, "apps/reader/readerui")
+        local function offered(top, reader)
+            UIMgr.getTopmostVisibleWidget = top
+            if okR and type(ReaderUI) == "table" then ReaderUI.instance = reader end
+            Settings.save("last_update_check", nil)
+            shown = {}
+            pu:autoCheckUpdates()
+            if okR and type(ReaderUI) == "table" then ReaderUI.instance = nil end
+            UIMgr.getTopmostVisibleWidget = origTop
+            local b = shown[#shown]
+            return b ~= nil and b.ok_text == "Aggiorna"
+        end
+        local guest = { name = "Tascabile" }
+        check("4.15.1: a book open: no offer (N3)", not offered(nil, { document = {} }))
+        check("4.15.1: Tascabile's window on top: no offer", not offered(function() return guest end))
+        check("4.15.1: nothing visible on top: no offer", not offered(function() return nil end))
+        check("4.15.1: the file manager on top (native interface): the offer", offered(function() return fmu end))
+        local Glue = require("librimela/standalone/glue")
+        local screen = { _shown = true }
+        local cur = Glue._current
+        Glue._current = screen
+        check("4.15.1: LibriMela's Home on top: the offer", offered(function() return screen end))
+        Glue._current = cur
+        check("4.15.1: without getTopmostVisibleWidget (older KOReader): the offer, as in 4.15.0", offered(nil))
+        check("4.15.1: the check is noted for Altro › Aggiornamenti even without the offer",
+            Settings.read("last_update_check") ~= nil)
+        nreq = #pu._updater_env.requests
+    end
     require("ui/network/manager").connected = false
     Settings.save("last_update_check", nil)
     pu:autoCheckUpdates()

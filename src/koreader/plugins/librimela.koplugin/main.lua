@@ -63,7 +63,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.15.0"
+local VERSION = "4.15.1"
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -342,13 +342,31 @@ function LibriMela:autoCheckUpdates()
     -- up to 120 s of a slow network froze the Home); the offer comes when GitHub answers
     Updater.checkInBackground(self:updaterEnv(), VERSION, function(rel, info)
         self:noteUpdateCheck(rel, info)
-        -- a book opened meanwhile: no dialog over the page (Altro › Aggiornamenti says it)
-        local okR, ReaderUI = pcall(require, "apps/reader/readerui")
-        if okR and type(ReaderUI) == "table" and ReaderUI.instance then return end
+        -- a book, Tascabile or a dialog opened meanwhile: no dialog over it (Altro ›
+        -- Aggiornamenti says it)
+        if not self:updateOfferNow() then return end
         if rel and Settings.read("update_skipped") ~= rel.version then
             self:offerUpdate(rel, true)
         end
     end)
+end
+
+--- 4.15.1 (revisione 4.15.0, problema 4): the automatic offer appears only over a screen
+-- of LibriMela (or KOReader's file manager in the native interface): never over an open
+-- book (4.15.0), a window of Tascabile or another dialog, which the answer of a slow
+-- network (up to 135 s) could otherwise interrupt. Without getTopmostVisibleWidget (an
+-- older KOReader) only the book is checked, as in 4.15.0.
+function LibriMela:updateOfferNow()
+    local okR, ReaderUI = pcall(require, "apps/reader/readerui")
+    if okR and type(ReaderUI) == "table" and ReaderUI.instance then return false end
+    if type(UIManager.getTopmostVisibleWidget) ~= "function" then return true end
+    local okT, top = pcall(UIManager.getTopmostVisibleWidget, UIManager)
+    if not okT then return true end
+    if top == nil then return false end
+    local okG, Glue = pcall(require, "librimela/standalone/glue")
+    local screen = okG and type(Glue) == "table" and type(Glue.current) == "function" and Glue.current() or nil
+    if screen and top == screen then return true end
+    return top == self.ui
 end
 
 --- 4.15.0 (A-6): seconds after the Home is shown before the daily check starts, so it
