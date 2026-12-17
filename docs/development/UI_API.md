@@ -361,6 +361,30 @@ local head = grow and api.screenHead("Esplora", inner, { right = buttons, grow =
 -- head nil (LibriMela più vecchio o errore): la testata di prima
 ```
 
+## Aggiunte della MINOR 12 (LibriMela 4.16.0)
+
+`(api.MINOR or 0) >= 12`. La testata delle schermate con il titolo grande è più bassa (L-1,
+intervista UX del 18/12/2026): titolo con le grazie 26 (era 42), riga del titolo 32 px logici
+(era 50), 6 tra riga e linea nera (era 8), testata intera 49 (era 72).
+
+| Cosa | Valore |
+|---|---|
+| `FONT_SIZES.title_large` | 26 (era 42) |
+| `LENGTHS.large_title_h` | 49 (era 72): dai token, non più un numero fisso |
+| `LENGTHS.head_row` | 32: riga del titolo (nuova) |
+| `LENGTHS.head_button` | 30: pulsanti tondi della testata, che stanno nella riga (nuova) |
+| `screenHead(text, width, { right })` | la riga cresce **sempre** fino a un `right` più alto (prima solo con `grow`): niente sale sopra la testata. `grow` resta accettato |
+
+Un ospite che mette pulsanti nella testata li fa di `head_button` e scrive il nome accanto
+invece che sotto, così la testata resta alta come quella delle altre schermate (Tascabile 0.47:
+Esplora, Download, scheda della serie). Con un LibriMela più vecchio `head_button` manca:
+pulsanti di prima.
+
+```lua
+local d = (tonumber(api.MINOR) or 0) >= 12 and tonumber(api.LENGTHS.head_button)
+-- d nil: pulsanti di prima (48) col nome sotto
+```
+
 ## Ciclo di vita e ripiego
 
 - La finestra, i mattoni e le callback sono dell'ospite. I mattoni diventano figli di `root` e

@@ -122,9 +122,7 @@ function History:build()
     local FrameContainer = require("ui/widget/container/framecontainer")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
-    local LeftContainer = require("ui/widget/container/leftcontainer")
     local OverlapGroup = require("ui/widget/overlapgroup")
-    local RightContainer = require("ui/widget/container/rightcontainer")
     local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
@@ -142,19 +140,18 @@ function History:build()
     local used = 0
     local function add(widget, h) table.insert(content, widget); used = used + h end
     add(VerticalSpan:new{ width = W.px(6) }, W.px(6))
-    add(W.screenStatusBar(w, self.plugin, { below_free = false }), W.px(30)) -- «‹ Altro» under it
-    -- ‹ Altro on the left, ⋯ (history actions) on the right
-    local bh = W.px(48)
-    add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = bh },
-        LeftContainer:new{ dimen = Geom:new{ w = w, h = bh },
-            UI.backButton{ label = "Altro", name = "history:back", callback = function() self:onClose() end } },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = bh },
-            UI.round{ icon = "more", size = 44, icon_size = 22, name = "history:more",
-                callback = function() self:showMenu() end } },
-    }, bh)
-    local th = W.px(W.LARGE_TITLE_H) -- D98: the screen head
+    add(W.screenStatusBar(w, self.plugin, { below_free = false }), W.px(30)) -- «‹ Cronologia» under it
+    -- L-1 (4.16.0): one lower head, «‹ Cronologia» as «‹ Statistiche» (was a row «‹ Altro»
+    -- with ⋯ over the head «Cronologia»); the count and ⋯ (history actions) at the right
     local count = #entries == 1 and "1 titolo" or (#entries .. " titoli")
-    add(W.screenHead("Cronologia", w, { right = count }), th)
+    local right = HorizontalGroup:new{ align = "center",
+        W.text(count, W.T.FONT_SIZE.small, { color = W.C.text2 }),
+        HorizontalSpan:new{ width = W.px(14) },
+        UI.round{ icon = "more", size = W.T.LENGTH.head_button, icon_size = 18, name = "history:more",
+            callback = function() self:showMenu() end } }
+    local head = W.screenHead("Cronologia", w, { right = right, back = function() self:onClose() end,
+        back_name = "history:back" })
+    add(head, head:getSize().h)
     local bsz = 46
     local seg = {}
     for _, f in ipairs(Data.FILTERS) do

@@ -78,16 +78,28 @@ function Home:build()
     self.status_slot = W.screenStatusBar(w, self.plugin)
     add(self.status_slot, W.px(30))
     -- D98: serif «Home», big numbers at the right, the heavy black rule
-    add(W.largeHead("Home", w, self:headerStats()), W.px(W.LARGE_HEAD_FULL_H))
+    local head = W.largeHead("Home", w, self:headerStats())
+    local head_h = head:getSize().h
+    add(head, head_h)
+    -- L-1 (4.16.0): the room the lower head gives back is spread between the sections
+    -- (portrait), never filled: the same rows and the same shelf as with the old head
+    local landscape = sw > sh
+    local gained = landscape and 0 or Home.gainedRoom(W.px(Home.OLD_HEAD_H), head_h)
+    avail = avail - gained
+    local flex = {}
+    local function gap(h)
+        local span = VerticalSpan:new{ width = h }
+        flex[#flex + 1] = span
+        add(span, h)
+    end
 
     local recent = Data.recentEntries(Home.CONTINUE_N + 8, self.plugin and self.plugin.ui)
     -- D4.10: every section only with real content. Continua a leggere: the most
     -- recent books not finished nor on hold (those stay out). D98: the first in the
     -- big card, the next ones as rows whose line is their progress bar.
     local cont, rest = Data.continueSplit(recent, Home.CONTINUE_N)
-    local landscape = sw > sh
     if #cont > 0 then
-        add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
+        gap(W.px(8))
         add(W.sectionLabel("Continua a leggere", w), W.px(W.SECTION_LABEL_H))
         local card = self:card(cont[1], w)
         add(card, card:getSize().h)
@@ -97,7 +109,7 @@ function Home:build()
         for i = 2, #cont do
             -- the rows give way to the shelf (portrait): one shelf row must stay
             if not landscape and avail - row_h < shelf_min and i > 2 then break end
-            if i == 2 then add(VerticalSpan:new{ width = W.px(4) }, W.px(4)) end
+            if i == 2 then gap(W.px(4)) end
             add(self:row(cont[i], w), row_h)
         end
     end
@@ -119,7 +131,7 @@ function Home:build()
         local active = Home.pickShelf(Router.state.home_shelf or "unread", has)
         if active then
             shown_shelf = true
-            add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
+            gap(W.px(8))
             add(self:shelfTabs(w, has, active), W.px(W.TABS_H))
             add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
             local files = lists[active]
@@ -145,6 +157,7 @@ function Home:build()
         add(W.text("Tocca «Libreria» per scegliere un libro.", 16, { color = W.C.text2 }), W.px(26))
     end
 
+    Home.spread(flex, gained)
     -- 4.10.16 (group 4, item 4): in landscape the shelf is kept and the Home scrolls
     -- above the tab bar
     local shown
@@ -164,6 +177,26 @@ function Home:build()
             BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, nav },
         },
     }
+end
+
+--- L-1 (4.16.0): height of the Home head before 4.16 (row 50 + 8 + rule 3), in
+-- logical px: what the Home lays out with, so the lower head adds no content.
+Home.OLD_HEAD_H = 61
+
+--- Pure: the room the lower head gives back (never negative).
+function Home.gainedRoom(old_h, head_h)
+    return math.max(0, (tonumber(old_h) or 0) - (tonumber(head_h) or 0))
+end
+
+--- The gained room spread over the gaps between the sections (`flex`, VerticalSpans
+-- not yet measured): the same share to each, the rest of the division to the first.
+-- Without gaps (empty Home) it stays at the bottom.
+function Home.spread(flex, gained)
+    if gained <= 0 or #flex == 0 then return end
+    local each = math.floor(gained / #flex)
+    for i, span in ipairs(flex) do
+        span.width = span.width + each + (i == 1 and (gained - each * #flex) or 0)
+    end
 end
 
 --- Shelf grid: columns, tile width and height, rows (0 = no shelf). Portrait: 4
@@ -188,7 +221,7 @@ end
 -- Sections
 --------------------------------------------------------------------------
 --- D98: the numbers at the right of «Home»: minutes of today («12/30 min» with a
--- daily goal) and the streak, as big numbers over capital labels. A tap opens the
+-- daily goal) and the streak, each number with its capital label (L-1: one line). A tap opens the
 -- Statistiche; a long press says how KOReader counts the minutes. nil without stats.
 function Home:headerStats()
     local HorizontalGroup = require("ui/widget/horizontalgroup")
@@ -197,10 +230,11 @@ function Home:headerStats()
     if not stats then return nil end
     local goal_min = tonumber(Settings.read("home_daily_goal_min")) or 0
     local today_min = Data.minutes(stats.today_secs or 0)
-    local right = HorizontalGroup:new{ align = "top",
-        W.statNumber(Home.minutesText(today_min, goal_min), "oggi"),
-        HorizontalSpan:new{ width = W.px(24) },
-        W.statNumber(tostring(stats.streak), stats.streak == 1 and "giorno di fila" or "giorni di fila") }
+    -- L-1 (4.16.0): smaller and on one line, as low as the title row
+    local right = HorizontalGroup:new{ align = "bottom",
+        W.statInline(Home.minutesText(today_min, goal_min), "oggi"),
+        HorizontalSpan:new{ width = W.px(22) },
+        W.statInline(tostring(stats.streak), stats.streak == 1 and "giorno di fila" or "giorni di fila") }
     return UI.Tap:new{ name = "insights", callback = function()
         require("librimela/standalone/nav").setParent("insights", "home")
         require("librimela/standalone/glue").openScreen(self.plugin, "insights")

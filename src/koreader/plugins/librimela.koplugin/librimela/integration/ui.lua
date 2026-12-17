@@ -22,7 +22,7 @@ inside its own pcall (UI_API.md, review LM-core B9).
 
 local API = {
     API_VERSION = 1,
-    MINOR = 11,       -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+    MINOR = 12,       -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
                       -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input;
                       -- 4: global top drawer (isTopDrawerGesture, openTopDrawer, enableTopDrawer, automatic in attach),
                       --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette;
@@ -34,7 +34,9 @@ local API = {
                       -- 9: D98 «Mela × giornale» - screenHead, sectionLabel, tabs; tokens
                       --    lengths rule_heavy, accent_bar, mark; font_sizes title_large, label, number;
                       -- 10: autoUpdateCheck;
-                      -- 11: screenHead o.grow, the head as tall as a taller `right`)
+                      -- 11: screenHead o.grow, the head as tall as a taller `right`;
+                      -- 12: lower head (L-1): title_large 28, lengths head_row, head_button,
+                      --     large_title_h from the tokens; the head always as tall as its `right`)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -89,7 +91,8 @@ API.LENGTHS = { margin = Tok.LENGTH.margin, status_h = Tok.LENGTH.status_h, nav_
     radius_card = Tok.LENGTH.radius_card, radius_button = Tok.LENGTH.radius_button,
     radius_cover = Tok.LENGTH.radius_cover, gap = Tok.LENGTH.gap, row_h = Tok.LENGTH.row_h,
     rule_heavy = Tok.LENGTH.rule_heavy, accent_bar = Tok.LENGTH.accent_bar, mark = Tok.LENGTH.mark,
-    large_title_h = 72, section_label_h = 30, tabs_h = 38 } -- MINOR 9: heights of screenHead, sectionLabel, tabs
+    large_title_h = Tok.LENGTH.head_h, section_label_h = 30, tabs_h = 38, -- MINOR 9: heights of screenHead, sectionLabel, tabs
+    head_row = Tok.LENGTH.head_row, head_button = Tok.LENGTH.head_button } -- MINOR 12 (L-1)
 
 function API.highlightOn()
     local UI = req("librimela/ui")

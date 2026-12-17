@@ -49,7 +49,8 @@ Sheet.PAD = 22
 -- 4.14.4 (screen tour on the Kindle copy, 16/12/2026): 60 cut the serif title of the
 -- screen in half («Ordina e filtra» in Libreria). 94 = screen margin 6 + status bar 30 +
 -- title row W.LARGE_HEAD_H 50 + 8: a tall sheet lays its rule on the title's rule.
-Sheet.TOP_ROOM = 94
+-- 4.16.0 (L-1): the head is lower (row 32 + 6): 74.
+Sheet.TOP_ROOM = 6 + 30 + Tok.LENGTH.head_row + Tok.LENGTH.head_gap
 Sheet.PAD_TOP = 6
 Sheet.PAD_BOTTOM = 16
 

@@ -445,15 +445,29 @@ function W.statNumber(value, label, opts)
         W.capsText(label, T.FONT_SIZE.label_small, { color = W.C.text2 }) }
 end
 
+--- L-1 (4.16.0): a number and its capital label on one line («12/30 min OGGI»), for
+-- the right of a head: as low as the title row.
+function W.statInline(value, label)
+    return HorizontalGroup:new{ align = "bottom",
+        TextWidget:new{ text = tostring(value), face = UI.face(T.FONT_SIZE.head_stat), bold = true, padding = 0 },
+        HorizontalSpan:new{ width = px(6) },
+        VerticalGroup:new{ align = "left",
+            W.capsText(label, T.FONT_SIZE.head_label, { color = W.C.text2 }),
+            VerticalSpan:new{ width = px(3) } } }
+end
+
 --- Large title of a screen: serif title at the left, `right` (a widget) at the
 -- right, bottom-aligned; then the heavy black rule. Height W.LARGE_HEAD_H.
 -- 4.15.0 (G-5, UI API MINOR 11): with `grow`, a `right` taller than the title row makes
 -- the row taller, so the rule runs under it (Tascabile's Esplora: «Download» and
 -- «Impostazioni» with their names under them); the title stays on the rule.
-W.LARGE_HEAD_H = 50
-function W.headRowHeight(right, grow)
+-- 4.16.0 (L-1, UI API MINOR 12): a lower head (row 32, title 26, was 50 and 42); the
+-- row always grows to a taller `right`, so nothing at the right overflows above it.
+W.LARGE_HEAD_H = T.LENGTH.head_row
+W.HEAD_GAP = T.LENGTH.head_gap
+function W.headRowHeight(right, grow) -- luacheck: ignore 212 (grow: before 4.16 only on request)
     local h = px(W.LARGE_HEAD_H)
-    if grow and right and type(right.getSize) == "function" then
+    if right and type(right.getSize) == "function" then
         h = math.max(h, right:getSize().h + px(2))
     end
     return h
@@ -470,9 +484,9 @@ function W.largeHead(title, w, right, grow)
         table.insert(group, BottomContainer:new{ dimen = Geom:new{ w = w, h = h - px(2) },
             RightContainer:new{ dimen = Geom:new{ w = w, h = right:getSize().h }, right } })
     end
-    return VerticalGroup:new{ align = "left", group, VerticalSpan:new{ width = px(8) }, W.heavyRule(w) }
+    return VerticalGroup:new{ align = "left", group, VerticalSpan:new{ width = px(W.HEAD_GAP) }, W.heavyRule(w) }
 end
-W.LARGE_HEAD_FULL_H = W.LARGE_HEAD_H + 8 + 3
+W.LARGE_HEAD_FULL_H = W.LARGE_HEAD_H + W.HEAD_GAP + T.LENGTH.rule_heavy
 
 --- Serif tabs with an orange line under the active one; `right` = { label,
 -- callback, name } as in sectionLabel. items = { { id, label } }. Height W.TABS_H.
@@ -991,7 +1005,7 @@ end
 -- other plugins through the UI Integration API (MINOR 2).
 --------------------------------------------------------------------------
 
-W.LARGE_TITLE_H = 72
+W.LARGE_TITLE_H = T.LENGTH.head_h -- 72 until 4.15 (L-1)
 W.SEARCH_FIELD_H = 52
 
 --- Head of a screen (D98 «Mela × giornale»): the serif title over the heavy
@@ -1003,7 +1017,8 @@ function W.screenHead(text, w, o) -- luacheck: ignore 431
     o = o or {}
     local right = o.right
     if type(right) == "string" then
-        right = right ~= "" and W.text(right, T.FONT_SIZE.caption, { color = W.C.text2, max_width = math.floor(w * 0.4) }) or nil
+        -- L-1 (4.16.0): smaller (was caption, 14)
+        right = right ~= "" and W.text(right, T.FONT_SIZE.small, { color = W.C.text2, max_width = math.floor(w * 0.4) }) or nil
     end
     local head = W.largeHead(text or "", w, right, o.grow == true)
     if o.back then
@@ -1027,7 +1042,7 @@ function W.screenHead(text, w, o) -- luacheck: ignore 431
             table.insert(row, BottomContainer:new{ dimen = Geom:new{ w = w, h = h - px(2) },
                 RightContainer:new{ dimen = Geom:new{ w = w, h = right:getSize().h }, right } })
         end
-        head = VerticalGroup:new{ align = "left", row, VerticalSpan:new{ width = px(8) }, W.heavyRule(w) }
+        head = VerticalGroup:new{ align = "left", row, VerticalSpan:new{ width = px(W.HEAD_GAP) }, W.heavyRule(w) }
     end
     return VerticalGroup:new{ align = "left", head,
         VerticalSpan:new{ width = px(W.LARGE_TITLE_H) - px(W.LARGE_HEAD_FULL_H) } }

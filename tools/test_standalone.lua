@@ -4756,6 +4756,21 @@ do
     -- shelf needs a tile row in the space left, which a 4-column tile never had
     local Home, herr = loadUi("/librimela/standalone/home.lua")
     check("home.lua loads for shelfGrid", Home and type(rawget(Home, "shelfGrid")) == "function", herr)
+    -- 4.16.0 (L-1): the lower head's room spread on the Home
+    check("L-1: home.lua has gainedRoom and spread", Home and type(rawget(Home, "spread")) == "function"
+        and type(rawget(Home, "gainedRoom")) == "function")
+    if Home and rawget(Home, "spread") then
+        check("L-1 Home: the old head was 61 (row 50 + 8 + rule 3)", Home.OLD_HEAD_H == 50 + 8 + 3)
+        check("L-1 Home: gained room never negative", Home.gainedRoom(61, 45) == 16 and Home.gainedRoom(61, 70) == 0
+            and Home.gainedRoom(nil, 10) == 0)
+        local a, b, c = { width = 8 }, { width = 4 }, { width = 8 }
+        Home.spread({ a, b, c }, 17)
+        check("L-1 Home: the gained room spread over the gaps, the rest to the first",
+            a.width == 8 + 5 + 2 and b.width == 4 + 5 and c.width == 8 + 5, a.width .. "," .. b.width .. "," .. c.width)
+        local d = { width = 8 }
+        Home.spread({ d }, 0); Home.spread({}, 20)
+        check("L-1 Home: nothing gained or no gaps: unchanged", d.width == 8)
+    end
     if Home and rawget(Home, "shelfGrid") then
         local px = function(v) return v end
         local tileHeight = function(width) return math.floor(width * 3 / 2) + px(6) + px(40) end
@@ -5264,10 +5279,13 @@ do
     if Sheet and Sheet.maxContentHeight then
         local px = function(v) return v end
         check("sheet 4.12.0: content space = screen minus the page left visible, heavy rule, title row and paddings",
-            Sheet.maxContentHeight(1272, 46, px) == 1272 - 94 - 3 - 6 - 46 - 6 - 16)
-        local okW, Wd = pcall(dofile, PLUGIN .. "/librimela/standalone/widgets.lua")
-        check("4.14.4 sheet: a tall sheet stops on the rule under the screen title, not across the title",
-            Sheet.TOP_ROOM == 6 + 30 + (okW and type(Wd) == "table" and Wd.LARGE_HEAD_H or 50) + 8)
+            Sheet.maxContentHeight(1272, 46, px) == 1272 - Sheet.TOP_ROOM - 3 - 6 - 46 - 6 - 16)
+        local Tk = dofile(PLUGIN .. "/librimela/tokens.lua")
+        -- 4.16.0 (L-1): the lower head (row 32 + 6); widgets.lua takes its row from the tokens
+        check("4.14.4 / L-1 sheet: a tall sheet stops on the rule under the screen title, not across the title",
+            Sheet.TOP_ROOM == 6 + 30 + Tk.LENGTH.head_row + Tk.LENGTH.head_gap and Sheet.TOP_ROOM == 74
+            and io.open(PLUGIN .. "/librimela/standalone/widgets.lua"):read("*a"):find("W.LARGE_HEAD_H = T.LENGTH.head_row\nW.HEAD_GAP = T.LENGTH.head_gap", 1, true) ~= nil,
+            Sheet.TOP_ROOM)
         local ssrc = io.open(PLUGIN .. "/librimela/sheet.lua"):read("*a")
         check("sheet 4.12.0: no grab handle nor rounded card, a straight heavy rule as wide as the screen",
             not ssrc:find("radius", 1, true) and not ssrc:find("handle", 1, true)
@@ -6208,6 +6226,37 @@ do
     if f then f:close() end
     check("G-6: the field is not drawn while the dialog asks; at once from the bar (S-06)",
         src:find("if self._asking then", 1, true) ~= nil and src:find("if Router.state.search_ask == true then self._asking = true end", 1, true) ~= nil)
+end
+
+print("== 4.16.0 L-1: a lower head on every screen with a large title")
+do
+    local Tok = dofile(PLUGIN .. "/librimela/tokens.lua")
+    check("L-1 tokens: title 26 (was 42), row 32, head 49 (was 72), buttons 30",
+        Tok.FONT_SIZE.title_large == 26 and Tok.LENGTH.head_row == 32 and Tok.LENGTH.head_gap == 6
+        and Tok.LENGTH.head_h == 49 and Tok.LENGTH.head_button == 30
+        and Tok.LENGTH.head_row + Tok.LENGTH.head_gap + Tok.LENGTH.rule_heavy < Tok.LENGTH.head_h)
+    check("L-1: the numbers at the right of a head smaller than the Statistiche's",
+        Tok.FONT_SIZE.head_stat < Tok.FONT_SIZE.stat and Tok.FONT_SIZE.head_label < Tok.FONT_SIZE.label_small)
+    local function read(rel)
+        local f = io.open(PLUGIN .. "/" .. rel, "r")
+        local s = f and f:read("*a") or ""
+        if f then f:close() end
+        return s
+    end
+    local home = read("librimela/standalone/home.lua")
+    check("L-1 Home: the layout keeps the old head's room (no extra row nor shelf), spread at the end",
+        home:find("avail = avail - gained", 1, true) ~= nil and home:find("Home.spread(flex, gained)", 1, true) ~= nil
+        and home:find("W.statInline(Home.minutesText(today_min, goal_min), \"oggi\")", 1, true) ~= nil)
+    local hist = read("librimela/standalone/history.lua")
+    check("L-1 Cronologia: one head «‹ Cronologia» (no row «‹ Altro» above it), ⋯ at its right",
+        hist:find('back_name = "history:back"', 1, true) ~= nil and not hist:find('UI.backButton{ label = "Altro"', 1, true)
+        and hist:find("size = W.T.LENGTH.head_button", 1, true) ~= nil)
+    check("L-1 Statistiche: «Obiettivi ›» as tall as the lower row",
+        read("librimela/standalone/insights.lua"):find("h = W.px(W.LARGE_HEAD_H) - W.px(2) }, goals_label", 1, true) ~= nil)
+    local ui = read("librimela/integration/ui.lua")
+    check("L-1 UI API MINOR 12: head lengths from the tokens",
+        ui:find("MINOR = 12,", 1, true) ~= nil and ui:find("large_title_h = Tok.LENGTH.head_h", 1, true) ~= nil
+        and ui:find("head_row = Tok.LENGTH.head_row, head_button = Tok.LENGTH.head_button", 1, true) ~= nil)
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

@@ -92,7 +92,7 @@ function Insights:build()
     local goals_label = W.capsText("Obiettivi ›", W.T.FONT_SIZE.label)
     local goals = UI.Tap:new{ name = "goals", callback = function() self:showGoals() end,
         require("ui/widget/container/centercontainer"):new{ dimen = Geom:new{ w = goals_label:getSize().w + W.px(16),
-            h = W.px(40) }, goals_label } }
+            h = W.px(W.LARGE_HEAD_H) - W.px(2) }, goals_label } } -- L-1: as tall as the lower title row
     add(W.screenHead("Statistiche", w, { right = goals, back = function() self:goBack() end, back_name = "back" }), th)
 
     local d = self.data

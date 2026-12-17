@@ -5631,12 +5631,15 @@ do
     local tall = { getSize = function() return { w = 300, h = 160 } end }
     local short = { getSize = function() return { w = 300, h = 20 } end }
     check("G-5: headRowHeight: grows to a taller right part (+2)", W.headRowHeight(tall, true) == 160 + W.px(2))
-    check("G-5: headRowHeight: without grow, or a lower right part, as before",
-        W.headRowHeight(tall, false) == W.px(W.LARGE_HEAD_H) and W.headRowHeight(short, true) == W.px(W.LARGE_HEAD_H)
-        and W.headRowHeight(nil, true) == W.px(W.LARGE_HEAD_H))
+    -- 4.16.0 (L-1): the row grows to a taller right part also without grow (nothing
+    -- overflows above the lower row)
+    check("G-5 / L-1: headRowHeight: a lower right part or none, the row; a taller one also without grow",
+        W.headRowHeight(tall, false) == 160 + W.px(2) and W.headRowHeight(short, true) == W.px(W.LARGE_HEAD_H)
+        and W.headRowHeight(short, false) == W.px(W.LARGE_HEAD_H) and W.headRowHeight(nil, true) == W.px(W.LARGE_HEAD_H))
     local function rowH(head) return head[1] and head[1][1] and head[1][1].dimen and head[1][1].dimen.h end
     check("G-5: screenHead with grow: the title row is as tall as the buttons", rowH(W.screenHead("Esplora", 1000, { right = tall, grow = true })) == 160 + W.px(2))
-    check("G-5: screenHead without grow: the row of before", rowH(W.screenHead("Esplora", 1000, { right = tall })) == W.px(W.LARGE_HEAD_H))
+    check("L-1: screenHead without grow: as tall as the buttons too", rowH(W.screenHead("Esplora", 1000, { right = tall })) == 160 + W.px(2))
+    check("L-1: screenHead with a short right part: the lower row", rowH(W.screenHead("Esplora", 1000, { right = short })) == W.px(W.LARGE_HEAD_H))
     local API = require("librimela/integration/ui")
     check("G-5: UI API MINOR 11", (tonumber(API.MINOR) or 0) >= 11)
     -- G-8: a cover without a picture on the Home's shelf

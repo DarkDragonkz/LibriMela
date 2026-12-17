@@ -39,6 +39,12 @@ T.LENGTH = {
     rule = 1,             -- thin separator
     rule_row = 2,         -- line under a list row in the «giornale» lists
     rule_heavy = 3,       -- black line under a large title
+    -- 4.16.0 (L-1, UX interview 18/12/2026): a lower head on every screen with a large
+    -- title (was a row of 50, 8 above the rule, 72 in all, title 42)
+    head_row = 32,        -- row of the serif title (taller only when its right part is)
+    head_gap = 6,         -- between the title row and the heavy rule
+    head_h = 49,          -- the whole head, the room under the rule included
+    head_button = 30,     -- round buttons in a head (they fit the row)
     accent_bar = 3,       -- orange line (progress of a row, active tab)
     mark = 9,             -- orange square before a section label
     radius_card = 18,
@@ -53,12 +59,14 @@ T.LENGTH = {
 }
 
 T.FONT_SIZE = {
-    title_large = 42,  -- «Home», «Libreria», … (serif)
+    title_large = 26,  -- «Home», «Libreria», … (serif; 42 until 4.15, L-1)
     title = 28,        -- book title in the big card (serif)
     tab = 22,          -- shelf / segment tabs (serif)
     heading = 20,
     number = 30,       -- big numbers (percent of a card)
-    stat = 22,         -- numbers of the header (minutes, streak)
+    stat = 22,         -- big numbers (Statistiche)
+    head_stat = 17,    -- numbers at the right of a head (Home: minutes, streak; L-1)
+    head_label = 10,   -- capital labels beside them («OGGI»)
     body = 16,
     caption = 14,
     small = 13,
