@@ -63,7 +63,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.14.8"
+local VERSION = "4.15.0"
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -300,7 +300,13 @@ function LibriMela:initFileManager()
     UIManager:nextTick(function()
         self:showStandalone()
         if not Settings.read("welcome_shown") then self:showWelcome() end
-        pcall(self.autoCheckUpdates, self)
+        -- 4.15.0 (A-6): after the Home is drawn, not in the same tick
+        local function check() pcall(self.autoCheckUpdates, self) end
+        if type(UIManager.scheduleIn) == "function" then
+            UIManager:scheduleIn(LibriMela.AUTO_CHECK_DELAY, check)
+        else
+            check()
+        end
     end)
 end
 
@@ -332,12 +338,22 @@ function LibriMela:autoCheckUpdates()
     if not ok or type(NetworkMgr.isConnected) ~= "function" or not NetworkMgr:isConnected() then return end
     Settings.save("last_update_check", now)
     Settings.flush()
-    local rel, info = Updater.check(self:updaterEnv(), VERSION)
-    self:noteUpdateCheck(rel, info)
-    if rel and Settings.read("update_skipped") ~= rel.version then
-        self:offerUpdate(rel, true)
-    end
+    -- 4.15.0 (A-6, NEXT_TASKS 7): in a subprocess, the interface keeps answering (before,
+    -- up to 120 s of a slow network froze the Home); the offer comes when GitHub answers
+    Updater.checkInBackground(self:updaterEnv(), VERSION, function(rel, info)
+        self:noteUpdateCheck(rel, info)
+        -- a book opened meanwhile: no dialog over the page (Altro › Aggiornamenti says it)
+        local okR, ReaderUI = pcall(require, "apps/reader/readerui")
+        if okR and type(ReaderUI) == "table" and ReaderUI.instance then return end
+        if rel and Settings.read("update_skipped") ~= rel.version then
+            self:offerUpdate(rel, true)
+        end
+    end)
 end
+
+--- 4.15.0 (A-6): seconds after the Home is shown before the daily check starts, so it
+-- never delays the first drawing.
+LibriMela.AUTO_CHECK_DELAY = 5
 
 function LibriMela:updaterEnv()
     return self._updater_env or Updater.defaultEnv()
@@ -470,7 +486,8 @@ function LibriMela:installUpdate(rel)
         ok_text = "Riavvia",
         cancel_text = "Più tardi",
         ok_callback = function()
-            if type(UIManager.restartKOReader) == "function" then UIManager:restartKOReader() else UIManager:askForRestart() end
+            -- 4.15.0: KOReader's «Restart» path, an open book is closed and saved first
+            require("librimela/standalone/update_center").restart()
         end,
     })
     return true

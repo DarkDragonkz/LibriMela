@@ -5369,5 +5369,213 @@ do
     for name, v in pairs(saved_mods) do package.loaded[name] = v[1] end
 end
 
+print("== 4.15.0 A-1: a chapter of Tascabile in the reading controls")
+do
+    local Controls = require("librimela/controls")
+    local Comics = require("librimela/comics")
+    local R = require("librimela/content/registry")
+    local file = "/mnt/us/Tascabile/cache/online/x9f3.cbz"
+    local tui = makeReader(file, "mupdf")
+    tui.getCurrentPage = function() return 1 end
+    tui.document.getPageCount = function() return 20 end
+    local tp = newPlugin(tui)
+    local function find(w, name, seen)
+        seen = seen or {}
+        if type(w) ~= "table" or seen[w] then return nil end
+        seen[w] = true
+        if w.name == name and w.callback then return w end
+        for _, c in ipairs(w) do local r = find(c, name, seen) if r then return r end end
+        for _, k in ipairs({ "top", "bottom", "menu" }) do if rawget(w, k) then local r = find(w[k], name, seen) if r then return r end end end
+        return nil
+    end
+    local function texts(w, out, seen)
+        out, seen = out or {}, seen or {}
+        if type(w) ~= "table" or seen[w] then return out end
+        seen[w] = true
+        if type(w.text) == "string" then out[#out + 1] = w.text end
+        for _, c in ipairs(w) do texts(c, out, seen) end
+        return out
+    end
+    local function topText(ctl) return table.concat(texts(ctl.top), "|") end
+    -- a normal book: nothing changes
+    local book = Controls:new{ plugin = tp, mode = "chrome" }
+    local plain_top = topText(book)
+    check("A-1: a book: no chapter buttons, no series name", find(book, "chapter_prev") == nil
+        and find(book, "chapter_next") == nil and find(book, "series") == nil and find(book, "menu") ~= nil)
+    -- an older Tascabile: tracking only (no describe, no TascabileOpenSeries)
+    Comics._named = {}
+    tui.tascabile = { tracking = function() return { key = "op", chapter = 181 } end }
+    local old = Controls:new{ plugin = tp, mode = "chrome" }
+    check("A-1: an older Tascabile: the top strip says what it said before, no tap on it",
+        topText(old) == plain_top and find(old, "series") == nil, topText(old))
+    check("A-1: ◀ Capitolo / Capitolo ▶ in the bottom strip, «Menu» stays",
+        find(old, "chapter_prev") ~= nil and find(old, "chapter_next") ~= nil and find(old, "menu") ~= nil)
+    calls = {}
+    find(old, "chapter_next").callback()
+    check("A-1: Capitolo ▶ = Tascabile's own event, the controls close", called("event TascabileNextChapter") and called("close"))
+    calls = {}
+    find(old, "chapter_prev").callback()
+    check("A-1: ◀ Capitolo = TascabilePrevChapter", called("event TascabilePrevChapter"))
+    -- Tascabile names the chapter (Content API describe)
+    R.register({ id = "tasc_a1", items = function() return {} end, open = function() end,
+        owns = function(p) return p == file end,
+        describe = function() return { series = "One Piece", chapter = "Capitolo 181" } end })
+    Comics._named = {}
+    local named = Controls:new{ plugin = tp, mode = "chrome" }
+    check("A-1: the top strip names the chapter and the series", topText(named):find("Capitolo 181 · One Piece", 1, true) ~= nil
+        and topText(named):find("›", 1, true) == nil and topText(named):find("pagine", 1, true) == nil, topText(named))
+    check("A-1: without TascabileOpenSeries the name is not a button", find(named, "series") == nil)
+    -- a Tascabile with the event: the name opens the series' page
+    tui.tascabile.onTascabileOpenSeries = function() end
+    local open = Controls:new{ plugin = tp, mode = "chrome" }
+    local s = find(open, "series")
+    check("A-1: with TascabileOpenSeries the name is a button (with ›)", s ~= nil
+        and topText(open):find("Capitolo 181 · One Piece", 1, true) ~= nil, topText(open))
+    calls = {}
+    if s then s.callback() end
+    check("A-1: a tap on the name: controls closed, TascabileOpenSeries sent", called("close") and called("event TascabileOpenSeries"))
+    -- a callable table (KOReader's plugin loader wraps on… handlers) counts too
+    tui.tascabile.onTascabileOpenSeries = setmetatable({}, { __call = function() end })
+    check("A-1: a wrapped handler counts", Comics.canOpenSeries(tui) == true)
+    -- describe failing: no error, the strip of before
+    R.unregister("tasc_a1")
+    R.register({ id = "tasc_a1b", items = function() return {} end, open = function() end,
+        owns = function(p) return p == file end, describe = function() error("broken") end })
+    Comics._named = {}
+    local okB, broken = pcall(Controls.new, Controls, { plugin = tp, mode = "chrome" })
+    check("A-1: a describe() that fails: no error, pages left as before", okB and topText(broken) == plain_top)
+    R.unregister("tasc_a1b")
+    -- the reading menu: the bottom strip keeps only its text
+    local menu = Controls:new{ plugin = tp, mode = "menu" }
+    check("A-1: the reading menu: no chapter buttons in the strip under it", find(menu, "chapter_prev") == nil)
+    tui.tascabile = nil
+    Comics._named = {}
+end
+
+print("== 4.15.0 A-6: the daily update check in a subprocess")
+do
+    local env = fakeEnv({ version = "99.0.0" })
+    -- the subprocess: run at once here, its answer kept in a fake pipe
+    local pipe, waited = nil, {}
+    local ff = {
+        runInSubProcess = function(fn) fn(1, 7); return 4242, 9 end,
+        writeToFD = function(_, data) pipe = data; return true end,
+        getNonBlockingReadSize = function() return pipe and #pipe or 0 end,
+        isSubProcessDone = function(_, wait) if wait then waited[#waited + 1] = true end; return pipe ~= nil end,
+        readAllFromFD = function() local d = pipe; return d end,
+        terminateSubProcess = function() rec("terminate") end,
+    }
+    local tasks = {}
+    local um = { scheduleIn = function(_, s, f) tasks[#tasks + 1] = { s = s, f = f } end }
+    local function runTasks(max)
+        for _ = 1, max or 100 do
+            local t = table.remove(tasks, 1)
+            if not t then return end
+            t.f()
+        end
+    end
+    local got
+    U._checking = false
+    local started = U.checkInBackground(env, "3.0.0", function(rel, info) got = { rel = rel, info = info } end,
+        { ffiutil = ff, UIManager = um })
+    check("A-6: the check starts and returns at once (nothing answered yet)", started == true and got == nil and #tasks == 1)
+    runTasks()
+    check("A-6: GitHub's answer read from the subprocess, parsed in KOReader", got and got.rel and got.rel.version == "99.0.0",
+        got and tostring(got.info))
+    check("A-6: only the release page asked, in the subprocess", #env.requests == 1 and env.requests[1] == U.API)
+    -- a network error comes back as nil + message
+    pipe, got, tasks = nil, nil, {}
+    local env2 = { request = function() return nil, "Connessione non riuscita (timeout)." end, jsonDecode = env.jsonDecode }
+    U.checkInBackground(env2, "3.0.0", function(rel, info) got = { rel = rel, info = info } end, { ffiutil = ff, UIManager = um })
+    runTasks()
+    check("A-6: a network error: nil and the message", got and got.rel == nil and got.info == "Connessione non riuscita (timeout).")
+    -- a subprocess that never answers is stopped
+    local silent = {}
+    for k, v in pairs(ff) do silent[k] = v end
+    silent.runInSubProcess = function() return 4243, 10 end
+    silent.getNonBlockingReadSize = function() return 0 end
+    silent.isSubProcessDone = function() return false end
+    silent.readAllFromFD = function() return "" end
+    got, tasks, calls = nil, {}, {}
+    U.checkInBackground(env, "3.0.0", function(rel, info) got = { rel = rel, info = info } end, { ffiutil = silent, UIManager = um })
+    local n = 0
+    while #tasks > 0 and n < 1000 and not got do n = n + 1; runTasks(1) end
+    check("A-6: no answer within the time: subprocess stopped, an error", got and got.rel == nil and called("terminate")
+        and tostring(got.info):find("120", 1, true) ~= nil, got and tostring(got.info))
+    -- one check at a time
+    U._checking = true
+    check("A-6: a second check while one runs does not start", U.checkInBackground(env, "3.0.0", function() end,
+        { ffiutil = ff, UIManager = um }) == false)
+    U._checking = false
+    -- an error in the callback does not escape (a UIManager task is not protected)
+    pipe, tasks = nil, {}
+    U.checkInBackground(env, "3.0.0", function() error("boom") end, { ffiutil = ff, UIManager = um })
+    local okT = pcall(runTasks)
+    check("A-6: an error in the callback stays inside", okT and U._checking == false)
+    -- without runInSubProcess (tests, other platforms): synchronous, as before
+    got = nil
+    U.checkInBackground(env, "3.0.0", function(rel) got = rel end, { ffiutil = {}, UIManager = um })
+    check("A-6: without a subprocess: the check of before, at once", got and got.version == "99.0.0")
+    -- the plugin waits for the Home before checking
+    local src = io.open(PLUGIN .. "/main.lua"):read("*a")
+    check("A-6: main.lua: the automatic check after the Home, in the background",
+        src:find("UIManager:scheduleIn(LibriMela.AUTO_CHECK_DELAY, check)", 1, true) ~= nil
+        and src:find("Updater.checkInBackground(self:updaterEnv(), VERSION", 1, true) ~= nil)
+end
+
+print("== 4.15.0 G-5 / G-8: a head as tall as its right part, the title once on the shelf")
+do
+    local W = require("librimela/standalone/widgets")
+    local tall = { getSize = function() return { w = 300, h = 160 } end }
+    local short = { getSize = function() return { w = 300, h = 20 } end }
+    check("G-5: headRowHeight: grows to a taller right part (+2)", W.headRowHeight(tall, true) == 160 + W.px(2))
+    check("G-5: headRowHeight: without grow, or a lower right part, as before",
+        W.headRowHeight(tall, false) == W.px(W.LARGE_HEAD_H) and W.headRowHeight(short, true) == W.px(W.LARGE_HEAD_H)
+        and W.headRowHeight(nil, true) == W.px(W.LARGE_HEAD_H))
+    local function rowH(head) return head[1] and head[1][1] and head[1][1].dimen and head[1][1].dimen.h end
+    check("G-5: screenHead with grow: the title row is as tall as the buttons", rowH(W.screenHead("Esplora", 1000, { right = tall, grow = true })) == 160 + W.px(2))
+    check("G-5: screenHead without grow: the row of before", rowH(W.screenHead("Esplora", 1000, { right = tall })) == W.px(W.LARGE_HEAD_H))
+    local API = require("librimela/integration/ui")
+    check("G-5: UI API MINOR 11", (tonumber(API.MINOR) or 0) >= 11)
+    -- G-8: a cover without a picture on the Home's shelf
+    local function tileTexts(t)
+        local out = {}
+        local function walk(w, seen)
+            if type(w) ~= "table" or seen[w] then return end
+            seen[w] = true
+            if type(w.text) == "string" then out[#out + 1] = w.text end
+            for _, c in ipairs(w) do walk(c, seen) end
+        end
+        walk(t[3], {}) -- the text under the cover
+        return table.concat(out, "|")
+    end
+    local ph = W.coverTile{ title = "Dune", authors = "Frank Herbert", kind = "Libro", width = 200, compact = true,
+        cover = function(cw, ch) return W.cover(nil, "Dune", nil, cw, ch) end }
+    check("G-8: shelf, no picture: under the placeholder the author, not the title again", tileTexts(ph) == "Frank Herbert", tileTexts(ph))
+    local ph2 = W.coverTile{ title = "Dune", kind = "Libro", width = 200, compact = true,
+        cover = function(cw, ch) return W.cover(nil, "Dune", nil, cw, ch) end }
+    check("G-8: no author: an empty line, the tile keeps its height", tileTexts(ph2) == " ")
+    local img = W.coverTile{ title = "Dune", authors = "Frank Herbert", kind = "Libro", width = 200, compact = true,
+        cover = function() return {} end }
+    check("G-8: a cover with a picture: the title under it, as before", tileTexts(img) == "Dune")
+    local lib = W.coverTile{ title = "Dune", authors = "Frank Herbert", kind = "Libro", width = 200,
+        cover = function(cw, ch) return W.cover(nil, "Dune", nil, cw, ch) end }
+    check("G-8: the Libreria's grid (not compact) keeps title and caption", tileTexts(lib):find("^Dune|") ~= nil, tileTexts(lib))
+    -- G-7: a cover smaller than its place sits on the base, over the title (Home and Libreria)
+    local bb = { getWidth = function() return 100 end, getHeight = function() return 80 end }
+    local saved_iw = package.loaded["ui/widget/imagewidget"]
+    package.loaded["ui/widget/imagewidget"] = saved_iw or widget()
+    local cov = W.cover(bb, "Dune", nil, 200, 300)
+    package.loaded["ui/widget/imagewidget"] = saved_iw
+    local BC = require("ui/widget/container/bottomcontainer")
+    check("G-7: a shorter cover is drawn at the bottom of its place (same base as the others)",
+        getmetatable(cov) == BC and cov.dimen.h == 300)
+    local function read(f) local h = io.open(PLUGIN .. "/" .. f, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
+    check("G-7: the Libreria and the Home build their tiles with the same cover function",
+        read("librimela/standalone/library.lua"):find("return W.cover(bb, info.title, info.authors, cw, ch)", 1, true) ~= nil
+        and read("librimela/standalone/library.lua"):find("W.coverTile{", 1, true) ~= nil
+        and read("librimela/standalone/home.lua"):find("W.coverTile{", 1, true) ~= nil)
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

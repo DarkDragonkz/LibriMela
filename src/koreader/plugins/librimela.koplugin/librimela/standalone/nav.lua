@@ -210,10 +210,11 @@ end
 
 --- Items of the «Raccolte» sheet (pure order, tested): KOReader's collections, each
 -- opening the Libreria filtered on it (D4.6), then KOReader's screen to manage them.
+-- 4.15.0 (A-4): also the collections of the content providers (Content API MINOR 5).
 function Nav.collectionItems(plugin, current, leave)
     local Data = require("librimela/standalone/data")
     local items = {}
-    for _, c in ipairs(Data.collections()) do
+    for _, c in ipairs(Data.collections({ providers = true })) do
         items[#items + 1] = { text = c.label, icon = c.id == "favorites" and "bookmark-on" or "collections", callback = function()
             if leave then pcall(leave) end
             Nav.openCollection(plugin, current, c.id)
@@ -291,7 +292,8 @@ function Nav.openBook(fp, current, screen)
 end
 
 --- Long press on a provider item: its own actions ("Continua cap. 12"…).
-function Nav.showActions(fp, screen)
+-- 4.15.0 (A-5): `extra` = the screen's own items after them («Togli dalla cronologia»).
+function Nav.showActions(fp, screen, extra)
     local Data = require("librimela/standalone/data")
     local R = require("librimela/content/registry")
     local p, it = Data.extLookup(fp)
@@ -300,7 +302,8 @@ function Nav.showActions(fp, screen)
     for _, a in ipairs(R.itemActions(p, it.key, screen)) do
         table.insert(items, { text = a.text, icon = a.icon, callback = function() Nav.runAction(p, it, a, screen) end })
     end
-    require("librimela/actions").show{ title = it.title .. ((p.label and p.label ~= "") and (" · " .. p.label) or ""),
+    for _, e in ipairs(type(extra) == "table" and extra or {}) do table.insert(items, e) end
+    return require("librimela/actions").show{ title = it.title .. ((p.label and p.label ~= "") and (" · " .. p.label) or ""),
         items = items }
 end
 

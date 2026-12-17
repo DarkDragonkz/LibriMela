@@ -241,6 +241,13 @@ function History:showBookActions(fp, info)
         if self._shown then self:refresh() end
         History.notify(HM.removedText())
     end }
+    -- 4.15.0 (A-5): a chapter of a content provider (Tascabile) gets the sheet of its
+    -- series, as in the Home (S-04: «Scheda della serie», «Segna come letto» of the series),
+    -- not the actions of a book on the cache file; «Togli dalla cronologia» stays
+    local series = Data.extForFile(fp)
+    if series then
+        return require("librimela/standalone/nav").showActions(series, "history", { remove })
+    end
     require("librimela/standalone/book_actions").show(fp, info, { screen = self, from = "history", extra = { remove } })
 end
 

@@ -606,7 +606,10 @@ function Library:showFilters()
                 name = "format:" .. k, callback = apply(function() st.format = k end) })
         end
         sec("Formato", items)
-        local colls = Data.collections()
+        -- 4.15.0 (A-4): also the collections of the content providers (Tascabile's)
+        local colls = Data.collections({ providers = true })
+        local from_providers = false
+        for _, c in ipairs(colls) do if c.provider then from_providers = true end end
         if #colls > 0 then
             items = { { text = "Tutte", size = 15, selected = st.collection == nil, name = "coll:none",
                 callback = apply(function() st.collection = nil end) } }
@@ -614,7 +617,7 @@ function Library:showFilters()
                 table.insert(items, { text = c.label, size = 15, selected = st.collection == c.id, name = "coll:" .. c.id,
                     callback = apply(function() st.collection = c.id end) })
             end
-            sec("Raccolta di KOReader", items, 4)
+            sec(from_providers and "Raccolta" or "Raccolta di KOReader", items, 4)
         end
         if require("librimela/content/registry").hasProviders() then
             sec("Disponibilità", {

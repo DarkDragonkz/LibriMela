@@ -251,4 +251,47 @@ function C.chapter(ui, step)
     ui:handleEvent(Event:new(step < 0 and "TascabilePrevChapter" or "TascabileNextChapter"))
 end
 
+--- 4.15.0 (A-1): «Capitolo 181 · One Piece» for the reading controls, from what the
+-- content provider says about this file (Content API describe(): chapter, series), or nil
+-- (an older provider, a file it does not describe). A name found is kept for that file;
+-- none is asked again at the next opening of the controls (the provider may be ready then).
+C._named = { file = nil, text = nil }
+function C.chapterTitle(ui)
+    local file = ui and ui.document and ui.document.file
+    if type(file) ~= "string" then return nil end
+    if C._named.file == file and C._named.text then return C._named.text end
+    local text
+    local okR, R = pcall(require, "librimela/content/registry")
+    if okR and type(R) == "table" and type(R.describe) == "function" then
+        local ok, d = pcall(R.describe, file)
+        if ok and type(d) == "table" and type(d.series) == "string" then
+            local chapter = d.chapter
+            local okD, Data = pcall(require, "librimela/standalone/data")
+            if okD and type(Data.chapterLabel) == "function" then chapter = Data.chapterLabel(chapter) end
+            text = (type(chapter) == "string" and chapter ~= "") and (chapter .. " · " .. d.series) or d.series
+        end
+    end
+    if text then C._named = { file = file, text = text } end
+    return text
+end
+
+--- A plugin's `on…` handler: a function or, as KOReader's plugin loader wraps them, a
+-- callable table.
+local function callable(m)
+    if type(m) == "function" then return true end
+    local mt = type(m) == "table" and getmetatable(m) or nil
+    return type(mt) == "table" and mt.__call ~= nil
+end
+
+--- 4.15.0 (A-1): Tascabile can show the page of the series of this chapter (its event
+-- «TascabileOpenSeries»); false with a Tascabile that does not have it.
+function C.canOpenSeries(ui)
+    local t = C.tascabile(ui)
+    return t ~= nil and callable(t.onTascabileOpenSeries)
+end
+
+function C.openSeries(ui)
+    ui:handleEvent(Event:new("TascabileOpenSeries"))
+end
+
 return C

@@ -19,10 +19,28 @@ function UC.needsRestart(st)
     return st.state == "available" and type(st.note) == "string" and st.note:find("riavvia KOReader", 1, true) ~= nil
 end
 
---- Restart KOReader (as the dialog after an update does).
+--- Restart KOReader (as the dialog after an update does). 4.15.0 (code review of 4.14.8):
+-- through KOReader's «Restart» event, as its own menu does: DeviceListener:onRestart goes
+-- through menu:exitOrRestart, which closes an open book first (position, sidecar and
+-- statistics saved). The bare restartKOReader quit with the book still open. If nobody
+-- handles the event (no listener yet), the bare restart follows after RESTART_FALLBACK
+-- seconds; after a real restart the loop is over and that task never runs.
+UC.RESTART_FALLBACK = 3
 function UC.restart()
     local UIManager = require("ui/uimanager")
-    if type(UIManager.restartKOReader) == "function" then UIManager:restartKOReader() else UIManager:askForRestart() end
+    local function bare()
+        if type(UIManager.restartKOReader) == "function" then UIManager:restartKOReader() else UIManager:askForRestart() end
+    end
+    local okE, Event = pcall(require, "ui/event")
+    local okD, Device = pcall(require, "device")
+    local can = okD and type(Device) == "table" and type(Device.canRestart) == "function"
+        and Device:canRestart() == true
+    if okE and can and type(UIManager.broadcastEvent) == "function" then
+        UIManager:broadcastEvent(Event:new("Restart"))
+        if type(UIManager.scheduleIn) == "function" then UIManager:scheduleIn(UC.RESTART_FALLBACK, bare) end
+        return
+    end
+    bare()
 end
 
 --- "oggi 12:05", "ieri 21:10", "3 dic 2026" (pure, tested; `now` for the tests).

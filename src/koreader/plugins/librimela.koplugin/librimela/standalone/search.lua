@@ -45,7 +45,11 @@ function Search:init()
         self.key_events = { Close = { { Device.input.group.Back } } }
     end
     -- D6.1: the query survives a trip to another tab, a book, a provider's results
-    self.query = self.query or require("librimela/standalone/router").state.search_query
+    local Router = require("librimela/standalone/router")
+    self.query = self.query or Router.state.search_query
+    -- 4.15.0 (G-6): opened from the bar, the keyboard comes at once (S-06): the first
+    -- drawing is already without the page's field, the dialog's is the only one
+    if Router.state.search_ask == true then self._asking = true end
     self:build()
 end
 
@@ -72,6 +76,9 @@ end
 
 --- KOReader's input dialog (LibriMela frame) and keyboard. `fresh` (S-06): an empty
 -- field for a new search (the field of the screen keeps the last one until then).
+-- 4.15.0 (G-6): while the dialog is open the page has no field of its own (two equal
+-- fields, «Titoli, autori, file», were visible together): its place stays empty, so
+-- nothing moves, and the field comes back when the dialog closes (Annulla, Cerca, Indietro).
 function Search:ask(then_search, fresh)
     local InputDialog = require("ui/widget/inputdialog")
     local dialog
@@ -83,6 +90,7 @@ function Search:ask(then_search, fresh)
             { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
             { text = "Cerca", is_enter_default = true, callback = function()
                 local q = dialog:getInputText()
+                self._asking = nil -- setQuery redraws the page, with its field
                 UIManager:close(dialog)
                 self:setQuery(q)
                 -- asked for a provider's search with an empty field (audit LM-032a/b):
@@ -91,6 +99,20 @@ function Search:ask(then_search, fresh)
             end },
         } },
     }
+    local on_close = dialog.onCloseWidget
+    dialog.onCloseWidget = function(d, ...)
+        local r
+        if type(on_close) == "function" then r = on_close(d, ...) end
+        if self._asking then
+            self._asking = nil
+            if self._shown ~= false then self:refresh() end
+        end
+        return r
+    end
+    if not self._asking then
+        self._asking = true
+        if self._shown ~= false then self:refresh() end
+    end
     UIManager:show(dialog)
     dialog:onShowKeyboard()
 end
@@ -169,9 +191,14 @@ function Search:build()
     add(W.screenStatusBar(w, self.plugin), W.px(30))
     add(W.largeTitle("Cerca", w), W.px(W.LARGE_TITLE_H))
 
-    -- the search field: grey capsule with the magnifier (tap = keyboard)
-    add(W.searchField{ width = w, text = self.query, placeholder = "Titoli, autori, file", name = "search:field",
-        on_tap = function() self:ask() end, on_clear = function() self:setQuery(nil) end }, W.px(W.SEARCH_FIELD_H))
+    -- the search field: grey capsule with the magnifier (tap = keyboard); 4.15.0 (G-6):
+    -- while the dialog asks, only its room (the dialog's field is the one to write in)
+    if self._asking then
+        add(VerticalSpan:new{ width = W.px(W.SEARCH_FIELD_H) }, W.px(W.SEARCH_FIELD_H))
+    else
+        add(W.searchField{ width = w, text = self.query, placeholder = "Titoli, autori, file", name = "search:field",
+            on_tap = function() self:ask() end, on_clear = function() self:setQuery(nil) end }, W.px(W.SEARCH_FIELD_H))
+    end
 
     local tail = self:elsewhere()
     local tail_h = W.px(18 + 26) + UI.groupHeight(#tail, W.px(52))

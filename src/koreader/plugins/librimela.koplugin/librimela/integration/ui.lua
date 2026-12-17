@@ -22,7 +22,7 @@ inside its own pcall (UI_API.md, review LM-core B9).
 
 local API = {
     API_VERSION = 1,
-    MINOR = 10,       -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
+    MINOR = 11,       -- additions within version 1 (1: on_refresh; 2: largeTitle, groupCaption, searchField, group, segmented, roundButton, menu icons;
                       -- 3: switch, progressBar, emptyState, errorState, backButton, group subtitle/switch, roundButton count, confirm, alert, toast, input;
                       -- 4: global top drawer (isTopDrawerGesture, openTopDrawer, enableTopDrawer, automatic in attach),
                       --    «Altro» from a guest = LibriMela's Altro screen, currentTab, palette;
@@ -33,7 +33,8 @@ local API = {
                       -- 8: homeAfterReader;
                       -- 9: D98 «Mela × giornale» - screenHead, sectionLabel, tabs; tokens
                       --    lengths rule_heavy, accent_bar, mark; font_sizes title_large, label, number;
-                      -- 10: autoUpdateCheck)
+                      -- 10: autoUpdateCheck;
+                      -- 11: screenHead o.grow, the head as tall as a taller `right`)
 }
 
 API._plugin = nil     -- LibriMela instance of the FileManager (set by main.lua)
@@ -491,7 +492,9 @@ end
 
 --- MINOR 9 (D98): head of a screen, the serif title over the black rule, as the
 -- screens of LibriMela. o = { right = text | widget, back = function, back_name }.
--- Height: lengths().large_title_h (72 logical px).
+-- Height: lengths().large_title_h (72 logical px). MINOR 11 (4.15.0, G-5): o.grow = true,
+-- a `right` taller than the title row makes the head taller by the difference and the
+-- black rule runs under it, across the whole width.
 function API.screenHead(text, width, o)
     if type(text) ~= "string" or not positive(width) then return nil end
     if o ~= nil and type(o) ~= "table" then return nil end

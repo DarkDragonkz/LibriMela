@@ -450,6 +450,103 @@ function Updater.check(env, current)
     return rel
 end
 
+--- 4.15.0 (A-6, NEXT_TASKS 7): the daily check without blocking the interface. The
+-- request to GitHub runs in a subprocess (KOReader's ffi/util.runInSubProcess, as
+-- Trapper:dismissableRunInSubprocess and Tascabile's network/async do); the main process
+-- looks at the pipe with UIManager:scheduleIn and reads the answer when it is there, so
+-- the Home answers taps meanwhile. The subprocess only downloads (a copy of the memory:
+-- nothing it changed would be seen); parsing, settings and dialogs stay here. Past
+-- TOTAL_TIMEOUT + ASYNC_GRACE seconds the subprocess is stopped. Without runInSubProcess
+-- or scheduleIn (tests, other platforms) the check runs as before, synchronously.
+-- done(rel, info) as Updater.check; called once, protected. deps = { ffiutil, UIManager }
+-- for the tests.
+Updater.ASYNC_GRACE = 15
+Updater._checking = false
+function Updater.checkInBackground(env, current, done, deps)
+    deps = deps or {}
+    local finished = false
+    local function finish(rel, info)
+        if finished then return end
+        finished = true
+        Updater._checking = false
+        if type(done) ~= "function" then return end
+        local ok, err = xpcall(function() done(rel, info) end, debug.traceback)
+        if not ok then
+            local okL, logger = pcall(require, "logger")
+            if okL and logger then logger.warn("LibriMela: update check callback", err) end
+        end
+    end
+    if Updater._checking then return false end
+    local ffiutil = deps.ffiutil
+    if ffiutil == nil then
+        local ok, m = pcall(require, "ffi/util")
+        ffiutil = ok and m or nil
+    end
+    local UIManager = deps.UIManager
+    if UIManager == nil then
+        local ok, m = pcall(require, "ui/uimanager")
+        UIManager = ok and m or nil
+    end
+    local async = type(ffiutil) == "table" and type(ffiutil.runInSubProcess) == "function"
+        and type(ffiutil.isSubProcessDone) == "function" and type(ffiutil.readAllFromFD) == "function"
+        and type(ffiutil.writeToFD) == "function" and type(ffiutil.getNonBlockingReadSize) == "function"
+        and type(UIManager) == "table" and type(UIManager.scheduleIn) == "function"
+    Updater._checking = true
+    if not async then
+        local ok, rel, info = pcall(Updater.check, env, current)
+        if not ok then rel, info = nil, "Controllo non riuscito." end
+        finish(rel, info)
+        return true
+    end
+    local pid, read_fd = ffiutil.runInSubProcess(function(_, write_fd)
+        local ok, text, err = pcall(env.request, Updater.API)
+        local payload
+        if ok and type(text) == "string" then payload = "1" .. text
+        else payload = "0" .. tostring(ok and err or "Errore di rete.") end
+        ffiutil.writeToFD(write_fd, payload, true)
+    end, true)
+    if not pid or not read_fd then
+        finish(nil, "Controllo non riuscito: processo non avviato.")
+        return true
+    end
+    local waited, interval = 0, 0.5
+    local deadline = Updater.TOTAL_TIMEOUT + Updater.ASYNC_GRACE
+    local step
+    -- a UIManager task is not protected by KOReader: an error here must not close it
+    local function poll()
+        local ok, err = pcall(step)
+        if not ok then finish(nil, "Controllo non riuscito: " .. tostring(err)) end
+    end
+    step = function()
+        local n = ffiutil.getNonBlockingReadSize(read_fd)
+        local exited = ffiutil.isSubProcessDone(pid)
+        if (n and n > 0) or exited then
+            local raw = ffiutil.readAllFromFD(read_fd) or ""
+            if not exited then ffiutil.isSubProcessDone(pid, true) end -- it is closing: reap it
+            if raw:sub(1, 1) == "1" then
+                local text = raw:sub(2)
+                local ok, rel, info = pcall(Updater.check, { request = function() return text end,
+                    jsonDecode = env.jsonDecode }, current)
+                if not ok then rel, info = nil, "Risposta di GitHub non valida." end
+                return finish(rel, info)
+            end
+            local msg = raw:sub(2)
+            return finish(nil, msg ~= "" and msg or "Controllo non riuscito.")
+        end
+        waited = waited + interval
+        if waited >= deadline then
+            if type(ffiutil.terminateSubProcess) == "function" then pcall(ffiutil.terminateSubProcess, pid) end
+            pcall(ffiutil.readAllFromFD, read_fd)
+            -- killed: reaped on a later look, never waited for here
+            UIManager:scheduleIn(2, function() pcall(ffiutil.isSubProcessDone, pid) end)
+            return finish(nil, "Trasferimento interrotto: più di " .. Updater.TOTAL_TIMEOUT .. " secondi.")
+        end
+        UIManager:scheduleIn(interval, poll)
+    end
+    UIManager:scheduleIn(interval, poll)
+    return true
+end
+
 --- Download + verify. Returns the local ZIP path, or nil, message.
 function Updater.download(env, rel)
     local sha_text, err = env.request(rel.sha_url)

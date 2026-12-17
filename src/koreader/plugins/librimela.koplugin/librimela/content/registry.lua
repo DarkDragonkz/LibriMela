@@ -269,7 +269,35 @@ end
 -- it a comic or manga is «serie».
 -- MINOR 4 (LibriMela 4.11.1): items(opts) with opts.new_badge = true: LibriMela shows
 -- new_count itself, the caption need not say «N nuovi» (review 4.10.37 + 0.43.2).
-R.MINOR = 4
+-- MINOR 5 (LibriMela 4.15.0, A-4): optional item field `collections` = list of the names
+-- of the provider's collections the item is in; the Libreria's collection filter and the
+-- «Raccolte» sheet show them next to KOReader's (before, only «Preferiti» reached them).
+R.MINOR = 5
+
+--- 4.15.0 (MINOR 5): the names of an item's `collections`, as a list of distinct
+-- non-empty strings (first one wins); anything else (not a table, names that are not
+-- strings) is left out without an error.
+function R.itemCollections(it)
+    local list = type(it) == "table" and it.collections
+    local out, seen = {}, {}
+    if type(list) ~= "table" then return out end
+    for _, name in ipairs(list) do
+        if type(name) == "string" and name ~= "" and not seen[name] then
+            seen[name] = true
+            out[#out + 1] = name
+        end
+    end
+    return out
+end
+
+--- True when `name` is one of the item's `collections` (MINOR 5).
+function R.inItemCollection(it, name)
+    if type(name) ~= "string" then return false end
+    for _, n in ipairs(R.itemCollections(it)) do
+        if n == name then return true end
+    end
+    return false
+end
 
 --- Standard action ids, with LibriMela's own text and icon. A provider may
 -- give its own `text`; ids outside this list need `text`.

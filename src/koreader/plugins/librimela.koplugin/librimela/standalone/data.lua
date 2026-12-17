@@ -274,6 +274,28 @@ function Data.describe(fp)
     return d
 end
 
+--- 4.15.0 (A-5): the provider item (its pseudo path) a file of a content provider
+-- belongs to, e.g. the series of a chapter of Tascabile in the Cronologia, so that file
+-- gets the same sheet as the series in the Home (S-04). Found by what the provider says
+-- (describe(): series and source) among its items (title and source); nil when the
+-- provider does not own or describe the file, or when no item or more than one matches.
+function Data.extForFile(fp)
+    if type(fp) ~= "string" or Data.isExt(fp) then return nil end
+    local R = registry()
+    if not (R and type(R.owner) == "function" and type(R.items) == "function") then return nil end
+    local p = R.owner(fp)
+    local d = p and Data.describe(fp)
+    if not (d and type(d.series) == "string") then return nil end
+    local found
+    for _, it in ipairs(R.items(p.id)) do
+        if it.title == d.series and (d.source == nil or it.source == nil or it.source == d.source) then
+            if found then return nil end -- two series of that name: not guessed
+            found = it
+        end
+    end
+    return found and Data.extPath(p.id, found.key) or nil
+end
+
 --- 4.10.29 (Tascabile's question, a defect): the series cover a content provider
 -- gives for one of its files (describe().cover_file), or nil.
 local function providerCoverFile(fp)
@@ -897,7 +919,8 @@ end
 -- device_only = bool (books on the device and series with chapters downloaded or imported) }
 -- Provider items have no format and no KOReader collection: a format or a collection
 -- hides them, except "Preferiti", which also shows the series the provider marks as
--- favourite (4.10.6); "offline only" hides those not readable without network.
+-- favourite (4.10.6), and (4.15.0, Content API MINOR 5) a collection named in the item's
+-- own `collections`; "offline only" hides those not readable without network.
 function Data.refine(items, opts)
     opts = opts or {}
     local fmt = Data.FORMAT_LABELS[opts.format] and opts.format or "any"
@@ -911,7 +934,9 @@ function Data.refine(items, opts)
         local ok = true
         if fmt ~= "any" then ok = Data.format(it.file) == fmt end
         if ok and coll then
-            if it.ext then ok = coll == "favorites" and it.ext.item.favorite == true
+            if it.ext then
+                ok = (coll == "favorites" and it.ext.item.favorite == true)
+                    or (R ~= nil and type(R.inItemCollection) == "function" and R.inItemCollection(it.ext.item, coll))
             else ok = opts.in_collection ~= nil and opts.in_collection(it.file, coll) == true end
         end
         if ok and opts.offline_only and it.ext then
@@ -934,15 +959,34 @@ function Data.refine(items, opts)
 end
 
 --- KOReader's collections, read only: { { id, label }, ... } ("favorites" first).
-function Data.collections()
+-- 4.15.0 (A-4, Content API MINOR 5): with o.providers, also the names of the collections
+-- the content providers give in their items' `collections` (Tascabile's «Raccolte…»),
+-- marked `provider = true` when KOReader has no collection of that name; a name in both
+-- is one entry, whose filter shows the books and the series. Only for the filters and
+-- the «Raccolte» sheet: adding a book to a collection stays KOReader's (BA.collectionChoices).
+function Data.collections(o)
     local RC = req("readcollection")
-    if not (RC and type(RC.coll) == "table") then return {} end
-    local out = {}
-    for name in pairs(RC.coll) do
-        if name ~= "favorites" then table.insert(out, { id = name, label = name }) end
+    local kc = RC and type(RC.coll) == "table" and RC.coll or {}
+    local out, seen = {}, {}
+    for name in pairs(kc) do
+        if name ~= "favorites" then table.insert(out, { id = name, label = name }); seen[name] = true end
+    end
+    if type(o) == "table" and o.providers then
+        local R = registry()
+        if R and type(R.allItems) == "function" and type(R.itemCollections) == "function" then
+            local ok, all = pcall(R.allItems)
+            for _, e in ipairs(ok and type(all) == "table" and all or {}) do
+                for _, name in ipairs(R.itemCollections(e.item)) do
+                    if not seen[name] and name ~= "favorites" then
+                        seen[name] = true
+                        table.insert(out, { id = name, label = name, provider = true })
+                    end
+                end
+            end
+        end
     end
     table.sort(out, function(a, b) return Data.fold(a.label) < Data.fold(b.label) end)
-    if RC.coll.favorites then table.insert(out, 1, { id = "favorites", label = "Preferiti" }) end
+    if kc.favorites then table.insert(out, 1, { id = "favorites", label = "Preferiti" }) end
     return out
 end
 

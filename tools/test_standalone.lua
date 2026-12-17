@@ -3574,6 +3574,30 @@ do
                 note = "Installata la 0.44.3: riavvia KOReader" } end }) }
     prow = U.components(nil, { tascabile = old_note }, nil)
     check("4.14.7: Tascabile 0.44.3 and older (its note): «Riavvia» too", prow[1].action_label == "Riavvia")
+    -- 4.15.0 (code review of 4.14.8): a device that can restart goes through KOReader's
+    -- «Restart» event (an open book is closed and saved first), with the bare restart only
+    -- as a late fallback
+    do
+        local UC = require("librimela/standalone/update_center")
+        local Dev = require("device")
+        local o_can, o_bc, o_si = Dev.canRestart, UIMr.broadcastEvent, UIMr.scheduleIn
+        local events, scheduled = {}, {}
+        Dev.canRestart = function() return true end
+        UIMr.broadcastEvent = function(_, ev) events[#events + 1] = ev and (ev.name or ev.handler) or "?" end
+        UIMr.scheduleIn = function(_, secs, fn) scheduled[#scheduled + 1] = { secs, fn } end
+        local r0 = restarted
+        UC.restart()
+        check("4.15.0: «Riavvia» sends KOReader's Restart event, not the bare restart",
+            #events == 1 and events[1] == "Restart" and restarted == r0, events[1])
+        check("4.15.0: ... the bare restart only as a fallback a few seconds later",
+            #scheduled == 1 and scheduled[1][1] == UC.RESTART_FALLBACK)
+        scheduled[1][2]()
+        check("4.15.0: ... the fallback restarts if nobody handled the event", restarted == r0 + 1)
+        Dev.canRestart = function() return false end
+        UC.restart()
+        check("4.15.0: a device that cannot restart keeps the old path", #events == 1 and restarted == r0 + 2)
+        Dev.canRestart, UIMr.broadcastEvent, UIMr.scheduleIn = o_can, o_bc, o_si
+    end
     UIMr.restartKOReader = o_restart
     check("KOReader with OTA: action through KOReader's manager", rows[3].action ~= nil)
     local bad = { onTascabileCheckUpdates = Sandboxed,
@@ -5970,6 +5994,220 @@ do
         check("D98: no collection capsules, no goal ring on the Home", src:find("collectionChips", 1, true) == nil
             and src:find("W.ring(", 1, true) == nil)
     end
+end
+
+print("== 4.15.0 A-4: the collections of a content provider (Content API MINOR 5)")
+do
+    local Data = require("librimela/standalone/data")
+    local Nav = require("librimela/standalone/nav")
+    local R = require("librimela/content/registry")
+    check("A-4: Content API MINOR 5", R.MINOR == 5 and type(R.itemCollections) == "function")
+    local saved_rc = package.loaded["readcollection"]
+    local RC = { coll = { favorites = { ["/b/dune.epub"] = {} }, Manga = { ["/b/berserk.cbz"] = {} } } }
+    function RC:isFileInCollection(f, n) return self.coll[n] ~= nil and self.coll[n][f] ~= nil end
+    package.loaded["readcollection"] = RC
+    local books = { { file = "/b/dune.epub" }, { file = "/b/berserk.cbz" } }
+    local function names(list) local t = {} for _, it in ipairs(list) do t[#t + 1] = it.file end return table.concat(t, ",") end
+    local function labels(list) local t = {} for _, c in ipairs(list) do t[#t + 1] = c.label end return table.concat(t, "|") end
+    local function filter(coll)
+        local items = {}
+        for _, b in ipairs(books) do items[#items + 1] = b end
+        for _, e in ipairs(Data.externalEntries()) do items[#items + 1] = e end
+        local out = Data.refine(items, { collection = coll, in_collection = Data.inCollection })
+        local t = {}
+        for _, it in ipairs(out) do t[#t + 1] = it.ext and it.ext.item.key or it.file end
+        return table.concat(t, ",")
+    end
+    -- (1) a provider without `collections` (Tascabile 0.45.1): as before
+    R.register({ id = "tasc_a4", items = function()
+        return { { key = "op", title = "One Piece", favorite = true }, { key = "fma", title = "Fullmetal" } } end,
+        open = function() end })
+    local ok1, l1 = pcall(Data.collections, { providers = true })
+    check("A-4 (1) without `collections`: KOReader's collections only, no error",
+        ok1 and labels(l1) == "Preferiti|Manga", ok1 and labels(l1) or tostring(l1))
+    check("A-4 (1) «Preferiti»: KOReader's favourites and the provider's", filter("favorites") == "/b/dune.epub,op", filter("favorites"))
+    check("A-4 (1) a KOReader collection: its books only", filter("Manga") == "/b/berserk.cbz", filter("Manga"))
+    R.unregister("tasc_a4")
+    -- (2) a provider with `collections`
+    R.register({ id = "tasc_a4b", items = function()
+        return { { key = "op", title = "One Piece", collections = { "Da finire", "Manga" } },
+            { key = "fma", title = "Fullmetal", collections = { "Da finire" } },
+            { key = "hxh", title = "Hunter x Hunter" } } end,
+        open = function() end })
+    local l2 = Data.collections({ providers = true })
+    check("A-4 (2) the provider's names in the list, a name in both once",
+        labels(l2) == "Preferiti|Da finire|Manga", labels(l2))
+    local df
+    for _, c in ipairs(l2) do if c.id == "Da finire" then df = c end end
+    check("A-4 (2) a name only from the provider is marked", df and df.provider == true)
+    check("A-4 (2) without the option (adding a book to a collection): KOReader's only",
+        labels(Data.collections()) == "Preferiti|Manga")
+    check("A-4 (2) the filter on a provider's collection: its series", filter("Da finire") == "op,fma", filter("Da finire"))
+    check("A-4 (2) a name in both: KOReader's books and the provider's series", filter("Manga") == "/b/berserk.cbz,op", filter("Manga"))
+    local ct = {}
+    for _, it in ipairs(Nav.collectionItems(nil, nil)) do ct[#ct + 1] = it.text end
+    check("A-4 (2) Altro › Raccolte and Libreria › Raccolte list it too",
+        table.concat(ct, "|") == "Preferiti|Da finire|Manga|Gestisci le raccolte (KOReader)", table.concat(ct, "|"))
+    R.unregister("tasc_a4b")
+    -- (3) wrong values: ignored, no error
+    check("A-4 (3) itemCollections: not a table -> none", #R.itemCollections({ collections = "Manga" }) == 0
+        and #R.itemCollections({ collections = 3 }) == 0 and #R.itemCollections(nil) == 0)
+    local odd = R.itemCollections({ collections = { 1, true, "", "X", "X", {}, "Y" } })
+    check("A-4 (3) itemCollections: only non-empty strings, once each", table.concat(odd, ",") == "X,Y", table.concat(odd, ","))
+    R.register({ id = "tasc_a4c", items = function()
+        return { { key = "a", title = "A", collections = "Manga" }, { key = "b", title = "B", collections = { 7, false } },
+            { key = "c", title = "C", collections = { "favorites", "Z" } } } end,
+        open = function() end })
+    local ok3, l3 = pcall(Data.collections, { providers = true })
+    check("A-4 (3) wrong values in the items: ignored, no error, «favorites» not a name of its own",
+        ok3 and labels(l3) == "Preferiti|Manga|Z", ok3 and labels(l3) or tostring(l3))
+    local ok4, f4 = pcall(filter, "Manga")
+    check("A-4 (3) the filter with wrong values: no error, no series", ok4 and f4 == "/b/berserk.cbz", tostring(f4))
+    R.unregister("tasc_a4c")
+    package.loaded["readcollection"] = saved_rc
+    local function read(f) local h = io.open(PLUGIN .. "/" .. f, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
+    check("A-4: the Libreria's filter lists the providers' collections",
+        read("librimela/standalone/library.lua"):find("Data.collections({ providers = true })", 1, true) ~= nil)
+end
+
+print("== 4.15.0 A-5: a chapter of a content provider in the Cronologia has its series' sheet")
+do
+    local Data = require("librimela/standalone/data")
+    local Nav = require("librimela/standalone/nav")
+    local R = require("librimela/content/registry")
+    local Actions = require("librimela/actions")
+    R.register({ id = "tasc_a5", items = function()
+        return { { key = "mw:op", title = "One Piece", source = "MangaWorld" },
+            { key = "wc:op", title = "One Piece", source = "WeebCentral" },
+            { key = "mw:b", title = "Berserk", source = "MangaWorld" },
+            { key = "x1", title = "Doppio", source = "M" }, { key = "x2", title = "Doppio", source = "M" } } end,
+        open = function() end,
+        owns = function(f) return f:find("^/t/") ~= nil end,
+        describe = function(f)
+            if f == "/t/c181.cbz" then return { series = "One Piece", source = "MangaWorld", chapter = "Capitolo 181" } end
+            if f == "/t/d.cbz" then return { series = "Doppio", source = "M" } end
+            if f == "/t/gone.cbz" then return { series = "Non c'è più", source = "M" } end
+        end,
+        item_actions = function() return { { id = "info", text = "Apri la scheda della serie" }, { id = "mark_read" } } end,
+        run = function() end })
+    Data.newScreen()
+    check("A-5: the chapter's series (title and source)", Data.extForFile("/t/c181.cbz") == Data.extPath("tasc_a5", "mw:op"),
+        tostring(Data.extForFile("/t/c181.cbz")))
+    check("A-5: nothing guessed: two series of that name and source, a series gone, a plain book",
+        Data.extForFile("/t/d.cbz") == nil and Data.extForFile("/t/gone.cbz") == nil
+        and Data.extForFile("/b/dune.epub") == nil and Data.extForFile(Data.extPath("tasc_a5", "mw:op")) == nil
+        and Data.extForFile(nil) == nil)
+    -- the screen: loaded with KOReader's widgets stubbed
+    local function stub()
+        local t = {}
+        t.extend = function(_, o) return setmetatable(o or {}, { __index = t }) end
+        t.new = t.extend
+        return setmetatable(t, { __index = function() return function() return {} end end })
+    end
+    local real_require = require
+    require = function(m) -- luacheck: ignore 121
+        if m:find("^librimela/") and m ~= "librimela/ui" then return real_require(m) end
+        local ok, mod = pcall(real_require, m)
+        if ok and type(mod) == "table" then return mod end
+        return stub()
+    end
+    local okH, Hist = pcall(function() return assert(loadfile(PLUGIN .. "/librimela/standalone/history.lua"))() end)
+    require = real_require -- luacheck: ignore 121
+    check("A-5: history.lua loads", okH and type(Hist) == "table", tostring(Hist))
+    if okH and type(Hist) == "table" then
+        local saved_show = Actions.show
+        local shown_o
+        Actions.show = function(o) shown_o = o end
+        local h = setmetatable({ _shown = false }, { __index = Hist })
+        h:showBookActions("/t/c181.cbz", { title = "One Piece" })
+        local t = {}
+        for _, it in ipairs(shown_o and shown_o.items or {}) do t[#t + 1] = it.text end
+        local joined = table.concat(t, "|")
+        check("A-5: the series' actions (as in the Home), then «Togli dalla cronologia»",
+            #t == 3 and joined:find("Apri la scheda della serie", 1, true) ~= nil and joined:find("Segna come letto", 1, true) ~= nil
+            and t[3] == "Togli dalla cronologia" and joined:find("Mostra nella cartella", 1, true) == nil, joined)
+        check("A-5: the sheet's title is the series", shown_o and shown_o.title:find("^One Piece") ~= nil)
+        shown_o = nil
+        local saved_fm = Nav.fm
+        Nav.fm = function() return nil end
+        h:showBookActions("/t/d.cbz", { title = "Doppio" })
+        Nav.fm = saved_fm
+        local t2 = {}
+        for _, it in ipairs(shown_o and shown_o.items or {}) do t2[#t2 + 1] = it.text end
+        check("A-5: series not found: the book's sheet of before, with «Togli dalla cronologia»",
+            table.concat(t2, "|"):find("Togli dalla cronologia", 1, true) ~= nil
+            and table.concat(t2, "|"):find("Apri la scheda della serie", 1, true) == nil, table.concat(t2, "|"))
+        Actions.show = saved_show
+    end
+    R.unregister("tasc_a5")
+    Data.newScreen()
+end
+
+print("== 4.15.0 G-6: Cerca shows one field at a time")
+do
+    local fake_dialog
+    local saved_id = package.loaded["ui/widget/inputdialog"]
+    package.loaded["ui/widget/inputdialog"] = { new = function(_, o)
+        fake_dialog = setmetatable(o, { __index = {
+            onCloseWidget = function(d) d.closed_by_ko = true end,
+            onShowKeyboard = function() end,
+            getInputText = function() return "dune" end } })
+        return fake_dialog
+    end }
+    local function stub()
+        local t = {}
+        t.extend = function(_, o) return setmetatable(o or {}, { __index = t }) end
+        t.new = t.extend
+        return setmetatable(t, { __index = function() return function() return {} end end })
+    end
+    local real_require = require
+    require = function(m) -- luacheck: ignore 121
+        if m:find("^librimela/") and m ~= "librimela/ui" then return real_require(m) end
+        local ok, mod = pcall(real_require, m)
+        if ok and type(mod) == "table" then return mod end
+        return stub()
+    end
+    local okS, S = pcall(function() return assert(loadfile(PLUGIN .. "/librimela/standalone/search.lua"))() end)
+    require = real_require -- luacheck: ignore 121
+    check("G-6: search.lua loads", okS and type(S) == "table", tostring(S))
+    local own = okS and rawget(getmetatable(S) and getmetatable(S).__index or {}, "ask")
+    if type(own) ~= "function" and okS then own = rawget(S, "ask") end
+    if type(own) == "function" then
+        -- KOReader's classes are stubs here (a missing field would read as a function):
+        -- the test pages see only what search.lua defines
+        local plain = { __index = function(_, k) return rawget(S, k) end }
+        local redraws, query = 0, nil
+        local s = setmetatable({ _shown = true, _asking = false, refresh = function() redraws = redraws + 1 end,
+            setQuery = function(_, q) query = q end }, plain)
+        own(s)
+        check("G-6: while the dialog asks, the page has no field of its own (redrawn once)",
+            rawget(s, "_asking") == true and redraws == 1, tostring(redraws))
+        fake_dialog:onCloseWidget() -- Annulla / Indietro: KOReader closes the dialog
+        check("G-6: the dialog closed: KOReader's close runs, the field comes back",
+            fake_dialog.closed_by_ko == true and rawget(s, "_asking") == nil and redraws == 2, tostring(redraws))
+        redraws = 0
+        s._asking = false
+        own(s)
+        local cerca = fake_dialog.buttons[1][2]
+        redraws = 0
+        cerca.callback()
+        fake_dialog:onCloseWidget()
+        check("G-6: «Cerca»: the query searched, no extra redraw when the dialog closes", query == "dune"
+            and rawget(s, "_asking") == nil and redraws == 0, tostring(redraws))
+        -- S-06: opened from the bar, the first drawing is already without the field
+        redraws = 0
+        local s2 = setmetatable({ _shown = true, _asking = true, refresh = function() redraws = redraws + 1 end }, plain)
+        own(s2, nil, true)
+        check("G-6: keyboard at once (S-06): no extra redraw before the dialog", redraws == 0 and s2._asking == true)
+    else
+        check("G-6: Search:ask found", false)
+    end
+    package.loaded["ui/widget/inputdialog"] = saved_id
+    local f = io.open(PLUGIN .. "/librimela/standalone/search.lua", "r")
+    local src = f and f:read("*a") or ""
+    if f then f:close() end
+    check("G-6: the field is not drawn while the dialog asks; at once from the bar (S-06)",
+        src:find("if self._asking then", 1, true) ~= nil and src:find("if Router.state.search_ask == true then self._asking = true end", 1, true) ~= nil)
 end
 
 print(("\n%d passati, %d falliti"):format(passed, failed))

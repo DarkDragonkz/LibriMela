@@ -74,6 +74,26 @@ function Controls.info(ui)
     return { left_text = left_text, page_text = page_text, percent = pct, pageno = pageno, total = total }
 end
 
+--- 4.15.0 (A-1): a chapter of Tascabile: { title = «Capitolo 181 · One Piece» (nil
+-- when Tascabile does not name it), open = function (nil without its «TascabileOpenSeries»
+-- event) }; nil for any other book. Never an error: an older Tascabile gives what it can.
+function Controls.tascabileChapter(ui)
+    local okC, Comics = pcall(require, "librimela/comics")
+    if not okC then return nil end
+    local ok, t = pcall(Comics.tascabile, ui)
+    if not (ok and t) then return nil end
+    local okT, title = pcall(Comics.chapterTitle, ui)
+    title = okT and type(title) == "string" and title or nil
+    local okO, can = pcall(Comics.canOpenSeries, ui)
+    local out = { title = title }
+    -- the tap is on the name: without a name there is nothing to touch
+    if title and okO and can then
+        out.title = title .. "  ›"
+        out.open = function() Comics.openSeries(ui) end
+    end
+    return out
+end
+
 --- The strips take the page colour, so they hide the running header/footer.
 function Controls.pageColor(ui)
     if Settings.feature("themes") and ui.document and ui.document.provider == "crengine" then
@@ -150,15 +170,31 @@ function Controls:init()
     local top_h = Controls.topBandHeight(UI.px(UI.SIZE.band_h), Controls.topRoom(ui), UI.px(30))
     local top_edge = math.min(UI.px(UI.SIZE.edge), math.floor(top_h / 5))
     local caps_h = math.min(UI.px(UI.SIZE.round_small), top_h - top_edge)
+    -- 4.15.0 (A-1): a chapter of Tascabile says which one it is («Capitolo 181 · One
+    -- Piece», from the Content API describe()), and a tap on it opens the series' page when
+    -- Tascabile has the event; the bottom strip has «◀ Capitolo» and «Capitolo ▶» (they were
+    -- only in Temi e impostazioni). Without a name (an older Tascabile) the strip says what
+    -- it said before.
+    local tasc = Controls.tascabileChapter(ui)
     self.top = UI.band{
-        width = sw, text = info.left_text, bg = bg, edge = "top", height_px = top_h,
+        width = sw, text = tasc and tasc.title or info.left_text, bg = bg, edge = "top", height_px = top_h,
+        -- the controls close first, so Tascabile's page goes over the book
+        text_callback = tasc and tasc.open and function() self:close(); tasc.open() end or nil, text_name = "series",
         -- 4.12.0 (reader mockups): words in capitals instead of round ✕ / ☰ / ‹
         left_button = can_go_back and UI.capsButton{ label = "‹ Indietro", name = "back", height_px = caps_h, callback = function() self:run("GoBackLink", true) end } or nil,
         button = chrome and UI.capsButton{ label = "Chiudi", name = "close", height_px = caps_h, callback = function() self:closeBook() end } or nil,
     }
+    local menu_button = chrome and UI.capsButton{ label = "Menu", name = "menu", callback = function() self:setMode("menu") end } or nil
+    local prev_button
+    if tasc and chrome then
+        prev_button = UI.capsButton{ label = "◀ Capitolo", name = "chapter_prev", callback = function() self:chapter(-1) end }
+        menu_button = HorizontalGroup:new{ align = "center",
+            UI.capsButton{ label = "Capitolo ▶", name = "chapter_next", callback = function() self:chapter(1) end },
+            HorizontalSpan:new{ width = UI.px(8) }, menu_button }
+    end
     self.bottom = UI.band{
         width = sw, text = info.page_text, bg = bg, edge = "bottom",
-        button = chrome and UI.capsButton{ label = "Menu", name = "menu", callback = function() self:setMode("menu") end } or nil,
+        left_button = prev_button, button = menu_button,
     }
 
     local pad = UI.px(UI.SIZE.pad)
@@ -327,6 +363,12 @@ end
 function Controls:run(event, arg)
     self:close()
     self.plugin.ui:handleEvent(Event:new(event, arg))
+end
+
+--- 4.15.0 (A-1): ◀ / ▶ in the bottom strip: Tascabile's own events (as in Temi e impostazioni).
+function Controls:chapter(step)
+    self:close()
+    require("librimela/comics").chapter(self.plugin.ui, step)
 end
 
 function Controls:closeBook()

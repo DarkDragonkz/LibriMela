@@ -496,14 +496,18 @@ function UI.band(o)
     local edge = o.edge and math.min(UI.px(UI.SIZE.edge), math.floor(total / 5)) or 0
     local w, h = o.width, total - edge
     local pad = UI.px(UI.SIZE.pad)
+    local label = UI.text(o.text or "", 15, { color = UI.COLOR.text2, max_width = math.max(UI.px(20), UI.bandTextWidth(w,
+        o.left_button and o.left_button:getSize().w or UI.px(UI.SIZE.round),
+        o.button and o.button:getSize().w or UI.px(UI.SIZE.round), pad, UI.px(8))) })
+    -- 4.15.0 (A-1): `text_callback` = the text answers a tap (a chapter of Tascabile: the
+    -- name of the series opens its page); the touch area is the text, as tall as the strip
+    if o.text_callback then
+        label = Tap:new{ name = o.text_name, callback = o.text_callback,
+            CenterContainer:new{ dimen = Geom:new{ w = label:getSize().w, h = h }, label } }
+    end
     local group = OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h },
-        CenterContainer:new{
-            dimen = Geom:new{ w = w, h = h },
-            UI.text(o.text or "", 15, { color = UI.COLOR.text2, max_width = math.max(UI.px(20), UI.bandTextWidth(w,
-                o.left_button and o.left_button:getSize().w or UI.px(UI.SIZE.round),
-                o.button and o.button:getSize().w or UI.px(UI.SIZE.round), pad, UI.px(8))) }),
-        },
+        CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, label },
     }
     if o.left_button then
         table.insert(group, LeftContainer:new{

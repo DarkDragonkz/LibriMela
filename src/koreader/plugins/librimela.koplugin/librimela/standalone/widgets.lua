@@ -91,7 +91,8 @@ function W.placeholder(title, authors, w, h)
         table.insert(vg, TextWidget:new{ text = authors, face = UI.face(10), max_width = inner_w,
             fgcolor = hex(W.C.text2), padding = 0 })
     end
-    return FrameContainer:new{ padding = 0, margin = 0, bordersize = b,
+    -- 4.15.0 (G-8): `is_placeholder`: the title is already written on it (coverTile)
+    return FrameContainer:new{ padding = 0, margin = 0, bordersize = b, is_placeholder = inner_w ~= nil,
         color = hex(W.C.placeholder_border), background = hex(W.C.placeholder),
         CenterContainer:new{ dimen = Geom:new{ w = w - 2 * b, h = h - 2 * b }, vg } }
 end
@@ -218,10 +219,20 @@ function W.coverTile(o)
     -- rows of the list; its touch area is 44 units high (S-11)
     local more_w = o.more_callback and px(44) or 0
     local text_w = math.max(px(W.MIN_TEXT_W), o.width - more_w)
+    local cover_w = o.cover(o.width, cover_h)
+    -- 4.15.0 (G-8): on the Home's shelf a cover without a picture already shows the title:
+    -- under it only the author (o.authors), or an empty line of the same height
+    local first
+    if o.compact and type(cover_w) == "table" and cover_w.is_placeholder then
+        first = TextWidget:new{ text = W.hasText(o.authors) and o.authors or " ", face = UI.face(13),
+            fgcolor = hex(W.C.text2), max_width = o.width, padding = 0 }
+    else
+        first = TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = o.width, padding = 0 }
+    end
     local texts = VerticalGroup:new{
         align = "left",
         -- 16/12/2026: the title takes the whole width, ⋯ sits on the caption's line
-        TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = o.width, padding = 0 },
+        first,
     }
     -- D98: the Home's shelf shows the title only (o.compact), as the mockup
     if not o.compact then
@@ -230,7 +241,7 @@ function W.coverTile(o)
             fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 })
     end
     local cover = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
-        o.cover(o.width, cover_h) }
+        cover_w }
     local under
     if o.more_callback then
         local th = math.max(px(44), texts:getSize().h)
@@ -436,13 +447,23 @@ end
 
 --- Large title of a screen: serif title at the left, `right` (a widget) at the
 -- right, bottom-aligned; then the heavy black rule. Height W.LARGE_HEAD_H.
+-- 4.15.0 (G-5, UI API MINOR 11): with `grow`, a `right` taller than the title row makes
+-- the row taller, so the rule runs under it (Tascabile's Esplora: «Download» and
+-- «Impostazioni» with their names under them); the title stays on the rule.
 W.LARGE_HEAD_H = 50
-function W.largeHead(title, w, right)
-    local BottomContainer = require("ui/widget/container/bottomcontainer")
+function W.headRowHeight(right, grow)
     local h = px(W.LARGE_HEAD_H)
+    if grow and right and type(right.getSize) == "function" then
+        h = math.max(h, right:getSize().h + px(2))
+    end
+    return h
+end
+function W.largeHead(title, w, right, grow)
+    local BottomContainer = require("ui/widget/container/bottomcontainer")
+    local h = W.headRowHeight(right, grow)
     local group = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
         BottomContainer:new{ dimen = Geom:new{ w = w, h = h },
-            LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
+            LeftContainer:new{ dimen = Geom:new{ w = w, h = px(W.LARGE_HEAD_H) },
                 TextWidget:new{ text = title, face = W.serifFace(T.FONT_SIZE.title_large, true), bold = true,
                     padding = 0, max_width = right and math.floor(w * 0.55) or w } } } }
     if right then
@@ -976,18 +997,19 @@ W.SEARCH_FIELD_H = 52
 --- Head of a screen (D98 «Mela × giornale»): the serif title over the heavy
 -- black rule, W.LARGE_TITLE_H high (the room below the rule included).
 -- o = { right = text (grey caption) | widget, back = callback (a «‹» before the
--- title, the title answers too), back_name }.
+-- title, the title answers too), back_name, grow = true (4.15.0, UI API MINOR 11: a
+-- `right` taller than the title row makes the head taller, the rule runs under it) }.
 function W.screenHead(text, w, o) -- luacheck: ignore 431
     o = o or {}
     local right = o.right
     if type(right) == "string" then
         right = right ~= "" and W.text(right, T.FONT_SIZE.caption, { color = W.C.text2, max_width = math.floor(w * 0.4) }) or nil
     end
-    local head = W.largeHead(text or "", w, right)
+    local head = W.largeHead(text or "", w, right, o.grow == true)
     if o.back then
         -- the title row becomes a button: «‹ Statistiche»
         local BottomContainer = require("ui/widget/container/bottomcontainer")
-        local h = px(W.LARGE_HEAD_H)
+        local h = W.headRowHeight(right, o.grow == true)
         -- 4.14.4 (screen tour, 16/12/2026): the title takes the room the right part leaves
         -- (was 60 % of the width: «Impostazioni Tascabile» became «Impostazioni…»)
         local chev = W.text("‹", nil, { face = W.serifFace(T.FONT_SIZE.title_large), color = W.C.text2 })

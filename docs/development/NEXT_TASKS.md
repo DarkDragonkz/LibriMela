@@ -52,9 +52,12 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
    L'08/12/2026 l'utente ha mandato una foto della Libreria sul Colorsoft («tutto un po' sfocato
    con una patina»): con lo stile Mela le righe a `#D6D6D6`/`#E2E2E2` sono quasi invisibili sul
    bianco (1,3–1,5:1) e le schede a `#F2F2F2` velano lo sfondo; la palette B alza questi valori.
-7. **Controllo degli aggiornamenti sincrono:** `LibriMela:autoCheckUpdates` (`main.lua:364`) chiama
-   `Updater.check` sul thread dell'interfaccia, con timeout di 15 s per blocco e 120 s in tutto
-   (`updater.lua:42-43`): con una rete lenta l'interfaccia aspetta.
+7. **Risolto nella 4.15.0 (A-6):** ~~Controllo degli aggiornamenti sincrono~~. Il controllo
+   automatico (`LibriMela:autoCheckUpdates`) parte `AUTO_CHECK_DELAY` (5 s) dopo la Home e chiede a
+   GitHub in un sottoprocesso (`Updater.checkInBackground`, `ffi/util.runInSubProcess`): la Home
+   risponde ai tocchi; oltre 120 + 15 s il sottoprocesso si ferma. Resta sincrono, con il messaggio
+   «Controllo degli aggiornamenti…», il controllo a mano di Altro › Aggiornamenti. Da provare sul
+   Kindle con una rete lenta (K-03).
 8. **E-1, indice persistente su disco**: non introdotto (D73, L-02); si riapre se i tempi del
    Kindle (K-07) superano circa 1 s.
 

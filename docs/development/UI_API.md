@@ -341,6 +341,26 @@ if (tonumber(api.MINOR) or 0) >= 10 and type(api.autoUpdateCheck) == "function" 
 end
 ```
 
+## Aggiunte della MINOR 11 (LibriMela 4.15.0)
+
+Solo aggiunte: `(api.MINOR or 0) >= 11`. Serve all'ospite per sapere che può passare a
+`screenHead` un `right` più alto della riga del titolo: un LibriMela più vecchio ignora `grow`
+e il `right` alto sale sopra la testata.
+
+| Opzione | Cosa fa |
+|---|---|
+| `screenHead(text, width, { right = widget, grow = true })` | (G-5) se `right` è più alto della riga del titolo (50 px logici), la testata cresce della differenza: il titolo resta sulla riga nera e la riga passa sotto `right`, per tutta la larghezza. L'altezza totale diventa `lengths().large_title_h` più quella differenza. Senza `grow`, o con un `right` più basso, la testata è quella della MINOR 9 |
+
+Esempio: «Esplora» di Tascabile con «Download» e «Impostazioni» (pulsanti tondi con il nome
+sotto, S-14) come `right` della testata di larghezza piena, invece di un `largeTitle` stretto con i
+pulsanti accanto (la riga nera si fermava prima dei pulsanti).
+
+```lua
+local grow = (tonumber(api.MINOR) or 0) >= 11
+local head = grow and api.screenHead("Esplora", inner, { right = buttons, grow = true })
+-- head nil (LibriMela più vecchio o errore): la testata di prima
+```
+
 ## Ciclo di vita e ripiego
 
 - La finestra, i mattoni e le callback sono dell'ospite. I mattoni diventano figli di `root` e
@@ -370,7 +390,8 @@ riuscito» nella riga, mai un crash. LibriMela non legge file né database di Ta
 | `onTascabileOpen()` | `self → nil` | voce «Tascabile E-Ink» in Altro, quando manca `onTascabileOpenSettings`. Dalla 4.10.25 non è più un ripiego in Aggiornamenti |
 | `onTascabileOpenSettings()` | `self → nil` | voce «Tascabile E-Ink» in Altro, se c'è: apre direttamente le impostazioni (`standalone/nav.lua`). Dalla 4.10.36 la scheda resta `"more"` (`currentTab()`): l'«indietro» delle impostazioni può tornare ad Altro (S-11) |
 | `tracking()` su `ReaderUI.tascabile` | `self → bool` | il libro aperto è un capitolo di Tascabile (`comics.lua`, `C.tascabile`) |
-| eventi `TascabilePrevChapter` / `TascabileNextChapter` | `ui:handleEvent(Event:new(…))`, azioni del Dispatcher registrate da Tascabile | capitolo precedente e successivo dal menu dei fumetti (`comics.lua`, `C.chapter`) |
+| eventi `TascabilePrevChapter` / `TascabileNextChapter` | `ui:handleEvent(Event:new(…))`, azioni del Dispatcher registrate da Tascabile | capitolo precedente e successivo dal menu dei fumetti (`comics.lua`, `C.chapter`) e, dalla 4.15.0, «◀ Capitolo» / «Capitolo ▶» nella barra in basso dei comandi del lettore (`controls.lua`) |
+| `onTascabileOpenSeries()` su `ReaderUI.tascabile`, evento `TascabileOpenSeries` | `self → nil`, `ui:handleEvent(Event:new("TascabileOpenSeries"))` | (4.15.0, A-1) un tocco sul nome del capitolo in alto nei comandi del lettore apre la scheda della serie del capitolo aperto. LibriMela rende toccabile il nome solo se il metodo c'è (`comics.lua`, `C.canOpenSeries`); il nome viene da `describe(path)` della Content API |
 
 ## Tascabile
 

@@ -1,4 +1,4 @@
-# Content Provider API di LibriMela (versione 1, MINOR 4)
+# Content Provider API di LibriMela (versione 1, MINOR 5)
 
 Permette a un altro plugin (oggi Tascabile) di mostrare i suoi contenuti nella Home,
 nella Libreria e in Cerca di LibriMela, **una voce per contenuto** (per esempio una
@@ -45,7 +45,7 @@ Senza LibriMela (o con una versione senza registro) non succede niente.
 | `search_online(query)` | funzione | no | riga «Cerca nelle fonti di …» nel dialogo Cerca; chiamata solo su richiesta, mai mentre si scrive |
 | `search_label` | stringa con `%1` | no | testo di quella riga; prima della digitazione `«%1»` viene tolto |
 | `cover_dir` | percorso | no | (4.10.30) cartella dei file di copertina del fornitore; senza, `<cartella delle impostazioni di KOReader>/<id>` (dove li tiene Tascabile). Un `cover_file` fuori da questa cartella, relativo o con parti `.` o `..` viene ignorato; un file oltre 4 MB non viene decodificato |
-| `describe(path)` | `→ { series, chapter, source, cover_file }` | no | (alpha.10) cosa è un file del fornitore, per la tendina del lettore: titolo = serie, poi capitolo e fonte; campi non stringa scartati; **mai una percentuale** (LibriMela mostra solo l'avanzamento del file = capitolo). Solo dati locali |
+| `describe(path)` | `→ { series, chapter, source, cover_file }` | no | (alpha.10) cosa è un file del fornitore, per la tendina del lettore: titolo = serie, poi capitolo e fonte; campi non stringa scartati; **mai una percentuale** (LibriMela mostra solo l'avanzamento del file = capitolo). Solo dati locali. Dalla 4.15.0 lo usano anche la barra dei comandi nel lettore («Capitolo 181 · One Piece») e la Cronologia: il tocco lungo su un file del fornitore apre il foglio della voce con `title` uguale a `series` e `source` uguale a `source` (nessuna o più di una: il foglio di un libro, come prima) |
 
 ## Voce
 
@@ -141,6 +141,7 @@ fondo.
 | `progress_label` | stringa breve | (MINOR 3, LibriMela 4.10.37, facoltativo) che cosa misura `progress`: LibriMela lo scrive prima della percentuale nella scheda di Continua a leggere («serie 17%»). Senza, un fumetto o un manga (`kind` `comic` o `manga`) scrive «serie», un libro nessun nome. Serve quando anche `caption` ha una percentuale (quella del capitolo, «Numero 2 · 12%»): così le due hanno un nome |
 | `storage` | `"saved"`, `"downloaded"`, `"cache"`, `"imported"`, `"online"` | provenienza: In libreria, Scaricato, In cache, Importato, Solo online. Vince su `offline`. Dalla 4.10.6: «Solo offline» conta `downloaded`, `imported` e `cache` (non `saved`, che è una serie in libreria **senza** file, né `online`); il filtro «Scaricati» conta solo `downloaded` e `imported`, cioè le serie del Download Manager del fornitore |
 | `favorite` | bool | in `bookInfo` (`favorite`); dalla 4.10.6 la voce compare nel filtro «Preferiti» della Libreria insieme ai Preferiti di KOReader |
+| `collections` | lista di stringhe | (MINOR 5, LibriMela 4.15.0, facoltativo) i nomi delle raccolte **del fornitore** in cui sta la voce (in Tascabile: «⋯ › Raccolte…»). Il filtro «Raccolta» della Libreria, Libreria › Raccolte e Altro › Raccolte elencano anche questi nomi accanto alle raccolte di KOReader; scelto un nome, passano le voci che lo hanno nella lista (e i libri della raccolta di KOReader con lo stesso nome, se c'è). Valori sbagliati (non una tabella, nomi non stringa o vuoti) si ignorano senza errori; il nome `favorites` è riservato ai Preferiti (per quelli resta `favorite`). Aggiungere o togliere una voce da una raccolta resta un'azione del fornitore (`collections` di `item_actions`): LibriMela legge soltanto |
 
 ID stabile tra fornitori: `reg.uid(p, key)` → `"<id>:<key>"`. Il `key` resta l'identità
 dentro il fornitore e non deve cambiare tra un avvio e l'altro. La stessa serie da due fonti
@@ -153,12 +154,13 @@ Compatibilità: `unread = true` vale `status = "unread"`; `offline = true/false`
 
 | Funzione | Descrizione |
 |---|---|
-| `MINOR` | `4` (2 dalla 4.10.10: `updated_time`; 3 dalla 4.10.37: `progress_label`; 4 dalla 4.11.1: `items(opts)` con `new_badge`) |
+| `MINOR` | `5` (2 dalla 4.10.10: `updated_time`; 3 dalla 4.10.37: `progress_label`; 4 dalla 4.11.1: `items(opts)` con `new_badge`; 5 dalla 4.15.0: `collections` delle voci) |
 | `ACTION_INFO`, `ACTION_ORDER`, `STATUSES`, `STORAGE`, `STORAGE_LABEL` | tabelle delle azioni standard, degli stati e delle provenienze |
 | `capabilities(p)` | insieme delle capacità |
 | `itemActions(p, key, origin)` | azioni normalizzate di una voce (mai vuoto: «Apri») |
 | `run(p, key, azione, origin, done)` | esegue un'azione, protetta |
 | `itemStatus(it)`, `storage(it)`, `isOffline(it)`, `onDevice(it)`, `progress(it)`, `uid(p, key)`, `errorText(err)` | normalizzazione dei campi (`onDevice`: capitoli scaricati o importati, non solo in cache) |
+| `itemCollections(it)`, `inItemCollection(it, nome)` | (MINOR 5) i nomi di `collections` di una voce, solo stringhe non vuote e una volta sola; se un nome è tra quelli |
 
 Prova: plugin `tools/audit/lmcontent.koplugin`, da copiare solo nel profilo di prova
 dell'emulatore. Aggiunge tre serie «Prova …» con tutte le azioni, compresa una che fallisce

@@ -262,12 +262,14 @@ function Home:setShelf(id)
     self:refresh()
 end
 
-function Home:coverFn(fp, info)
+--- `no_authors` (4.15.0, G-8): the shelf writes the author under the tile, not on the
+-- placeholder too.
+function Home:coverFn(fp, info, no_authors)
     return function(cw, ch)
         local bb, stale = Data.cover(fp, cw - W.px(2), ch - W.px(2))
         if bb then self.has_images = true end
         if (not bb and not info.indexed) or stale then table.insert(self.missing, fp) end
-        return W.cover(bb, info.title, info.authors, cw, ch)
+        return W.cover(bb, info.title, not no_authors and info.authors or nil, cw, ch)
     end
 end
 
@@ -313,7 +315,8 @@ function Home:tile(fp, tw)
     local info = Data.bookInfo(fp)
     return W.coverTile{
         name = "book:" .. fp, title = info.title, kind = info.kind, percent = info.percent, caption = info.caption,
-        width = tw, compact = true, cover = self:coverFn(fp, info),
+        -- G-8: a placeholder says the title, the line under it the author
+        authors = info.authors, width = tw, compact = true, cover = self:coverFn(fp, info, true),
         callback = function() self:openBook(fp) end,
         hold_callback = function() self:showBookActions(fp, info) end,
     }
