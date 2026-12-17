@@ -289,6 +289,8 @@ function LibriMela:onLibriMelaHome() return require("librimela/standalone/glue")
 function LibriMela:initFileManager()
     -- UI Integration API: the FileManager instance (tabs, quick panel, screens)
     pcall(function() require("librimela/integration/ui")._setPlugin(self) end)
+    -- 4.15.2: the instance of the FileManager on screen (a waiting update offer goes to it)
+    LibriMela._lm_live = self
     -- 4.1.1: the drawer also first in the library's top menu (standalone only, see reader_tab)
     self:installDrawer()
     -- LibriMela 4: standalone Home (librimela/standalone). 14/12/2026 (final test of 4.10.35,
@@ -301,7 +303,11 @@ function LibriMela:initFileManager()
         self:showStandalone()
         if not Settings.read("welcome_shown") then self:showWelcome() end
         -- 4.15.0 (A-6): after the Home is drawn, not in the same tick
-        local function check() pcall(self.autoCheckUpdates, self) end
+        local function check()
+            pcall(self.autoCheckUpdates, self)
+            -- 4.15.2: an offer that waited over a book is shown on the new Home
+            pcall(self.offerPending, self)
+        end
         if type(UIManager.scheduleIn) == "function" then
             UIManager:scheduleIn(LibriMela.AUTO_CHECK_DELAY, check)
         else
@@ -342,12 +348,42 @@ function LibriMela:autoCheckUpdates()
     -- up to 120 s of a slow network froze the Home); the offer comes when GitHub answers
     Updater.checkInBackground(self:updaterEnv(), VERSION, function(rel, info)
         self:noteUpdateCheck(rel, info)
-        -- a book, Tascabile or a dialog opened meanwhile: no dialog over it (Altro ›
-        -- Aggiornamenti says it)
-        if not self:updateOfferNow() then return end
         if rel and Settings.read("update_skipped") ~= rel.version then
-            self:offerUpdate(rel, true)
+            LibriMela.pending_offer = rel
+            self:offerPending()
         end
+    end)
+end
+
+--- 4.15.2 (revisione 4.15.1, problema 6): a book, Tascabile, a dialog or a toast opened
+-- meanwhile: no dialog over it (4.15.1), and the offer is not lost until the next day.
+-- It waits in this KOReader session: retried every OFFER_RETRY seconds while this
+-- FileManager is the live one, and at the start of the next Home (after a book).
+LibriMela.OFFER_RETRY = 15
+LibriMela.OFFER_RETRY_MAX = 240 -- an hour; then the next Home or Altro › Aggiornamenti
+function LibriMela:offerPending(tries)
+    local rel = LibriMela.pending_offer
+    if type(rel) ~= "table" then return end
+    -- skipped, installed or out of date meanwhile (Altro › Aggiornamenti): nothing to offer
+    local pending = LibriMela.installed_pending
+    if Settings.read("update_skipped") == rel.version or not Updater.newer(rel.version, VERSION)
+        or (type(pending) == "string" and not Updater.newer(rel.version, pending)) then
+        LibriMela.pending_offer = nil
+        return
+    end
+    if self:updateOfferNow() then
+        LibriMela.pending_offer = nil
+        return self:offerUpdate(rel, true)
+    end
+    -- a book open: no timer while reading, the Home that follows it shows the offer
+    local okR, ReaderUI = pcall(require, "apps/reader/readerui")
+    if okR and type(ReaderUI) == "table" and ReaderUI.instance then return end
+    tries = (tonumber(tries) or 0) + 1
+    if tries > LibriMela.OFFER_RETRY_MAX or type(UIManager.scheduleIn) ~= "function" then return end
+    UIManager:scheduleIn(LibriMela.OFFER_RETRY, function()
+        -- a FileManager closed meanwhile (a book opened): the next Home takes it over
+        if LibriMela._lm_live ~= self then return end
+        pcall(self.offerPending, self, tries)
     end)
 end
 

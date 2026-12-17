@@ -3420,6 +3420,72 @@ do
         local cur = Glue._current
         Glue._current = screen
         check("4.15.1: LibriMela's Home on top: the offer", offered(function() return screen end))
+        -- 4.15.2 (review of 4.15.1, O-A): Tascabile over LibriMela's Home, the real case
+        check("4.15.2: Tascabile over LibriMela's Home: no offer (O-A)", not offered(function() return guest end))
+        -- 4.15.2 (review of 4.15.1, problem 6): not offered now = offered when LibriMela is
+        -- on top again, in this session, not the next day
+        local cls = getmetatable(pu).__index
+        local tasks = {}
+        local origSched = UIMgr.scheduleIn
+        UIMgr.scheduleIn = function(_, sec, f) tasks[#tasks + 1] = { s = sec, f = f } end
+        cls._lm_live = pu
+        local toast = { toast = true }
+        local top = toast
+        UIMgr.getTopmostVisibleWidget = function() return top end
+        local function run_tasks()
+            local list = tasks
+            tasks = {}
+            for _, t in ipairs(list) do t.f() end
+        end
+        local ok, err = pcall(function()
+            Settings.save("last_update_check", nil)
+            shown = {}
+            pu:autoCheckUpdates()
+            check("4.15.2: a toast on top: no offer yet", #shown == 0 and cls.pending_offer ~= nil)
+            check("4.15.2: tried again in a few seconds", #tasks == 1 and tasks[1].s == cls.OFFER_RETRY)
+            top = guest
+            run_tasks()
+            check("4.15.2: Tascabile still on top: still waiting", #shown == 0 and #tasks == 1)
+            top = screen
+            run_tasks()
+            local b = shown[#shown]
+            check("4.15.2: back on the Home: the offer, the same day", b ~= nil and b.ok_text == "Aggiorna"
+                and b.text:find("99.0.0", 1, true) ~= nil)
+            check("4.15.2: offered once, nothing more waiting", cls.pending_offer == nil and #tasks == 0)
+            -- a book open: no timer while reading; the next Home (new FileManager) shows it
+            shown = {}
+            cls.pending_offer = { version = "99.0.0", notes = "" }
+            if okR and type(ReaderUI) == "table" then
+                ReaderUI.instance = { document = {} }
+                pu:offerPending()
+                ReaderUI.instance = nil
+                check("4.15.2: a book open: no offer and no timer", #shown == 0 and #tasks == 0
+                    and cls.pending_offer ~= nil)
+            end
+            local fm2 = { menu = { registerToMainMenu = function() end } }
+            local pu2 = setmetatable({ ui = fm2, path = pu.path, _updater_env = pu._updater_env }, getmetatable(pu))
+            -- a timer of a FileManager closed meanwhile stops, even with the Home on top:
+            -- the live FileManager shows the offer
+            top = toast
+            pu:offerPending()
+            check("4.15.2: (guard) the old FileManager waits", #tasks == 1)
+            cls._lm_live = pu2
+            top = screen
+            run_tasks()
+            check("4.15.2: a timer of a closed FileManager stops", #shown == 0 and #tasks == 0)
+            pu2:offerPending()
+            check("4.15.2: the next Home shows the waiting offer", #shown == 1 and cls.pending_offer == nil)
+            -- skipped meanwhile (Altro › Aggiornamenti): nothing
+            shown = {}
+            cls.pending_offer = { version = "99.0.0", notes = "" }
+            Settings.save("update_skipped", "99.0.0")
+            pu2:offerPending()
+            check("4.15.2: a version skipped meanwhile is not offered", #shown == 0 and cls.pending_offer == nil)
+            Settings.save("update_skipped", nil)
+        end)
+        UIMgr.scheduleIn, UIMgr.getTopmostVisibleWidget = origSched, origTop
+        cls._lm_live, cls.pending_offer = nil, nil
+        assert(ok, err)
         Glue._current = cur
         check("4.15.1: without getTopmostVisibleWidget (older KOReader): the offer, as in 4.15.0", offered(nil))
         check("4.15.1: the check is noted for Altro › Aggiornamenti even without the offer",
@@ -5553,6 +5619,10 @@ do
     check("A-6: main.lua: the automatic check after the Home, in the background",
         src:find("UIManager:scheduleIn(LibriMela.AUTO_CHECK_DELAY, check)", 1, true) ~= nil
         and src:find("Updater.checkInBackground(self:updaterEnv(), VERSION", 1, true) ~= nil)
+    -- 4.15.2: the new Home (after a book) shows an offer that waited, and is the live one
+    check("4.15.2: main.lua: the Home's start shows a waiting offer",
+        src:find("pcall(self.offerPending, self)\n", 1, true) ~= nil
+        and src:find("LibriMela._lm_live = self", 1, true) ~= nil)
 end
 
 print("== 4.15.0 G-5 / G-8: a head as tall as its right part, the title once on the shelf")
