@@ -2,6 +2,18 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.15.0 — 17/12/2026
+Nel fumetto di Tascabile il capitolo ha un nome e i suoi pulsanti; le raccolte di Tascabile si vedono in Libreria; la Home non aspetta più GitHub.
+
+- Nel capitolo di un fumetto di Tascabile, con un tocco al centro: in alto il nome del capitolo e della serie («Capitolo 181 · One Piece») al posto delle pagine rimanenti; in basso «◀ Capitolo» e «Capitolo ▶» accanto a «Menu» (prima erano solo in Temi e impostazioni, che restano). Con un Tascabile che lo permette, un tocco sul nome apre la scheda della serie. I libri non cambiano.
+- Raccolte: le raccolte di Tascabile (⋯ › Raccolte… su una serie) compaiono nel filtro «Raccolta» della Libreria e in Libreria › Raccolte e Altro › Raccolte, insieme a quelle di KOReader (serve un Tascabile che le comunichi).
+- Cronologia: il tocco lungo su un capitolo di Tascabile apre le stesse azioni della serie che ha in Home («Apri la scheda della serie», «Segna come letto»…), più «Togli dalla cronologia», invece delle azioni di un libro sul file del capitolo.
+- Il controllo giornaliero degli aggiornamenti parte qualche secondo dopo la Home e chiede a GitHub in sottofondo: con una rete lenta la Home risponde subito ai tocchi. Se nel frattempo hai aperto un libro, la proposta di aggiornare non compare sopra la pagina (la trovi in Altro › Aggiornamenti).
+- «Riavvia» dopo un aggiornamento (nella finestra e in Altro › Aggiornamenti) passa dal riavvio di KOReader: un libro aperto si chiude prima e la posizione di lettura è salvata.
+- Cerca: mentre si scrive c'è un solo campo, quello della finestra con la tastiera; il campo della pagina torna quando la finestra si chiude.
+- Home, scaffale: sotto una copertina senza immagine c'è l'autore, non di nuovo il titolo già scritto sulla copertina.
+- Per chi fa plugin: Content API MINOR 5 (campo `collections` delle voci), UI API MINOR 11 (`screenHead` con `grow`: la testata cresce fino all'altezza di ciò che sta a destra e la riga nera passa sotto, per l'«Esplora» di Tascabile).
+
 ## 4.14.8 — 16/12/2026
 Piccole correzioni dalla revisione della 4.14.6.
 
