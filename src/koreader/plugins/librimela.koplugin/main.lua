@@ -452,23 +452,35 @@ end
 -- `o.install` (S-09): the row already said «Aggiorna»: install without asking again.
 function LibriMela:checkUpdatesNow(done, o)
     local run = function()
-        local msg = InfoMessage:new{ text = "Controllo degli aggiornamenti…" }
-        UIManager:show(msg)
-        if UIManager.forceRePaint then UIManager:forceRePaint() end
-        local rel, info = Updater.check(self:updaterEnv(), VERSION)
-        UIManager:close(msg)
-        Settings.save("last_update_check", os.time())
-        self:noteUpdateCheck(rel, info)
-        if type(done) == "function" then pcall(done) end
-        if rel and type(o) == "table" and o.install then
-            self:installUpdate(rel)
-        elseif rel then
-            self:offerUpdate(rel, false)
-        elseif rel == false then
-            UIManager:show(InfoMessage:new{ text = "LibriMela è aggiornato: versione " .. VERSION .. "." })
-        else
-            UIManager:show(InfoMessage:new{ text = "Controllo non riuscito.\n" .. tostring(info) })
-        end
+        -- 4.17.0 (X-2): the request runs in a subprocess (before, KOReader stood still until
+        -- GitHub answered) and the wait says so, with «Annulla»
+        local ButtonDialog = require("ui/widget/buttondialog")
+        local wait
+        wait = ButtonDialog:new{
+            title = "Controllo degli aggiornamenti…\nIn attesa di GitHub", title_align = "center", dismissable = false,
+            buttons = { { { text = "Annulla", callback = function()
+                Updater.cancelCheck()
+                UIManager:close(wait)
+            end } } },
+        }
+        UIManager:show(wait)
+        -- the daily check may be running: this one, asked by hand, takes its place
+        Updater.cancelCheck()
+        Updater.checkInBackground(self:updaterEnv(), VERSION, function(rel, info)
+            UIManager:close(wait)
+            Settings.save("last_update_check", os.time())
+            self:noteUpdateCheck(rel, info)
+            if type(done) == "function" then pcall(done) end
+            if rel and type(o) == "table" and o.install then
+                self:installUpdate(rel)
+            elseif rel then
+                self:offerUpdate(rel, false)
+            elseif rel == false then
+                UIManager:show(InfoMessage:new{ text = "LibriMela è aggiornato: versione " .. VERSION .. "." })
+            else
+                UIManager:show(InfoMessage:new{ text = "Controllo non riuscito.\n" .. tostring(info) })
+            end
+        end)
     end
     local ok, NetworkMgr = pcall(require, "ui/network/manager")
     if ok and type(NetworkMgr.runWhenOnline) == "function" then

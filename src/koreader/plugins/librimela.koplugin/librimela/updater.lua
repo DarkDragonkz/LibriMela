@@ -509,6 +509,15 @@ function Updater.checkInBackground(env, current, done, deps)
         finish(nil, "Controllo non riuscito: processo non avviato.")
         return true
     end
+    -- 4.17.0 (X-2): «Annulla» on the wait: the subprocess is stopped, done is not called
+    Updater._cancel = function()
+        if finished then return end
+        finished = true
+        Updater._checking = false
+        if type(ffiutil.terminateSubProcess) == "function" then pcall(ffiutil.terminateSubProcess, pid) end
+        pcall(ffiutil.readAllFromFD, read_fd)
+        UIManager:scheduleIn(2, function() pcall(ffiutil.isSubProcessDone, pid) end)
+    end
     local waited, interval = 0, 0.5
     local deadline = Updater.TOTAL_TIMEOUT + Updater.ASYNC_GRACE
     local step
@@ -518,6 +527,7 @@ function Updater.checkInBackground(env, current, done, deps)
         if not ok then finish(nil, "Controllo non riuscito: " .. tostring(err)) end
     end
     step = function()
+        if finished then return end -- stopped with «Annulla»
         local n = ffiutil.getNonBlockingReadSize(read_fd)
         local exited = ffiutil.isSubProcessDone(pid)
         if (n and n > 0) or exited then
@@ -545,6 +555,14 @@ function Updater.checkInBackground(env, current, done, deps)
     end
     UIManager:scheduleIn(interval, poll)
     return true
+end
+
+--- 4.17.0 (X-2): stops the check in progress, if any (its done is not called).
+function Updater.cancelCheck()
+    local cancel = Updater._checking and Updater._cancel
+    Updater._cancel = nil
+    if type(cancel) == "function" then cancel() return true end
+    return false
 end
 
 --- Download + verify. Returns the local ZIP path, or nil, message.

@@ -5612,6 +5612,13 @@ do
     while #tasks > 0 and n < 1000 and not got do n = n + 1; runTasks(1) end
     check("A-6: no answer within the time: subprocess stopped, an error", got and got.rel == nil and called("terminate")
         and tostring(got.info):find("120", 1, true) ~= nil, got and tostring(got.info))
+    -- X-2 (4.17.0): «Annulla» stops the subprocess, done is not called, a new check starts
+    got, tasks, calls = nil, {}, {}
+    U.checkInBackground(env, "3.0.0", function(rel, info) got = { rel = rel, info = info } end, { ffiutil = silent, UIManager = um })
+    check("X-2: cancelCheck stops the check", U.cancelCheck() == true and called("terminate") and U._checking == false)
+    n = 0
+    while #tasks > 0 and n < 20 do n = n + 1; runTasks(1) end
+    check("X-2: stopped: no answer, nothing left running", got == nil and #tasks == 0 and U.cancelCheck() == false)
     -- one check at a time
     U._checking = true
     check("A-6: a second check while one runs does not start", U.checkInBackground(env, "3.0.0", function() end,
