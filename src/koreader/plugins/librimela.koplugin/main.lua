@@ -63,7 +63,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.17.0"
+local VERSION = "4.17.1"
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -169,12 +169,17 @@ function LibriMela:init()
 
     if not Settings.isOn("enabled") then return end
 
+    local FirstRun = require("librimela/firstrun")
+    local fresh = FirstRun.isFresh()
     -- one-time safety copy of KOReader's settings files
     if not Settings.read("file_backup_done") then
         local ok, err = pcall(Backup.fileBackup)
         if not ok then logger.warn("LibriMela: backup failed", err)
         elseif not err then logger.warn("LibriMela: settings backup not saved") end
     end
+    -- 4.17.1 (L-6, L-7): home folder and keyboard, after the copy
+    local okR, errR = pcall(FirstRun.run, fresh)
+    if not okR then logger.warn("LibriMela: first start settings", errR) end
 
     -- real Inter Bold for bold UI text when the menus use Inter
     local fm = G_reader_settings:readSetting("fontmap")
@@ -301,7 +306,7 @@ function LibriMela:initFileManager()
     self._lm_fm_pending = true
     UIManager:nextTick(function()
         self:showStandalone()
-        if not Settings.read("welcome_shown") then self:showWelcome() end
+        if not Settings.read("welcome_shown") then self:showWelcome() else self:showHomeNotice() end
         -- 4.15.0 (A-6): after the Home is drawn, not in the same tick
         local function check()
             pcall(self.autoCheckUpdates, self)
@@ -985,11 +990,12 @@ end
 --- LM-007a: the first-start text, for the 4.x interface (pure, tested).
 --- 4.10.18 (review LM-core B4): backed_up == false (the first copy failed, e.g. disk
 --- full) says so instead of "copy saved".
-function LibriMela.welcomeText(version, backed_up)
+function LibriMela.welcomeText(version, backed_up, home)
     local copy = backed_up == false
         and "La copia delle tue impostazioni non è riuscita: puoi rifarla da Avanzate › Backup e ripristino."
         or "Una copia delle tue impostazioni è stata salvata in koreader/settings/librimela_backup/."
     return "LibriMela " .. tostring(version) .. " installato.\n\n"
+        .. (home and "• " .. require("librimela/firstrun").homeText(home) .. "\n" or "")
         .. "• La Home di LibriMela: menu in alto › scheda Impostazioni › LibriMela › Home e interfaccia › «Home LibriMela». Lì c'è anche «Avvia KOReader nella Home».\n"
         .. "• Nel libro: tocca in alto per il menu (la scheda «Libro» ha luce, Wi-Fi e notte); scorri dal basso per «Testo e pagina».\n"
         .. "• Per tema, barra di stato e gesti in un colpo: nel libro, menu in alto › scheda Testo › LibriMela › «Configurazione consigliata».\n\n"
@@ -997,12 +1003,24 @@ function LibriMela.welcomeText(version, backed_up)
 end
 
 function LibriMela:showWelcome(after)
+    local home = Settings.read("home_created")
+    Settings.save("home_created", nil)
     Settings.save("welcome_shown", true)
     Settings.flush()
     UIManager:show(InfoMessage:new{
-        text = LibriMela.welcomeText(VERSION, Settings.read("file_backup_done") ~= nil),
+        text = LibriMela.welcomeText(VERSION, Settings.read("file_backup_done") ~= nil, home),
         dismiss_callback = after and function() UIManager:nextTick(after) end,
     })
+end
+
+--- L-7: after an update, the home folder LibriMela has just set (a new installation reads
+--- it in the welcome).
+function LibriMela:showHomeNotice()
+    local home = Settings.read("home_created")
+    if not home then return end
+    Settings.save("home_created", nil)
+    Settings.flush()
+    UIManager:show(InfoMessage:new{ text = require("librimela/firstrun").homeText(home) })
 end
 
 --- One tap setup (reader only): status bar + palette + gesture + theme.

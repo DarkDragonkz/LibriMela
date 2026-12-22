@@ -2,6 +2,13 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.17.1 — 23/12/2026
+Per chi installa da zero: Libreria senza file interni di KOReader, cartella «books» pronta e tastiera sullo schermo attiva.
+
+- La Libreria, la Home e Cerca non mostrano più come libri i file di KOReader (icone, copertine in memoria, `crash.log`, guide), le cartelle di sistema del Kindle, le immagini sciolte e i log.
+- Kindle senza cartella HOME: LibriMela usa la cartella «books», la crea se non c'è e la imposta come HOME di KOReader; un messaggio dice dove copiare i libri. I libri in «documents» non compaiono finché non li sposti o non scegli un'altra cartella HOME. Una cartella HOME già scelta non cambia.
+- Prima installazione su uno schermo touch: la tastiera sullo schermo è attiva anche se KOReader crede che ce ne sia una vera. Si spegne da Dispositivo › Tastiera e resta spenta. Aggiornando non cambia niente.
+
 ## 4.17.0 — 22/12/2026
 Dall'intervista sull'interfaccia: la copertina apre la serie e il resto il capitolo, «⋯» ovunque, arancio più carico, stati con gli stessi nomi.
 
