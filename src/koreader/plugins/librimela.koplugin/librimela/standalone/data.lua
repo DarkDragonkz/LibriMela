@@ -141,6 +141,7 @@ function Data.bookInfo(fp)
             or ((it.kind == "comic" or it.kind == "manga") and "serie" or nil)
         return { title = it.title or "", authors = it.authors, percent = R.progress and R.progress(it) or nil,
             percent_label = plabel,
+            own_status = type(it.status_label) == "string" and it.status_label ~= "" and it.status_label or nil,
             caption = it.caption, status = Data.extStatus(it), kind = Data.kindLabel(fp), search_text = it.search_text,
             has_cover = it.cover_file ~= nil, indexed = true, ext = true,
             source = Data.sourceOf({ ext = { item = it, provider = prov or {} } }),
@@ -775,9 +776,22 @@ end
 -- "reading", "abandoned" (on hold), "complete".
 Data.STATUSES = { "any", "reading", "new", "abandoned", "complete" }
 Data.STATUS_LABELS = { any = "Tutti gli stati", reading = "In lettura", new = "Da leggere",
-    abandoned = "In pausa", complete = "Finiti" } -- S-07: «Finito» as KOReader and the Statistiche
---- The same statuses for one book (rows, cards): singular.
-Data.STATUS_ROW = { reading = "In lettura", new = "Da leggere", abandoned = "In pausa", complete = "Finito" }
+    abandoned = "Abbandonati", complete = "Completati" }
+--- The same statuses for one book (rows, cards): singular. 4.17.0 (X-5, choice of the
+-- user): one name in both plugins, Tascabile's and AniList's (before «Finito», «In
+-- pausa»); only the words, KOReader's values stay "complete" and "abandoned".
+Data.STATUS_ROW = { reading = "In lettura", new = "Da leggere", abandoned = "Abbandonato", complete = "Completato" }
+-- a series (provider item)
+Data.STATUS_ROW_SERIES = { reading = "In lettura", new = "Da leggere", abandoned = "Abbandonata", complete = "Completata" }
+
+--- Pure: the status of `info` (Data.bookInfo) in words: a series agrees with «la serie»,
+-- and the provider's own word wins (Content API MINOR 6: a series «In pausa» on
+-- AniList is not abandoned, KOReader has one status for both).
+function Data.statusText(info)
+    if type(info) ~= "table" or not info.status then return nil end
+    if not info.ext then return Data.STATUS_ROW[info.status] end
+    return info.own_status or Data.STATUS_ROW_SERIES[info.status]
+end
 
 --- 4.10.3: the statuses a reader can give a book (KOReader's «Book status»;
 -- «Da leggere» is only a book never opened).
@@ -2026,7 +2040,7 @@ function Data.finishedEntries()
 end
 
 --- Statuses kept out of "Continua a leggere": finished and set aside (KOReader's
--- "abandoned", shown as "In pausa").
+-- "abandoned", shown as «Abbandonato»).
 Data.NOT_CONTINUING = { complete = true, abandoned = true }
 
 --- "Continua a leggere": the first n entries that are neither finished nor set

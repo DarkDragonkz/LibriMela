@@ -26,7 +26,8 @@ T.COLOR = {
     track = "#CCCCCC",        -- empty part of progress bars
     placeholder = "#DDDDDD",  -- cover without image
     disabled = "#999999",
-    accent = "#E8590C",       -- orange (colour rendering only)
+    -- 4.17.0 (X-3, UX interview): towards brick (was #E8590C, pale on the Colorsoft)
+    accent = "#C2410C",       -- orange (colour rendering only)
     danger = "#B3261E",       -- destructive action label («Ripristina tema»)
     on_accent = "#FFFFFF",
 }
@@ -57,6 +58,10 @@ T.LENGTH = {
     button_h = 44,
     track_h = 5,          -- progress bar of a card
 }
+
+--- 4.17.0 (X-3): the orange marks are thicker where they are orange (the Kaleido filter
+-- washes out thin ones); in black and white the lengths above stay. Read by UI.len.
+T.COLOR_LENGTH = { accent_bar = 5, mark = 12, track_h = 7 }
 
 T.FONT_SIZE = {
     title_large = 26,  -- «Home», «Libreria», … (serif; 42 until 4.15, L-1)

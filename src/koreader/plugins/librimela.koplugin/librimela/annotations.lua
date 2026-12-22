@@ -375,7 +375,7 @@ function AN:tocRow(row, w)
         -- 4.12.0 (mockup «Indice»): the chapter being read on grey, with the orange
         -- square and «SEI QUI · PAGINA 128» under its title
         local VerticalGroupT = require("ui/widget/verticalgroup")
-        local m = px(Tok.LENGTH.mark)
+        local m = px(UI.len("mark"))
         local tw = w - pw - indent - m - px(18)
         local here = "Sei qui"
         local cp = self:currentPageNumber()

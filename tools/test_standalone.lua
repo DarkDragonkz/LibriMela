@@ -3139,7 +3139,7 @@ do
     check("colour rendering off: greys", W.heatColors() == W.HEAT and W.chartColors() == W.CHART_GREY)
     scr.isColorEnabled = function() return true end
     check("colour rendering on: orange scale", W.colorOn() and W.heatColors() == W.HEAT_COLOR
-        and W.chartColors().today == "#E8590C")
+        and W.chartColors().today == "#C2410C")
     check("colour scale: 5 levels, level 0 stays grey", #W.HEAT_COLOR == #W.HEAT and W.HEAT_COLOR[1] == W.HEAT[1])
     local used = {}
     local bb = { paintRect = function() used[#used + 1] = "grey" end, paintRectRGB32 = function() used[#used + 1] = "rgb" end }
@@ -3352,7 +3352,7 @@ do
     check("summary: source and new (S-07: «Libri tuoi», was «Sul dispositivo»)", text == "Libri tuoi · Con capitoli nuovi", text)
     check("prefs: Scaricati kept, summary (4.10.6)", Lib.validPrefs({ device = true }).device == true
         and Lib.validPrefs({ device = "yes" }).device == nil and Lib.summary({ device = true }) == "Capitoli scaricati")
-    check("status: In pausa listed", Data.STATUS_LABELS.abandoned == "In pausa")
+    check("X-5: status filter: «Abbandonati»", Data.STATUS_LABELS.abandoned == "Abbandonati")
 end
 
 print("== Home (D4.10): shelves, collections")
@@ -3780,8 +3780,8 @@ do
         and info.percent == 0.5 and info.storage == "cache" and info.storage_label == "In cache" and info.favorite == true)
     local row_ok = true
     for k in pairs(Data.STATUS_LABELS) do if k ~= "any" and not Data.STATUS_ROW[k] then row_ok = false end end
-    check("row status labels: one per status, singular (S-07: «Finito», as KOReader)", row_ok and Data.STATUS_ROW.complete == "Finito")
-    check("Data: abandoned -> In pausa", Data.extStatus({ status = "abandoned" }) == "abandoned"
+    check("row status labels: one per status, singular (X-5: «Completato»)", row_ok and Data.STATUS_ROW.complete == "Completato")
+    check("Data: abandoned -> abandoned", Data.extStatus({ status = "abandoned" }) == "abandoned"
         and Data.extStatus({}) == "reading" and Data.extStatus({ unread = true }) == "new")
     local lib = { { file = p1, ext = { provider = new, item = items[1] } },
         { file = Data.extPath("new", "s3"), ext = { provider = new, item = { key = "s3", title = "On", storage = "online" } } } }
@@ -3853,8 +3853,8 @@ do
     check("top line: time and pages", BM.topLine({ secs = 600, pages = 12 }, fmt) == "10 min · 12 pagine"
         and BM.topLine({ secs = 60, pages = 1 }, fmt) == "1 min · 1 pagina" and BM.topLine({ secs = 0 }, fmt) == "0 min"
         and BM.topLine({ secs = 12, pages = 2 }, fmt) == "meno di 1 min · 2 pagine")
-    check("finished label: day and month", BM.finishedLabel("2026-12-05") == "Finito il 5 dicembre"
-        and BM.finishedLabel("2026-01-31T10:00") == "Finito il 31 gennaio" and BM.finishedLabel("ieri") == nil
+    check("finished label: day and month", BM.finishedLabel("2026-12-05") == "Completato il 5 dicembre"
+        and BM.finishedLabel("2026-01-31T10:00") == "Completato il 31 gennaio" and BM.finishedLabel("ieri") == nil
         and BM.finishedLabel(nil) == nil and BM.finishedLabel("2026-13-01") == nil)
     local entries = {
         { file = "/b/a.epub", status = "complete", modified = "2026-03-02", title = "A" },
@@ -3879,7 +3879,7 @@ do
     for i = 1, 23 do list[i] = { n = i } end
     local s3 = BM.slice(list, 10, 3)
     check("slice: last page with the ranks", #s3 == 3 and s3[1].rank == 21 and s3[1].item.n == 21 and s3[3].rank == 23)
-    check("titles and counts", BM.title("top") == "Più letti" and BM.title("finished", 2026) == "Finiti nel 2026"
+    check("titles and counts", BM.title("top") == "Più letti" and BM.title("finished", 2026) == "Completati nel 2026"
         and BM.countLabel(0) == "Nessun libro" and BM.countLabel(1) == "1 libro" and BM.countLabel(4) == "4 libri")
     -- the file of a statistics entry (LM-114: tap opens the book)
     local merged = Data.mergeBooks({
@@ -4611,7 +4611,7 @@ do
     check("setBookStatus: without KOReader's helper -> false", Data.setBookStatus("/b/x.epub", "reading") == false)
     for _, n in ipairs(names) do package.loaded[n] = saved[n] end
     check("SET_STATUSES have labels", Data.STATUS_ROW[Data.SET_STATUSES[1]] == "In lettura"
-        and Data.STATUS_ROW[Data.SET_STATUSES[2]] == "In pausa" and Data.STATUS_ROW[Data.SET_STATUSES[3]] == "Finito")
+        and Data.STATUS_ROW[Data.SET_STATUSES[2]] == "Abbandonato" and Data.STATUS_ROW[Data.SET_STATUSES[3]] == "Completato")
     local h = io.open(PLUGIN_DIR .. "/librimela/standalone/book_actions.lua", "r"); local src = h:read("*a"); h:close()
     check("Libreria: «Stato…» in the book menu, current status checked",
         src:find('text = "Stato…"', 1, true) and src:find("checked = cur == s", 1, true) and true or false)
@@ -5900,8 +5900,14 @@ do
         and src("standalone/quick.lua"):find('label = "Ridisegna"', 1, true) ~= nil
         and src("reader_tab.lua"):find('label = "Aggiorna"', 1, true) == nil
         and src("standalone/quick.lua"):find('label = "Aggiorna"', 1, true) == nil)
-    -- finished: «Finiti» as KOReader's «Finito» and the Statistiche
-    check("S-07: «Finiti» filter", Data.STATUS_LABELS == nil or Data.STATUS_LABELS.complete == "Finiti")
+    check("S-07 / X-5: «Completati» filter", Data.STATUS_LABELS == nil or Data.STATUS_LABELS.complete == "Completati")
+    if Data.statusText then
+        check("X-5: a book «Completato», a series «Completata» / «Abbandonata»",
+            Data.statusText({ status = "complete" }) == "Completato" and Data.statusText({ status = "abandoned" }) == "Abbandonato"
+            and Data.statusText({ status = "complete", ext = true }) == "Completata"
+            and Data.statusText({ status = "abandoned", ext = true }) == "Abbandonata" and Data.statusText({}) == nil)
+        check("X-5: the provider's own word («In pausa») wins", Data.statusText({ status = "abandoned", ext = true, own_status = "In pausa" }) == "In pausa")
+    end
     -- S-12: a provider's comic in «Continua a leggere»: the bar's percent is named
     local saved = { lookup = Data.extLookup, isExt = Data.isExt }
     Data.isExt = function() return true end
@@ -6114,7 +6120,7 @@ do
     local Data = require("librimela/standalone/data")
     local Nav = require("librimela/standalone/nav")
     local R = require("librimela/content/registry")
-    check("A-4: Content API MINOR 5", R.MINOR == 5 and type(R.itemCollections) == "function")
+    check("A-4: Content API MINOR 5 or later", R.MINOR >= 5 and type(R.itemCollections) == "function")
     local saved_rc = package.loaded["readcollection"]
     local RC = { coll = { favorites = { ["/b/dune.epub"] = {} }, Manga = { ["/b/berserk.cbz"] = {} } } }
     function RC:isFileInCollection(f, n) return self.coll[n] ~= nil and self.coll[n][f] ~= nil end

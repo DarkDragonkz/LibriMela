@@ -272,7 +272,9 @@ end
 -- MINOR 5 (LibriMela 4.15.0, A-4): optional item field `collections` = list of the names
 -- of the provider's collections the item is in; the Libreria's collection filter and the
 -- «Raccolte» sheet show them next to KOReader's (before, only «Preferiti» reached them).
-R.MINOR = 5
+-- MINOR 6 (LibriMela 4.17.0, X-5): optional item field `status_label` = the provider's own
+-- word for the reading status («In pausa», which `status` can only call "abandoned").
+R.MINOR = 6
 
 --- 4.15.0 (MINOR 5): the names of an item's `collections`, as a list of distinct
 -- non-empty strings (first one wins); anything else (not a table, names that are not
@@ -306,7 +308,7 @@ R.ACTION_INFO = {
     resume         = { text = "Riprendi",                icon = "page" },
     mark_read      = { text = "Segna come letto",        icon = "check" },
     mark_unread    = { text = "Segna come da leggere",   icon = "page" },
-    abandon        = { text = "Metti in pausa",          icon = "sleep" },
+    abandon        = { text = "Segna come abbandonata",  icon = "sleep" },
     favorite       = { text = "Aggiungi ai preferiti",   icon = "bookmark" },
     unfavorite     = { text = "Togli dai preferiti",     icon = "bookmark-on" },
     collections    = { text = "Raccolte…",               icon = "collections" },

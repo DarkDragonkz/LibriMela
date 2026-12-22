@@ -395,7 +395,7 @@ end
 function Library:row(it, w)
     local fp = it.file
     local info = Data.bookInfo(fp)
-    local status = info.status and Data.STATUS_ROW[info.status] or nil
+    local status = Data.statusText(info)
     -- provider items: only the statuses that say something beyond the caption
     if info.ext and info.status ~= "complete" and info.status ~= "abandoned" then status = nil end
     return W.listRow{

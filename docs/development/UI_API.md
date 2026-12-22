@@ -240,7 +240,7 @@ repository). Solo aggiunte:
 
 | Dove | Aggiunta |
 |---|---|
-| `tokens()` | `colors.highlight` = arancio di LibriMela (`#E8590C`, lo stesso di `UI.ACCENT`); `highlight_on` = `true` quando LibriMela lo usa (colori attivi, «Resa dei colori» accesa), altrimenti l'ospite disegna in nero come LibriMela. Di notte valgono le regole di `night` (inversione di KOReader) |
+| `tokens()` | `colors.highlight` = arancio di LibriMela (`#C2410C` dalla 4.17.0, prima `#E8590C`; lo stesso di `UI.ACCENT`); `highlight_on` = `true` quando LibriMela lo usa (colori attivi, «Resa dei colori» accesa), altrimenti l'ospite disegna in nero come LibriMela. Di notte valgono le regole di `night` (inversione di KOReader) |
 | `roundButton{ count }` | una stringa di sole cifre conta come numero (`"294"` → «99+»); le altre stringhe restano come sono |
 | `roundButton{ badge_outside = true }` | disco più piccolo (18 px logici, testo 10 pt) sull'angolo in alto a destra, fuori dall'icona; il widget diventa più grande di metà disco (9 px logici) a destra e in alto. Senza: come la MINOR 3 |
 | `menu{ items }` | `checked = true` su una voce: segno di spunta di LibriMela a sinistra, come nei fogli di LibriMela («Ordina per»); una voce con un'`icon` propria la tiene |

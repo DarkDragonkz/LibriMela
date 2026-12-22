@@ -129,6 +129,10 @@ end
 --- Accent to paint now ("#RRGGBB") or nil (grey mode: use ink).
 function UI.accent() return UI.paintHex(UI.ACCENT, UI.colorOn(), UI.nightMode()) end
 
+--- 4.17.0 (X-3): a length of the tokens for the screen in use: with the colours on
+-- the orange marks (accent_bar, mark, track_h) are thicker.
+function UI.len(name) return UI.colorOn() and T.COLOR_LENGTH[name] or T.LENGTH[name] end
+
 --- Flat progress track: `value` 0..1, done part in the accent (ink in grey mode)
 -- on a light grey track. Drawn with paintRectRGB32 in colour mode (paintRect
 -- would turn the orange into its grey).
@@ -199,7 +203,7 @@ function UI.trackWithPercent(width, value, o)
     local need = tw:getSize().w + UI.px(6)
     if need > pw then pw = math.min(need, math.floor(width / 2)) end
     return HorizontalGroup:new{ align = "center",
-        UI.Track:new{ width = math.max(1, width - pw), height = UI.px(o.height or 4), value = v },
+        UI.Track:new{ width = math.max(1, width - pw), height = UI.px(o.height or (UI.colorOn() and 6 or 4)), value = v },
         RightContainer:new{ dimen = Geom:new{ w = pw, h = UI.px(18) }, tw } }
 end
 
@@ -434,7 +438,7 @@ function UI.pill(o)
     if o.progress then
         -- a real progress bar inside the pill: grey track + black part, off the border
         -- (the old 4 px line sat on the bottom border and read as a stray underline)
-        local bar_h, bar_gap = UI.px(3), UI.px(9)
+        local bar_h, bar_gap = UI.px(UI.len("accent_bar")), UI.px(9)
         local bar = math.max(1, math.floor(inner * math.max(0, math.min(1, o.progress))))
         -- D98: the part read in the accent (ink in black and white), as everywhere
         local track = HorizontalGroup:new{ UI.Block:new{ width = bar, height = bar_h, color = "accent" } }
@@ -726,7 +730,7 @@ function UI.segmented(o)
     local w, h = o.width, UI.px(o.height or 50)
     local n = #o.items
     local iw = math.floor(w / n)
-    local bar_h = UI.px(T.LENGTH.accent_bar)
+    local bar_h = UI.px(UI.len("accent_bar"))
     local rule_h = UI.px(T.LENGTH.rule)
     local ih = h - rule_h
     local row = HorizontalGroup:new{ align = "top" }
@@ -874,7 +878,7 @@ end
 function UI.progress(o)
     local w = o.width
     local v = math.max(0, math.min(1, tonumber(o.value) or 0))
-    local h = UI.px(o.height or 6)
+    local h = UI.px(o.height or (UI.colorOn() and 8 or 6))
     local pw = o.show_percent and UI.px(48) or 0
     local bw = w - pw
     local done = v > 0 and math.max(h, math.floor(bw * v)) or 0

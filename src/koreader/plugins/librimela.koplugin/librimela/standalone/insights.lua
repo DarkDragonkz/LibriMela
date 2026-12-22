@@ -203,7 +203,7 @@ function Insights:build()
             UI.Tap:new{ name = "top:year", callback = function() self:openList("top", "year") end,
                 total("Quest'anno · " .. plural(d.books_year or 0, "libro", "libri") .. " ›", Data.formatDuration(s.year_secs), third) },
             UI.Tap:new{ name = "finished", callback = function() self:openList("finished") end,
-                total((fin == 1 and "Finito nel " or "Finiti nel ") .. self.year .. " ›", fin_value, w - 2 * third) },
+                total((fin == 1 and "Completato nel " or "Completati nel ") .. self.year .. " ›", fin_value, w - 2 * third) },
         }, W.px(56))
     end
 

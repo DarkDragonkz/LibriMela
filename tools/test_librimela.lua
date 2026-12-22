@@ -3729,7 +3729,17 @@ do
     -- UI API 1.5 (Tascabile requests 10, 11)
     check("1.5: a count written as digits is a number (\"294\" -> 99+)", UI.badgeText("294") == "99+"
         and UI.badgeText("7") == "7" and UI.badgeText("0") == nil and UI.badgeText("new") == "new")
-    check("1.5: orange of the tokens = UI.ACCENT", UI.ACCENT == "#E8590C")
+    check("1.5: orange of the tokens = UI.ACCENT", UI.ACCENT == "#C2410C")
+    -- X-3 (4.17.0): thicker orange marks with the colours on only
+    do
+        local T, was = require("librimela/tokens"), UI.colorOn
+        UI.colorOn = function() return false end
+        check("X-3: black and white: today's lengths", UI.len("accent_bar") == 3 and UI.len("mark") == 9 and UI.len("track_h") == 5)
+        UI.colorOn = function() return true end
+        check("X-3: colours on: thicker marks", UI.len("accent_bar") == 5 and UI.len("mark") == 12 and UI.len("track_h") == 7
+            and UI.len("rule_heavy") == T.LENGTH.rule_heavy)
+        UI.colorOn = was
+    end
     local okb, errb = pcall(function()
         local inside = UI.round{ icon = "search", size = 46, icon_size = 22, badge = 294, callback = function() end }
         local outside = UI.round{ icon = "search", size = 46, icon_size = 22, badge = 294, badge_outside = true, callback = function() end }

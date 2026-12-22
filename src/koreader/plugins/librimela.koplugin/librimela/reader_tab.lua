@@ -52,7 +52,7 @@ RT.ACTIONS = {
 RT.ACTION_ORDER = { "toc", "bookmarks", "search", "goto", "aa", "home" }
 RT.DEFAULT_ACTIONS = { "toc", "bookmarks", "search", "goto", "aa", "home" }
 
-RT.STATUS_LABEL = { reading = "In lettura", abandoned = "In pausa", complete = "Finito" }
+RT.STATUS_LABEL = { reading = "In lettura", abandoned = "Abbandonato", complete = "Completato" }
 
 --------------------------------------------------------------------------
 -- Settings
@@ -650,7 +650,7 @@ function RT.buildPanel(menu, plugin)
     if p.page then
         -- the page, then the bar as wide as the panel with a mark where each chapter starts
         add(UI.text(p.page, 13, { bold = true, max_width = inner }), px(6))
-        local bar_h, tick_h = px(5), px(13)
+        local bar_h, tick_h = px(UI.len("track_h")), px(13)
         local bar = OverlapGroup:new{ dimen = Geom:new{ w = inner, h = tick_h } }
         local track = UI.Track:new{ width = inner, height = bar_h, value = d.percent }
         track.overlap_offset = { 0, math.floor((tick_h - bar_h) / 2) }

@@ -1,4 +1,4 @@
-# Content Provider API di LibriMela (versione 1, MINOR 5)
+# Content Provider API di LibriMela (versione 1, MINOR 6)
 
 Permette a un altro plugin (oggi Tascabile) di mostrare i suoi contenuti nella Home,
 nella Libreria e in Cerca di LibriMela, **una voce per contenuto** (per esempio una
@@ -136,12 +136,13 @@ fondo.
 
 | Campo | Valori | Uso |
 |---|---|---|
-| `status` | `"unread"`, `"reading"`, `"finished"`, `"abandoned"` | stato di lettura: Da leggere, In lettura, Terminato, In pausa (righe e filtro «Stato»). Vince su `unread` |
+| `status` | `"unread"`, `"reading"`, `"finished"`, `"abandoned"` | stato di lettura: Da leggere, In lettura, Completata, Abbandonata (righe e filtro «Stato»). Vince su `unread` |
 | `progress` | numero 0..1 | barra e percentuale nelle righe e nella scheda di Continua a leggere. **Lo decide il fornitore**: LibriMela non calcola mai una percentuale per una voce |
 | `progress_label` | stringa breve | (MINOR 3, LibriMela 4.10.37, facoltativo) che cosa misura `progress`: LibriMela lo scrive prima della percentuale nella scheda di Continua a leggere («serie 17%»). Senza, un fumetto o un manga (`kind` `comic` o `manga`) scrive «serie», un libro nessun nome. Serve quando anche `caption` ha una percentuale (quella del capitolo, «Numero 2 · 12%»): così le due hanno un nome |
 | `storage` | `"saved"`, `"downloaded"`, `"cache"`, `"imported"`, `"online"` | provenienza: In libreria, Scaricato, In cache, Importato, Solo online. Vince su `offline`. Dalla 4.10.6: «Solo offline» conta `downloaded`, `imported` e `cache` (non `saved`, che è una serie in libreria **senza** file, né `online`); il filtro «Scaricati» conta solo `downloaded` e `imported`, cioè le serie del Download Manager del fornitore |
 | `favorite` | bool | in `bookInfo` (`favorite`); dalla 4.10.6 la voce compare nel filtro «Preferiti» della Libreria insieme ai Preferiti di KOReader |
 | `collections` | lista di stringhe | (MINOR 5, LibriMela 4.15.0, facoltativo) i nomi delle raccolte **del fornitore** in cui sta la voce (in Tascabile: «⋯ › Raccolte…»). Il filtro «Raccolta» della Libreria, Libreria › Raccolte e Altro › Raccolte elencano anche questi nomi accanto alle raccolte di KOReader; scelto un nome, passano le voci che lo hanno nella lista (e i libri della raccolta di KOReader con lo stesso nome, se c'è). Valori sbagliati (non una tabella, nomi non stringa o vuoti) si ignorano senza errori; il nome `favorites` è riservato ai Preferiti (per quelli resta `favorite`). Aggiungere o togliere una voce da una raccolta resta un'azione del fornitore (`collections` di `item_actions`): LibriMela legge soltanto |
+| `status_label` | stringa | (MINOR 6, LibriMela 4.17.0, facoltativo) la parola del fornitore per lo stato di lettura, mostrata al posto di quella di LibriMela: `"In pausa"` di Tascabile e AniList, che in `status` è `"abandoned"` come «Abbandonata» |
 
 ID stabile tra fornitori: `reg.uid(p, key)` → `"<id>:<key>"`. Il `key` resta l'identità
 dentro il fornitore e non deve cambiare tra un avvio e l'altro. La stessa serie da due fonti
@@ -154,7 +155,7 @@ Compatibilità: `unread = true` vale `status = "unread"`; `offline = true/false`
 
 | Funzione | Descrizione |
 |---|---|
-| `MINOR` | `5` (2 dalla 4.10.10: `updated_time`; 3 dalla 4.10.37: `progress_label`; 4 dalla 4.11.1: `items(opts)` con `new_badge`; 5 dalla 4.15.0: `collections` delle voci) |
+| `MINOR` | `6` (2 dalla 4.10.10: `updated_time`; 3 dalla 4.10.37: `progress_label`; 4 dalla 4.11.1: `items(opts)` con `new_badge`; 5 dalla 4.15.0: `collections` delle voci; 6 dalla 4.17.0: `status_label`) |
 | `ACTION_INFO`, `ACTION_ORDER`, `STATUSES`, `STORAGE`, `STORAGE_LABEL` | tabelle delle azioni standard, degli stati e delle provenienze |
 | `capabilities(p)` | insieme delle capacità |
 | `itemActions(p, key, origin)` | azioni normalizzate di una voce (mai vuoto: «Apri») |

@@ -103,7 +103,7 @@ function Home:build()
         add(W.sectionLabel("Continua a leggere", w), W.px(W.SECTION_LABEL_H))
         local card = self:card(cont[1], w)
         add(card, card:getSize().h)
-        local row_h = W.px(W.READING_ROW_H) + W.px(W.T.LENGTH.rule_row + 1)
+        local row_h = W.px(W.READING_ROW_H) + W.px(require("librimela/ui").len("accent_bar"))
         local tgap0 = W.px(18)
         local shelf_min = W.px(8) + W.px(W.TABS_H) + W.px(8) + W.tileHeight(math.floor((w - 3 * tgap0) / 4), true)
         for i = 2, #cont do

@@ -454,7 +454,7 @@ end
 W.SECTION_LABEL_H = 30
 function W.sectionLabel(label, w, right)
     local h = px(W.SECTION_LABEL_H)
-    local m = px(T.LENGTH.mark)
+    local m = px(UI.len("mark"))
     local left = HorizontalGroup:new{ align = "center",
         UI.Block:new{ width = m, height = m, color = "accent" },
         HorizontalSpan:new{ width = px(8) },
@@ -536,8 +536,8 @@ function W.tabs(items, active, on_tap, w, right)
             padding = 0, fgcolor = hex(on and W.C.ink or W.C.text2) }
         local lw = label:getSize().w
         local look = VerticalGroup:new{ align = "left", label, VerticalSpan:new{ width = px(4) },
-            on and UI.Block:new{ width = lw, height = px(T.LENGTH.accent_bar), color = "accent" }
-                or VerticalSpan:new{ width = px(T.LENGTH.accent_bar) } }
+            on and UI.Block:new{ width = lw, height = px(UI.len("accent_bar")), color = "accent" }
+                or VerticalSpan:new{ width = px(UI.len("accent_bar")) } }
         table.insert(row, UI.Tap:new{ name = "tab:" .. it.id, callback = function() on_tap(it.id) end,
             require("ui/widget/container/bottomcontainer"):new{ dimen = Geom:new{ w = lw, h = h }, look } })
     end
@@ -730,7 +730,7 @@ function W.readingCard(o)
         RightContainer:new{ dimen = Geom:new{ w = text_w, h = lh }, button } }
     local foot = VerticalGroup:new{ align = "left" }
     if #stats > 0 then
-        table.insert(foot, UI.Track:new{ width = text_w, height = px(T.LENGTH.track_h), value = stats[1].pct / 100,
+        table.insert(foot, UI.Track:new{ width = text_w, height = px(UI.len("track_h")), value = stats[1].pct / 100,
             fill = stats[1].fill })
         table.insert(foot, VerticalSpan:new{ width = px(10) })
     end
@@ -791,7 +791,7 @@ function W.readingRow(o)
     if o.more_callback then
         table.insert(group, RightContainer:new{ dimen = Geom:new{ w = o.width, h = h }, moreTap(o, more_w, h) })
     end
-    local bar = UI.RuleProgress:new{ width = o.width, rule_h = px(T.LENGTH.rule_row), bar_h = px(T.LENGTH.accent_bar),
+    local bar = UI.RuleProgress:new{ width = o.width, rule_h = px(T.LENGTH.rule_row), bar_h = px(UI.len("accent_bar")),
         start = cw + gap, value = pct and pct / 100 or 0 }
     return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
         VerticalGroup:new{ align = "left", group, bar } }
@@ -916,7 +916,7 @@ W.HEAT = { "#E6E6E6", "#BDBDBD", "#8C8C8C", "#555555", "#1C1C1C" }
 -- 4.1.1: with KOReader's colour rendering on (the Colorsoft's colour mode) the charts
 -- use an orange scale, saturated enough for the Kaleido filter; greys otherwise.
 W.HEAT_COLOR = { "#E6E6E6", "#FFD8A8", "#FFA94D", "#F76707", "#C2410C" }
-W.CHART_COLOR = { today = "#E8590C", day = "#FFA94D", ring = "#E8590C" }
+W.CHART_COLOR = { today = T.COLOR.accent, day = "#FFA94D", ring = T.COLOR.accent }
 W.CHART_GREY = { today = "#000000", day = "#9A9A9A", ring = "#1C1C1C" }
 
 -- 4.10.19 (review LM-ui B3): one colour check for every screen, UI.colorOn

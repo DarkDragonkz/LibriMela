@@ -234,7 +234,7 @@ local function segmented(o)
         local LineWidget = req("ui/widget/linewidget")
         local total = ih + 2 * pad
         local rule_h = UI.px(Tok.LENGTH.rule)
-        local bar_h = UI.px(Tok.LENGTH.accent_bar)
+        local bar_h = UI.px(UI.len("accent_bar"))
         local cw = math.floor(w / math.max(1, n))
         local hg = HorizontalGroup:new{ align = "top" }
         local taps = {}
@@ -598,7 +598,7 @@ function CP.nameLabel(text, width, enabled)
     local TextWidget = req("ui/widget/textwidget")
     local okW, W = pcall(req, "librimela/standalone/widgets")
     local caps = okW and type(W) == "table" and W.caps or string.upper
-    local m = UI.px(Tok.LENGTH.mark)
+    local m = UI.px(UI.len("mark"))
     local gap = UI.px(8)
     return HorizontalGroup:new{ align = "center",
         UI.Block:new{ width = m, height = m, color = enabled and "accent" or Tok.COLOR.disabled },

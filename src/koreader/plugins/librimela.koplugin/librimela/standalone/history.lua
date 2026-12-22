@@ -102,7 +102,7 @@ end
 function History:row(e, w)
     local fp = e.file
     local info = self:info(fp)
-    local status = info.status and Data.STATUS_ROW and Data.STATUS_ROW[info.status] or nil
+    local status = Data.statusText(info)
     local when = HM.time(e.time)
     local kind = info.kind
     if when then kind = W.hasText(kind) and (when .. " · " .. kind) or when end

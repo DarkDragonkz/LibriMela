@@ -295,7 +295,7 @@ function TMR.restyleBar(menu)
     end
     -- D98: at least the accent bar's thickness plus the rule (the orange line must read)
     vg[2] = tabLineClass():new{ bar = bar, width = bar.bar_sep.dimen.w,
-        height = math.max(bar.bar_sep.dimen.h, px(Tok.LENGTH.accent_bar + 1)) }
+        height = math.max(bar.bar_sep.dimen.h, px(req("librimela/ui").len("accent_bar") + 1)) }
     bar._lm_restyled = true
 end
 

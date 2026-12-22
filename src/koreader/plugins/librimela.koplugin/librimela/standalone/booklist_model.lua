@@ -49,12 +49,12 @@ function BM.topLine(e, format_duration)
     return table.concat(parts, " · ")
 end
 
---- "2026-12-05" -> "Finito il 5 dicembre"; nil for a malformed date.
+--- "2026-12-05" -> "Completato il 5 dicembre"; nil for a malformed date.
 function BM.finishedLabel(date)
     local _, m, d = tostring(date or ""):match("^(%d%d%d%d)-(%d%d)-(%d%d)")
     m, d = tonumber(m), tonumber(d)
     if not (m and d and BM.MONTHS[m]) then return nil end
-    return "Finito il " .. d .. " " .. BM.MONTHS[m]
+    return "Completato il " .. d .. " " .. BM.MONTHS[m]
 end
 
 --- Finished books of `year` (entries of Data.finishedEntries), the last finished first.
@@ -108,7 +108,7 @@ end
 
 --- Title of the screen.
 function BM.title(mode, year)
-    if mode == "finished" then return "Finiti nel " .. tostring(year) end
+    if mode == "finished" then return "Completati nel " .. tostring(year) end
     return "Più letti"
 end
 

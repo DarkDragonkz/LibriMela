@@ -153,7 +153,7 @@ function Search:bookRow(fp, i, w)
     return W.listRow{
         name = "search:book:" .. i, title = info.title, authors = info.authors, kind = info.kind,
         percent = info.percent, caption = info.caption,
-        status_label = not info.ext and info.status and Data.STATUS_ROW[info.status] or nil,
+        status_label = not info.ext and Data.statusText(info) or nil,
         ext = info.ext, source = info.source, offline = info.offline, new_count = info.new_count,
         width = w,
         cover = function(cw, ch)

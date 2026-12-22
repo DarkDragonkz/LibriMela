@@ -148,7 +148,7 @@ function BookList:row(slot, w)
     local title = W.hasText(info.title) and info.title or e.title or Data.fileTitle(fp or "")
     return W.listRow{
         name = "booklist:" .. rank, title = title, authors = cleanAuthors(info.authors),
-        kind = BM.finishedLabel(e.modified) or "Finito", width = w,
+        kind = BM.finishedLabel(e.modified) or "Completato", width = w,
         cover = self:coverFn(fp, title, info.authors, info.indexed),
         callback = function() self:openEntry(fp) end,
         hold_callback = function() self:bookInfo(fp) end,
@@ -167,8 +167,8 @@ function BookList:emptyState(w, h)
             text = "Nessun libro letto " .. BM.PERIOD_TEXT[st.period] .. "." }
     end
     return UI.emptyState{ width = w, height = h, icon = "check",
-        title = "Nessun libro finito nel " .. st.year,
-        text = "Un libro conta come finito quando KOReader lo segna «Finito»: "
+        title = "Nessun libro completato nel " .. st.year,
+        text = "Un libro conta quando il suo stato è «Completato»: "
             .. "alla fine del libro o dallo stato del libro." }
 end
 
