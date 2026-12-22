@@ -5701,5 +5701,49 @@ do
         and read("librimela/standalone/home.lua"):find("W.coverTile{", 1, true) ~= nil)
 end
 
+do -- 4.17.1 (L-6, L-7): what a first start sets in KOReader
+    local FR, S = require("librimela/firstrun"), require("librimela/settings")
+    local function disk(dirs, ok)
+        local made = {}
+        return { made = made, names = function() local o = {}; for d in pairs(dirs) do o[#o + 1] = d:match("([^/]+)$") end; return o end,
+            isDir = function(p) return dirs[p] == true end,
+            mkdir = function(p) made[#made + 1] = p; if ok ~= false then dirs[p] = true end end }
+    end
+    local kindle = { home_dir = "/mnt/us", isKindle = function() return true end, isTouchDevice = function() return true end }
+    local kobo = { home_dir = "/mnt/onboard", isKindle = function() return false end, isTouchDevice = function() return true end }
+    local function gs(t) local s = LuaSettings:open("fr-" .. tostring(t)); s.data = t; return s end
+
+    local g, d = gs({}), disk({ ["/mnt/us/documents"] = true })
+    check("L-7: a Kindle without home folder gets /mnt/us/books", FR.ensureHome(g, kindle, d) == "/mnt/us/books"
+        and g.data.home_dir == "/mnt/us/books" and #d.made == 1)
+    check("L-7: only once", FR.ensureHome(g, kindle, d) == nil and #d.made == 1)
+    g, d = gs({}), disk({ ["/mnt/us/Books"] = true })
+    check("L-7: an existing Books is used, nothing created", FR.ensureHome(g, kindle, d) == "/mnt/us/Books" and #d.made == 0)
+    g, d = gs({ home_dir = "/mnt/us/documents" }), disk({})
+    check("L-7: a home folder already chosen is not touched", FR.ensureHome(g, kindle, d) == nil
+        and g.data.home_dir == "/mnt/us/documents" and #d.made == 0)
+    g, d = gs({}), disk({}, false)
+    check("L-7: folder not created: nothing saved", FR.ensureHome(g, kindle, d) == nil and g.data.home_dir == nil)
+    g, d = gs({}), disk({})
+    check("L-7: other readers keep KOReader's default", FR.ensureHome(g, kobo, d) == nil and g.data.home_dir == nil and #d.made == 0)
+    check("L-7: the welcome says where the books go", dofile(PLUGIN .. "/main.lua").welcomeText("1", true, "/mnt/us/books"):find("«books»", 1, true) ~= nil
+        and dofile(PLUGIN .. "/main.lua").welcomeText("1", true):find("«books»", 1, true) == nil)
+
+    local saved = S.read("keyboard_checked")
+    local function start(t, fresh) local s = gs(t); return FR.ensureKeyboard(s, kindle, fresh), s.data.virtual_keyboard_enabled end
+    S.save("keyboard_checked", nil)
+    local set, v = start({}, true)
+    check("L-6: new installation: keyboard on the screen on", set and v == true)
+    set, v = start({}, true)
+    check("L-6: turned off by the user (setting deleted): stays off", not set and v == nil)
+    S.save("keyboard_checked", nil)
+    set, v = start({ virtual_keyboard_enabled = false }, true)
+    check("L-6: a value already there is not touched", not set and v == false)
+    S.save("keyboard_checked", nil)
+    set, v = start({}, false)
+    check("L-6: an update changes nothing, and marks it done", not set and v == nil and S.read("keyboard_checked") == true)
+    S.save("keyboard_checked", saved)
+end
+
 print(string.format("\n%d passati, %d falliti", passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

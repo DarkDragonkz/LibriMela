@@ -355,6 +355,53 @@ do
     local recent = Data.arrange(items, "all", "recent", { ["/b/a.epub"] = 999 })
     check("sort recent: read books first, then newest", recent[1].file == "/b/a.epub" and recent[2].file == "/b/z.pdf")
     check("scan without root: empty", #Data.scanBooks(nil, env) == 0)
+    do -- 4.17.1 (L-7): the whole Kindle as home folder, KOReader's files left out
+        local files = {}
+        for _, f in ipairs({ "/mnt/us/koreader/reader.lua", "/mnt/us/koreader/crash.log", "/mnt/us/koreader/history/x.epub",
+            "/mnt/us/koreader/plugins/librimela.koplugin/icons/lm-check.svg", "/mnt/us/koreader/help/guida.epub",
+            "/mnt/us/altro/koreader/settings.reader.lua", "/mnt/us/altro/koreader/cache/copertina.jpg", "/mnt/us/altro/koreader/z.epub",
+            "/mnt/us/Libri/koreader/manuale.epub", "/mnt/us/system/version.txt", "/mnt/us/extensions/kual/menu.html",
+            "/mnt/us/Libri/system/s.epub", "/mnt/us/documents/a.epub", "/mnt/us/documents/note.txt",
+            "/mnt/us/documents/foto.PNG", "/mnt/us/documents/sessione.log", "/mnt/us/documents/sessione.log.zip" }) do files[f] = true end
+        local function under(p)
+            local names, seen = {}, {}
+            for f in pairs(files) do
+                local n = f:sub(1, #p + 1) == p .. "/" and f:sub(#p + 2):match("^[^/]+")
+                if n and not seen[n] then seen[n] = true; names[#names + 1] = n end
+            end
+            return names
+        end
+        local kenv = {
+            dir = function(p) local l, i = under(p), 0; return function() i = i + 1; return l[i] end end,
+            attr = function(p)
+                if files[p] then return { mode = "file", modification = 1 } end
+                if #under(p) > 0 then return { mode = "directory" } end
+            end,
+            has_provider = function(p) return not p:match("%.lua$") end,
+        }
+        local savedD, savedDS = package.loaded["device"], package.loaded["datastorage"]
+        package.loaded["device"] = { home_dir = "/mnt/us", isKindle = function() return true end }
+        package.loaded["datastorage"] = { getSettingsDir = function() return "/s" end, getDataDir = function() return "/mnt/us/koreader" end }
+        local function list(root)
+            local out = {}
+            for _, it in ipairs(Data.scanBooks(root, kenv)) do out[#out + 1] = it.file:gsub("^/mnt/us/", "") end
+            table.sort(out)
+            return table.concat(out, " ")
+        end
+        check("L-7: /mnt/us as home folder: books only, no KOReader, system, pictures or logs",
+            list("/mnt/us/") == "Libri/koreader/manuale.epub Libri/system/s.epub documents/a.epub documents/note.txt", list("/mnt/us/"))
+        package.loaded["datastorage"] = { getSettingsDir = function() return "/s" end, getDataDir = function() return "/altrove" end }
+        check("L-7: KOReader recognised by its files too, when its path is another",
+            list("/mnt/us") == "Libri/koreader/manuale.epub Libri/system/s.epub documents/a.epub documents/note.txt", list("/mnt/us"))
+        local savedG = rawget(_G, "G_reader_settings")
+        local home
+        G_reader_settings = { readSetting = function() return home end }
+        check("L-7: a Kindle without home folder is never scanned whole", Data.homeDir() == nil)
+        home = "/mnt/us/books"
+        check("L-7: the home folder set is used", Data.homeDir() == home)
+        G_reader_settings = savedG
+        package.loaded["device"], package.loaded["datastorage"] = savedD, savedDS
+    end
     local au = { ["/b/a.epub"] = "Zola", ["/b/z.pdf"] = "Àlvarez", ["/b/Manga/op1.cbz"] = "oda" }
     local asked = 0
     local by = Data.arrange(items, "all", "author", {}, function(f) asked = asked + 1; return au[f] end)

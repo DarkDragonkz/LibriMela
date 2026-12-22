@@ -496,6 +496,46 @@ Data.SCAN_MAX_DEPTH = 8
 -- entries looked at, in all, to tell whether folders below SCAN_MAX_DEPTH hold books
 Data.DEEP_BUDGET = 2000
 
+-- 4.17.1 (L-7): what KOReader can open and is not a book: pictures, logs, scripts
+Data.NOT_BOOKS = {}
+for ext in ("png jpg jpeg gif webp svg bmp tif tiff jp2 j2k jxr hdp wdp pam pbm pgm pnm ppm log sh py"):gmatch("%S+") do
+    Data.NOT_BOOKS[ext] = true
+end
+function Data.isBookName(name)
+    local lower = name:lower()
+    return not (Data.NOT_BOOKS[lower:match("%.([^%.]+)$") or ""] or lower:match("%.log%.zip$"))
+end
+
+-- folders of the Kindle's system and of its extensions, in its root
+Data.KINDLE_SYSTEM = { system = true, extensions = true, mrpackages = true, libkh = true, mkk = true, usbnet = true,
+    linkss = true, linkfonts = true, fonts = true, voice = true, screenshots = true, python = true, python3 = true }
+
+--- Folders the scan never enters: fn(full, name, depth) -> bool. KOReader's own (program
+-- and data, wherever they are) and, from the Kindle's root, the system's. `attr` as in scanBooks.
+function Data.skipFolder(root, attr)
+    local own = {}
+    local ffiutil, DS, lfs = req("ffi/util"), req("datastorage"), req("libs/libkoreader-lfs")
+    local function add(p)
+        if type(p) ~= "string" then return end
+        own[p] = true
+        if ffiutil and ffiutil.realpath then
+            local ok, r = pcall(ffiutil.realpath, p)
+            if ok and r then own[r] = true end
+        end
+    end
+    if DS and DS.getDataDir then add(DS:getDataDir()) end
+    if lfs and lfs.currentdir then add(lfs.currentdir()) end
+    local Device = req("device")
+    local kindle = Device and Device.isKindle and Device:isKindle() and Device.home_dir == root
+    return function(full, name, depth)
+        if own[full] then return true end
+        if kindle and depth == 0 and Data.KINDLE_SYSTEM[name:lower()] then return true end
+        -- another copy, or the same one seen through another path
+        return name:lower() == "koreader"
+            and (attr(full .. "/reader.lua") or attr(full .. "/settings.reader.lua")) ~= nil
+    end
+end
+
 --- Books under `root`: { { file, mtime }, ... } (no order), and what the limits left out:
 -- { truncated = more files than SCAN_MAX_FILES, too_deep = folders below SCAN_MAX_DEPTH }
 -- (4.10.7, G3: no book disappears without a word, see Data.limitNotice).
@@ -512,6 +552,8 @@ function Data.scanBooks(root, env)
     end
     local out, info = {}, { truncated = false, too_deep = false }
     if not (dir and attr and type(root) == "string") then return out, info end
+    root = root:gsub("(.)/+$", "%1")
+    local skip = Data.skipFolder(root, attr)
     -- 4.10.9: is there a book in this folder or below? (stops at the first one; after
     -- DEEP_BUDGET entries it answers yes, so a book is never left out without a word)
     local budget = Data.DEEP_BUDGET
@@ -526,8 +568,8 @@ function Data.scanBooks(root, env)
                 local full = path .. "/" .. name
                 local a = attr(full)
                 if a and a.mode == "directory" then
-                    if not name:match("%.sdr$") then subdirs[#subdirs + 1] = full end
-                elseif a and a.mode == "file" and has_provider(full) then
+                    if not name:match("%.sdr$") and not skip(full, name) then subdirs[#subdirs + 1] = full end
+                elseif a and a.mode == "file" and Data.isBookName(name) and has_provider(full) then
                     return true
                 end
             end
@@ -553,8 +595,8 @@ function Data.scanBooks(root, env)
                 local a = attr(full)
                 if a and a.mode == "directory" then
                     -- sidecar folders are KOReader's, not books
-                    if not name:match("%.sdr$") then walk(full, depth + 1) end
-                elseif a and a.mode == "file" and has_provider(full) then
+                    if not name:match("%.sdr$") and not skip(full, name, depth) then walk(full, depth + 1) end
+                elseif a and a.mode == "file" and Data.isBookName(name) and has_provider(full) then
                     if #out >= Data.SCAN_MAX_FILES then info.truncated = true; break end
                     table.insert(out, { file = full, mtime = tonumber(a.modification) or 0 })
                 end
@@ -562,7 +604,7 @@ function Data.scanBooks(root, env)
             if info.truncated then break end
         end
     end
-    walk(root:gsub("/$", ""), 0)
+    walk(root, 0)
     return out, info
 end
 
@@ -1306,12 +1348,14 @@ function Data.lastReadMap()
     return map
 end
 
---- Home folder of the library (KOReader setting), or nil.
+--- Home folder of the library (KOReader setting), or nil. 4.17.1 (L-7): nil also on a Kindle
+-- without one (librimela/firstrun could not create «books»), never the whole Kindle.
 function Data.homeDir()
     local s = rawget(_G, "G_reader_settings")
     local home = s and s.readSetting and s:readSetting("home_dir")
     if type(home) == "string" and home ~= "" then return home end
     local Device = req("device")
+    if Device and Device.isKindle and Device:isKindle() then return nil end
     if Device and type(Device.home_dir) == "string" then return Device.home_dir end
     return nil
 end
