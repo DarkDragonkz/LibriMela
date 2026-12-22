@@ -209,6 +209,11 @@ function W.fitsLine(face, bold, max_w)
     end
 end
 
+--- X-6 (4.17.0): the words of a page bar; the finger turns the page too, and it says so.
+function W.pagerText(page, pages)
+    return W.text("Pagina " .. page .. " di " .. pages .. " · scorri col dito", 15, { color = W.C.text2 })
+end
+
 --- T-1 (4.17.0, UX interview 18/12/2026): the cover opens the series, the rest the
 -- chapter. `cover` with a touch area of its own when o.cover_callback is given (a
 -- provider's series; a book has one action only), `w` x `h` px, else the cover as it is.

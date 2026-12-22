@@ -7,6 +7,7 @@ Dall'intervista sull'interfaccia: la copertina apre la serie, il resto il capito
 
 - Manga e fumetti di Tascabile, in Home, Libreria e Cerca: un tocco sulla copertina apre la scheda della serie; un tocco sul titolo, sulla riga o su «Riprendi» apre il capitolo. I libri si aprono come prima da ogni punto.
 - «⋯» accanto a ogni titolo che ha un tocco lungo (Home, Cerca, Più letti e Finiti, come già in Libreria e Cronologia): apre le stesse azioni.
+- Libreria, Cronologia, elenchi e annotazioni: la barra delle pagine ricorda che si scorre col dito («Pagina 1 di 2 · scorri col dito»). Le frecce restano.
 - «Controlla aggiornamenti»: l'attesa di GitHub non blocca più lo schermo e ha «Annulla». Con Tascabile 0.48 anche cataloghi, serie e capitoli online dicono cosa caricano, quanto manca quando si sa, e si annullano.
 - Schermo a colori: arancio più carico, verso il mattone, e segni più grandi (quadratini dei titoli, linea sotto la scheda aperta, barre di avanzamento). Sul Paperwhite e in bianco e nero non cambia niente.
 - Stati di lettura con gli stessi nomi di Tascabile e AniList: «Completato» e «Abbandonato» (prima «Finito» e «In pausa»), «Completata» e «Abbandonata» per una serie. Cambiano solo le parole: gli stati già salvati restano.

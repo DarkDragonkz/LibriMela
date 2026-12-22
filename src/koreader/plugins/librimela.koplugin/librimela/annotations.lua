@@ -329,7 +329,7 @@ function AN:build()
         table.insert(bottom, HorizontalGroup:new{ align = "center",
             arrow("chevron-left", st.page > 1, function() self:goPage(st.page - 1) end, "annot:prev"),
             CenterContainer:new{ dimen = Geom:new{ w = w - 2 * px(ab + 16), h = pager_h },
-                W.text("Pagina " .. st.page .. " di " .. self.pages, 15, { color = W.C.text2 }) },
+                W.pagerText(st.page, self.pages) },
             arrow("chevron-right", st.page < self.pages, function() self:goPage(st.page + 1) end, "annot:next"),
         })
     end
