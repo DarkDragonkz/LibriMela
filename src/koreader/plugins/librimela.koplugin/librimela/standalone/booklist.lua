@@ -127,6 +127,7 @@ end
 function BookList:row(slot, w)
     local st = BookList.state()
     local e, rank = slot.item, slot.rank
+    local has_info = e.file ~= nil and Data._fileExists(e.file)
     if st.mode == "top" then
         local fp = e.file
         local info = fp and Data._fileExists(fp) and Data.bookInfo(fp) or {}
@@ -139,6 +140,7 @@ function BookList:row(slot, w)
             cover = self:coverFn(fp, title, authors, info.indexed, Data.entryCover(e)),
             callback = function() self:openEntry(fp) end,
             hold_callback = function() self:bookInfo(fp) end,
+            more_callback = has_info and function() self:bookInfo(fp) end or nil, -- X-4
         }
     end
     local fp = e.file
@@ -150,6 +152,7 @@ function BookList:row(slot, w)
         cover = self:coverFn(fp, title, info.authors, info.indexed),
         callback = function() self:openEntry(fp) end,
         hold_callback = function() self:bookInfo(fp) end,
+        more_callback = has_info and function() self:bookInfo(fp) end or nil, -- X-4
     }
 end
 

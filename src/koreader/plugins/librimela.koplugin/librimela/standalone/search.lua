@@ -147,6 +147,9 @@ end
 function Search:bookRow(fp, i, w)
     local Nav = require("librimela/standalone/nav")
     local info = Data.bookInfo(fp)
+    local function actions()
+        require("librimela/standalone/book_actions").show(fp, info, { screen = self, from = "search" })
+    end
     return W.listRow{
         name = "search:book:" .. i, title = info.title, authors = info.authors, kind = info.kind,
         percent = info.percent, caption = info.caption,
@@ -159,9 +162,9 @@ function Search:bookRow(fp, i, w)
             return W.cover(bb, info.title, info.authors, cw, ch)
         end,
         callback = function() Nav.openBook(fp, self, "search") end,
-        hold_callback = function()
-            require("librimela/standalone/book_actions").show(fp, info, { screen = self, from = "search" })
-        end,
+        cover_callback = Nav.coverCallback(fp, self, "search"), -- T-1
+        hold_callback = actions,
+        more_callback = actions, -- X-4
     }
 end
 

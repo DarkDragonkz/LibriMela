@@ -5781,6 +5781,47 @@ do
             if cap.row and cap.row.hold_callback then cap.row.hold_callback(); check("S-04: Cerca sheet", texts() == SHEET, texts()) end
         end
     end
+    -- T-1 / X-4 (4.17.0): the cover opens the series, the rest the chapter; ⋯ = the long press
+    do
+        local R = require("librimela/content/registry")
+        local s_look, s_open, s_acts, s_run = Data.extLookup, R.open, R.itemActions, R.run
+        local log = {}
+        local prov = { id = "tascabile" }
+        Data.extLookup = function(f) return prov, { key = f:sub(11), title = "One Piece" } end
+        R.open = function(_, key, from) log[#log + 1] = "open:" .. key .. ":" .. tostring(from) return true end
+        R.itemActions = function() return { { id = "continue", text = "Continua" }, { id = "info", text = "Apri la scheda della serie" } } end
+        R.run = function(_, key, a, from) log[#log + 1] = a.id .. ":" .. key .. ":" .. tostring(from) end
+        local ext = "tascabile:op"
+        for name, build in pairs({
+            home_card = Home and function(f) Home:card(f, 300) return cap.card, "home" end,
+            home_row = Home and function(f) Home:row(f, 300) return cap.row, "home" end,
+            home_tile = Home and function(f) Home:tile(f, 200) return cap.tile, "home" end,
+            library_row = Lib and function(f) Lib:row({ file = f }, 500) return cap.row, "library" end,
+            library_tile = Lib and function(f) Lib.homonyms = {} Lib:tile({ file = f }, 200) return cap.tile, "library" end,
+            search_row = Search and rawget(getmetatable(Search).__index, "bookRow")
+                and function(f) Search:bookRow(f, 1, 500) return cap.row, "search" end,
+        }) do
+            cap, log = {}, {}
+            local o, from = build(ext)
+            check("T-1: " .. name .. ": the cover of a series has its own tap", type(o.cover_callback) == "function")
+            if o.cover_callback then o.cover_callback() end
+            o.callback()
+            check("T-1: " .. name .. ": cover = series page, the rest = chapter",
+                table.concat(log, " ") == "info:op:" .. from .. " open:op:" .. from, table.concat(log, " "))
+            o = build(fp)
+            check("T-1: " .. name .. ": a book has one action only", o.cover_callback == nil)
+            shown = {}
+            check("X-4: " .. name .. ": ⋯ is there", type(o.more_callback) == "function")
+            if o.more_callback then o.more_callback() end
+            check("X-4: " .. name .. ": ⋯ = the long press", texts() == SHEET, texts())
+        end
+        -- a provider without «info»: the item opens as before
+        R.itemActions = function() return { { id = "open", text = "Apri" } } end
+        log = {}
+        Nav.openSeries(ext, nil, "home")
+        check("T-1: without the action «info» the cover opens the item", log[1] == "open:op:home", tostring(log[1]))
+        Data.extLookup, R.open, R.itemActions, R.run = s_look, s_open, s_acts, s_run
+    end
     Actions.show, Nav.fm, Data.bookInfo, Data.isExt, Nav.showInFolder = saved.show, saved.fm, saved.info, saved.ext, saved.folder
     Data.collections, Data.inCollection = saved.cols, saved.incol
 end

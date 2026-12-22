@@ -339,6 +339,27 @@ function Nav.openBook(fp, current, screen)
     end
 end
 
+--- T-1 (4.17.0): a tap on the cover of a provider's series opens its page (the action
+-- «info» of the Content API, «Apri la scheda della serie»); a provider without it opens
+-- the item as before.
+function Nav.openSeries(fp, current, screen)
+    local Data = require("librimela/standalone/data")
+    local R = require("librimela/content/registry")
+    local p, it = Data.extLookup(fp)
+    if p and it then
+        for _, a in ipairs(R.itemActions(p, it.key, screen)) do
+            if a.id == "info" then return Nav.runAction(p, it, a, screen) end
+        end
+    end
+    return Nav.openBook(fp, current, screen)
+end
+
+--- The cover's own action: nil for a local book (the whole element opens it).
+function Nav.coverCallback(fp, current, screen)
+    if not require("librimela/standalone/data").isExt(fp) then return nil end
+    return function() Nav.openSeries(fp, current, screen) end
+end
+
 --- Long press on a provider item: its own actions ("Continua cap. 12"…).
 -- 4.15.0 (A-5): `extra` = the screen's own items after them («Togli dalla cronologia»).
 function Nav.showActions(fp, screen, extra)

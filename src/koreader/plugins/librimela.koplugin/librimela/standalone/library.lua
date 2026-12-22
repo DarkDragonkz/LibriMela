@@ -404,6 +404,7 @@ function Library:row(it, w)
         source = info.source, offline = info.offline, storage_label = info.storage_label, new_count = info.new_count,
         width = w, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
+        cover_callback = require("librimela/standalone/nav").coverCallback(fp, self, "library"), -- T-1
         hold_callback = function() self:showBookActions(fp, info) end,
         more_callback = function() self:showBookActions(fp, info) end,
     }
@@ -417,6 +418,7 @@ function Library:tile(it, tw)
         caption = Library.tileCaption(info, self.homonyms and self.homonyms[fp]), new_count = info.new_count,
         width = tw, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
+        cover_callback = require("librimela/standalone/nav").coverCallback(fp, self, "library"), -- T-1
         hold_callback = function() self:showBookActions(fp, info) end,
         more_callback = function() self:showBookActions(fp, info) end, -- S-04: ⋯ in the grid too
     }

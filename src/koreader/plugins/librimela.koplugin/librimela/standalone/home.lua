@@ -315,7 +315,9 @@ function Home:card(fp, w)
         caption = info.caption, new_count = info.new_count, width = w, cover = self:coverFn(fp, info),
         note = Home.lastReadText(Data.lastReadMap()[fp], os.time()),
         callback = function() self:openBook(fp) end,
+        cover_callback = self:coverCallback(fp), -- T-1
         hold_callback = function() self:showBookActions(fp, info) end,
+        more_callback = function() self:showBookActions(fp, info) end, -- X-4
     }
 end
 
@@ -341,7 +343,9 @@ function Home:row(fp, w)
         name = "book:" .. fp, title = info.title, kind = info.kind, caption = info.caption,
         new_count = info.new_count, percent = info.percent, width = w, cover = self:coverFn(fp, info),
         callback = function() self:openBook(fp) end,
+        cover_callback = self:coverCallback(fp), -- T-1
         hold_callback = function() self:showBookActions(fp, info) end,
+        more_callback = function() self:showBookActions(fp, info) end, -- X-4
     }
 end
 
@@ -352,7 +356,9 @@ function Home:tile(fp, tw)
         -- G-8: a placeholder says the title, the line under it the author
         authors = info.authors, width = tw, compact = true, cover = self:coverFn(fp, info, true),
         callback = function() self:openBook(fp) end,
+        cover_callback = self:coverCallback(fp), -- T-1
         hold_callback = function() self:showBookActions(fp, info) end,
+        more_callback = function() self:showBookActions(fp, info) end, -- X-4
     }
 end
 
@@ -360,6 +366,7 @@ end
 -- Actions (librimela/standalone/nav)
 --------------------------------------------------------------------------
 function Home:openBook(fp) require("librimela/standalone/nav").openBook(fp, self, "home") end
+function Home:coverCallback(fp) return require("librimela/standalone/nav").coverCallback(fp, self, "home") end
 function Home:showInFolder(fp) require("librimela/standalone/nav").showInFolder(fp, self, "home") end
 --- S-04: a long press opens the sheet of every LibriMela screen; before, it left
 -- LibriMela for KOReader's file manager («Mostra nella cartella» is in the sheet).

@@ -209,6 +209,22 @@ function W.fitsLine(face, bold, max_w)
     end
 end
 
+--- T-1 (4.17.0, UX interview 18/12/2026): the cover opens the series, the rest the
+-- chapter. `cover` with a touch area of its own when o.cover_callback is given (a
+-- provider's series; a book has one action only), `w` x `h` px, else the cover as it is.
+local function coverTap(o, cover, w, h)
+    if not o.cover_callback then return cover end
+    return UI.Tap:new{ name = o.name and (o.name .. ":cover") or nil, callback = o.cover_callback,
+        hold_callback = o.hold_callback, w and LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, cover } or cover }
+end
+
+--- X-4 (4.17.0): the small ⋯ of an element that has a long press: the same actions,
+-- touch area `w` x `h` px (at least 44 units where the row allows it).
+local function moreTap(o, w, h, size)
+    return UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
+        CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, UI.icon("more", size or 20) } }
+end
+
 --------------------------------------------------------------------------
 -- Cover tile (grid of recent books): cover, title, "Libro · 40%"
 --------------------------------------------------------------------------
@@ -220,14 +236,16 @@ function W.coverTile(o)
     local more_w = o.more_callback and px(44) or 0
     local text_w = math.max(px(W.MIN_TEXT_W), o.width - more_w)
     local cover_w = o.cover(o.width, cover_h)
+    -- X-4: on the Home's shelf ⋯ is level with the title, which stops before it
+    local first_w = (o.compact and o.more_callback) and math.max(px(W.MIN_TEXT_W), o.width - px(28)) or o.width
     -- 4.15.0 (G-8): on the Home's shelf a cover without a picture already shows the title:
     -- under it only the author (o.authors), or an empty line of the same height
     local first
     if o.compact and type(cover_w) == "table" and cover_w.is_placeholder then
         first = TextWidget:new{ text = W.hasText(o.authors) and o.authors or " ", face = UI.face(13),
-            fgcolor = hex(W.C.text2), max_width = o.width, padding = 0 }
+            fgcolor = hex(W.C.text2), max_width = first_w, padding = 0 }
     else
-        first = TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = o.width, padding = 0 }
+        first = TextWidget:new{ text = o.title, face = UI.face(13), bold = true, max_width = first_w, padding = 0 }
     end
     local texts = VerticalGroup:new{
         align = "left",
@@ -240,10 +258,25 @@ function W.coverTile(o)
                 o.new_count), W.fitsLine(UI.face(12), false, text_w)), face = UI.face(12),
             fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 })
     end
-    local cover = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
+    local cover = UI.Tap:new{ name = o.name, callback = o.cover_callback or o.callback, hold_callback = o.hold_callback,
         cover_w }
     local under
-    if o.more_callback then
+    if o.more_callback and o.compact then
+        -- the shelf's line is 20 units high: the touch area of ⋯ (44 x 44) goes up over the
+        -- corner of the cover; first in the group, so it gets the tap before the cover
+        local th = px(20)
+        local tile = VerticalGroup:new{ align = "left", cover, VerticalSpan:new{ width = px(6) },
+            UI.Tap:new{ name = o.name and (o.name .. ":text") or nil, callback = o.callback, hold_callback = o.hold_callback,
+                LeftContainer:new{ dimen = Geom:new{ w = o.width, h = th }, texts } } }
+        local h = tile:getSize().h
+        local a = px(44)
+        local icon = UI.icon("more", 20)
+        local more = UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
+            overlap_offset = { o.width - a, h - a },
+            VerticalGroup:new{ align = "right", VerticalSpan:new{ width = a - th },
+                RightContainer:new{ dimen = Geom:new{ w = a, h = th }, icon } } }
+        return OverlapGroup:new{ dimen = Geom:new{ w = o.width, h = h }, more, tile }
+    elseif o.more_callback then
         local th = math.max(px(44), texts:getSize().h)
         -- the text's touch area stops before ⋯ (the title may run on over it: painted,
         -- not touched); ⋯ is level with the second line
@@ -345,7 +378,9 @@ function W.listRow(o)
     if #last > 0 then add(last, 4) end
     local main = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback,
         LeftContainer:new{ dimen = Geom:new{ w = o.width - more_w, h = row_h - px(1) },
-            HorizontalGroup:new{ align = "center", o.cover(cover_w, cover_h), HorizontalSpan:new{ width = gap }, info } } }
+            HorizontalGroup:new{ align = "center",
+                coverTap(o, o.cover(cover_w, cover_h), cover_w + gap, row_h - px(1)),
+                HorizontalSpan:new{ width = o.cover_callback and 0 or gap }, info } } }
     local line = HorizontalGroup:new{ main }
     if o.more_callback then
         -- ⋯ at the end of the row (Apple Books): the book's actions
@@ -615,7 +650,8 @@ function W.readingTextWidth(width)
 end
 
 --- D98: the big «Continua a leggere» card. o = { name, title, authors, kind, caption,
--- percent, percent_label, cover = function(cw, ch), width, callback, hold_callback }.
+-- percent, percent_label, cover = function(cw, ch), width, callback, hold_callback,
+-- cover_callback (T-1: the series), more_callback (X-4: ⋯ in the top corner) }.
 -- The card grows with a two-line title.
 W.READING_COVER_W, W.READING_COVER_H, W.READING_PAD = 120, 170, 16
 function W.readingCard(o)
@@ -625,8 +661,10 @@ function W.readingCard(o)
     local gap = px(20)
     local text_w = W.readingTextWidth(o.width)
     local info = VerticalGroup:new{ align = "left" }
+    -- X-4: the title stops before ⋯, on the card's top corner
+    local title_w = o.more_callback and math.max(px(W.READING_MIN_TEXT_W), text_w - px(30)) or text_w
     table.insert(info, TextBoxWidget:new{ text = o.title or "", face = W.serifFace(T.FONT_SIZE.title, true), bold = true,
-        width = text_w, height = px(64), height_adjust = true, height_overflow_show_ellipsis = true,
+        width = title_w, height = px(64), height_adjust = true, height_overflow_show_ellipsis = true,
         bgcolor = hex(W.C.card) })
     local by = {}
     if W.hasText(o.authors) then table.insert(by, W.authorsText(o.authors)) end
@@ -706,9 +744,19 @@ function W.readingCard(o)
     local frame = FrameContainer:new{
         width = math.max(o.width, 2 * pad + cw + gap + text_w), height = inner_h + 2 * pad, padding = pad, margin = 0,
         radius = px(T.LENGTH.radius_card), bordersize = 0, background = hex(W.C.card),
-        HorizontalGroup:new{ align = "top", o.cover(cw, ch), HorizontalSpan:new{ width = gap }, info },
+        HorizontalGroup:new{ align = "top", coverTap(o, o.cover(cw, ch)), HorizontalSpan:new{ width = gap }, info },
     }
-    return UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, frame }
+    local card = UI.Tap:new{ name = o.name, callback = o.callback, hold_callback = o.hold_callback, frame }
+    if not o.more_callback then return card end
+    local fw, a = frame.width, px(44)
+    local fh = inner_h + 2 * pad
+    local more = moreTap(o, a, a)
+    more.overlap_offset = { fw - a - px(4), px(4) }
+    -- `more` comes first to get the tap before the card, which then paints over it: the
+    -- icon again on top
+    local icon = CenterContainer:new{ dimen = Geom:new{ w = a, h = a }, UI.icon("more", 20) }
+    icon.overlap_offset = more.overlap_offset
+    return OverlapGroup:new{ dimen = Geom:new{ w = fw, h = fh }, more, card, icon }
 end
 
 --- D98: a «giornale» row of a book in reading: small cover, title, kind, percent at the
@@ -717,16 +765,17 @@ W.READING_ROW_H = 41
 function W.readingRow(o)
     local h = px(W.READING_ROW_H)
     local cw, ch = px(26), px(36)
-    local gap = px(14)
+    local gap = px(18) -- T-1: the cover and this space are 44 units to touch
     local pct = o.percent and math.floor(o.percent * 100 + 0.5) or nil
-    local pct_w = pct and px(52) or 0
+    local more_w = o.more_callback and px(44) or 0 -- X-4
+    local pct_w = (pct and px(52) or 0) + more_w
     local text_w = math.max(px(W.MIN_TEXT_W), o.width - cw - gap - pct_w)
     local title = TextWidget:new{ text = o.title or "", face = UI.face(T.FONT_SIZE.body), bold = true, padding = 0,
         max_width = math.floor(text_w * 0.7) }
     local rest = text_w - title:getSize().w - px(12)
     local meta = W.withNew((o.caption and o.caption ~= "") and o.caption or o.kind, o.new_count)
     local line = HorizontalGroup:new{ align = "center",
-        o.cover(cw, ch), HorizontalSpan:new{ width = gap }, title }
+        coverTap(o, o.cover(cw, ch), cw + gap, h), HorizontalSpan:new{ width = o.cover_callback and 0 or gap }, title }
     if W.hasText(meta) and rest > px(40) then
         table.insert(line, HorizontalSpan:new{ width = px(12) })
         -- whole parts: the new chapters give way first, the chapter's percent stays (15/12/2026)
@@ -736,8 +785,11 @@ function W.readingRow(o)
     local group = OverlapGroup:new{ dimen = Geom:new{ w = o.width, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = o.width, h = h }, line } }
     if pct then
-        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = o.width, h = h },
+        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = o.width - more_w, h = h },
             TextWidget:new{ text = pct .. "%", face = UI.face(T.FONT_SIZE.body), bold = true, padding = 0 } })
+    end
+    if o.more_callback then
+        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = o.width, h = h }, moreTap(o, more_w, h) })
     end
     local bar = UI.RuleProgress:new{ width = o.width, rule_h = px(T.LENGTH.rule_row), bar_h = px(T.LENGTH.accent_bar),
         start = cw + gap, value = pct and pct / 100 or 0 }
