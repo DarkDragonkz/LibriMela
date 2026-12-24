@@ -212,8 +212,8 @@ function C.applyFooter(ui, hide)
     return true
 end
 
---- At ReaderReady: after the other modules (KOReader's own callback at the end of the
--- opening), and two ticks later for "show" so an explicit choice made here wins over a
+--- At ReaderReady: after the other modules (a tick later, like Tascabile),
+-- and one more tick for "show" so an explicit choice made here wins over a
 -- plugin that hides the bar in its own chapters.
 function C.scheduleFooter(plugin)
     local ui = plugin.ui
@@ -223,13 +223,7 @@ function C.scheduleFooter(plugin)
         if ui.document then C.applyFooter(ui, hide) end
     end
     if hide then
-        -- hidden before the page is on screen: a tick later the first page was drawn
-        -- twice, with the bar and then without
-        if type(ui.registerPostReaderReadyCallback) == "function" and ui.postReaderReadyCallback then
-            ui:registerPostReaderReadyCallback(apply)
-        else
-            UIManager:nextTick(apply)
-        end
+        UIManager:nextTick(apply)
     else
         UIManager:nextTick(function() UIManager:nextTick(apply) end)
     end

@@ -106,15 +106,6 @@ fino alla 4.10.10 in `docs/archivio/` (`TEST_RESULTS.md`, `FINAL_TEST_REPORT.md`
 
 `NEXT_TASKS.md`. Ambiente dell'emulatore ricreato il 09/12/2026 (punto 3).
 
-## Su main dopo la 4.17.1 (24/12/2026), per la prossima release
-
-- Fumetti senza barra di stato: la barra si toglie alla fine dell'apertura
-  (`registerPostReaderReadyCallback`), prima che la pagina sia sullo schermo. Emulatore con copia
-  del Kindle: da 2 disegni a schermo intero a 1, pagine uguali pixel per pixel. Con lo scorrimento
-  continuo, la prima pagina in grigio e «Correzione colori» accesa, quella pagina si calcola di
-  nuovo al primo cambio pagina (prima succedeva durante l'apertura). Test 1064 + 1599 + 47.
-  **Non provato sul Kindle.**
-
 ## Su main dopo la 4.10.35 (14/12/2026), per la prossima release
 
 La prova finale della sessione di analisi (4.10.35 con Tascabile 0.40.4, copia del Kindle) è passata: base stabile. Tre osservazioni basse, corrette su `main` senza release; da mettere nel CHANGELOG della prossima.
