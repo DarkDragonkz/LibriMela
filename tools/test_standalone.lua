@@ -870,6 +870,28 @@ do
     for _, e in ipairs(lib) do set[e.file] = true end
     check("Libreria: chapter file hidden, one entry per series", #lib == 3 and not set["/b/Tascabile/op/1.cbz"]
         and set[p1] and set["/b/dune.epub"])
+    do -- review: chapters deleted while the Libreria is open: the kept scan still has them
+        local R, saved_cached, saved_items = require("librimela/content/registry"), Data.scanCached, Data._scan
+        local owns, scans = R.owns, 0
+        Data.scanCached = function(root, age, env)
+            if age == 0 then
+                scans = scans + 1
+                Data._scan = { root = root, at = os.time(), items = { { file = "/b/dune.epub", mtime = 60 } } }
+                return Data._scan.items
+            end
+            return saved_cached(root, age, env)
+        end
+        Data.libraryItems("/b", 300)
+        check("Libreria: provider's files as before: the kept scan is used", scans == 0)
+        R.owns = function() return false end
+        local after = Data.libraryItems("/b", 300)
+        local ghost = false
+        for _, e in ipairs(after) do ghost = ghost or e.file == "/b/Tascabile/op/1.cbz" end
+        check("Libreria: a chapter just deleted by its provider does not come back as a book", not ghost and scans == 1, tostring(scans))
+        Data.libraryItems("/b", 300)
+        check("Libreria: the folder is read again once", scans == 1)
+        R.owns, Data.scanCached, Data._scan = owns, saved_cached, saved_items
+    end
     local found = Data.select(lib, { query = "ワンピース" })
     check("search: provider search_text", #found == 1 and found[1].file == p1)
     check("search: by author", #Data.select(lib, { query = "oda" }) == 1)
@@ -6534,15 +6556,21 @@ do
         Data.homeDir = function() return "/k" end
         Data.bookInfo = function(f) read = read + 1; return { title = f == "/k/a.epub" and "Perché" or "Altro" } end
         Data.libraryItems = function() return { { file = "/k/a.epub" }, { file = "/k/b.epub" } } end
+        local real_save = Settings.save
+        Settings.save = function() end
         local s = setmetatable({ query = "perche", _shown = true, refresh = function() end }, { __index = Search })
         local r1, r2 = s:results(), s:results()
         check("Cerca: same question, same answer, nothing read again", #r1 == 1 and r1 == r2 and read == 2, tostring(read))
-        s.query = "altro"
+        -- review: an author that arrives meanwhile (covers prepared, data changed by hand) is found
+        Data.bookInfo = function(f) read = read + 1; return { title = "Altro", authors = f == "/k/b.epub" and "Calvino" or nil } end
+        s:setQuery("calvino")
         local r3 = s:results()
-        check("Cerca: another question: the texts already read", #r3 == 1 and r3[1].file == "/k/b.epub" and read == 2, tostring(read))
+        check("Cerca: a new question reads the books again", #r3 == 1 and r3[1].file == "/k/b.epub" and read == 4, tostring(read))
         s:onResume()
         s:results()
-        check("Cerca: after a wake-up the books are read again", read == 4, tostring(read))
+        check("Cerca: after a wake-up the books are read again", read == 6, tostring(read))
+        Settings.save = real_save
+        Router.state.search_query = nil
         Data.bookInfo, Data.libraryItems, Data.homeDir = saved_info, saved_items, saved_dir
     end
 

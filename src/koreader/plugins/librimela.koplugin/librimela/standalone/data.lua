@@ -1368,14 +1368,34 @@ function Data.hiddenFn(_fm)
     return function(f) return R.owns(f) or false end
 end
 
---- Scanned books minus provider files, plus one entry per provider item.
+--- The books of a scan that no provider owns. Second value: true when a file a provider
+-- owned (at the last look at this scan) is nobody's now: chapters deleted, or left to the user.
+local function ownBooks(items, hide)
+    local scan = Data._scan
+    if not hide then return items end
+    local out, was, released = {}, scan and scan.items == items and scan.owned or {}, false
+    local owned = {}
+    for _, it in ipairs(items) do
+        if hide(it.file) then
+            owned[it.file] = true
+        else
+            released = released or was[it.file] == true
+            out[#out + 1] = it
+        end
+    end
+    if scan and scan.items == items then scan.owned = owned end
+    return out, released
+end
+
+--- Scanned books minus provider files, plus one entry per provider item. A scan already
+-- done is not good after a provider let go of a file (it may be deleted): done again.
 function Data.libraryItems(root, max_age, fm)
     local out = {}
     local hide = Data.hiddenFn(fm)
     if root then
-        for _, it in ipairs(Data.scanCached(root, max_age)) do
-            if not (hide and hide(it.file)) then table.insert(out, it) end
-        end
+        local books, released = ownBooks(Data.scanCached(root, max_age), hide)
+        if released then books = ownBooks(Data.scanCached(root, 0), hide) end
+        for _, it in ipairs(books) do table.insert(out, it) end
     end
     for _, e in ipairs(Data.externalEntries()) do table.insert(out, e) end
     return out

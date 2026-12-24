@@ -720,6 +720,12 @@ function LibriMela:onSaturationUpdate(_, no_notification)
     if not no_notification and self.ui and self.ui.document then ColorFix.noteChoice(self.ui) end
 end
 
+--- The cover or the data of a book were changed in KOReader: the covers kept for the
+-- screens are read again (the new picture may have the same size).
+function LibriMela:onInvalidateMetadataCache()
+    pcall(function() require("librimela/standalone/data").forgetBookCovers() end)
+end
+
 function LibriMela:onFlushSettings()
     Settings.flush()
 end

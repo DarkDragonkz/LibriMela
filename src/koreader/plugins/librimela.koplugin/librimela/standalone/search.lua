@@ -80,6 +80,7 @@ end
 function Search:setQuery(q)
     q = type(q) == "string" and q:gsub("^%s+", ""):gsub("%s+$", "") or ""
     self.query = q ~= "" and q or nil
+    self._texts, self._found = nil, nil -- a new question: titles and authors may have changed
     require("librimela/standalone/router").state.search_query = self.query
     if self.query then
         Settings.save(Search.RECENT_KEY, Search.pushRecent(Search.recent(), self.query))
