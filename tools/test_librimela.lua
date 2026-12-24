@@ -78,8 +78,8 @@ end
 
 local Screen = { night_mode = false }
 function Screen:scaleBySize(x) return math.floor(x * 1.875 + 0.5) end
-function Screen:getWidth() return 1264 end
-function Screen:getHeight() return 1680 end
+function Screen:getWidth() return 1272 end
+function Screen:getHeight() return 1696 end
 
 local Device = {
     screen = Screen,
@@ -3974,7 +3974,7 @@ do
     ctl:rebuild()
     check("book again: «Cerca nel libro» back", find(ctl, "search") ~= nil)
     check("menu width: same in portrait and landscape (78% of the short side)",
-        C.menuWidth(1264, 1680) == 985 and C.menuWidth(1680, 1264) == 985)
+        C.menuWidth(1272, 1696) == 992 and C.menuWidth(1696, 1272) == 992)
     calls = {}
     find(ctl, "goto").callback()
     check("Vai a pagina -> go-to dialog", called("event ShowGotoDialog"))
@@ -4863,15 +4863,15 @@ do
     Goto.uninstall()
     -- 4.13.0 #3: in landscape the sheet fits (no scrolling, «⌫ 0 Vai» on screen)
     local saved_w, saved_h = Screen.getWidth, Screen.getHeight
-    Screen.getWidth, Screen.getHeight = function() return 1680 end, function() return 1264 end
+    Screen.getWidth, Screen.getHeight = function() return 1696 end, function() return 1272 end
     local used
     local saved_m = Goto.metrics
     Goto.metrics = function(...) used = { ... }; return saved_m(...) end
     show(gotoUi(), fakeRg())
     Goto.metrics = saved_m
     check("4.13.0 #3 «Vai a» in landscape: the build takes the landscape sizes, which fit in 463",
-        used and used[1] == 1680 and used[2] == 1264
-        and Goto.contentHeight(Goto.metrics(1680, 1264)) <= 463 and Goto.contentHeight(Goto.metrics(1264, 1680)) > 463)
+        used and used[1] == 1696 and used[2] == 1272
+        and Goto.contentHeight(Goto.metrics(1696, 1272)) <= 463 and Goto.contentHeight(Goto.metrics(1272, 1696)) > 463)
 
     -- R8: the «Libro» tab takes RT.layout (cover 84 in landscape, 132 upright)
     local RT = require("librimela/reader_tab")
@@ -5022,14 +5022,14 @@ do
         ids(extra) == "highlight | translate,link,x1 | x2", ids(extra))
 
     check("dictionary placement: against the bottom when the word is above it",
-        Dict.dock({ { y = 300, h = 40 } }, 1680, 900, 8) == "bottom")
+        Dict.dock({ { y = 300, h = 40 } }, 1696, 900, 8) == "bottom")
     check("dictionary placement: against the top when the word is low on the page",
-        Dict.dock({ { y = 1500, h = 40 } }, 1680, 900, 8) == "top")
+        Dict.dock({ { y = 1500, h = 40 } }, 1696, 900, 8) == "top")
     check("dictionary placement: neither edge leaves the word visible -> the edge farther from it",
-        Dict.dock({ { y = 600, h = 40 }, { y = 650, h = 40 } }, 1680, 900, 8) == "bottom"
-        and Dict.dock({ { y = 900, h = 40 } }, 1680, 900, 8) == "top")
-    check("dictionary placement: no word (look-up typed) -> against the bottom", Dict.dock(nil, 1680, 900) == "bottom"
-        and Dict.dock({}, 1680, 900) == "bottom")
+        Dict.dock({ { y = 600, h = 40 }, { y = 650, h = 40 } }, 1696, 900, 8) == "bottom"
+        and Dict.dock({ { y = 900, h = 40 } }, 1696, 900, 8) == "top")
+    check("dictionary placement: no word (look-up typed) -> against the bottom", Dict.dock(nil, 1696, 900) == "bottom"
+        and Dict.dock({}, 1696, 900) == "bottom")
 
     -- capsules: a ButtonTable with two rows and grey separators
     local function fakeButton(name)
@@ -5127,7 +5127,7 @@ do
         seen.rows = ids(b.buttons)
         seen.bt = b
         self.height = 900
-        self.dict_frame = { radius = 8, color = "black", getSize = function(f) return { w = 1264, h = 880 + (f.padding_bottom or 0) } end }
+        self.dict_frame = { radius = 8, color = "black", getSize = function(f) return { w = 1272, h = 880 + (f.padding_bottom or 0) } end }
         self[1] = { align = "center", dimen = {} }
         self.dict_title = nil
     end
