@@ -63,6 +63,20 @@ function Search:items()
     return self.all
 end
 
+--- The books found for the query of the screen: looked for again only when the query or
+-- the list changes (the screen is drawn again when the keyboard opens and closes).
+function Search:results()
+    local items = self:items()
+    local f = self._found
+    if not (f and f.items == items and f.query == self.query) then
+        self._texts = self._texts or {}
+        f = { items = items, query = self.query,
+            list = Data.select(items, { status = "any", query = self.query, memo = self._texts }) }
+        self._found = f
+    end
+    return f.list
+end
+
 function Search:setQuery(q)
     q = type(q) == "string" and q:gsub("^%s+", ""):gsub("%s+$", "") or ""
     self.query = q ~= "" and q or nil
@@ -208,7 +222,7 @@ function Search:build()
     local avail = sh - nav_h - W.px(12)
 
     if self.query then
-        local found = Data.select(self:items(), { status = "any", query = self.query })
+        local found = self:results()
         section(Search.summary(#found, self.query))
         local row_h = W.px(W.LIST_ROW_H)
         local room = avail - used - tail_h
@@ -309,7 +323,7 @@ function Search:onClose()
 end
 
 function Search:onResume()
-    if self._shown then self.all = nil; self:refresh() end
+    if self._shown then self.all, self._texts = nil, nil; self:refresh() end
 end
 
 function Search.open(plugin)

@@ -929,8 +929,11 @@ function W.colorOn() return UI.colorOn ~= nil and UI.colorOn() or false end
 --- 4.10.19 (review LM-ui B5): covers not in the Cover Browser cache, for every
 -- screen with covers. Indexed in the background; when the job is done (at most
 -- ~30 s of polling) and the screen is still shown, on_done(screen) runs (the
--- Libreria decides whether the list stays the same), then screen:refresh().
+-- Libreria decides whether the list stays the same), then screen:refresh(). A longer job
+-- goes on: what is ready is shown every ~30 s, but it is not started again (Cover Browser
+-- would drop the book it is reading, and give it up after three times).
 -- The screen keeps `missing`, `_indexing`, `_shown` and `_poll` (unscheduled on close).
+W.INDEX_MAX_S = 330 -- Cover Browser stops a stuck job after 300 s
 function W.indexMissing(screen, on_done)
     if #screen.missing == 0 or screen._indexing then return end
     local Data = require("librimela/standalone/data")
@@ -942,13 +945,16 @@ function W.indexMissing(screen, on_done)
     local function poll()
         tries = tries + 1
         if not screen._shown then return end
-        if Data.isIndexing() and tries < 30 then
+        local going = Data.isIndexing() and tries < W.INDEX_MAX_S
+        if going and tries % 30 ~= 0 then
             UIManager:scheduleIn(1, poll)
             return
         end
-        screen._indexing = nil
+        if not going then screen._indexing = nil end
+        Data.forgetBookCovers()
         if on_done then on_done(screen) end
         screen:refresh()
+        if going then UIManager:scheduleIn(1, poll) end
     end
     screen._poll = poll
     UIManager:scheduleIn(1, poll)

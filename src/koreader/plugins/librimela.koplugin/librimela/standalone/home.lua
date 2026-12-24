@@ -68,6 +68,7 @@ function Home:build()
     local nav_h = W.px(W.NAV_H)
     local avail = sh - nav_h
     self.missing = {}
+    self._sorted = nil -- the books in the order of the shelves, once for this drawing
 
     local content = VerticalGroup:new{ align = "left" }
     local function add(widget, h)
@@ -124,11 +125,14 @@ function Home:build()
     local shown_shelf = false
     if max_rows > 0 then
         local lists, has = {}, {}
+        local chosen = Router.state.home_shelf or "unread"
         for _, id in ipairs(Home.SHELVES) do
-            lists[id] = self:shelfFiles(id, rest, max_rows * cols)
+            -- of the other shelf only whether it has books
+            lists[id] = self:shelfFiles(id, rest, id == chosen and max_rows * cols or 1)
             has[id] = #lists[id] > 0
         end
-        local active = Home.pickShelf(Router.state.home_shelf or "unread", has)
+        local active = Home.pickShelf(chosen, has)
+        if active and active ~= chosen then lists[active] = self:shelfFiles(active, rest, max_rows * cols) end
         if active then
             shown_shelf = true
             gap(W.px(8))
@@ -284,10 +288,25 @@ function Home:shelfFiles(id, recent_rest, n)
         for i = 1, math.min(n, #recent_rest) do out[i] = recent_rest[i] end
         return out
     end
+    -- books of the home folder (provider files left out) + one entry per provider item.
+    -- The last scan, however old: the Home appears at once and rescanSoon looks again
+    self._sorted = self._sorted
+        or Data.shelfOrder(Data.libraryItems(Data.homeDir(), math.huge, self.plugin and self.plugin.ui))
+    return Data.shelf(nil, { sorted = self._sorted, n = n, unread_only = id == "unread", exists = Data._fileExists })
+end
+
+--- After the Home is on screen: a scan older than Data.SCAN_TTL is done again, and the
+-- Home is drawn again only when a book came or went.
+function Home:rescanSoon()
     local root = Data.homeDir()
-    -- books of the home folder (provider files left out) + one entry per provider item
-    local items = Data.libraryItems(root, Data.SCAN_TTL, self.plugin and self.plugin.ui)
-    return Data.shelf(items, { n = n, unread_only = id == "unread", last_read = Data.lastReadMap() })
+    if self._rescan or not Data.scanIsOld(root) then return end
+    self._rescan = function()
+        self._rescan = nil
+        if not self._shown or not Data.scanIsOld(root) then return end
+        local before = Data._scan.items
+        if not Data.sameScan(before, Data.scanCached(root, 0)) then self:refresh() end
+    end
+    UIManager:scheduleIn(1, self._rescan)
 end
 
 function Home:setShelf(id)
@@ -387,12 +406,14 @@ function Home:refresh()
     UI.restoreScroll(self.cropping_widget, off)
     UI.refresh(self, "ui")
     self:indexMissing() -- 4.10.19 (review LM-ui B5): as the other screens
+    self:rescanSoon()
 end
 
 function Home:onShow()
     Router.bootDone()
     UI.refresh(self, "flashui")
     self:indexMissing()
+    self:rescanSoon()
     return true
 end
 
@@ -423,6 +444,7 @@ function Home:onCloseWidget()
     if self._unlisten then self._unlisten(); self._unlisten = nil end
     self._shown = false
     if self._poll then UIManager:unschedule(self._poll) end
+    if self._rescan then UIManager:unschedule(self._rescan); self._rescan = nil end
     self:free()
 end
 

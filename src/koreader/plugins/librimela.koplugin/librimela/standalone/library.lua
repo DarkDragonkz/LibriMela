@@ -86,12 +86,13 @@ function Library:init()
     self:build()
 end
 
---- Scan once per opening (page changes reuse it).
-function Library:load()
+--- Scan once per opening (page changes reuse it). `max_age`: a scan of so many seconds
+-- ago is good too.
+function Library:load(max_age)
     local root = Data.homeDir()
     self.root = root
     local t0 = Data.now()
-    self.all = Data.libraryItems(root, 0, self.plugin and self.plugin.ui)
+    self.all = Data.libraryItems(root, max_age or 0, self.plugin and self.plugin.ui)
     -- G3: a scan limit reached is said, never silent
     self.scan_notice = root and Data._scan and Data._scan.root == root and Data.limitNotice(Data._scan.info) or nil
     local ms = Data.sinceMs(t0)
@@ -168,12 +169,23 @@ local function collectionLabel(id)
     return id
 end
 
+--- The items in groups, kept until the list or the grouping changes (every book is
+-- looked at: not at every page).
+function Library:grouped(by)
+    if not (by and by ~= "none") then return { { items = self.items } } end
+    if not (self._groups and self._groups.by == by) then
+        self._groups = { by = by, list = Data.group(self.items, by) }
+    end
+    return self._groups.list
+end
+
 --- The filtered and sorted list. A page change keeps the list of the previous
 -- build (E, 4.9: 10000 books are not filtered and sorted again at every page).
 function Library:arrangeItems(st)
     local keep = self._same_list and self.items
     self._same_list = nil
     if keep then return end
+    self._groups = nil
     local t0 = Data.now()
     local selected = Data.select(self.all, { status = st.status, query = st.query })
     selected = Data.refine(selected, { format = st.format, collection = st.collection,
@@ -290,8 +302,7 @@ function Library:build()
     -- D4.10: blocks (rows of covers or list rows, and group titles when grouped)
     -- laid out on pages; a group title is never the last line of a page
     local blocks = {}
-    local groups = (st.group and st.group ~= "none") and Data.group(self.items, st.group)
-        or { { items = self.items } }
+    local groups = self:grouped(st.group)
     local group_h = W.px(W.GROUP_H)
     for _, g in ipairs(groups) do
         if g.label then table.insert(blocks, { header = g.label, count = #g.items }) end
@@ -690,6 +701,7 @@ function Library:indexMissing()
     -- 4.10.19 (review LM-ui B5): new covers only: same list, unless the order
     -- depends on the new metadata
     W.indexMissing(self, function()
+        self._groups = nil -- authors and series may be known now
         self._same_list = self:state().sort ~= "author"
         if not self._same_list then self._authors = {} end
     end)
@@ -708,7 +720,7 @@ function Library:listen()
         UIManager:nextTick(function()
             self._reload_pending = nil
             if not self._shown then return end
-            self:load()
+            self:load(Data.SCAN_TTL) -- the provider's items changed, not the folder
             self:refresh()
         end)
     end)

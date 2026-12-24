@@ -6427,5 +6427,279 @@ do
         and ui:find("head_row = Tok.LENGTH.head_row, head_button = Tok.LENGTH.head_button", 1, true) ~= nil)
 end
 
+print("== Schermate più pronte (4.18.0)")
+do
+    local Data = require("librimela/standalone/data")
+    -- the mock of a screen's modules: every field is a function that gives the mock back
+    local mock
+    mock = setmetatable({}, { __index = function() return mock end, __call = function() return mock end,
+        __concat = function() return "" end, __unm = function() return mock end })
+    local timers = {}
+    local fake_ui = { scheduleIn = function(_, _, f) timers[#timers + 1] = f end, nextTick = function(_, f) timers[#timers + 1] = f end,
+        unschedule = function(_, f) for i = #timers, 1, -1 do if timers[i] == f then table.remove(timers, i) end end end,
+        show = function() end, close = function() end }
+    local function loadScreen(name)
+        local real_require = require
+        require = function(m) -- luacheck: ignore 121
+            if m == "ui/uimanager" then return fake_ui end
+            if m == "ui/widget/container/inputcontainer" then return { extend = function(_, t) return t end } end
+            if m:find("^librimela/") and m ~= "librimela/ui" and m ~= "librimela/standalone/widgets" then return real_require(m) end
+            local ok, mod = pcall(real_require, m)
+            if ok and type(mod) == "table" then return mod end
+            return mock
+        end
+        local ok, mod = pcall(function() return assert(loadfile(PLUGIN_DIR .. "/librimela/standalone/" .. name .. ".lua"))() end)
+        require = real_require -- luacheck: ignore 121
+        return ok and mod or nil, mod
+    end
+
+    -- the scan does not ask the disk about the sidecar folders
+    local asked = {}
+    local tree = { ["/k"] = { "a.epub", "a.sdr", "Sub" }, ["/k/Sub"] = { "b.epub", "b.sdr" } }
+    local when = { ["/k/a.epub"] = 10, ["/k/Sub/b.epub"] = 20 }
+    local env = {
+        dir = function(p) local l, i = tree[p] or {}, 0; return function() i = i + 1; return l[i] end end,
+        attr = function(p)
+            asked[#asked + 1] = p
+            if tree[p] or p:find("%.sdr$") then return { mode = "directory" } end
+            return { mode = "file", modification = when[p] or 0 }
+        end,
+        has_provider = function(p) return p:find("%.epub$") ~= nil end,
+    }
+    local saved_scan = Data._scan
+    local first = Data.scanCached("/k", 0, env)
+    check("scan: sidecar folders left out by their name", #first == 2 and not table.concat(asked, " "):find("%.sdr"),
+        table.concat(asked, " "))
+    -- how old the scan is; the same files in another order are the same scan
+    check("scanIsOld: just done, and another folder: no", Data.scanIsOld("/k") == false and Data.scanIsOld("/x") == false)
+    Data._scan.at = os.time() - Data.SCAN_TTL - 5
+    check("scanIsOld: after SCAN_TTL yes", Data.scanIsOld("/k") == true)
+    Data._scan.at = os.time() + 1000
+    check("scanIsOld: the clock went back: yes", Data.scanIsOld("/k") == true)
+    local a, b = { file = "/a", mtime = 1 }, { file = "/b", mtime = 2 }
+    check("sameScan: order does not count; a new book, a lost one, a new date do",
+        Data.sameScan({ a, b }, { b, a }) and not Data.sameScan({ a }, { a, b }) and not Data.sameScan({ a, b }, { a })
+        and not Data.sameScan({ a, b }, { a, { file = "/b", mtime = 3 } }))
+    -- shelves: the order made once, files gone since the scan left out
+    local order = Data.shelfOrder({ a, b })
+    check("shelfOrder: newest first", order[1] == b and order[2] == a)
+    local sh = Data.shelf(nil, { sorted = order, n = 8, exists = function(f) return f ~= "/b" end })
+    check("shelf: a file gone since the scan is not shown", #sh == 1 and sh[1] == "/a")
+    local st_asked = 0
+    Data.shelf(nil, { sorted = order, n = 1, unread_only = true, status_of = function() st_asked = st_asked + 1; return "new" end })
+    check("shelf: stops at the first book when only one is wanted", st_asked == 1)
+
+    -- the Home: on screen at once, the folder looked at after
+    local Home, herr = loadScreen("home")
+    check("home.lua loads", Home and type(Home.rescanSoon) == "function", herr)
+    if Home then
+        local saved_home, saved_cached = Data.homeDir, Data.scanCached
+        Data.homeDir = function() return "/k" end
+        Data.scanCached = function(root, age) return saved_cached(root, age, env) end
+        Data._scan.at = os.time()
+        local drawn = 0
+        local scr = setmetatable({ _shown = true, refresh = function() drawn = drawn + 1 end }, { __index = Home })
+        scr:rescanSoon()
+        check("Home: a recent scan is not done again", #timers == 0)
+        Data._scan.at = os.time() - Data.SCAN_TTL - 5
+        asked = {}
+        scr:rescanSoon(); scr:rescanSoon()
+        check("Home: an old scan is done again later, once", #timers == 1 and #asked == 0)
+        table.remove(timers)()
+        check("Home: same books: not drawn again", #asked > 0 and drawn == 0 and not Data.scanIsOld("/k"))
+        Data._scan.at = os.time() - Data.SCAN_TTL - 5
+        tree["/k"][4] = "c.epub"
+        scr:rescanSoon(); table.remove(timers)()
+        check("Home: a new book: drawn again, once", drawn == 1 and #Data._scan.items == 3)
+        Data._scan.at = os.time() - Data.SCAN_TTL - 5
+        asked = {}
+        scr:rescanSoon(); scr._shown = false; table.remove(timers)()
+        check("Home closed meanwhile: the folder is not read", #asked == 0 and drawn == 1)
+        Data.homeDir, Data.scanCached = saved_home, saved_cached
+        timers = {}
+    end
+    Data._scan = saved_scan
+
+    -- fold: one pass, the same letters
+    check("fold: accents, capitals and other letters", Data.fold("Perché È ñandú — Straße Øre") == "perche e nandu — straße Øre",
+        Data.fold("Perché È ñandú — Straße Øre"))
+    check("fold: numbers and nil", Data.fold(12) == "12" and Data.fold(nil) == "")
+
+    -- Cerca: the text of the books is read once, the same question is not looked for again
+    local Search, serr = loadScreen("search")
+    check("search.lua loads", Search and type(Search.results) == "function", serr)
+    if Search then
+        local saved_info, saved_items, saved_dir = Data.bookInfo, Data.libraryItems, Data.homeDir
+        local read = 0
+        Data.homeDir = function() return "/k" end
+        Data.bookInfo = function(f) read = read + 1; return { title = f == "/k/a.epub" and "Perché" or "Altro" } end
+        Data.libraryItems = function() return { { file = "/k/a.epub" }, { file = "/k/b.epub" } } end
+        local s = setmetatable({ query = "perche", _shown = true, refresh = function() end }, { __index = Search })
+        local r1, r2 = s:results(), s:results()
+        check("Cerca: same question, same answer, nothing read again", #r1 == 1 and r1 == r2 and read == 2, tostring(read))
+        s.query = "altro"
+        local r3 = s:results()
+        check("Cerca: another question: the texts already read", #r3 == 1 and r3[1].file == "/k/b.epub" and read == 2, tostring(read))
+        s:onResume()
+        s:results()
+        check("Cerca: after a wake-up the books are read again", read == 4, tostring(read))
+        Data.bookInfo, Data.libraryItems, Data.homeDir = saved_info, saved_items, saved_dir
+    end
+
+    -- Libreria: the groups are made once for the pages of the same list
+    local Lib, lerr = loadScreen("library")
+    check("library.lua loads", Lib and type(Lib.grouped) == "function", lerr)
+    if Lib then
+        local saved_group, made = Data.group, 0
+        Data.group = function(items, by) made = made + 1; return { { label = by, items = items } } end
+        local l = setmetatable({ items = { a, b } }, { __index = Lib })
+        check("Libreria: no grouping: one block without a title", l:grouped(nil)[1].items == l.items and l:grouped("none")[1].label == nil
+            and made == 0)
+        l:grouped("author"); l:grouped("author")
+        check("Libreria: groups made once for all the pages", made == 1)
+        l:grouped("series")
+        check("Libreria: another grouping: made again", made == 2)
+        l._same_list = true
+        l:arrangeItems({})
+        l:grouped("series")
+        check("Libreria: page change: the same groups", made == 2)
+        Data.group = saved_group
+    end
+
+    -- Finiti and Statistiche: only the sidecars of the finished books are opened
+    do
+        local names = { "readhistory", "docsettings", "ui/widget/booklist" }
+        local saved = {}
+        for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+        package.loaded["readhistory"] = { hist = { { file = "/b/one.epub" }, { file = "/b/two.epub" }, { file = "/b/three.epub" } } }
+        local opened = {}
+        package.loaded["docsettings"] = { hasSidecarFile = function(_, f) return f ~= "/b/three.epub" end,
+            open = function(_, f) opened[#opened + 1] = f
+                return { readSetting = function(_, k) return k == "summary" and { status = "complete", modified = "2026-02-03" } or nil end } end }
+        package.loaded["ui/widget/booklist"] = { getBookStatus = function(f)
+            return f == "/b/one.epub" and "complete" or f == "/b/two.epub" and "reading" or "new" end }
+        local list = Data.historyStatuses()
+        check("history statuses: only the finished books are opened", #list == 1 and #opened == 1 and opened[1] == "/b/one.epub",
+            table.concat(opened, " "))
+        package.loaded["ui/widget/booklist"] = { getBookStatus = function() error("x") end }
+        check("history statuses: KOReader's memory not readable: every sidecar, as before", #Data.historyStatuses() == 2)
+        for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+    end
+
+    -- the statistics of the Home: read again only when the database changed
+    do
+        local names = { "datastorage", "libs/libkoreader-lfs", "lua-ljsqlite3/init" }
+        local saved = {}
+        for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+        local db = { size = 100, modification = os.time() - 100 }
+        local wal
+        package.loaded["datastorage"] = { getSettingsDir = function() return "/s" end }
+        package.loaded["libs/libkoreader-lfs"] = { attributes = function(p, what)
+            local at = p == "/s/statistics.sqlite3" and { mode = "file", size = db.size, modification = db.modification }
+                or p == "/s/statistics.sqlite3-wal" and wal or nil
+            if what then return at and at[what] end
+            return at
+        end }
+        local opens = 0
+        package.loaded["lua-ljsqlite3/init"] = { open = function() opens = opens + 1
+            return { close = function() end, rowexec = function() return 60 end, exec = function() return {} end } end }
+        Data._stats = nil
+        local r1, r2 = Data.readingStats(), Data.readingStats()
+        check("stats: nothing changed: the database is opened once", r1 and r1.today_secs == 60 and r2 == r1 and opens == 1, tostring(opens))
+        db.size = 200
+        Data.readingStats()
+        check("stats: another size: read again", opens == 2)
+        wal = { size = 5, modification = os.time() - 50 }
+        Data.readingStats()
+        check("stats: a -wal file appeared: read again", opens == 3)
+        wal = { size = 5, modification = os.time() }
+        Data.readingStats(); Data.readingStats()
+        check("stats: written just now: not kept", opens == 5, tostring(opens))
+        wal = nil
+        db.modification = os.time() - 40
+        Data.readingStats()
+        local real_date = os.date
+        os.date = function(f, t) if f == "%Y-%m-%d" and not t then return "2099-01-01" end; return real_date(f, t) end -- luacheck: ignore 122
+        Data.readingStats()
+        os.date = real_date -- luacheck: ignore 122
+        check("stats: another day: read again", opens == 7, tostring(opens))
+        Data._stats = nil
+        for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+    end
+
+    -- covers of the books: kept for the next redraw
+    do
+        local names = { "bookinfomanager", "ui/renderimage" }
+        local saved = {}
+        for _, n in ipairs(names) do saved[n] = package.loaded[n] end
+        local saved_images, saved_on = Data._images, Data.colorOn
+        Data._images, Data._cover_want, Data._cover_tried = {}, {}, {}
+        Data.colorOn = function() return false end
+        local alive, read = 0, 0
+        local function bb(w, h)
+            alive = alive + 1
+            return { getWidth = function() return w end, getHeight = function() return h end, getType = function() return "bb8" end,
+                copy = function() return bb(w, h) end, free = function() alive = alive - 1 end }
+        end
+        package.loaded["ui/renderimage"] = { scaleBlitBuffer = function(_, old, w, h) old:free(); return bb(w, h) end }
+        local row = { has_cover = "Y", cover_w = 400, cover_h = 600, cover_sizetag = "800x1200", filesize = 1, filemtime = 1 }
+        package.loaded["bookinfomanager"] = { getBookInfo = function(_, f, pic)
+            if f ~= "/b/x.epub" then return nil end
+            local t = {}
+            for k, v in pairs(row) do t[k] = v end
+            if pic then read = read + 1; t.cover_bb = bb(400, 600) end
+            return t
+        end, isCachedCoverInvalid = function() return false end }
+        local c1 = Data.cover("/b/x.epub", 200, 300)
+        local c2 = Data.cover("/b/x.epub", 200, 300)
+        check("cover of a book: read and scaled once, a copy to each drawing", read == 1 and c1 ~= c2 and #Data._images == 1
+            and Data._images[1].bb ~= c1 and Data._images[1].bb ~= c2, tostring(read))
+        c1:free(); c2:free()
+        check("cover of a book: only the kept one stays in memory", alive == 1, tostring(alive))
+        Data.cover("/b/x.epub", 100, 150):free()
+        check("cover of a book: another cell: read", read == 2)
+        row.cover_sizetag = "900x1200"
+        Data.cover("/b/x.epub", 200, 300):free()
+        check("cover of a book: another thumbnail: read", read == 3)
+        Data.colorOn = function() return true end
+        Data.cover("/b/x.epub", 200, 300):free()
+        check("cover of a book: colours switched on: read", read == 4)
+        table.insert(Data._images, { key = "/covers/op.jpg\n1", bb = bb(1, 1), bytes = 4 })
+        Data.forgetBookCovers()
+        check("forgetBookCovers: the books' only, freed", #Data._images == 1 and Data._images[1].key == "/covers/op.jpg\n1" and alive == 1,
+            #Data._images .. " " .. alive)
+        check("cover of a book never indexed: nothing, asked at the size of its cell", Data.cover("/b/new.epub", 353, 530) == nil
+            and Data._cover_want["/b/new.epub"] and Data._cover_want["/b/new.epub"].w == 353)
+        Data._images, Data._cover_want, Data._cover_tried, Data.colorOn = saved_images, {}, {}, saved_on
+        for _, n in ipairs(names) do package.loaded[n] = saved[n] end
+    end
+
+    -- a long preparation of the covers: shown as it goes, never started again
+    local W, werr = loadScreen("widgets")
+    check("widgets.lua loads", W and type(rawget(W, "indexMissing")) == "function", werr)
+    if W then
+        local saved_index, saved_is, saved_px = Data.indexInBackground, Data.isIndexing, W.px
+        local saved_uim = package.loaded["ui/uimanager"]
+        package.loaded["ui/uimanager"] = fake_ui
+        W.px = function(v) return v end
+        local started, busy, drawn = 0, true, 0
+        Data.indexInBackground = function() started = started + 1; return true end
+        Data.isIndexing = function() return busy end
+        timers = {}
+        local scr
+        scr = { missing = { "/a" }, _shown = true, refresh = function() drawn = drawn + 1; W.indexMissing(scr) end }
+        W.indexMissing(scr)
+        for _ = 1, 65 do table.remove(timers, 1)() end
+        check("covers: a job of a minute: shown twice meanwhile, started once", started == 1 and drawn == 2 and #timers == 1,
+            started .. " " .. drawn .. " " .. #timers)
+        busy = false
+        scr.missing = {}
+        table.remove(timers, 1)()
+        check("covers: job done: shown, no timer left", drawn == 3 and #timers == 0 and not scr._indexing)
+        Data.indexInBackground, Data.isIndexing, W.px = saved_index, saved_is, saved_px
+        package.loaded["ui/uimanager"] = saved_uim
+    end
+end
+
 print(("\n%d passati, %d falliti"):format(passed, failed))
 if failed > 0 then error("test falliti: " .. failed) end

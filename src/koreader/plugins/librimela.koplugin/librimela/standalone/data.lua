@@ -230,9 +230,7 @@ function Data.grayCover(bb, color_on, Blitbuffer)
     return g
 end
 
---- Cover blitbuffer scaled to fit w x h (caller owns it), or nil; second value: true
--- when the cached thumbnail is smaller than w x h and the book should be indexed again
--- (Data.coverStale). Only the Cover Browser cache is used: no document is opened here.
+-- The colours of a cover, for the screen in use.
 local function finishCover(bb)
     local color = Data.colorOn()
     bb = Data.grayCover(bb, color)
@@ -242,11 +240,6 @@ local function finishCover(bb)
         if CF then CF.saturate(bb) end
     end
     return bb
-end
-
-function Data.cover(fp, w, h)
-    local bb, stale = Data.colorCover(fp, w, h)
-    return finishCover(bb), stale
 end
 
 --- 4.10.29: an image file (a provider's series cover) ready for a cell, as Data.cover.
@@ -337,6 +330,10 @@ function Data.colorCover(fp, w, h)
     local BIM = bim()
     if not (BIM and type(BIM.getBookInfo) == "function") then return nil end
     local ok, bi = pcall(BIM.getBookInfo, BIM, fp, true)
+    if ok and bi == nil then -- never indexed: asked at the size of this cell, once
+        local want = Data._cover_want[fp]
+        if not want or want.w < w then Data._cover_want[fp] = { w = w, h = h } end
+    end
     if not (ok and type(bi) == "table" and bi.cover_bb) then return nil end
     local bb = bi.cover_bb
     local stale = Data.coverStale(BIM, bi, fp, w, h)
@@ -407,6 +404,58 @@ local function imageKeep(key, bb)
     if bytes > Data.IMAGE_ITEM_BYTES or bytes > Data.IMAGE_CACHE_BYTES then return end -- too big to keep
     table.insert(Data._images, { key = key, bb = bb, bytes = bytes })
     imagesTrim()
+    return true
+end
+
+-- What tells one drawn cover of a book from another: the file, the cell, the thumbnail of
+-- the Cover Browser cache and the colours. nil for the covers a provider gives (kept by
+-- imageFile) and for books without a thumbnail. Second value: Data.coverStale.
+local COVER_SIGN = { "filesize", "filemtime", "cover_sizetag", "cover_w", "cover_h", "ignore_cover" }
+local function bookCoverKey(fp, w, h)
+    if Data.isExt(fp) or providerCoverFile(fp) then return nil end
+    local BIM = bim()
+    if not (BIM and type(BIM.getBookInfo) == "function") then return nil end
+    local ok, bi = pcall(BIM.getBookInfo, BIM, fp, false) -- without the picture
+    if not (ok and type(bi) == "table" and bi.has_cover and bi.cover_w) then return nil end
+    local color = Data.colorOn()
+    local CF = color and req("librimela/colorfix")
+    local parts = { "book", fp, tostring(w), tostring(h), tostring(color), CF and tostring(CF.params().id) or "" }
+    for _, k in ipairs(COVER_SIGN) do parts[#parts + 1] = tostring(bi[k]) end
+    return table.concat(parts, "\n"), Data.coverStale(BIM, bi, fp, w, h)
+end
+
+--- Cover blitbuffer scaled to fit w x h (caller owns it), or nil; second value: true
+-- when the cached thumbnail is smaller than w x h and the book should be indexed again
+-- (Data.coverStale). Only the Cover Browser cache is used: no document is opened here.
+-- The covers of the last screens are kept (Data._images): a redraw does not read them again.
+function Data.cover(fp, w, h)
+    local key, stale = bookCoverKey(fp, w, h)
+    local c = key and imageCached(key)
+    if c and c.bb then
+        local ok, copy = pcall(c.bb.copy, c.bb)
+        if ok and copy then return copy, stale end
+    end
+    local bb
+    bb, stale = Data.colorCover(fp, w, h)
+    bb = finishCover(bb)
+    if key and bb and imageKeep(key, bb) then
+        local ok, copy = pcall(bb.copy, bb)
+        if ok and copy then return copy, stale end
+        table.remove(Data._images) -- the caller frees it
+    end
+    return bb, stale
+end
+
+--- The thumbnails were made again: the kept covers of the books are not good any more
+-- (the same size can hold another picture).
+function Data.forgetBookCovers()
+    for i = #Data._images, 1, -1 do
+        local c = Data._images[i]
+        if c.key:sub(1, 5) == "book\n" then
+            table.remove(Data._images, i)
+            if c.bb and type(c.bb.free) == "function" then pcall(c.bb.free, c.bb) end
+        end
+    end
 end
 
 local function imageDecode(path, w, h)
@@ -562,13 +611,13 @@ function Data.scanBooks(root, env)
         if not ok or not iter then return false end
         local subdirs = {}
         for name in iter, state do
-            if name ~= "." and name ~= ".." and name:sub(1, 1) ~= "." then
+            if name:sub(1, 1) ~= "." and not name:match("%.sdr$") then
                 budget = budget - 1
                 if budget < 0 then return true end
                 local full = path .. "/" .. name
                 local a = attr(full)
                 if a and a.mode == "directory" then
-                    if not name:match("%.sdr$") and not skip(full, name) then subdirs[#subdirs + 1] = full end
+                    if not skip(full, name) then subdirs[#subdirs + 1] = full end
                 elseif a and a.mode == "file" and Data.isBookName(name) and has_provider(full) then
                     return true
                 end
@@ -590,12 +639,12 @@ function Data.scanBooks(root, env)
         local ok, iter, state = pcall(dir, path)
         if not ok or not iter then return end
         for name in iter, state do
-            if name ~= "." and name ~= ".." and name:sub(1, 1) ~= "." then
+            -- sidecar folders are KOReader's, not books: told by the name, before asking the disk
+            if name:sub(1, 1) ~= "." and not name:match("%.sdr$") then
                 local full = path .. "/" .. name
                 local a = attr(full)
                 if a and a.mode == "directory" then
-                    -- sidecar folders are KOReader's, not books
-                    if not name:match("%.sdr$") and not skip(full, name, depth) then walk(full, depth + 1) end
+                    if not skip(full, name, depth) then walk(full, depth + 1) end
                 elseif a and a.mode == "file" and Data.isBookName(name) and has_provider(full) then
                     if #out >= Data.SCAN_MAX_FILES then info.truncated = true; break end
                     table.insert(out, { file = full, mtime = tonumber(a.modification) or 0 })
@@ -934,14 +983,13 @@ local ACCENTS = { ["à"] = "a", ["á"] = "a", ["â"] = "a", ["ä"] = "a", ["è"]
     ["À"] = "a", ["Á"] = "a", ["È"] = "e", ["É"] = "e", ["Ì"] = "i", ["Í"] = "i", ["Ò"] = "o", ["Ó"] = "o",
     ["Ù"] = "u", ["Ú"] = "u" }
 function Data.fold(s)
-    s = tostring(s or ""):lower()
-    for k, v in pairs(ACCENTS) do s = s:gsub(k, v) end
-    return s
+    return (tostring(s or ""):lower():gsub("\195[\128-\191]", ACCENTS)) -- all of them start with byte 195
 end
 
 --- Items matching a reading status and a text query (title, authors, file name).
 -- opts = { status = "any"|..., query = string|nil,
---          status_of = fn(file) (default Data.status), info_of = fn(file) (default Data.bookInfo) }
+--          status_of = fn(file) (default Data.status), info_of = fn(file) (default Data.bookInfo),
+--          memo = table kept by the caller: the text of each book of the device, read once }
 function Data.select(items, opts)
     opts = opts or {}
     local status = opts.status or "any"
@@ -956,9 +1004,13 @@ function Data.select(items, opts)
         local ok = true
         if status ~= "any" then ok = status_of(it.file) == status end
         if ok and #words > 0 then
-            local info = info_of(it.file) or {}
-            local hay = Data.fold(table.concat({ info.title or "", info.authors or "", info.search_text or "",
-                Data.fileTitle(it.file) }, " "))
+            local hay = opts.memo and opts.memo[it.file]
+            if not hay then
+                local info = info_of(it.file) or {}
+                hay = Data.fold(table.concat({ info.title or "", info.authors or "", info.search_text or "",
+                    Data.fileTitle(it.file) }, " "))
+                if opts.memo and not it.ext then opts.memo[it.file] = hay end
+            end
             for _, w in ipairs(words) do
                 if not hay:find(w, 1, true) then ok = false; break end
             end
@@ -1258,12 +1310,23 @@ function Data.scanCached(root, max_age, env)
     return items
 end
 
---- Home shelves: newest additions first (file date), optionally only books never
--- opened. opts = { n, unread_only, last_read, status_of, exclude = fn(file) -> bool }
-function Data.shelf(items, opts)
-    opts = opts or {}
-    local n = opts.n or 8
-    local status_of = opts.status_of or Data.status
+--- True when the last scan of `root` is older than SCAN_TTL (or the clock went back).
+function Data.scanIsOld(root)
+    local c, now = Data._scan, os.time()
+    return c ~= nil and c.root == root and (now - c.at > Data.SCAN_TTL or now < c.at)
+end
+
+--- Pure: two scans with the same files and dates (in any order).
+function Data.sameScan(a, b)
+    if #a ~= #b then return false end
+    local seen = {}
+    for _, it in ipairs(a) do seen[it.file] = it.mtime end
+    for _, it in ipairs(b) do if seen[it.file] ~= it.mtime then return false end end
+    return true
+end
+
+--- The order of the Home shelves: newest additions first (file date), then by title.
+function Data.shelfOrder(items)
     local sorted = {}
     for i, it in ipairs(items or {}) do sorted[i] = it end
     local tk = Data.titleKeys(sorted)
@@ -1271,8 +1334,18 @@ function Data.shelf(items, opts)
         if a.mtime ~= b.mtime then return a.mtime > b.mtime end
         return tk[a] < tk[b]
     end)
+    return sorted
+end
+
+--- Home shelves, in Data.shelfOrder, optionally only books never opened.
+-- opts = { n, unread_only, status_of, exclude = fn(file) -> bool, sorted = the items
+-- already in order, exists = fn(file) -> bool (a scan of some time ago) }
+function Data.shelf(items, opts)
+    opts = opts or {}
+    local n = opts.n or 8
+    local status_of = opts.status_of or Data.status
     local out = {}
-    for _, it in ipairs(sorted) do
+    for _, it in ipairs(opts.sorted or Data.shelfOrder(items)) do
         if #out >= n then break end
         local ok = not (opts.exclude and opts.exclude(it.file))
         if ok and opts.unread_only then
@@ -1280,6 +1353,7 @@ function Data.shelf(items, opts)
             -- KOReader's history and still belongs here
             ok = status_of(it.file) == "new"
         end
+        if ok and opts.exists and not Data.isExt(it.file) then ok = opts.exists(it.file) end
         if ok then table.insert(out, it.file) end
     end
     return out
@@ -1423,8 +1497,30 @@ local function withStats(fn)
 end
 Data._withStats = withStats
 
---- { today_secs, streak } or nil if the statistics database is not there.
+-- What tells that the statistics changed: day, size and dates of the database and of its
+-- -wal file. nil when it cannot be told, or when they were just written (the dates have
+-- steps of up to two seconds: a second write could look the same).
+local function statsSign()
+    local DataStorage, lfs = req("datastorage"), req("libs/libkoreader-lfs")
+    if not (DataStorage and lfs and type(lfs.attributes) == "function") then return nil end
+    local db = DataStorage:getSettingsDir() .. "/statistics.sqlite3"
+    local parts, now = { os.date("%Y-%m-%d") }, os.time()
+    for _, path in ipairs({ db, db .. "-wal" }) do
+        local ok, a = pcall(lfs.attributes, path)
+        a = ok and type(a) == "table" and a or nil
+        if not a and path == db then return nil end
+        local t = a and tonumber(a.modification) or 0
+        if a and (t == 0 or now - t < 3) then return nil end
+        parts[#parts + 1] = a and (tostring(a.size) .. ":" .. t) or "-"
+    end
+    return table.concat(parts, "|")
+end
+
+--- { today_secs, streak } or nil if the statistics database is not there. The Home asks at
+-- every drawing: read again only when the statistics changed.
 function Data.readingStats()
+    local sign = statsSign()
+    if sign and Data._stats and Data._stats.sign == sign then return Data._stats.res end
     local res = withStats(function(conn)
         local start_today = Data.dayStart()
         local secs = conn:rowexec(string.format(
@@ -1440,6 +1536,7 @@ function Data.readingStats()
         return { today_secs = tonumber(secs) or 0,
                  streak = Data.streak(days, os.date("%Y-%m-%d"), dayBefore) }
     end)
+    Data._stats = sign and res and { sign = sign, res = res } or nil
     return res
 end
 
@@ -1959,10 +2056,19 @@ function Data.historyStatuses()
     local RH, DS = req("readhistory"), req("docsettings")
     local out = {}
     if not (RH and type(RH.hist) == "table" and DS) then return out end
+    -- KOReader keeps the status of each book for the session: only the sidecars of the
+    -- finished ones are opened again
+    local BookList = req("ui/widget/booklist")
+    local status = BookList and type(BookList.getBookStatus) == "function" and BookList.getBookStatus or nil
+    local function maybeFinished(fp)
+        if not status then return true end
+        local ok, st = pcall(status, fp)
+        return not ok or st == "complete"
+    end
     for i, item in ipairs(RH.hist) do
         if i > Data.FINISHED_MAX then break end
         local fp = type(item) == "table" and item.file
-        if type(fp) == "string" and not Data.isExt(fp) and DS:hasSidecarFile(fp) then
+        if type(fp) == "string" and not Data.isExt(fp) and maybeFinished(fp) and DS:hasSidecarFile(fp) then
             local ok, ds = pcall(DS.open, DS, fp)
             local summary = ok and ds and ds:readSetting("summary")
             if type(summary) == "table" and summary.status == "complete" then

@@ -158,15 +158,21 @@ end
 
 --- A cover_file of provider p that LibriMela uses: an absolute path inside its
 -- cover folder, without "." or ".." parts, and (4.10.31, R4) still inside it once links
--- are followed. Other paths are dropped.
-function R.coverOk(p, path)
+-- are followed. Other paths are dropped. `real` = table kept by the caller for one list:
+-- the cover folder is followed once, not for every item.
+function R.coverOk(p, path, real)
     if type(path) ~= "string" or path:sub(1, 1) ~= "/" then return false end
     for part in path:gmatch("[^/]+") do
         if part == "." or part == ".." then return false end
     end
     local dir = R.coverDir(p)
     if not (dir ~= nil and dir ~= "" and path:sub(1, #dir + 1) == dir .. "/") then return false end
-    local rdir, rpath = realPath(dir), realPath(path)
+    local rdir = real and real[dir]
+    if rdir == nil then
+        rdir = realPath(dir) or false
+        if real then real[dir] = rdir end
+    end
+    local rpath = rdir and realPath(path)
     if not (rdir and rpath) then return false end
     rdir = rdir:gsub("/+$", "")
     return rdir ~= "" and rpath:sub(1, #rdir + 1) == rdir .. "/"
@@ -183,11 +189,11 @@ function R.items(id)
         logger.warn("LibriMela: provider", id, "items failed:", list)
         list = {}
     end
-    local out = {}
+    local out, real = {}, {}
     for _, it in ipairs(type(list) == "table" and list or {}) do
         if type(it) == "table" and it.key ~= nil and type(it.title) == "string" then
             it.key = tostring(it.key)
-            if it.cover_file ~= nil and not R.coverOk(p, it.cover_file) then it.cover_file = nil end
+            if it.cover_file ~= nil and not R.coverOk(p, it.cover_file, real) then it.cover_file = nil end
             table.insert(out, it)
         end
     end
