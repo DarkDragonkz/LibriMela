@@ -71,13 +71,16 @@ function Personalize.sampleText(ui)
     return Personalize.SAMPLE
 end
 
---- Editable state: the theme's customisation with every field filled in.
+--- Editable state: the theme's customisation with every field filled in. `unset`: the
+-- sliders the theme does not set, shown at a starting value but not saved until moved.
 function Personalize.state(ui, id)
     local t = Themes.byId(id)
     local c = util.tableDeepCopy(Themes.custom(id))
     local cfg = ui and ui.document and ui.document.configurable or {}
     if c.bold == nil then c.bold = t.bold and true or false end
     c.custom = c.custom and true or false
+    c.unset = {}
+    for _, d in ipairs(Personalize.SLIDERS) do c.unset[d.key] = not tonumber(c[d.key]) or nil end
     c.line = tonumber(c.line) or tonumber(cfg.line_spacing) or 120
     c.chars = tonumber(c.chars) or 0
     c.words = tonumber(c.words) or 0
@@ -94,7 +97,9 @@ function Personalize.diff(id, s)
     if s.bold ~= (t.bold and true or false) then out.bold = s.bold end
     if s.custom then
         out.custom = true
-        out.line, out.chars, out.words, out.margins = s.line, s.chars, s.words, s.margins
+        for _, d in ipairs(Personalize.SLIDERS) do
+            if not (s.unset and s.unset[d.key]) then out[d.key] = s[d.key] end
+        end
         out.columns, out.justify = s.columns, s.justify
     end
     return out
@@ -164,7 +169,7 @@ function Personalize:init()
     -- Opzioni di accessibilità e layout
     local opt_rows = {
         UI.row{ width = w, label = "Personalizza", switch = self.s.custom, name = "custom",
-                callback = function() self.s.custom = not self.s.custom; self:rebuild() end },
+                callback = function() self.s.custom, self.s.unset = not self.s.custom, {}; self:rebuild() end },
     }
     if self.s.custom then
         for _, d in ipairs(Personalize.SLIDERS) do
@@ -180,21 +185,29 @@ function Personalize:init()
                 UI.slider{ width = w - label_w - UI.px(28), min = d.min, max = d.max, step = d.step, value = v,
                     origin = d.origin,
                     name = "slider_" .. d.key,
-                    on_change = function(nv) self.s[d.key] = nv; self:rebuild() end },
+                    on_change = function(nv) self.s[d.key], self.s.unset[d.key] = nv, nil; self:rebuild() end },
             })
         end
     end
     local opt_group = UI.group{ width = w, rows = opt_rows }
 
+    -- the two are saved only with «Personalizza» on (Personalize.diff): a tap turns it on,
+    -- without saving the sliders nobody moved: the book keeps its margins and spacing
+    local function layoutTap(change)
+        return function()
+            if not self.s.custom then self.s.custom, self._follow = true, true end
+            change()
+            self:rebuild()
+        end
+    end
     local col_label = ({ [1] = "1", [2] = "2 (in orizzontale)" })[self.s.columns] or "Automatico"
     local layout_group = UI.group{ width = w, rows = {
         UI.row{ width = w, label = "Colonne", value = col_label, chevron = true, name = "columns",
-                callback = function()
+                callback = layoutTap(function()
                     self.s.columns = (self.s.columns == nil) and 1 or (self.s.columns == 1 and 2 or nil)
-                    self:rebuild()
-                end },
+                end) },
         UI.row{ width = w, label = "Giustifica il testo", switch = self.s.justify, name = "justify",
-                callback = function() self.s.justify = not self.s.justify; self:rebuild() end },
+                callback = layoutTap(function() self.s.justify = not self.s.justify end) },
     } }
 
     local reset = UI.group{ width = w, rows = {
@@ -227,6 +240,9 @@ function Personalize:init()
     }
     local options_size = options:getSize()
     local options_h = options_size.h
+    -- the sliders just shown above do not push the row tapped from under the finger
+    if self._follow then self._scroll_y = (self._scroll_y or 0) + options_h - (self._options_h or options_h) end
+    self._follow, self._options_h = nil, options_h
     local ok_sc, ScrollableContainer = pcall(require, "ui/widget/container/scrollablecontainer")
     if ok_sc and ScrollableContainer and options_h > avail_h then
         self.scroller = ScrollableContainer:new{

@@ -404,6 +404,8 @@ function Goto.install(ReaderGoto)
     return true
 end
 
+function Goto.installed() return Goto._hooks ~= nil end
+
 function Goto.uninstall()
     require("librimela/hooks").unhook(Goto._hooks)
     Goto._hooks = nil

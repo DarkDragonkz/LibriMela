@@ -25,6 +25,7 @@ Header.FONT_SIZE = 14
 -- Top margin (KOReader unscaled units) that leaves room for the header at
 -- FONT_SIZE with Inter: ~32 px of text + padding on a 300 dpi screen.
 Header.MIN_TOP_MARGIN = 35
+Header.ROOM_KEY = "librimela_header_room" -- in the book's settings: its margin was enough, or raised once
 
 local function chapterTitle(ui)
     local page = ui.view and ui.view.state and ui.view.state.page
@@ -107,17 +108,25 @@ function Header.install(plugin)
 end
 
 --- If the book's top margin is too small, the header would be hidden (we
--- never paint over text). Raise it once (saved with the book) and say so.
-function Header.ensureRoom(plugin)
+-- never paint over text). Raise it once per book (saved with it) and say so: a margin the
+-- user lowers afterwards stays. `again`: the header has just been switched on by hand.
+function Header.ensureRoom(plugin, again)
     local ui = plugin.ui
     if not (Settings.feature("header") and ui.document and ui.document.provider == "crengine") then return end
     if ui.view and ui.view.view_mode ~= "page" then return end
     local cfg = ui.document.configurable
     if not cfg or cfg.status_line == 0 then return end
     local top = tonumber(cfg.t_page_margin) or 0
-    if top >= Header.MIN_TOP_MARGIN then return end
+    local ds = ui.doc_settings
+    if top >= Header.MIN_TOP_MARGIN then
+        -- room already there: lowered afterwards, it is the user's choice as well
+        if ds and not ds:readSetting(Header.ROOM_KEY) then ds:saveSetting(Header.ROOM_KEY, true) end
+        return
+    end
+    if ds and ds:readSetting(Header.ROOM_KEY) and not again then return end
     local bottom = tonumber(cfg.b_page_margin) or Header.MIN_TOP_MARGIN
     require("librimela/typography").setMargins(ui, nil, Header.MIN_TOP_MARGIN, bottom)
+    if ds then ds:saveSetting(Header.ROOM_KEY, true) end
     local UIManager = require("ui/uimanager")
     local Notification = require("ui/widget/notification")
     UIManager:show(Notification:new{ text = "Margine superiore portato a " .. Header.MIN_TOP_MARGIN .. " per mostrare titolo e capitolo." })

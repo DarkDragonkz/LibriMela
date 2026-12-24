@@ -41,7 +41,8 @@ local AN = InputContainer:extend{
 
 AN.MARGIN = 28
 AN.CARD_GAP = 12
--- tab, order and page survive closing and reopening the screen (same session)
+-- kept for the session: the order and the last annotation tab; the search of one book.
+-- AN.open starts from the first page, or from the chapter being read
 AN.state = { tab = "toc", sort = "page", page = 1, annot_tab = "bookmarks", query = nil, query_file = nil }
 
 local function hex(c) return Blitbuffer.colorFromString(c) end
@@ -405,6 +406,24 @@ function AN:tocRow(row, w)
             LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = w, h = px(1) } } } }
 end
 
+--- KOReader's highlight colours by name, the user's own codes first (custom_colors, recent
+-- builds), as ReaderHighlight:getHighlightColorCode. Gray has no colour there either.
+function AN.palette()
+    local p = {}
+    local okB, known = pcall(function() return Blitbuffer.HIGHLIGHT_COLORS end)
+    if okB and type(known) == "table" then
+        for k, code in pairs(known) do p[k] = code end
+    end
+    local okR, RH = pcall(require, "apps/reader/modules/readerhighlight")
+    local custom = okR and type(RH) == "table" and RH.custom_colors
+    if type(custom) == "table" then
+        for k, c in pairs(custom) do
+            if k ~= "gray" and type(c) == "table" and type(c.code) == "string" then p[k] = c.code end
+        end
+    end
+    return p
+end
+
 --- One annotation as a card: chapter and page, the highlighted text on its
 -- colour, the note, ⋯.
 function AN:card(e, w, m)
@@ -432,8 +451,7 @@ function AN:card(e, w, m)
     }
     local text = a.drawer and AM.clip(a.text, 600) or nil
     if text then
-        local okP, palette = pcall(function() return Blitbuffer.HIGHLIGHT_COLORS end)
-        local color = AM.pale(AM.highlightHex(a.color, okP and palette or nil), 0.45)
+        local color = AM.pale(AM.highlightHex(a.color, AN.palette()), 0.45)
         local tb = TextBoxWidget:new{ text = text, face = m.text_face, width = math.max(px(40), inner - 2 * m.wash_pad),
             height = m.text_lines * m.text_lh, height_adjust = true, height_overflow_show_ellipsis = true }
         local tbh = tb:getSize().h

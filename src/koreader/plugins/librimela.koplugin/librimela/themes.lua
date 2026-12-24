@@ -32,6 +32,7 @@ How things reach the book (KOReader source, master dec. 2026):
 local Device = require("device")
 local Event = require("ui/event")
 local UIManager = require("ui/uimanager")
+local Notification = require("ui/widget/notification")
 local Settings = require("librimela/settings")
 local logger = require("logger")
 local util = require("util")
@@ -74,7 +75,6 @@ Themes.LEGACY_NIGHT = { night = true, black = true, calm_night = true }
 
 -- Rilassante: front-light warmth (KOReader scale 0-100) per level.
 Themes.WARMTH_LEVELS = { 35, 50, 65, 80, 95 }
-Themes.SEPIA_LEVELS = Themes.WARMTH_LEVELS
 
 local by_id = {}
 for _, t in ipairs(Themes.LIST) do by_id[t.id] = t end
@@ -246,10 +246,6 @@ local function powerd()
     return Device:getPowerDevice()
 end
 
-function Themes.canWarm()
-    return powerd() ~= nil and Settings.isOn("sepia_warm_light")
-end
-
 function Themes.warmthForLevel(lvl)
     lvl = math.max(1, math.min(5, tonumber(lvl) or 3))
     return Themes.WARMTH_LEVELS[lvl]
@@ -289,39 +285,40 @@ end
 -- Typography that belongs to a theme
 --------------------------------------------------------------------------
 
---- Font weight (Nitido / "Testo grassetto"); what we added is remembered per book.
-local function applyWeight(ui, bold)
+local function configurable(ui)
+    return ui.document and ui.document.configurable or {}
+end
+
+--- Font weight (Nitido / "Testo grassetto"); what we added is remembered per book, with the
+-- weight it gave: a weight the user changed by hand since then stays.
+local function applyWeight(ui, bold, b)
     if not isCre(ui) or not ui.font then return end
-    local added = ui.doc_settings and ui.doc_settings:readSetting("abx_weight_added")
+    local ds = ui.doc_settings
+    local added = ds and ds:readSetting("abx_weight_added")
+    local cur = (ui.font.configurable and ui.font.configurable.font_base_weight) or 0
     if bold then
         if not added then
-            local cur = (ui.font.configurable and ui.font.configurable.font_base_weight) or 0
-            ui:handleEvent(Event:new("SetFontBaseWeight", cur + 0.5))
-            ui.doc_settings:saveSetting("abx_weight_added", 0.5)
+            b.send("SetFontBaseWeight", cur + 0.5)
+            ds:saveSetting("abx_weight_added", 0.5)
+            ds:saveSetting("abx_weight_applied", cur + 0.5)
         end
     elseif added then
-        local cur = (ui.font.configurable and ui.font.configurable.font_base_weight) or 0
-        ui:handleEvent(Event:new("SetFontBaseWeight", cur - added))
-        ui.doc_settings:delSetting("abx_weight_added")
+        -- books made bold by an older version have no abx_weight_applied: taken off as before
+        local applied = tonumber(ds:readSetting("abx_weight_applied"))
+        if not applied or math.abs(cur - applied) < 0.01 then
+            b.send("SetFontBaseWeight", cur - added)
+        end
+        ds:delSetting("abx_weight_added")
+        ds:delSetting("abx_weight_applied")
     end
-end
-Themes.applyWeight = applyWeight
-
---- At book open: this book's weight follows the current theme.
-function Themes.syncWeight(ui)
-    if not Settings.feature("themes") then return end
-    local t = Themes.current()
-    applyWeight(ui, t.bold)
-    -- a book customised before «Ripristina tema» (done in another book) gets its own
-    -- layout back when it opens again
-    if isCre(ui) and not t.layout then Themes.restoreLayout(ui) end
 end
 
 -- 4.10.15 (LM-core M3): Personalizza's layout options are KOReader's own per-book
 -- options. Before LibriMela changes one, the book's value is kept in
 -- abx_layout_before; the value LibriMela set goes in abx_layout_applied. When the
--- theme has no layout any more («Ripristina tema», Personalizza switched off, the book
--- reopened after that) a key goes back only if it still holds LibriMela's value: a
+-- theme does not set a key any more («Ripristina tema», Personalizza switched off, columns
+-- on «Automatico», another theme, the themes switched off, the book reopened after that)
+-- it goes back only if it still holds LibriMela's value: a
 -- value the user changed by hand afterwards wins (review of 4.10.15, M2), and it is
 -- also the one kept if the theme is applied again.
 -- (keys: line_spacing, h_page_margins, word_spacing, visible_pages)
@@ -340,7 +337,7 @@ end
 local function rememberLayout(ui, keys)
     local ds = ui.doc_settings
     if not ds then return end
-    local cfg = ui.document.configurable or {}
+    local cfg = configurable(ui)
     local before = ds:readSetting("abx_layout_before")
     local applied = ds:readSetting("abx_layout_applied")
     if type(before) ~= "table" then before, applied = {}, {} end
@@ -358,77 +355,156 @@ end
 local function markApplied(ui, keys)
     local ds = ui.doc_settings
     if not ds then return end
-    local cfg = ui.document.configurable or {}
+    local cfg = configurable(ui)
     local applied = ds:readSetting("abx_layout_applied")
     if type(applied) ~= "table" then applied = {} end
     for _, k in ipairs(keys) do applied[k] = copyValue(cfg[k]) end
     ds:saveSetting("abx_layout_applied", applied)
 end
 
-local function restoreLayout(ui)
+local LAYOUT_KEYS = { "line_spacing", "h_page_margins", "word_spacing", "visible_pages" }
+local LAYOUT_EVENTS = { line_spacing = "SetLineSpace", word_spacing = "SetWordSpacing", visible_pages = "SetVisiblePages" }
+
+--- Set one layout option of the book, only if it changes.
+local function setLayoutKey(ui, k, v, b)
+    if sameValue(configurable(ui)[k], v) then return end
+    if k == "h_page_margins" then
+        b.start()
+        require("librimela/typography").setMargins(ui, v)
+    else
+        b.send(LAYOUT_EVENTS[k], v)
+    end
+end
+
+--- The options a theme sets in the book, as KOReader's own values (none without a layout).
+local function layoutValues(ui, l)
+    local set = {}
+    if not l then return set end
+    if tonumber(l.line) then set.line_spacing = l.line end
+    if tonumber(l.margins) then
+        local m = math.floor(40 * (1 + l.margins / 100) + 0.5)
+        set.h_page_margins = { m, m }
+    end
+    if tonumber(l.words) then
+        local cur = configurable(ui).word_spacing
+        local reduction = type(cur) == "table" and cur[2] or 75
+        set.word_spacing = { math.floor(100 * (1 + l.words / 100) + 0.5), reduction }
+    end
+    if l.columns == 1 or l.columns == 2 then set.visible_pages = l.columns end
+    return set
+end
+
+--- Give back the options the theme does not set (`set`: the ones it does, layoutValues),
+-- and forget them: all of them without a layout, only the columns with «Automatico».
+local function restoreLayout(ui, set, b)
     local ds = ui.doc_settings
-    local b = ds and ds:readSetting("abx_layout_before")
-    if type(b) ~= "table" then return end
+    local before = ds and ds:readSetting("abx_layout_before")
+    if type(before) ~= "table" then return end
     local applied = ds:readSetting("abx_layout_applied")
     if type(applied) ~= "table" then applied = {} end
-    local cfg = ui.document and ui.document.configurable or {}
-    local function untouched(k) return applied[k] ~= nil and sameValue(cfg[k], applied[k]) end
-    if untouched("line_spacing") and tonumber(b.line_spacing) then
-        ui:handleEvent(Event:new("SetLineSpace", b.line_spacing))
+    local cfg = configurable(ui)
+    for _, k in ipairs(LAYOUT_KEYS) do
+        if set[k] == nil then
+            local v = before[k]
+            local valid
+            if k == "line_spacing" then valid = tonumber(v)
+            elseif k == "visible_pages" then valid = v == 1 or v == 2
+            else valid = type(v) == "table" and tonumber(v[1]) and tonumber(v[2]) end
+            if valid and applied[k] ~= nil and sameValue(cfg[k], applied[k]) then
+                setLayoutKey(ui, k, copyValue(v), b)
+            end
+            before[k], applied[k] = nil, nil
+        end
     end
-    if untouched("h_page_margins") and type(b.h_page_margins) == "table"
-            and tonumber(b.h_page_margins[1]) and tonumber(b.h_page_margins[2]) then
-        require("librimela/typography").setMargins(ui, { b.h_page_margins[1], b.h_page_margins[2] })
+    if next(set) == nil then
+        ds:delSetting("abx_layout_before")
+        ds:delSetting("abx_layout_applied")
+    else
+        ds:saveSetting("abx_layout_before", before)
+        ds:saveSetting("abx_layout_applied", applied)
     end
-    if untouched("word_spacing") and type(b.word_spacing) == "table"
-            and tonumber(b.word_spacing[1]) and tonumber(b.word_spacing[2]) then
-        ui:handleEvent(Event:new("SetWordSpacing", { b.word_spacing[1], b.word_spacing[2] }))
-    end
-    if untouched("visible_pages") and (b.visible_pages == 1 or b.visible_pages == 2) then
-        ui:handleEvent(Event:new("SetVisiblePages", b.visible_pages))
-    end
-    ds:delSetting("abx_layout_before")
-    ds:delSetting("abx_layout_applied")
 end
-Themes.restoreLayout = restoreLayout
 
---- Font + layout of a resolved theme, sent to the open book.
+--- Themes off: the book's own layout back. That it had a theme's one is remembered in the
+-- book (librimela_layout_off), to give it again only there when the themes are on again.
+local function takeLayoutOff(ui, b)
+    local ds = ui.doc_settings
+    if not (ds and type(ds:readSetting("abx_layout_before")) == "table") then return end
+    restoreLayout(ui, {}, b)
+    ds:saveSetting("librimela_layout_off", true)
+end
+
+--- Layout of a resolved theme, sent to the open book.
+local function applyLayout(ui, l, b)
+    if ui.doc_settings then ui.doc_settings:delSetting("librimela_layout_off") end
+    local set = layoutValues(ui, l)
+    restoreLayout(ui, set, b)
+    if not l then return end
+    local keys = {}
+    for _, k in ipairs(LAYOUT_KEYS) do
+        if set[k] ~= nil then keys[#keys + 1] = k end
+    end
+    rememberLayout(ui, keys)
+    for _, k in ipairs(keys) do setLayoutKey(ui, k, set[k], b) end
+    markApplied(ui, keys)
+end
+
+--- Several values in one layout of the book (Typo.batch).
+local function batch(ui, fn)
+    local ok, err = require("librimela/typography").batch(ui, fn)
+    if not ok then logger.warn("LibriMela: theme typography not applied:", err) end
+end
+
+--- The layout taken off by takeLayoutOff again; a book that had none keeps its own.
+local function layoutOnAgain(ui, l, b)
+    if ui.doc_settings and ui.doc_settings:readSetting("librimela_layout_off") then applyLayout(ui, l, b) end
+end
+
+--- At book open: this book's weight follows the current theme; with the themes off it goes
+-- back, and so does the layout. No batch: ReaderRolling lays the book out once, after this.
+function Themes.syncWeight(ui)
+    if not isCre(ui) then return end
+    local on = Settings.feature("themes")
+    local t = on and Themes.current() or {}
+    local b = {
+        start = function() end,
+        send = function(name, value) ui:handleEvent(Event:new(name, value)) end,
+    }
+    applyWeight(ui, t.bold, b)
+    if not on then return takeLayoutOff(ui, b) end
+    layoutOnAgain(ui, t.layout, b)
+    -- a book customised before «Ripristina tema» (done in another book) gets its own
+    -- layout back when it opens again
+    restoreLayout(ui, layoutValues(ui, t.layout), b)
+end
+
+--- Font + layout of a resolved theme, sent to the open book: only what changes, in one batch.
 function Themes.applyTypography(ui, t)
     if not isCre(ui) then return end
-    if t.font == "publisher" then
-        ui:handleEvent(Event:new("ToggleEmbeddedFonts", true))
-    elseif t.font then
-        local ok, Typo = pcall(require, "librimela/typography")
-        if not ok or Typo.fontAvailable(t.font) then
-            ui:handleEvent(Event:new("SetFont", t.font))
-            ui:handleEvent(Event:new("ToggleEmbeddedFonts", false))
+    batch(ui, function(b)
+        local embedded = configurable(ui).embedded_fonts
+        if t.font == "publisher" then
+            if embedded ~= 1 then b.send("ToggleEmbeddedFonts", true) end
+        elseif t.font then
+            local ok, Typo = pcall(require, "librimela/typography")
+            if not ok or Typo.fontAvailable(t.font) then
+                if not (ui.font and ui.font.font_face == t.font) then b.send("SetFont", t.font) end
+                if embedded ~= 0 then b.send("ToggleEmbeddedFonts", false) end
+            end
         end
-    end
-    applyWeight(ui, t.bold)
-    local l = t.layout
-    if not l then restoreLayout(ui) end
-    if l then
-        local keys = {}
-        if tonumber(l.line) then keys[#keys + 1] = "line_spacing" end
-        if tonumber(l.margins) then keys[#keys + 1] = "h_page_margins" end
-        if tonumber(l.words) then keys[#keys + 1] = "word_spacing" end
-        if l.columns == 1 or l.columns == 2 then keys[#keys + 1] = "visible_pages" end
-        rememberLayout(ui, keys)
-        if tonumber(l.line) then ui:handleEvent(Event:new("SetLineSpace", l.line)) end
-        if tonumber(l.margins) then
-            local m = math.floor(40 * (1 + l.margins / 100) + 0.5)
-            require("librimela/typography").setMargins(ui, { m, m })
-        end
-        if tonumber(l.words) then
-            local cur = ui.document.configurable and ui.document.configurable.word_spacing
-            local reduction = type(cur) == "table" and cur[2] or 75
-            ui:handleEvent(Event:new("SetWordSpacing", { math.floor(100 * (1 + l.words / 100) + 0.5), reduction }))
-        end
-        if l.columns == 1 or l.columns == 2 then
-            ui:handleEvent(Event:new("SetVisiblePages", l.columns))
-        end
-        markApplied(ui, keys)
-    end
+        applyWeight(ui, t.bold, b)
+        applyLayout(ui, t.layout, b)
+    end)
+end
+
+--- Themes switched on again: the weight and the layout disableNow took off the open book.
+function Themes.enableNow(ui)
+    if not isCre(ui) or not Settings.feature("themes") then return end
+    local t = Themes.current()
+    batch(ui, function(b)
+        applyWeight(ui, t.bold, b)
+        layoutOnAgain(ui, t.layout, b)
+    end)
 end
 
 --------------------------------------------------------------------------
@@ -456,6 +532,11 @@ function Themes.select(plugin, id)
         logger.warn("LibriMela: unknown theme", id)
         return
     end
+    -- «Temi di lettura» off: nothing to apply, as in Themes.refresh
+    if not Settings.feature("themes") then
+        UIManager:show(Notification:new{ text = "I temi di lettura sono spenti." })
+        return false
+    end
     Settings.save("theme", base.id)
     Settings.flush()
     local t = Themes.current()
@@ -467,17 +548,21 @@ end
 --- "Personalizza tema" confirmed (or reset): store and apply.
 function Themes.saveCustom(plugin, id, c)
     Themes.setCustom(id, c)
-    if id == Themes.currentId() then
+    if id == Themes.currentId() and Settings.feature("themes") then
         local t = Themes.current()
         Themes.applyTypography(plugin.ui, t)
         Themes.refresh(plugin.ui)
     end
 end
 
---- Feature switched off: white page and no theme CSS, right now.
+--- Feature switched off: white page, no theme CSS, the book's own weight and layout, right now.
 function Themes.disableNow(ui)
     applyWarmth({}) -- give the user's warmth back
     if not isCre(ui) then return end
+    batch(ui, function(b)
+        applyWeight(ui, false, b)
+        takeLayoutOff(ui, b)
+    end)
     if ui.document.setBackgroundColor then ui.document:setBackgroundColor(0xFFFFFF) end
     if ui.styletweak then ui.styletweak:updateCssText(true) end
     require("librimela/footer").applyColors(ui)

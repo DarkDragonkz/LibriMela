@@ -78,10 +78,6 @@ function Nav.takeSearchAsk()
     return ask
 end
 
---- Items of «Altro» (pure order, tested): the screen groups them by `group`
--- (standalone/more.lua), plugin windows get them as a sheet. `leave` (optional):
--- closes a plugin window shown over LibriMela (UI Integration API) before an item
--- that shows a LibriMela screen or the file browser, which would stay hidden under it.
 --- Which bottom tab a secondary screen (Statistiche) belongs to: the tab it was opened
 -- from, so the bar does not jump to «Home» when the user came from «Altro».
 Nav._parent = {}
@@ -98,6 +94,10 @@ function Nav.powerLabel()
     return ok and t or "Spegni, riavvia, sospendi"
 end
 
+--- Items of «Altro» (pure order, tested): the screen groups them by `group`
+-- (standalone/more.lua). `leave` (optional): closes a plugin window shown over LibriMela
+-- before an item that shows a LibriMela screen or the file browser, which would stay
+-- hidden under it.
 function Nav.moreItems(plugin, current, leave)
     local f = Nav.fm()
     local function away(fn) return function() if leave then pcall(leave) end fn() end end
@@ -302,11 +302,6 @@ function Nav.callable(m)
 end
 
 -- 4.10.27: Nav.updateItems / Nav.showUpdates removed (no caller; the screen is update_center.lua)
-
---- «Altro» as a sheet: what plugin windows (UI Integration API) show for their tab.
-function Nav.showMore(plugin, current, leave)
-    return require("librimela/actions").show{ title = "Altro", items = Nav.moreItems(plugin, current, leave) }
-end
 
 --- Open a book from a LibriMela screen; closing the book comes back to `screen`.
 function Nav.openBook(fp, current, screen)

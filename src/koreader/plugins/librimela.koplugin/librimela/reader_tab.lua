@@ -408,6 +408,17 @@ function RT.resolve(menu, tab_index, open_first)
     return tab_index
 end
 
+--- A menu just opened on the drawer: TouchMenu starts from it and KOReader saves, at the
+-- close, the tab TouchMenu remembers. `last` (drawer counted) goes there instead, so
+-- opening the drawer does not lose the tab KOReader remembers; a tab tapped still wins.
+function RT.keepTab(menu, last)
+    local idx = tabIndex(menu)
+    local tm = menu.menu_container and menu.menu_container[1]
+    if idx and type(tm) == "table" and tm.last_index == idx and tonumber(last) then
+        tm.last_index = math.min(last, #menu.tab_item_table)
+    end
+end
+
 --- A top-edge gesture in the middle third (KOReader opens the last tab there).
 function RT.isCentre(ges, screen_w)
     if not (ges and ges.pos and screen_w) then return true end
@@ -928,7 +939,9 @@ installAll = function(_plugin, RM, TM, CD)
             local ok2, idx = pcall(RT.resolve, self, tab_index, RT.openFirst())
             if ok2 then tab_index = idx end
         end
-        return O(RM, "onShowMenu")(self, tab_index, do_not_show)
+        local r = O(RM, "onShowMenu")(self, tab_index, do_not_show)
+        pcall(RT.keepTab, self, self.last_tab_index)
+        return r
     end)
 
     if RM._getTabIndexFromLocation then
@@ -1093,7 +1106,9 @@ function RT.installFM(plugin, FMM, RM, TM, CD)
             local okR, idx = pcall(RT.fmResolve, self, tab_index, false,
                 RT.openFirst() and not do_not_show, fmStored())
             if okR then tab_index = idx end
-            return O(FMM, "onShowMenu")(self, tab_index, do_not_show)
+            local r = O(FMM, "onShowMenu")(self, tab_index, do_not_show)
+            pcall(RT.keepTab, self, fmStored() + 1)
+            return r
         end)
         if FMM._getTabIndexFromLocation then
             W(FMM, "_getTabIndexFromLocation", function(self, ges)

@@ -6,8 +6,8 @@ installed version, latest version, state, last check, last error, and the action
 Nothing is updated here: every action calls the component's own updater (LibriMela's
 GitHub updater, Tascabile's `onTascabileCheckUpdates`, KOReader's OTA manager with its
 own confirmation). Tascabile reports its state through the optional public method
-`librimelaUpdateStatus()` (UPDATE contract, docs/development/CONTENT_API.md); older
-Tascabile versions get an honest row that opens Tascabile.
+`librimelaUpdateStatus()` (UPDATE contract, docs/development/CONTENT_API.md); a
+version without a public check gets a row without an action.
 --]]
 local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")

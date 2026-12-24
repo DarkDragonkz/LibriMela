@@ -63,7 +63,7 @@ local Sleep = lazy("librimela/sleepscreen")
 local Typo = lazy("librimela/typography")
 local Updater = lazy("librimela/updater")
 
-local VERSION = "4.18.0"
+local VERSION = "4.18.1"
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
@@ -632,11 +632,16 @@ function LibriMela:onReaderReady()
             end
         end
     end)
+    -- bold (Nitido or "Testo grassetto") is per theme, the weight is per book; also with the
+    -- themes or LibriMela off: the book gets its own weight and layout back
+    Themes.syncWeight(self.ui)
+    if self.ui.document and not Themes.isCre(self.ui) then
+        -- before the first paint: real colours for comics in night mode (given back when off)
+        Comics.watchNightChoice(self.ui)
+        Comics.applyNightProtection(self)
+    end
     if not Settings.isOn("enabled") then return end
     if Themes.isCre(self.ui) then
-        if Settings.feature("themes") then
-            Themes.syncWeight(self.ui) -- bold (Nitido or "Testo grassetto") is per theme, the weight is per book
-        end
         -- after ReaderUI:init: during ReaderReady ReaderRolling ignores
         -- UpdatePos, and the status bar kept the old page total (253 of a
         -- 259 page book, seen in the emulator)
@@ -644,8 +649,6 @@ function LibriMela:onReaderReady()
             if self.ui and self.ui.document then Header.ensureRoom(self) end
         end)
     else
-        -- before the first paint: real colours for comics in night mode
-        Comics.applyNightProtection(self)
         -- comics: status bar hidden (whole-screen page) or shown, books untouched
         Comics.scheduleFooter(self)
     end
@@ -838,7 +841,7 @@ function LibriMela:onABXCycleTheme()
         if id == cur.id then idx = i break end
     end
     local next_id = order[idx % #order + 1]
-    Themes.select(self, next_id)
+    if Themes.select(self, next_id) == false then return true end -- themes off: already said
     notify("Tema: " .. Themes.byId(next_id).name)
     return true
 end
@@ -1056,8 +1059,8 @@ function LibriMela:restoreEverything()
         ok_text = "Ripristina",
         ok_callback = function()
             if self.ui.view and self.ui.view.footer then Footer.restorePreset(self) end
-            -- palette first: it reads the highlights snapshot that restoreAll() then consumes
-            HL.restorePalette()
+            -- palette first: in place, in the table ReaderHighlight uses; it consumes its copy
+            local palette = HL.restorePalette()
             -- 4.10.20 (review of block A, problem 2): each part that does not come back is
             -- logged and named in the window, which then says nothing of «completato»
             local failed = {}
@@ -1077,6 +1080,7 @@ function LibriMela:restoreEverything()
             try("luce calda", Themes.applyWarmth, {}) -- give back the warmth saved by Rilassante
             try("angoli dei gesti", self.restoreGestures, self) -- the corners of «Configurazione consigliata»
             local groups = Backup.restoreAll()
+            if palette then table.insert(groups, "highlights") end
             local grid_ok, grid_kept = try("griglia della libreria", Library.restoreCoverGrid, self, true) -- quiet: the window below says it all
             Settings.save("enabled", false)
             Settings.flush()
@@ -1230,7 +1234,7 @@ function LibriMela:barsMenu()
         featureToggle("Mostra «pagina X di Y»", "footer_show_page", function() self:refreshFooter() end),
         { text = "Ripristina barra di stato precedente", callback = function() Footer.restorePreset(self) end, separator = true },
         featureToggle("Intestazione in alto (come Apple Books)", "feature_header", function()
-            Header.ensureRoom(self)
+            Header.ensureRoom(self, true)
             self:repaint()
         end),
         self:headerModeItem("Titolo del libro · Capitolo", "book_chapter"),
@@ -1276,7 +1280,7 @@ function LibriMela:comicsMenu()
             end,
         },
         featureToggle("Dithering hardware: refresh completo a ogni pagina", "comic_color_refresh", nil,
-            "Su Kindle Colorsoft: con il Dithering hardware di KOReader attivo nel fumetto (Tutte le impostazioni…) ogni pagina nuova (e ogni riquadro nuovo con lo zoom «Larghezza») viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, con qualsiasi profilo schermo. Con «Correzione colori» da Media vale lo stesso, ma solo per le pagine che hanno colore. Spento: niente lampo, il waveform a colori resta nei refresh normali. Manga in bianco e nero: lascia il Dithering spento e non lampeggia."),
+            "Su Kindle Colorsoft: con il Dithering hardware di KOReader attivo nel fumetto (Tutte le impostazioni…) ogni pagina nuova (e ogni riquadro nuovo con lo zoom «Larghezza») viene ridisegnata con il waveform a colori Kaleido, con un breve lampo, con qualsiasi profilo schermo. Con «Correzione colori» da Media vale lo stesso, ma solo per le pagine che hanno colore. Spento: niente lampo (nemmeno quello di KOReader), il waveform a colori resta nei refresh normali. Manga in bianco e nero: lascia il Dithering spento e non lampeggia."),
     }
 end
 
@@ -1514,11 +1518,13 @@ end
 function LibriMela:spareMenu()
     local items = {
         featureToggle("LibriMela attivo", "enabled", function()
-            if not Settings.isOn("enabled") then Themes.disableNow(self.ui) end
+            if Settings.isOn("enabled") then Themes.enableNow(self.ui) else Themes.disableNow(self.ui) end
             notify("Riapri il libro per applicare tutto.")
         end),
         featureToggle("Temi di lettura", "feature_themes", function()
-            if Settings.feature("themes") then Themes.refresh(self.ui) else Themes.disableNow(self.ui) end
+            if not Settings.feature("themes") then return Themes.disableNow(self.ui) end
+            Themes.enableNow(self.ui)
+            Themes.refresh(self.ui)
         end),
         featureToggle("CSS editoriale", "feature_typography_css", function()
             if self.ui.styletweak then self.ui.styletweak:updateCssText(true) end
@@ -1645,7 +1651,8 @@ end
 
 --- Diagnostica: the class hooks of the standalone interface, each installed or not
 -- (none in the native interface: 4.10.7).
-LibriMela.HOOK_MODULES = { "dialogs", "reader_tab", "touch_menu", "config_panel", "annotations" }
+LibriMela.HOOK_MODULES = { "dialogs", "reader_tab", "touch_menu", "config_panel", "annotations",
+    "goto_sheet", "selection", "dictionary", "book_search" }
 function LibriMela.hookStatusLines()
     local parts = {}
     for _, m in ipairs(LibriMela.HOOK_MODULES) do

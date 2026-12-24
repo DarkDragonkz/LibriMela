@@ -278,7 +278,7 @@ function BS.pageClass()
             tw:free()
             if #chips > 0 then chips[#chips + 1] = HorizontalSpan:new{ width = px(8) } end
             chips[#chips + 1] = UI.capsuleButton{ text = text, width = cw, height = 36, size = 14, active = on, outline = true, name = name,
-                callback = on_tap or function() toggle(); self:search() end }
+                callback = on_tap or function() toggle(); self:search(toggle) end }
         end
         local rs = self.rs
         chip("Maiuscole uguali", rs.case_insensitive == false, "booksearch:case",
@@ -487,14 +487,17 @@ function BS.pageClass()
 
     function Page:setQuery(q)
         q = type(q) == "string" and q:gsub("^%s+", ""):gsub("%s+$", "") or ""
+        local before, had = self.query, self.results ~= nil
         self.query = q ~= "" and q or nil
-        if self.query then return self:search() end
+        if self.query then return self:search(function() if had then self.query = before end end) end
         self.results, self.groups, self.offset, self.back = nil, nil, 1, nil
         self:refresh()
     end
 
     --- KOReader's search with this page's options, results kept where KOReader keeps them.
-    function Page:search()
+    -- undo(): puts back what was changed for this search, called when the user cancels it
+    -- (the page still shows the option, the word and the results of the search before).
+    function Page:search(undo)
         if not self.query then return self:refresh() end
         local UIManager = require("ui/uimanager")
         local rs, ui = self.rs, self.ui
@@ -505,6 +508,7 @@ function BS.pageClass()
             if okS and n then text = n end
         end
         if rs.case_insensitive == nil then rs.case_insensitive = true end
+        local old = { rs.current_search_type, rs.start_page, self.start_page, rs.last_search_text }
         local flags
         if BS.options(rs).whole then
             rs.current_search_type = (self.ignore_accents and ui.rolling) and rs.search_types[1] or rs.default_search_type
@@ -535,7 +539,16 @@ function BS.pageClass()
                 return ui.document:findAllText(text, rs.case_insensitive, rs.findall_nb_context_words,
                     rs.findall_max_hits, false, flags)
             end, info)
-            if not completed then return end
+            if not completed then
+                if undo then undo() end
+                if self.results and old[4] then
+                    rs.current_search_type, rs.start_page, self.start_page, rs.last_search_text = old[1], old[2], old[3], old[4]
+                    if ui.doc_settings then
+                        pcall(ui.doc_settings.saveSetting, ui.doc_settings, "fulltext_search_last_search_text", old[4])
+                    end
+                end
+                return
+            end
             UIManager:close(info)
             rs.findall_results = res
             -- KOReader's own list would search again: its cache key differs between versions
@@ -684,6 +697,8 @@ function BS.install(ReaderSearch)
     end end)
     return true
 end
+
+function BS.installed() return BS._hooks ~= nil end
 
 function BS.uninstall()
     if not BS._hooks then return end

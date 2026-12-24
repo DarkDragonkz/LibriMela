@@ -1279,7 +1279,11 @@ Settings.save("enabled", true)
 local saved_index
 local RM = {
     setUpdateItemTable = function(self) self.tab_item_table = menuWith(4).tab_item_table end,
-    onShowMenu = function(self, tab_index) self.opened = tab_index; return true end,
+    onShowMenu = function(self, tab_index)
+        self.opened = tab_index
+        self.menu_container = { { last_index = tab_index or self.last_tab_index } }
+        return true
+    end,
     _getTabIndexFromLocation = function(self, ges)
         if ges and ges.pos.x > 848 then return #self.tab_item_table end
         if ges and ges.pos.x < 424 then return 1 end
@@ -1325,6 +1329,21 @@ local fresh = setmetatable({}, { __index = RM })
 fresh:setUpdateItemTable()
 fresh:onReadSettings({ index = 2 })
 check("read after the table exists: shifted", fresh.last_tab_index == 3)
+do -- L11: opened on the drawer and closed: KOReader's remembered tab stays (D28)
+    local function openClose(m, tapped)
+        m:onShowMenu(nil)
+        m.menu_container = m.menu_container or { { last_index = m.opened } }
+        if tapped then m.menu_container[1].last_index = tapped end
+        m.last_tab_index = m.menu_container[1].last_index -- ReaderMenu:onCloseReaderMenu
+        m:onSaveSettings()
+        m.menu_container = nil
+        return saved_index
+    end
+    fresh:onReadSettings({ index = 2 })
+    check("L11: drawer opened and closed: the remembered tab does not change", openClose(fresh) == 2)
+    check("guard: L11: ...at the second time too", openClose(fresh) == 2)
+    check("guard: L11: a tab tapped is remembered", openClose(fresh, 5) == 4)
+end
 Router.setMode("native")
 menu:onShowMenu(nil)
 check("native mode: no drawer", not RT.tabIndex(menu) and menu.last_tab_index == 3)
@@ -1457,7 +1476,9 @@ do
     local FMM = {
         setUpdateItemTable = function(self) self.tab_item_table = menuWith(5).tab_item_table end,
         onShowMenu = function(self, tab_index, do_not_show)
-            self.opened = tab_index; self.menu_container = { { last_index = tab_index } }; return true end,
+            self.opened = tab_index
+            self.menu_container = { { last_index = tab_index or G_reader_settings:readSetting("filemanagermenu_tab_index") or 1 } }
+            return true end,
         _getTabIndexFromLocation = function(self, ges)
             if ges and ges.pos.x > 848 then return #self.tab_item_table end
             if ges and ges.pos.x < 424 then return 1 end
@@ -1483,6 +1504,10 @@ do
     check("library menu: saved in KOReader's numbering", gs.data.filemanagermenu_tab_index == 2)
     fmenu:onShowMenu(fmenu:_getTabIndexFromLocation({ pos = { x = 600 } }))
     check("library menu: centre of the top edge -> drawer", fmenu.opened == 1)
+    fmenu:onCloseFileManagerMenu()
+    check("L11: library menu opened on the drawer and closed: the remembered tab does not change",
+        gs.data.filemanagermenu_tab_index == 2, gs.data.filemanagermenu_tab_index)
+    gs.data.filemanagermenu_tab_index = 2
     fmenu:onShowMenu(fmenu:_getTabIndexFromLocation({ pos = { x = 1200 } }))
     check("library menu: right third -> last tab", fmenu.opened == 6)
     Settings.save("reader_tab_open_first", false)
@@ -1653,6 +1678,13 @@ do
         CP.currentItem({ name = "t", values = { { 1, 2 }, { 3, 4 } } }, { t = { 3, 9 } }) == 2)
     check("current: current_func wins", CP.currentItem({ name = "font_size", values = { 12, 16, 20 },
         current_func = function() return 20 end }, { font_size = 12 }) == 3)
+    do -- L12: fine-tuned value on a scale with other steps
+        local between = rawget(CP, "between") or function() end
+        check("L12: between two steps", between(fs, { font_size = 17 }) == true and between(fs, { font_size = 16 }) == false)
+        local t2 = { name = "t", values = { { 1, 2 }, { 3, 4 } } }
+        check("L12: between two steps, pairs of values", between(t2, { t = { 3, 9 } }) == true and between(t2, { t = { 3, 4 } }) == false
+            and between({ name = "a", args = { "x" } }, { a = "z" }) == false)
+    end
     check("current: args", CP.currentItem({ name = "a", args = { "x", "y" } }, { a = "y" }) == 2)
     check("current: args, no match -> nil", CP.currentItem({ name = "a", args = { "x" } }, { a = "z" }) == nil)
     check("current: no name / empty values -> nil", CP.currentItem({ values = { 1 } }, {}) == nil
@@ -4130,8 +4162,8 @@ do
     check("Libreria: a page change keeps the sorted list, the rest sorts again",
         src:find("st.page = p\n    self._same_list = true\n", 1, true) ~= nil
         and src:find("local keep = self._same_list and self.items\n    self._same_list = nil", 1, true) ~= nil)
-    check("Libreria: new covers keep the list, except the author order (new metadata)",
-        src:find('self._same_list = self:state().sort ~= "author"\n', 1, true) ~= nil
+    check("Libreria: new covers keep the list, except the orders by author and by title (new metadata)",
+        src:find('self._same_list = sort ~= "author" and sort ~= "title"\n', 1, true) ~= nil
         and src:find('if not self._same_list then self._authors = {} end\n    end)', 1, true) ~= nil
         and src:find("W.indexMissing(self, function()", 1, true) ~= nil) -- 4.10.19: W.indexMissing refreshes after it
 end
@@ -6543,8 +6575,64 @@ do
     Data._scan = saved_scan
 
     -- fold: one pass, the same letters
-    check("fold: accents, capitals and other letters", Data.fold("Perché È ñandú — Straße Øre") == "perche e nandu — straße Øre",
+    check("fold: accents, capitals and other letters", Data.fold("Perché È ñandú — Straße Øre") == "perche e nandu — straße øre",
         Data.fold("Perché È ñandú — Straße Øre"))
+    check("L18: fold: every accented letter of À-ý, capital and small",
+        Data.fold("ÀÁÂÃÄÅ ÇÈÉÊË ÌÍÎÏ ÑÒÓÔÕÖ ÙÚÛÜÝ") == "aaaaaa ceeee iiii nooooo uuuuy"
+        and Data.fold("àáâãäå çèéêë ìíîï ñòóôõö ùúûüýÿ") == "aaaaaa ceeee iiii nooooo uuuuyy"
+        and Data.fold("ÆÐØÞ") == Data.fold("æðøþ") and Data.fold("×") == "×", Data.fold("ÀÁÂÃÄÅ ÇÈÉÊË ÌÍÎÏ ÑÒÓÔÕÖ ÙÚÛÜÝ"))
+
+    -- L17, L19: the orders by title and by author
+    do
+        local function order(list)
+            local t = {}
+            for _, it in ipairs(list) do t[#t + 1] = it.file:match("([^/]+)%.") end
+            return table.concat(t, " ")
+        end
+        local saved_bim = package.loaded["bookinfomanager"]
+        package.loaded["bookinfomanager"] = nil
+        local by_name = { { file = "/k/zeta.epub", mtime = 1 }, { file = "/k/Élan.epub", mtime = 1 }, { file = "/k/fiume.epub", mtime = 1 } }
+        check("L17: by title: «Élan» among the E, not after the Z", order(Data.arrange(by_name, "all", "title")) == "Élan fiume zeta",
+            order(Data.arrange(by_name, "all", "title")))
+        local queries = 0
+        package.loaded["bookinfomanager"] = { openDbConnection = function(self)
+            self.db_conn = { exec = function()
+                queries = queries + 1
+                return { { "/k/", "/k/" }, { "b01.epub", "b02.epub" }, { "Zanna Bianca", "Il barone rampante" } }, 2
+            end }
+        end }
+        local coded = { { file = "/k/b01.epub", mtime = 1 }, { file = "/k/b02.epub", mtime = 1 }, { file = "/k/moby.epub", mtime = 1 } }
+        local got = order(Data.arrange(coded, "all", "title"))
+        check("L17: by title: the title shown, the file name for a book not looked at yet", got == "b02 moby b01", got)
+        check("L17: one query for the whole list", queries == 1, queries)
+        local q = queries
+        Data.arrange(coded, "all", "recent", {})
+        check("guard: L17: no query for the other orders", queries == q)
+        package.loaded["bookinfomanager"] = { openDbConnection = function() error("busy") end }
+        check("guard: L17: titles not readable: the file names", order(Data.arrange(coded, "all", "title")) == "b01 b02 moby")
+        package.loaded["bookinfomanager"] = saved_bim
+        local au = { ["/k/a.epub"] = nil, ["/k/b.epub"] = "Толстой", ["/k/c.epub"] = "Øystein", ["/k/d.epub"] = "Eco" }
+        local mixed = { { file = "/k/a.epub", mtime = 1 }, { file = "/k/b.epub", mtime = 1 }, { file = "/k/c.epub", mtime = 1 },
+            { file = "/k/d.epub", mtime = 1 } }
+        check("L19: by author: books without one last, after every alphabet",
+            order(Data.arrange(mixed, "all", "author", {}, function(f) return au[f] end)) == "d c b a",
+            order(Data.arrange(mixed, "all", "author", {}, function(f) return au[f] end)))
+    end
+
+    -- L20: the first author as written in the book
+    do
+        local saved_bim = package.loaded["bookinfomanager"]
+        local authors = { ["/k/it.epub"] = "King, Stephen", ["/k/caretakers.epub"] = "King, Tabitha",
+            ["/k/talisman.epub"] = "King, Stephen\nStraub, Peter" }
+        package.loaded["bookinfomanager"] = { getBookInfo = function(_, f) return { title = f, authors = authors[f] } end }
+        local g = Data.group({ { file = "/k/it.epub" }, { file = "/k/caretakers.epub" }, { file = "/k/talisman.epub" } }, "author")
+        local t = {}
+        for _, x in ipairs(g) do t[#t + 1] = x.label .. "=" .. #x.items end
+        check("L20: «King, Stephen» and «King, Tabitha» are two groups", table.concat(t, "|") == "King, Stephen=2|King, Tabitha=1",
+            table.concat(t, "|"))
+        check("guard: L20: the authors shown as before", Data.bookInfo("/k/talisman.epub").authors == "King, Stephen, Straub, Peter")
+        package.loaded["bookinfomanager"] = saved_bim
+    end
     check("fold: numbers and nil", Data.fold(12) == "12" and Data.fold(nil) == "")
 
     -- Cerca: the text of the books is read once, the same question is not looked for again
@@ -6569,6 +6657,47 @@ do
         s:onResume()
         s:results()
         check("Cerca: after a wake-up the books are read again", read == 6, tostring(read))
+        -- L15: a book deleted, a series changed by its provider
+        do
+            local R = require("librimela/content/registry")
+            local o_tick, o_change = fake_ui.nextTick, R.onChange
+            local ticks, heard, ages = {}, nil, {}
+            fake_ui.nextTick = function(_, f) ticks[#ticks + 1] = f end
+            R.onChange = function(fn) heard = fn; return function() heard = nil end end
+            local function run() local t = ticks; ticks = {}; for _, f in ipairs(t) do f() end end
+            local list = { { file = "/k/a.epub" }, { file = "librimela-ext://t/op", ext = { item = {} } } }
+            local state = { status = "reading", new_count = 3 }
+            Data.libraryItems = function(_, age) ages[#ages + 1] = age; return { unpack(list) } end
+            Data.bookInfo = function(f)
+                if f == "/k/a.epub" then return { title = "Mare" } end
+                return { title = "Mare", ext = true, status = state.status, new_count = state.new_count, has_cover = state.cover }
+            end
+            local drawn = 0
+            local p = setmetatable({ query = "mare", _shown = true, free = function() end,
+                refresh = function(me) drawn = drawn + 1; me:results() end }, { __index = Search })
+            check("guard: L15: two results", #p:results() == 2)
+            local has = type(Search.listen) == "function" and type(Search.reload) == "function"
+            check("L15: Cerca listens to the providers and can reload", has)
+            if has then
+                p:listen()
+                heard("t"); heard("t"); run()
+                check("L15: news that change no row: nothing drawn", drawn == 0)
+                state.cover = true; heard("t"); run()
+                check("L15: a cover arrived: nothing drawn, the folder not scanned", drawn == 0 and ages[#ages] == Data.SCAN_TTL)
+                state.status, state.new_count = "complete", nil; heard("t"); heard("t"); run()
+                check("L15: «Segna tutto come letto»: drawn once", drawn == 1, drawn)
+                table.remove(list); heard("t"); run()
+                check("L15: «Togli dalla Libreria»: the series is gone", drawn == 2 and #p:results() == 1)
+                p._asking = true; table.remove(list); heard("t"); run()
+                check("L15: while the dialog asks: drawn when it closes", drawn == 2 and #p:results() == 0)
+                p._asking = nil
+                p:reload()
+                check("L15: after «Elimina…»: the folder scanned again", drawn == 3 and ages[#ages] == 0, tostring(ages[#ages]))
+                p:onCloseWidget()
+                check("L15: closed: no more listening", heard == nil and p._shown == false)
+            end
+            fake_ui.nextTick, R.onChange = o_tick, o_change
+        end
         Settings.save = real_save
         Router.state.search_query = nil
         Data.bookInfo, Data.libraryItems, Data.homeDir = saved_info, saved_items, saved_dir
@@ -6611,6 +6740,28 @@ do
             table.concat(opened, " "))
         package.loaded["ui/widget/booklist"] = { getBookStatus = function() error("x") end }
         check("history statuses: KOReader's memory not readable: every sidecar, as before", #Data.historyStatuses() == 2)
+        local R = require("librimela/content/registry")
+        local owns = R.owns
+        R.owns = function(f) return f == "/b/two.epub" end
+        check("L16: a finished chapter of a provider is not a finished book", #Data.historyStatuses() == 1)
+        R.owns = owns
+        -- L21: the md5 of the history: a sidecar is opened again only when it changed
+        local saved_lfs = package.loaded["libs/libkoreader-lfs"]
+        local mtime = { ["/b/one.sdr"] = 10, ["/b/two.sdr"] = 10 }
+        package.loaded["libs/libkoreader-lfs"] = { attributes = function(p) return mtime[p] and { modification = mtime[p], size = 1 } end }
+        opened = {}
+        local DSm = package.loaded["docsettings"]
+        DSm.findSidecarFile = function(_, f) return f ~= "/b/three.epub" and f:gsub("epub$", "sdr") or nil end
+        DSm.open = function(_, f) opened[#opened + 1] = f
+            return { readSetting = function(_, k) return k == "partial_md5_checksum" and "md5" .. f or nil end } end
+        local _, f1 = Data.scanHistory(true)
+        local _, f2 = Data.scanHistory(true)
+        check("L21: the history asked twice: each sidecar opened once", #opened == 2 and f2["md5/b/one.epub"] ~= nil
+            and f1["md5/b/two.epub"].rank == f2["md5/b/two.epub"].rank and f2["md5/b/two.epub"].rank == 2, #opened)
+        mtime["/b/two.sdr"] = 20
+        Data.scanHistory(true)
+        check("L21: a sidecar written since: opened again, only that one", #opened == 3 and opened[3] == "/b/two.epub", #opened)
+        package.loaded["libs/libkoreader-lfs"] = saved_lfs
         for _, n in ipairs(names) do package.loaded[n] = saved[n] end
     end
 

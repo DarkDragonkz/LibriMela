@@ -53,10 +53,12 @@ function Search:init()
     self:build()
 end
 
---- Library items, scanned once per opening of the screen.
+--- Library items, scanned once per opening of the screen (and after a deleted book).
 function Search:items()
     if not self.all then
-        local ok, all = pcall(Data.libraryItems, Data.homeDir(), 0, self.plugin and self.plugin.ui)
+        local max_age = self._max_age or 0
+        self._max_age = Data.SCAN_TTL
+        local ok, all = pcall(Data.libraryItems, Data.homeDir(), max_age, self.plugin and self.plugin.ui)
         self.all = ok and all or {}
         if not ok then logger.warn("LibriMela: search scan failed", all) end
     end
@@ -72,9 +74,54 @@ function Search:results()
         self._texts = self._texts or {}
         f = { items = items, query = self.query,
             list = Data.select(items, { status = "any", query = self.query, memo = self._texts }) }
+        f.sign = Search.signature(f.list)
         self._found = f
     end
     return f.list
+end
+
+--- What the rows of the results say, as one text. The cover of a series is left out: its
+-- arrival is news to the provider's listeners too (one every 2 s with many missing).
+function Search.signature(list)
+    local parts = {}
+    for _, it in ipairs(list) do
+        parts[#parts + 1] = it.file
+        local e = it.ext and Data.bookInfo(it.file)
+        if e then
+            for _, k in ipairs({ "title", "authors", "percent", "caption", "status", "own_status", "source",
+                "offline", "new_count" }) do parts[#parts + 1] = tostring(e[k]) end
+        end
+    end
+    return table.concat(parts, "\n")
+end
+
+--- The list changed (a book deleted): everything read again, the folder too.
+function Search:reload()
+    self.all, self._found, self._texts, self._max_age = nil, nil, nil, nil
+    self:refresh()
+end
+
+--- A provider's items changed (a series read or taken out of the library, a download):
+-- the results are looked for again, without the folder, and drawn only when they differ.
+function Search:providerChanged()
+    local old = self._found
+    self.all, self._found = nil, nil
+    if not self.query or self._asking then return end -- nothing shown, or drawn when the dialog closes
+    self:results()
+    if old and old.sign == self._found.sign then return end
+    self:refresh()
+end
+
+--- As the Libreria: several notices in one turn of the interface are one.
+function Search:listen()
+    self._unlisten = require("librimela/content/registry").onChange(function()
+        if self._reload_pending then return end
+        self._reload_pending = true
+        UIManager:nextTick(function()
+            self._reload_pending = nil
+            if self._shown then self:providerChanged() end
+        end)
+    end)
 end
 
 function Search:setQuery(q)
@@ -163,7 +210,8 @@ function Search:bookRow(fp, i, w)
     local Nav = require("librimela/standalone/nav")
     local info = Data.bookInfo(fp)
     local function actions()
-        require("librimela/standalone/book_actions").show(fp, info, { screen = self, from = "search" })
+        require("librimela/standalone/book_actions").show(fp, info, { screen = self, from = "search",
+            after_delete = function() if self._shown then self:reload() end end })
     end
     return W.listRow{
         name = "search:book:" .. i, title = info.title, authors = info.authors, kind = info.kind,
@@ -311,6 +359,7 @@ function Search:onShowingReader()
 end
 
 function Search:onCloseWidget()
+    if self._unlisten then self._unlisten(); self._unlisten = nil end
     self._shown = false
     self:free()
 end
@@ -324,7 +373,7 @@ function Search:onClose()
 end
 
 function Search:onResume()
-    if self._shown then self.all, self._texts = nil, nil; self:refresh() end
+    if self._shown then self:reload() end
 end
 
 function Search.open(plugin)
@@ -338,6 +387,7 @@ function Search.open(plugin)
         return nil
     end
     scr._shown = true
+    scr:listen()
     UIManager:show(scr)
     return scr
 end

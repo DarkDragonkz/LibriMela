@@ -12,13 +12,13 @@ the option's own event. Sources verified in koreader master (dec. 2026):
     colours while menus stay dark. No night-mode flip, so no full-screen
     flash and no notification when Tascabile chains chapters with
     ReaderUI:switchDocument() (v2.1 flipped night mode off/on at every file).
-  * Colour refresh: for a paged document with hardware dithering on,
-    ReaderView:paintTo() (v2026.07.2, readerview.lua:267-290) only sets
-    dialog.dithered: the "full" refresh of a new page (flashing Kaleido colour
-    waveform GCC16) is requested in the CRe branch alone, whatever the GLOBAL
-    "refresh_on_pages_with_images" says. So we request it ourselves, once per
-    page and per frame of the page (a tall page read in two frames with the
-    «Larghezza» zoom), with every book screen profile.
+  * Colour refresh: a new page of a paged document with hardware dithering on needs a
+    "full" refresh (flashing Kaleido colour waveform GCC16). v2026.07.1 never asks for
+    it (ReaderView:paintTo only sets dialog.dithered); the 2026.07.2 nightly does, but
+    once per page and only with the GLOBAL "refresh_on_pages_with_images". So KOReader's
+    own request is dropped and we ask, on both, once per page and per frame of the page
+    (a tall page read in two frames with the «Larghezza» zoom), with every book screen
+    profile, and never with «comic_color_refresh» off.
   * Reading order: "ToggleReadingOrder" (ReaderView, saved per book).
   * Zoom: "SetZoomMode" (ReaderZooming, Dispatcher "zoom").
   * View mode: config "page_scroll" + "SetScrollMode" (KoptOptions).
@@ -59,17 +59,62 @@ end
 -- Night mode: real colours for comics (native "Invert Document")
 --------------------------------------------------------------------------
 
---- At ReaderReady (before the first paint): a protected document gets
--- nightmode_document = 1 unless the user chose a value for this book or a
--- default (long-press in the bottom menu) - their choice always wins.
--- Returns true when we set it.
+-- Who set nightmode_document in this book: "auto" (LibriMela) or "user" (the Aa panel or
+-- KOReader's own menu). KOReader writes the VALUE of every option at each close, so a value
+-- in the book's settings does not say that anyone chose it.
+C.NIGHT_KEY = "librimela_night_colors"
+
+local function markNight(ui, who)
+    local ds = ui.doc_settings
+    if not (ds and type(ds.saveSetting) == "function") then return end
+    if who then ds:saveSetting(C.NIGHT_KEY, who) else ds:delSetting(C.NIGHT_KEY) end
+end
+
+--- Note a value chosen by the user (panel, bottom menu, gesture): they all send
+-- ConfigChange, which ReaderKoptListener consumes before it reaches the plugins. This
+-- reader's instance only.
+function C.watchNightChoice(ui)
+    local kl = ui.koptlistener
+    if not (C.isPaging(ui) and type(kl) == "table" and type(kl.onConfigChange) == "function")
+        or rawget(kl, "_abx_night") then return end
+    local orig = kl.onConfigChange
+    kl.onConfigChange = function(this, name, ...)
+        if name == "nightmode_document" then markNight(ui, "user") end
+        return orig(this, name, ...)
+    end
+    kl._abx_night = true
+end
+
+--- At ReaderReady (before the first paint, no event: nothing more to refresh when Tascabile
+-- chains chapters): a protected document gets nightmode_document = 1; one no longer
+-- protected loses the 1 LibriMela had set. A value the user chose for this book, or a
+-- default (long-press in the bottom menu), always wins. Returns true when it is ours.
 function C.applyNightProtection(plugin)
-    local ui = plugin.ui
-    if not (plugin:isProtectedDocument() and ui.document.configurable) then return false end
-    if ui.doc_settings and ui.doc_settings:has("kopt_nightmode_document") then return false end
-    if G_reader_settings:has("kopt_nightmode_document") then return false end
-    ui.document.configurable.nightmode_document = 1
-    return true
+    local ui, ds = plugin.ui, plugin.ui.doc_settings
+    local conf = ui.document and ui.document.configurable
+    if not (C.isPaging(ui) and conf and ds) then return false end
+    local protected = plugin:isProtectedDocument()
+    local default = G_reader_settings:readSetting("kopt_nightmode_document")
+    local mark = ds:readSetting(C.NIGHT_KEY)
+    if mark == nil and default == nil and conf.nightmode_document == 1 and ds:has("kopt_nightmode_document")
+            and (protected or C.isComicFile(ui)) then
+        mark = "auto" -- a book closed by an older version: 1 was LibriMela's, 0 nobody's choice
+    end
+    if mark == "auto" and conf.nightmode_document ~= 1 and ds:has("kopt_nightmode_document") then
+        mark = "user" -- changed where we were not looking (LibriMela not loaded)
+        markNight(ui, mark)
+    end
+    if mark == "user" then return false end
+    if protected and default == nil then
+        conf.nightmode_document = 1
+        markNight(ui, "auto")
+        return true
+    end
+    if mark == "auto" then
+        conf.nightmode_document = default or 0
+        markNight(ui, nil)
+    end
+    return false
 end
 
 function C.nightColorsReal(ui)
@@ -77,6 +122,7 @@ function C.nightColorsReal(ui)
 end
 
 function C.setNightColorsReal(ui, on)
+    markNight(ui, "user")
     config(ui, "nightmode_document", on and 1 or 0)
 end
 
@@ -90,20 +136,27 @@ function C.installRefresh(plugin)
     if not (Device.hasKaleidoWfm and Device:hasKaleidoWfm()) then return end
     local cls_paint = view.paintTo
     view.paintTo = function(this, bb, x, y)
-        -- 4.10.14 (LM-core A3): in paged documents KOReader never sets state.drawn to
-        -- true (only the CRe branch of ReaderView:paintTo does), so "drawn == false" is
-        -- true on every repaint of the same page. The frame last refreshed (page and
-        -- position in the page: moving to the next frame keeps the page) is remembered.
-        local st = this.state
+        if not (ui.document and ui.document.hw_dithering and not this.page_scroll and this.state
+                and Settings.isOn("enabled") and require("librimela/ui").colorOn()) then
+            return cls_paint(this, bb, x, y)
+        end
+        -- KOReader's own "full" (the 2026.07.2 nightly) does not go out: see below
+        local own = rawget(UIManager, "setDirty")
+        local orig = UIManager.setDirty
+        UIManager.setDirty = function(uim, widget, mode, ...)
+            if widget == nil and mode == "full" then return end
+            return orig(uim, widget, mode, ...)
+        end
+        local ok, err = pcall(cls_paint, this, bb, x, y)
+        UIManager.setDirty = own
+        if not ok then error(err, 0) end
+        -- 4.10.14 (LM-core A3): state.drawn does not tell a new frame (never true in
+        -- v2026.07.1, true for the second frame of a page in the nightly). The frame last
+        -- refreshed (page and position in the page: moving to the next frame keeps the
+        -- page) is remembered.
         local va = this.visible_area
-        local key = st and (tostring(st.page) .. (va and (":" .. tostring(va.x) .. ":" .. tostring(va.y)) or ""))
-        local first = st ~= nil and st.drawn == false and this._abx_full_frame ~= key
-        cls_paint(this, bb, x, y)
-        -- (review M1) whatever "refresh_on_pages_with_images" says: KOReader does not
-        -- flash paged documents itself, only CRe pages with images
-        if first and Settings.isOn("comic_color_refresh")
-                and ui.document and ui.document.hw_dithering and not this.page_scroll
-                and require("librimela/ui").colorOn() then
+        local key = tostring(this.state.page) .. (va and (":" .. tostring(va.x) .. ":" .. tostring(va.y)) or "")
+        if this._abx_full_frame ~= key and Settings.isOn("comic_color_refresh") then
             this._abx_full_frame = key
             UIManager:setDirty(nil, "full")
         end

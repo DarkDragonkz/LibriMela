@@ -13,15 +13,18 @@ Two safety nets:
     menu "Ripristina tutto".
 
 statistics.sqlite3 is opened read-only. Progress, highlights, notes and bookmarks
-change only when the user asks (the annotations menu edits a note or removes an item,
-after a confirmation), and only through KOReader's own API. In the *.sdr folders
+change only when the user asks (the annotations menu edits a note or removes an item
+at once, with a short notice), and only through KOReader's own API. In the *.sdr folders
 (4.10.18, review LM-core M11):
  - summary.status, on the user's request (Data.setBookStatus, as KOReader's «Book
    status»; «Da leggere» = "new", set back to "reading" when the book is opened);
  - abx_weight_added, written automatically when a book opens with a bold theme
    (Themes.syncWeight): the weight a theme added to that book, removed with the bold;
+   abx_weight_applied: the weight reached, to know one changed by hand since;
  - abx_layout_before / abx_layout_applied (Personalizza's line spacing, margins, word
-   spacing and columns);
+   spacing and columns); librimela_layout_off: taken off with the themes, to be given again;
+ - librimela_night_colors (Comics: who chose the night colours of a comic) and
+   librimela_header_room (Header: the top margin was enough, or raised once);
  - the typography events a theme sends (font, weight, spacing): KOReader itself saves
    them in the sidecar, as when the user changes them by hand.
 «Elimina…» in the Libreria deletes a book file with KOReader's own dialog, which asks.

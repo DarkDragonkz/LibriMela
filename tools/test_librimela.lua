@@ -335,11 +335,18 @@ local function makeReader(file, provider)
                 end
             -- core modules, as in koreader master
             elseif ev.name == "ConfigChange" then          -- ReaderKoptListener
+                if self.koptlistener then return self.koptlistener:onConfigChange(ev.args[1], ev.args[2]) end
                 self.document.configurable[ev.args[1]] = ev.args[2]
             elseif ev.name == "SetLineSpace" then          -- ReaderFont:onSetLineSpace
                 self.document.configurable.line_spacing = ev.args[1]
             elseif ev.name == "SetWordSpacing" then        -- ReaderFont:onSetWordSpacing
                 self.document.configurable.word_spacing = ev.args[1]
+            elseif ev.name == "SetFontBaseWeight" then     -- ReaderFont:onSetFontBaseWeight
+                self.document.configurable.font_base_weight = ev.args[1]
+            elseif ev.name == "SetFont" then               -- ReaderFont:onSetFont
+                self.font.font_face = ev.args[1]
+            elseif ev.name == "ToggleEmbeddedFonts" then   -- ReaderTypeset:onToggleEmbeddedFonts
+                self.document.configurable.embedded_fonts = ev.args[1] and 1 or 0
             elseif ev.name == "SetVisiblePages" then       -- ReaderRolling:onSetVisiblePages
                 self.document.configurable.visible_pages = ev.args[1]
             elseif ev.name == "ToggleReadingOrder" then    -- ReaderView
@@ -356,6 +363,13 @@ local function makeReader(file, provider)
             if h then h(self._plugin, table.unpack and table.unpack(ev.args) or unpack(ev.args)) end
         end,
     }
+    if provider ~= "crengine" then
+        -- ReaderKoptListener (readerkoptlistener.lua:91-99): it consumes ConfigChange
+        ui.koptlistener = { onConfigChange = function(_, name, value)
+            doc.configurable[name] = value
+            return true
+        end }
+    end
     ui.view.footer.ui = ui
     ui._footer_funcs = footer_funcs
     ui._presets_loaded = presets_loaded
@@ -531,6 +545,28 @@ calls = {}
 require("librimela/header").ensureRoom(plugin)
 check("header: no change when room is enough", not called("SetPageTopAndBottomMargin"))
 
+do -- L5: raised once per book; a margin lowered by the user afterwards stays
+    local H = require("librimela/header")
+    ui.document.configurable.t_page_margin = 20 -- the user, by hand (or after an older version raised it)
+    calls = {}
+    H.ensureRoom(plugin)
+    check("L5: raised once already: the user's lower margin stays", ui.document.configurable.t_page_margin == 20
+        and not called("SetPageTopAndBottomMargin") and not called("show Margine"))
+    ui.doc_settings:delSetting("librimela_header_room")
+    H.ensureRoom(plugin)
+    check("guard: L5: a book without the mark: one more raise", ui.document.configurable.t_page_margin == 35)
+    ui.document.configurable.t_page_margin = 20
+    H.ensureRoom(plugin, true)
+    check("guard: L5: the header switched on by hand makes its room again", ui.document.configurable.t_page_margin == 35)
+    ui.doc_settings:delSetting("librimela_header_room")
+    ui.document.configurable.t_page_margin = 45 -- room from the start
+    H.ensureRoom(plugin)
+    ui.document.configurable.t_page_margin = 10 -- then the user
+    H.ensureRoom(plugin)
+    check("L5: enough at the start, then lowered: it stays too", ui.document.configurable.t_page_margin == 10)
+    ui.document.configurable.t_page_margin = 35
+end
+
 print("== No Kaleido colour flash in books")
 do
     local v = ui.view
@@ -547,6 +583,14 @@ do
     Settings.save("color_fix", "light")
     fakeView:paintTo({}, 0, 0)
     check("book page with pictures: colour-waveform hint cleared (Leggera)", fakeView.dialog.dithered == nil)
+    -- L6: KOReader sets the hint also for a coloured highlight (readerview.lua:264-296)
+    fakeView.img_coverage = 0.02
+    fakeView:paintTo({}, 0, 0)
+    check("L6: page without pictures, coloured highlights: the hint stays", fakeView.dialog.dithered == true)
+    fakeView.img_coverage = 0.075
+    fakeView:paintTo({}, 0, 0)
+    check("guard: L6: pictures on 7.5 % of the page: hint cleared", fakeView.dialog.dithered == nil)
+    fakeView.img_coverage = nil
     Settings.save("kaleido_image_flash", true)
     fakeView:paintTo({}, 0, 0)
     check("option on: hint kept (full colour waveform)", fakeView.dialog.dithered == true)
@@ -1684,7 +1728,7 @@ plugin:onABXSetTheme("nitido")
 check("Nitido adds font weight", called("event SetFontBaseWeight 0.5"))
 calls = {}
 plugin:onABXSetTheme("originale")
-check("leaving Nitido removes the weight", called("event SetFontBaseWeight -0.5") or called("event SetFontBaseWeight 0"))
+check("leaving Nitido removes the weight", called("event SetFontBaseWeight 0"))
 calls = {}
 plugin:onABXCycleTheme()
 check("cycle theme moves to the next panel theme", Themes.currentId() == "scuro", Themes.currentId())
@@ -1717,6 +1761,7 @@ end
 fake_powerd.warmth = 20
 Settings.save("warmth_before_sepia", nil)
 plugin:onABXSetTheme("originale")
+ui.font.font_face, ui.document.configurable.embedded_fonts = "Charis SIL", 1
 calls = {}
 plugin:onABXSetTheme("rilassante")
 check("Rilassante: warm light (level 3 = 65), white page, Literata", fake_powerd.warmth == 65 and called("setBackgroundColor FFFFFF")
@@ -1954,6 +1999,176 @@ do
     Themes.setCustom("rilassante", nil)
 end
 
+print("== Personalizza and themes: what the book keeps (L2, L3, L9, L10, L14)")
+do
+    local P = require("librimela/personalize")
+    local cfg, ds = ui.document.configurable, ui.doc_settings
+    local saved_theme = Settings.read("theme")
+    Settings.save("theme", "originale")
+    -- L2: Colonne and Giustifica are saved only with «Personalizza» on
+    for _, name in ipairs({ "columns", "justify" }) do
+        local pz = P:new{ plugin = plugin, theme_id = "originale" }
+        findTap(pz, name).callback()
+        local d = P.diff("originale", pz.s)
+        check("L2: «" .. name .. "» tapped with Personalizza off: on, and saved", pz.s.custom == true and d.custom == true
+            and (name == "columns" and d.columns == 1 or d.justify == false), tostring(pz.s.custom))
+    end
+    do -- the margins and spacing of the book are not touched by a tap on the other two
+        local pz = P:new{ plugin = plugin, theme_id = "originale" }
+        findTap(pz, "justify").callback()
+        local d = P.diff("originale", pz.s)
+        check("L2: the sliders nobody moved are not saved", d.line == nil and d.chars == nil and d.words == nil and d.margins == nil,
+            tostring(d.line) .. " " .. tostring(d.margins))
+        pz.s.words, pz.s.unset.words = 20, nil -- as the slider does
+        d = P.diff("originale", pz.s)
+        check("L2: only the one moved", d.words == 20 and d.margins == nil)
+        Themes.setCustom("originale", d)
+        d = P.diff("originale", P.state(ui, "originale"))
+        check("L2: the same after closing and opening the page", d.words == 20 and d.margins == nil and d.line == nil)
+        Themes.setCustom("originale", nil)
+        pz = P:new{ plugin = plugin, theme_id = "originale" }
+        findTap(pz, "custom").callback()
+        d = P.diff("originale", pz.s)
+        check("guard: L2: «Personalizza» switched on by hand saves what it shows", tonumber(d.line) and d.margins == 0 and d.words == 0)
+    end
+    do -- the sliders that appear above: the page scrolls with them
+        local pz = P:new{ plugin = plugin, theme_id = "originale" }
+        pz._options_h = (pz._options_h or 0) - 100
+        pz._follow = true
+        pz:init()
+        check("L2: the row tapped stays where it was", pz._scroll_y == 100 and pz._follow == nil, tostring(pz._scroll_y))
+    end
+
+    -- L3: from 2 columns to «Automatico», the layout still on
+    cfg.line_spacing, cfg.h_page_margins, cfg.word_spacing, cfg.visible_pages = 115, { 30, 30 }, { 100, 90 }, 1
+    Themes.applyTypography(ui, { layout = { line = 120, columns = 2 } })
+    check("guard: L3: two columns set", cfg.visible_pages == 2 and ds:readSetting("abx_layout_before").visible_pages == 1)
+    Themes.applyTypography(ui, { layout = { line = 120 } })
+    check("L3: «Automatico» gives the book its own columns back, the rest stays", cfg.visible_pages == 1 and cfg.line_spacing == 120,
+        tostring(cfg.visible_pages))
+    check("L3: the columns are forgotten, the line spacing is not", ds:readSetting("abx_layout_before") and ds:readSetting("abx_layout_before").visible_pages == nil
+        and ds:readSetting("abx_layout_applied").visible_pages == nil and ds:readSetting("abx_layout_before").line_spacing == 115)
+    Themes.applyTypography(ui, { layout = { line = 120, columns = 2 } })
+    cfg.visible_pages = 1; cfg.line_spacing = 135                    -- the user, by hand
+    Themes.applyTypography(ui, { layout = { columns = 2 } })
+    check("L3: a value changed by hand is not taken back", cfg.line_spacing == 135 and cfg.visible_pages == 2)
+    Themes.applyTypography(ui, {})
+    check("guard: L3: no layout: nothing left in the book", cfg.visible_pages == 1 and ds:readSetting("abx_layout_before") == nil)
+
+    -- L9: the weight and the layout do not stay with the themes off
+    cfg.line_spacing, cfg.font_base_weight = 115, 0
+    Settings.save("theme", "nitido")
+    Themes.setCustom("nitido", { custom = true, line = 150 })
+    Themes.applyTypography(ui, Themes.current())
+    check("guard: L9: Nitido with a layout: bold and 150 %", cfg.font_base_weight == 0.5 and cfg.line_spacing == 150)
+    local spare = {}
+    for _, it in ipairs(plugin:spareMenu()) do spare[it.text] = it end
+    spare["Temi di lettura"].callback()
+    check("L9: themes switched off: the book's own weight and spacing at once", cfg.font_base_weight == 0 and cfg.line_spacing == 115
+        and ds:readSetting("abx_weight_added") == nil and ds:readSetting("abx_layout_before") == nil,
+        tostring(cfg.font_base_weight) .. " " .. tostring(cfg.line_spacing))
+    spare["Temi di lettura"].callback()
+    check("L9: switched on again: the theme's weight and layout are back", cfg.font_base_weight == 0.5 and cfg.line_spacing == 150)
+    spare["LibriMela attivo"].callback()
+    check("L9: LibriMela switched off: given back too", cfg.font_base_weight == 0 and cfg.line_spacing == 115
+        and not Settings.isOn("enabled"))
+    spare["LibriMela attivo"].callback()
+    check("guard: L9: LibriMela on again: Nitido", cfg.font_base_weight == 0.5 and cfg.line_spacing == 150 and Settings.isOn("enabled"))
+    Settings.save("enabled", false) -- switched off in another book: this one opens later
+    plugin:onReaderReady()
+    check("L9: a book opened with LibriMela off gets its own weight and layout back", cfg.font_base_weight == 0
+        and cfg.line_spacing == 115, tostring(cfg.font_base_weight) .. " " .. tostring(cfg.line_spacing))
+    Settings.save("enabled", true)
+    Themes.syncWeight(ui)
+    check("guard: L9: bold again at open", cfg.font_base_weight == 0.5)
+    check("L9: ...and the layout it had is back too", cfg.line_spacing == 150 and ds:readSetting("librimela_layout_off") == nil,
+        tostring(cfg.line_spacing))
+    Themes.applyTypography(ui, {})
+    cfg.line_spacing = 115
+    spare["Temi di lettura"].callback()
+    spare["Temi di lettura"].callback()
+    check("L9: off and on in a book that never had the theme's layout: its own stays", cfg.line_spacing == 115
+        and ds:readSetting("abx_layout_before") == nil, tostring(cfg.line_spacing))
+    Themes.syncWeight(ui)
+    cfg.font_base_weight = 1 -- the user, from KOReader's bottom menu
+    Settings.save("theme", "originale")
+    Themes.syncWeight(ui)
+    check("L9: a weight changed by hand under a bold theme is not lowered", cfg.font_base_weight == 1
+        and ds:readSetting("abx_weight_added") == nil, tostring(cfg.font_base_weight))
+    ds:saveSetting("abx_weight_added", 0.5) -- a book left bold by an older version: no value kept
+    Themes.syncWeight(ui)
+    check("guard: L9: a book of an older version: 0.5 taken off, as before", cfg.font_base_weight == 0.5)
+    cfg.font_base_weight = 0
+    Themes.setCustom("nitido", nil)
+
+    -- L10: a theme chosen with «Temi di lettura» off changes nothing, and says so
+    Settings.save("feature_themes", false)
+    calls = {}
+    plugin:onABXSetTheme("nitido")
+    plugin:onABXCycleTheme()
+    check("L10: themes off -> no theme, weight or font change", Themes.currentId() == "originale" and not called("event Set"),
+        table.concat(calls, ", "))
+    check("L10: ...the user is told, and no «Tema: …»", called("show I temi di lettura sono spenti.") and not called("show Tema:"))
+    Themes.saveCustom(plugin, "originale", { custom = true, line = 160 })
+    check("L10: Personalizza saved with the themes off: not sent to the book", cfg.line_spacing == 115
+        and Themes.custom("originale").line == 160)
+    Themes.setCustom("originale", nil)
+    Settings.save("feature_themes", nil)
+
+    -- L14: a theme with everything lays the book out once, with nothing new not at all
+    local LAYOUT = { SetFont = true, ToggleEmbeddedFonts = true, SetFontBaseWeight = true, SetLineSpace = true,
+        SetPageHorizMargins = true, SetWordSpacing = true, SetVisiblePages = true }
+    local function layouts()
+        local depth, n = 0, 0
+        for _, c in ipairs(calls) do
+            local name = c:match("^event (%S+)")
+            if name == "BatchedUpdate" then depth = depth + 1
+            elseif name == "BatchedUpdateDone" then
+                depth = depth - 1
+                if depth == 0 then n = n + 1 end
+            elseif name and LAYOUT[name] and depth == 0 then n = n + 1 end
+        end
+        return n, depth
+    end
+    ui.font.font_face, cfg.embedded_fonts = "Charis SIL", 1
+    local all = { font = "Literata", bold = true, layout = { line = 130, margins = 10, words = 10, columns = 2 } }
+    calls = {}
+    Themes.applyTypography(ui, all)
+    local n, depth = layouts()
+    check("L14: font, weight and layout of a theme: one layout of the book (was 7)", n == 1 and depth == 0
+        and cfg.line_spacing == 130 and cfg.visible_pages == 2 and cfg.font_base_weight == 0.5, "layouts=" .. n)
+    calls = {}
+    Themes.applyTypography(ui, all)
+    n = layouts()
+    check("L14: the same theme again: nothing to lay out", n == 0, "layouts=" .. n)
+    local UIM = require("ui/uimanager")
+    local set_silent, was = UIM.setSilentMode, UIM.silent_mode
+    UIM.setSilentMode = function(this, v) this.silent_mode = v or nil end
+    UIM.silent_mode = true -- a gesture with several actions
+    Themes.applyTypography(ui, { font = "Literata", bold = true, layout = { line = 135 } })
+    check("L14: inside a silent gesture KOReader stays silent", UIM.silent_mode == true)
+    UIM.silent_mode = nil
+    Themes.applyTypography(ui, all)
+    check("guard: L14: elsewhere the silence ends", UIM.silent_mode == nil)
+    UIM.setSilentMode, UIM.silent_mode = set_silent, was
+    local he = ui.handleEvent
+    ui.handleEvent = function(self, ev)
+        if ev.name == "SetVisiblePages" then error("boom") end
+        return he(self, ev)
+    end
+    calls = {}
+    local okA = pcall(Themes.applyTypography, ui, {})
+    ui.handleEvent = he
+    n, depth = layouts()
+    check("L14: a value that fails: the batch is closed all the same", okA and depth == 0 and n == 1, tostring(depth))
+    ds:delSetting("abx_layout_before"); ds:delSetting("abx_layout_applied")
+    ds:delSetting("abx_weight_added"); ds:delSetting("abx_weight_applied")
+    cfg.line_spacing, cfg.h_page_margins, cfg.word_spacing, cfg.visible_pages = 140, { 60, 60 }, { 100, 90 }, 2
+    cfg.font_base_weight = 0
+    ui.font.font_face = "Literata"
+    Settings.save("theme", saved_theme)
+end
+
 print("== Book menu quick row: «Home» always goes to the Home (4.10.16, group 4, item 7)")
 do
     local RT = require("librimela/reader_tab")
@@ -2156,6 +2371,19 @@ check("status bar: Inter font used when present", presets["LibriMela"].footer.te
 check("status bar: taller container + bottom margin (no clipping)", presets["LibriMela"].footer.container_height == 30 and presets["LibriMela"].footer.container_bottom_padding == 10)
 check("status bar: preset loaded", #ui._presets_loaded == 1)
 local HL = require("librimela/highlights")
+do -- L7: the cards of «Indice e annotazioni» use the user's own codes first, as KOReader
+    local AN = require("librimela/annotations")
+    local saved_cc = ReaderHighlightClass.custom_colors
+    ReaderHighlightClass.custom_colors = { yellow = { name = "Giallo", code = "#FFCC00" }, orange = { code = "#FF6600" },
+        green = { name = "Verde" } }
+    local p = type(rawget(AN, "palette")) == "function" and AN.palette() or Blitbuffer.HIGHLIGHT_COLORS
+    check("L7: custom code first, KOReader's colour without one", p.yellow == "#FFCC00" and p.orange == "#FF6600" and p.green == "#00AA66")
+    check("guard: L7: KOReader's own table is not changed", Blitbuffer.HIGHLIGHT_COLORS.yellow == "#FFFF33")
+    ReaderHighlightClass.custom_colors = nil
+    p = type(rawget(AN, "palette")) == "function" and AN.palette() or Blitbuffer.HIGHLIGHT_COLORS
+    check("guard: L7: v2026.07.1: Blitbuffer's colours", p.yellow == "#FFFF33")
+    ReaderHighlightClass.custom_colors = saved_cc
+end
 HL.applyPalette("eink")
 check("palette (master): yellow renamed + recoloured", G_reader_settings:readSetting("highlight_custom_colors").yellow.code == "#FFCC00")
 ReaderHighlightClass.custom_colors = nil -- emulate KOReader v2026.07.1
@@ -2403,8 +2631,34 @@ local Backup = require("librimela/backup")
 local groups = Backup.restoreAll()
 check("restore puts back missing keys as absent", G_reader_settings:readSetting("copt_font_size") == nil and G_reader_settings:readSetting("text_lang_fallback") == nil)
 check("restore removes our footer preset", G_reader_settings:readSetting("footer_presets")["Apple Books"] == nil)
+-- L1: the copy was used up by "Ripristina tutto": the user's own colours are not touched
 HL.restorePalette()
-check("palette restored (was empty)", next(G_reader_settings:readSetting("highlight_custom_colors")) == nil)
+check("L1: no LibriMela palette applied -> «Ripristina colori» leaves the user's own colours",
+    (G_reader_settings:readSetting("highlight_custom_colors").orange or {}).code == "#FF6600")
+do
+    local custom = G_reader_settings:readSetting("highlight_custom_colors", {})
+    HL.applyPalette("eink")
+    HL.restorePalette()
+    check("L1: palette applied, then restored: the user's colours, in the same table", custom.orange ~= nil and custom.yellow == nil
+        and G_reader_settings:readSetting("highlight_custom_colors") == custom)
+    check("L1: KOReader's default colour, set by LibriMela only, goes too", G_reader_settings:readSetting("highlight_color") == nil)
+    custom.green = { name = "Mio verde", code = "#00FF00" } -- the user, after the restore
+    HL.restorePalette()
+    check("L1: a second restore keeps the colours chosen after the first", custom.green ~= nil and custom.orange ~= nil)
+    HL.applyPalette("eink")
+    HL.restorePalette()
+    check("L1: palette applied again: its copy is the latest one", (custom.green or {}).code == "#00FF00" and custom.yellow == nil)
+    HL.applyPalette("eink")
+    custom.blue = { name = "Mio blu", code = "#0000FF" } -- chosen while the palette is on
+    HL.restorePalette()
+    check("L1: a colour chosen over the palette stays, the others go back", (custom.blue or {}).code == "#0000FF"
+        and custom.yellow == nil and (custom.green or {}).code == "#00FF00")
+    -- a copy left behind by 4.18.0, whose restore did not use it up
+    Settings.save("backup_highlights", { highlight_custom_colors = {}, _has_highlight_color = true })
+    HL.restorePalette()
+    check("L1: an old copy does not take the user's colours away", custom.green ~= nil and custom.blue ~= nil and custom.orange ~= nil)
+    custom.green, custom.blue = nil, nil
+end
 
 print("== Comics in night mode (native Invert Document)")
 Settings.save("enabled", true)
@@ -2433,12 +2687,59 @@ cplugin2:onReaderReady()
 runTicks()
 check("Tascabile chapter switch: no night-mode flip at all", not called("event SetNightMode") and Screen.night_mode)
 check("Tascabile chapter switch: next chapter also in real colours", cui2.document.configurable.nightmode_document == 1)
--- the user's own choice for a book wins
-local cui3 = makeReader("/mnt/us/comics/Invertito.cbz", "mupdf")
-cui3.doc_settings:saveSetting("kopt_nightmode_document", 0)
-cui3.document.configurable.nightmode_document = 0
-newPlugin(cui3):onReaderReady()
-check("comic: user's per-book choice (inverted) respected", cui3.document.configurable.nightmode_document == 0)
+-- L4: who set «Inverti documento» in a book. KOReader writes the value at every close
+-- (Configurable:saveSettings), so the value alone does not say that the user chose it
+do
+    local C = require("librimela/comics")
+    -- one opening of `file`, then `during`, then the close
+    local function open(file, during)
+        local r = makeReader(file, "mupdf")
+        local saved = r.doc_settings:readSetting("kopt_nightmode_document") -- Configurable:loadSettings
+        r.document.configurable.nightmode_document = saved or G_reader_settings:readSetting("kopt_nightmode_document") or 0
+        newPlugin(r):onReaderReady()
+        local shown_as = r.document.configurable.nightmode_document
+        if during then during(r) end
+        r.doc_settings:saveSetting("kopt_nightmode_document", r.document.configurable.nightmode_document)
+        return shown_as
+    end
+    local bottom = function(v) return function(r) r:handleEvent(Event:new("ConfigChange", "nightmode_document", v)) end end
+    local f = "/mnt/us/comics/Prima.cbz"
+    Settings.save("feature_comic_guard", false)
+    check("guard: L4: feature off: KOReader's value (0)", open(f) == 0)
+    Settings.save("feature_comic_guard", nil)
+    check("L4: a comic opened with the feature off is protected at the next opening", open(f) == 1)
+    check("guard: L4: ...and again", open(f) == 1)
+    Settings.save("feature_comic_guard", false)
+    check("L4: feature off again: the 1 LibriMela had set goes", open(f) == 0)
+    Settings.save("feature_comic_guard", nil)
+    check("guard: L4: back on", open(f, bottom(0)) == 1)
+    check("guard: L4: inverted from KOReader's bottom menu: the user's choice stays", open(f) == 0)
+    f = "/mnt/us/comics/Scelto.cbz"
+    open(f, function(r) C.setNightColorsReal(r, false) end)
+    check("guard: L4: «Notte: invertito» in the Aa panel stays", open(f) == 0)
+    open(f, function(r) C.setNightColorsReal(r, true) end)
+    Settings.save("feature_comic_guard", false)
+    check("guard: L4: real colours chosen by the user stay with the feature off", open(f) == 1)
+    Settings.save("feature_comic_guard", nil)
+    f = "/mnt/us/comics/Vecchio.cbz" -- closed by an older version, no mark
+    LuaSettings:open(f .. ".sdr"):saveSetting("kopt_nightmode_document", 1)
+    Settings.save("feature_comic_guard", false)
+    check("L4: an old book with 1: LibriMela's, given back with the feature off", open(f) == 0)
+    Settings.save("feature_comic_guard", nil)
+    f = "/mnt/us/docs/Suo.pdf" -- «protect_pdf» off: LibriMela never touched it
+    LuaSettings:open(f .. ".sdr"):saveSetting("kopt_nightmode_document", 1)
+    check("guard: L4: an old PDF with 1 and protect_pdf off: the user's, kept", open(f) == 1)
+    f = "/mnt/us/comics/Spento.cbz"
+    open(f)
+    Settings.save("enabled", false)
+    check("L4: LibriMela off: given back", open(f, bottom(1)) == 0)
+    check("guard: L4: LibriMela off: the user's choice from the bottom menu is kept", open(f) == 1)
+    Settings.save("enabled", true)
+    calls = {}
+    open("/mnt/us/comics/Concatenato.cbz")
+    check("guard: L4: protection sends no event and asks no refresh (chained chapters)", not called("event ") and not called("setDirty"),
+        table.concat(calls, ", "))
+end
 G_reader_settings:saveSetting("kopt_nightmode_document", 0)
 local cui4 = makeReader("/mnt/us/comics/Default.cbz", "mupdf")
 newPlugin(cui4):onReaderReady()
@@ -2522,6 +2823,46 @@ do
     v.state.page = v.state.page - 3
     Settings.save("comic_color_refresh", nil)
     G_reader_settings:delSetting("refresh_on_pages_with_images")
+end
+
+print("== Comics: one full refresh per frame on every KOReader (L8)")
+do
+    -- the 2026.07.2 nightly (readerview.lua:266-297): ReaderView asks the "full" itself, once
+    -- per page, only with refresh_on_pages_with_images, and sets state.drawn
+    local r = makeReader("/mnt/us/comics/Nightly.cbz", "mupdf")
+    local v = r.view
+    v.paintTo = function(self)
+        self.dialog.dithered = r.document.hw_dithering or nil
+        if r.document.hw_dithering and not self.page_scroll and self.state.drawn == false
+                and G_reader_settings:nilOrTrue("refresh_on_pages_with_images") then
+            UIManager:setDirty(nil, "full")
+        end
+        self.state.drawn = true
+    end
+    r.document.hw_dithering = true
+    require("librimela/comics").installRefresh({ ui = r })
+    local function fulls(page, y)
+        calls = {}
+        if v.state.page ~= page then v.state.page, v.state.drawn = page, false end
+        v.visible_area = { x = 0, y = y, w = 1272, h = 1696 }
+        v:paintTo({}, 0, 0)
+        local n = 0
+        for _, c in ipairs(calls) do if c == "setDirty full" then n = n + 1 end end
+        return n
+    end
+    check("L8: nightly, a new page: one full refresh, not two", fulls(1, 0) == 1)
+    check("guard: L8: the same frame again: none", fulls(1, 0) == 0)
+    check("L8: nightly, the second frame of a tall page: one", fulls(1, 1500) == 1)
+    G_reader_settings:makeFalse("refresh_on_pages_with_images")
+    check("guard: L8: nightly, books without flash (Bilanciato): the comic still gets it", fulls(2, 0) == 1)
+    G_reader_settings:delSetting("refresh_on_pages_with_images")
+    Settings.save("comic_color_refresh", false)
+    check("L8: option off: no full refresh, KOReader's own neither", fulls(3, 0) == 0)
+    Settings.save("comic_color_refresh", nil)
+    r.document.hw_dithering = false
+    check("guard: L8: no dithering: none", fulls(4, 0) == 0)
+    check("guard: L8: UIManager.setDirty is given back", rawget(UIManager, "setDirty") ~= nil and fulls(4, 0) == 0
+        and (function() calls = {}; UIManager:setDirty(nil, "full"); return called("setDirty full") end)())
 end
 
 print("== Comics: Aa panel")
@@ -3805,6 +4146,23 @@ do
     local okS, sl = pcall(UI.slider, { width = 600, value = 22, min = 12, max = 40, left_text = "A−", right_text = "A+",
         on_change = function() end })
     check("slider: builds with A− / A+", okS and sl ~= nil, sl)
+    do -- L12: the real value is between two steps: tapping the step shown sets it
+        local got
+        local function mid(between)
+            got = nil
+            local s = UI.slider({ width = 600, name = "l12", value = 5, min = 1, max = 9, between = between,
+                on_change = function(v) got = v end })
+            findTap(s, "l12").callback() -- no position: the middle of the track = step 5
+            return got
+        end
+        check("L12: a tap on the step shown counts when the real value is another one", mid(true) == 5)
+        check("guard: L12: it does nothing when the value is that step", mid(nil) == nil)
+        local s = UI.slider({ width = 600, name = "l12", value = 9, min = 1, max = 9, between = true,
+            on_change = function(v) got = v end })
+        got = nil
+        findTap(s, "l12_more").callback()
+        check("guard: L12: «+» at the end of the scale does not go back to the last step", got == nil)
+    end
     local okW, W = pcall(require, "librimela/standalone/widgets")
     check("widgets module loads", okW, W)
     if okW and type(W) == "table" and W.listByline then
@@ -3953,6 +4311,9 @@ do
     check("diagnostica: one entry per hook module, installed or not",
         text:find("dialogs sì", 1, true) and text:find("reader_tab sì", 1, true) and text:find("touch_menu no", 1, true)
             and text:find("config_panel no", 1, true) and text:find("annotations sì", 1, true), text)
+    check("diagnostica: goto_sheet, selection, dictionary, book_search listed too",
+        text:find("goto_sheet ", 1, true) and text:find("selection ", 1, true) and text:find("dictionary ", 1, true)
+            and text:find("book_search ", 1, true), text)
     RT.configInstalled = function() error("boom") end
     check("diagnostica: an error in a check reads «no», never breaks the window",
         table.concat(AB.hookStatusLines(), "\n"):find("config_panel no", 1, true) ~= nil)
@@ -4016,6 +4377,9 @@ do
         end
     end
     table.sort(lines)
+    local status = table.concat(plugin.hookStatusLines(), "\n")
+    check("diagnostica: the hooks installed read «sì»", status:find("goto_sheet sì", 1, true) and status:find("selection sì", 1, true)
+        and status:find("dictionary sì", 1, true) and status:find("book_search sì", 1, true), status)
     for _, m in ipairs(mods) do real_require("librimela/" .. m).uninstall() end
     check("hook list: every module installed on recording classes", ok and #lines > 0, err)
     local text = "# KOReader methods wrapped by LibriMela's class hooks (module path, method).\n"
@@ -5301,6 +5665,26 @@ do
     check("R1: «Maiuscole uguali» touched in «Ultimi risultati», ↺ goes back to the page being read",
         p2 == "/body/p[80]" and n2 == 0, p2 .. " " .. n2)
     rs.case_insensitive = true
+
+    do -- L13: an option or a word changed, then the search cancelled: as the page still shows
+        local T = package.loaded["ui/trapper"]
+        local run = T.dismissableRunInSubprocess
+        local pc = BS.show(rs, "mare")
+        local res = pc.results
+        local start = rs.start_page
+        T.dismissableRunInSubprocess = function() return false end
+        local chip = find(pc, "booksearch:case")
+        chip.callback()
+        check("L13: option changed and search cancelled: the option goes back", rs.case_insensitive == true)
+        pc:setQuery("sole")
+        check("L13: word changed and search cancelled: word of the results shown", pc.query == "mare"
+            and rs.last_search_text == "mare" and pc.results == res and rs.start_page == start)
+        T.dismissableRunInSubprocess = run
+        chip.callback()
+        check("guard: L13: search completed: the option stays", rs.case_insensitive == false)
+        rs.case_insensitive = true
+        pc:onClose()
+    end
 
     -- review of 4.14.3, LM2: after a change of font (other page count) the pages of the
     -- results are computed again when the counter reopens the page

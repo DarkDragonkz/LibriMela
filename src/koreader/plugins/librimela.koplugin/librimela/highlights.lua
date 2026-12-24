@@ -111,20 +111,42 @@ function HL.mode()
     return HL.supportsCustomColors() and "native" or "runtime"
 end
 
+-- A colour of LibriMela's palette, not one the user chose in its place afterwards.
+local function isOurs(slot, colour)
+    local code = type(colour) == "table" and type(colour.code) == "string" and colour.code:upper()
+    return code and (code == slot.apple or code == slot.eink) or false
+end
+
+--- The colours from before LibriMela's palette, only where the palette still is: a colour
+-- the user chose in KOReader afterwards stays (also with a copy left by an older version).
+-- The copy is used up, and the next palette takes a new one. Returns true when there was a copy. Without one LibriMela never wrote KOReader's
+-- table: what is in it is the user's own and stays.
 function HL.restorePalette()
     HL.restoreRuntime()
     Settings.save("runtime_palette", nil)
-    Settings.flush()
-    if HL.supportsCustomColors() then
-        local saved = require("librimela/backup").getGlobal("highlights")
-        local custom = G_reader_settings:readSetting("highlight_custom_colors", {})
-        for k in pairs(custom) do custom[k] = nil end
-        if saved and type(saved.highlight_custom_colors) == "table" then
-            for k, v in pairs(saved.highlight_custom_colors) do custom[k] = util.tableDeepCopy(v) end
+    local saved = require("librimela/backup").getGlobal("highlights")
+    if saved then
+        if HL.supportsCustomColors() then
+            -- in place, as in applyPalette: ReaderHighlight keeps this very table
+            local custom = G_reader_settings:readSetting("highlight_custom_colors", {})
+            local before = type(saved.highlight_custom_colors) == "table" and saved.highlight_custom_colors or {}
+            for _, c in ipairs(HL.PALETTE) do
+                if isOurs(c, custom[c.slot]) then
+                    custom[c.slot] = before[c.slot] and util.tableDeepCopy(before[c.slot]) or nil
+                end
+            end
+            G_reader_settings:saveSetting("highlight_custom_colors", custom)
         end
-        G_reader_settings:saveSetting("highlight_custom_colors", custom)
+        -- applyPalette sets KOReader's default colour only where there was none
+        if not saved._has_highlight_color and G_reader_settings:readSetting("highlight_color") == "yellow" then
+            G_reader_settings:delSetting("highlight_color")
+        end
+        G_reader_settings:flush() -- before the copy goes
+        Settings.save("backup_highlights", nil)
     end
+    Settings.flush()
     UIManager:show(Notification:new{ text = "Colori originali delle evidenziazioni ripristinati." })
+    return saved ~= nil
 end
 
 -- core key -> key in the order of Apple Books on iOS 26 (iPhone User Guide,

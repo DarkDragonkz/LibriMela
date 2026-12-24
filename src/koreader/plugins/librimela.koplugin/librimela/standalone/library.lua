@@ -446,14 +446,6 @@ function Library:setFilter(f)
     self:refresh()
 end
 
-function Library:setStatus(k)
-    local st = self:state()
-    if st.status == k then return end
-    st.status, st.page = k, 1
-    self:savePrefs()
-    self:refresh()
-end
-
 function Library:setQuery(q)
     local st = self:state()
     if q then
@@ -517,12 +509,6 @@ function Library:showBookActions(fp, info)
         -- the Libreria rescans: the deleted file is gone from the list
         after_delete = function() if self._shown then self:load(); self:refresh() end end,
     })
-end
-
---- A short notice (KOReader's Notification), never a confirmation (D86).
-function Library.notify(text)
-    local ok, Notification = pcall(require, "ui/widget/notification")
-    if ok and Notification then UIManager:show(Notification:new{ text = text }) end
 end
 
 -- the status, collection and category sheets moved to book_actions (S-04)
@@ -702,7 +688,8 @@ function Library:indexMissing()
     -- depends on the new metadata
     W.indexMissing(self, function()
         self._groups = nil -- authors and series may be known now
-        self._same_list = self:state().sort ~= "author"
+        local sort = self:state().sort
+        self._same_list = sort ~= "author" and sort ~= "title"
         if not self._same_list then self._authors = {} end
     end)
 end

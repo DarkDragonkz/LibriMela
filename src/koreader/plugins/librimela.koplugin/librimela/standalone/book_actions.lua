@@ -27,7 +27,7 @@ end
 
 local function titleOf(fp, info) return info and info.title or Data.fileTitle(fp) end
 
---- «Da leggere · In lettura · In pausa · Finito», the current one checked.
+--- «Da leggere · In lettura · Abbandonato · Completato», the current one checked.
 -- «Da leggere» (D87, 4.10.17) is a status like the others: only summary.status
 -- changes, nothing is deleted, so nothing is asked; a short notice says it is done.
 function BA.showStatus(fp, info, refresh)

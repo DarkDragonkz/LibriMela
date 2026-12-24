@@ -24,8 +24,8 @@ LibriMela 4 - KOReader's windows with LibriMela's look (D4.8).
    notifications a rounded card, titles of full-screen windows (book
    information, Book map, Page browser, lists) in LibriMela's serif with a
    light line. The light window (FrontLightWidget) and the dictionary
-   (DictQuickLookup) get the window frame too. The virtual keyboard stays
-   KOReader's.
+   (DictQuickLookup) get the window frame too. The virtual keyboard is
+   KOReader's, with rounded keys and a grey border.
 
 Both only in the standalone interface with "Menu e finestre di KOReader
 ridisegnati" on (setting menu_restyle, shared with touch_menu.lua). Any error

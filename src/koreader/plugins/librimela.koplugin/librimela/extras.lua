@@ -70,10 +70,6 @@ function X.currentScreenProfile()
     end
 end
 
-function X.isEinkProfile()
-    return X.currentScreenProfile() ~= nil
-end
-
 function X.applyScreenProfile(id)
     local p = profileById(id or X.DEFAULT_SCREEN_PROFILE) or profileById(X.DEFAULT_SCREEN_PROFILE)
     Backup.snapshotGlobal("eink")
@@ -144,6 +140,10 @@ function X.installCalmImages(plugin)
         local calm
         local function isCalm()
             if calm == nil then
+                -- KOReader sets the hint also for a coloured highlight: it stays, unless
+                -- pictures cover the page (KOReader's own test, on what it has just drawn)
+                local cover = tonumber(this.img_coverage)
+                if cover and cover < 0.075 then calm = false return calm end
                 calm = true
                 local CF = require("librimela/colorfix")
                 if CF.params().doc_waveform then

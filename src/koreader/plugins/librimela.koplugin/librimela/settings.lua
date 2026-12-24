@@ -71,7 +71,7 @@ M.DEFAULTS = {
     -- LibriMela 4 interface (librimela/standalone/router): "native" | "standalone"
     ui_mode = "native",             -- nothing changes until the user picks the Home
     home_at_start = true,           -- standalone: KOReader starts in the Home
-    home_daily_goal_min = 0,        -- 0 = no goal ring, only today's minutes
+    home_daily_goal_min = 0,        -- 0 = no daily goal, only today's minutes
     home_yearly_goal_books = 0,     -- 0 = no yearly goal, only the books finished (D3)
     -- Reader drawer (librimela/reader_tab, D4.1): first tab of the top menu, standalone mode
     reader_tab = true,

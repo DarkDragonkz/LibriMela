@@ -52,7 +52,7 @@ Accento Apple Books: arancio **#FF9500** (notte #FF9F0A), usato *solo* per l'ava
 ## 4. Tipografia di sistema
 - Testo libro: Literata 22 (profilo Classico), interlinea 115 %, rientro 1,2 em, paragrafi senza spazio, giustificato e sillabato.
 - Titoli capitolo: centrati, peso 600, h1 1,6 em, h2 1,3 em, 2,2 em sopra, 1,4 em sotto.
-- Intestazione: Inter 14, #333, nel margine superiore ("Titolo · Capitolo"); margine superiore minimo 35.
+- Intestazione: Inter 14, #333, nel margine superiore ("Titolo · Capitolo"); se il margine superiore del libro è sotto 35 viene portato a 35 una sola volta per libro; se poi l'utente lo abbassa resta il suo valore (sotto lo spazio necessario l'intestazione non si disegna).
 - Barra di stato: Inter 14, #333, centrata, sfondo uguale alla pagina, contenitore alto 30 con margine inferiore 10.
 - Didascalie: 0,85 em corsivo centrato.
 

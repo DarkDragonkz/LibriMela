@@ -2,6 +2,20 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.18.1 — 24/12/2026
+Correzioni dopo una rilettura di tutto il codice: i tuoi colori, margini e scelte restano tuoi.
+
+- Evidenziazioni: «Ripristina colori» rimette solo i colori cambiati da LibriMela. Quelli scelti da te in KOReader restano.
+- Personalizza tema: «Colonne» e «Giustifica il testo» si salvano anche con «Personalizza» spento, senza toccare margini e spaziature del libro. Tornando a «Automatico» il libro riprende le sue colonne.
+- Temi spenti (o LibriMela spento): il libro riprende subito peso, margini e spaziature di prima; riaccendendo, li ritrova solo il libro che li aveva. Scegliere un tema con i temi spenti lo dice, invece di non fare niente.
+- Cambiare tema impagina il libro una volta sola, invece di una per ogni valore.
+- Margine superiore: si alza una volta sola per libro per far posto a titolo e capitolo; se poi lo abbassi, resta come vuoi tu.
+- Fumetti di notte: i colori scelti a mano per un fumetto restano; quelli messi da LibriMela si tolgono quando la funzione è spenta. Con «Larghezza» un solo refresh completo per riquadro.
+- Libreria in ordine di titolo: conta il titolo mostrato, non il nome del file, e le lettere accentate stanno al loro posto. I libri senza autore vanno in fondo; «King, Stephen» non diventa più «King».
+- Statistiche e Completati: i capitoli di Tascabile non contano più come libri finiti. I numeri possono scendere.
+- Cerca: dopo «Elimina…» il libro sparisce subito dai risultati. Annullare una ricerca nel libro rimette parola e opzioni di prima.
+- Annotazioni: colori giusti anche dopo averli cambiati. Il menu di KOReader ricorda di nuovo l'ultima scheda usata.
+
 ## 4.18.0 — 24/12/2026
 Schermate più pronte: la Home compare subito e si rileggono meno cose dalla memoria del Kindle.
 

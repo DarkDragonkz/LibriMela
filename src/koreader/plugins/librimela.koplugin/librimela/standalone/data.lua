@@ -191,6 +191,8 @@ function Data.bookInfo(fp)
     end
     if type(info.title) ~= "string" or info.title == "" then info.title = Data.fileTitle(fp) end
     if type(info.authors) == "string" then
+        -- KOReader writes one author per line: the first as written («King, Stephen»), for the groups
+        info.first_author = info.authors:match("^%s*([^\n]+)")
         info.authors = info.authors:gsub("\n", ", ")
     else
         info.authors = nil
@@ -795,7 +797,7 @@ function Data.arrange(items, filter, sort, last_read, authors_of, rtl_of)
     last_read = last_read or {}
     -- E (4.9): keys computed once per book, not at every comparison (10000 books:
     -- 1.3-1.9 s of sorting on a PC before, see TEST_RESULTS «Fase E»)
-    local tk = Data.titleKeys(out)
+    local tk = Data.titleKeys(out, (sort == "title" or sort == "author") and Data.shownTitles() or nil)
     local function byTitle(a, b) return tk[a] < tk[b] end
     if sort == "title" then
         table.sort(out, byTitle)
@@ -805,7 +807,7 @@ function Data.arrange(items, filter, sort, last_read, authors_of, rtl_of)
         local key = {}
         for _, it in ipairs(out) do
             local au = authors_of(it.file)
-            key[it] = (type(au) == "string" and au ~= "") and Data.fold(au) or "­"
+            key[it] = (type(au) == "string" and au ~= "") and Data.fold(au) or "\255"
         end
         table.sort(out, function(a, b)
             if key[a] ~= key[b] then return key[a] < key[b] end
@@ -856,10 +858,31 @@ function Data.authorsMemo(memo, info_fn)
     end
 end
 
---- { [item] = lower-case title } for sorting, computed once per item.
-function Data.titleKeys(items)
+--- { [file] = title } of the books KOReader's Cover Browser has already looked at: the
+-- title the lists show, read in one query (no file is opened, no query per book). A book
+-- not looked at yet is missing: it goes by its file name until then. {} without that plugin.
+function Data.shownTitles()
+    local out = {}
+    local BIM = bim()
+    if not (BIM and type(BIM.openDbConnection) == "function") then return out end
+    local ok, err = pcall(function()
+        BIM:openDbConnection()
+        local r = BIM.db_conn:exec("SELECT directory, filename, title FROM bookinfo WHERE title IS NOT NULL AND title <> '';")
+        for i = 1, r and r[1] and #r[1] or 0 do
+            out[tostring(r[1][i]) .. tostring(r[2][i])] = tostring(r[3][i])
+        end
+    end)
+    if not ok then logger.warn("LibriMela: titles not read, file names used", err) end
+    return out
+end
+
+--- { [item] = title for sorting, no capitals nor accents }, computed once per item.
+-- `titles` = Data.shownTitles(); without it (or for a book not in it) the file name.
+function Data.titleKeys(items, titles)
     local tk = {}
-    for _, it in ipairs(items or {}) do tk[it] = Data.fileTitle(it.file):lower() end
+    for _, it in ipairs(items or {}) do
+        tk[it] = Data.fold(titles and titles[it.file] or Data.fileTitle(it.file))
+    end
     return tk
 end
 
@@ -977,11 +1000,12 @@ function Data.status(fp)
 end
 
 --- Lower-case text without accents, for searching ("Città" matches "citta").
-local ACCENTS = { ["à"] = "a", ["á"] = "a", ["â"] = "a", ["ä"] = "a", ["è"] = "e", ["é"] = "e", ["ê"] = "e",
-    ["ë"] = "e", ["ì"] = "i", ["í"] = "i", ["î"] = "i", ["ï"] = "i", ["ò"] = "o", ["ó"] = "o", ["ô"] = "o",
-    ["ö"] = "o", ["ù"] = "u", ["ú"] = "u", ["û"] = "u", ["ü"] = "u", ["ç"] = "c", ["ñ"] = "n",
-    ["À"] = "a", ["Á"] = "a", ["È"] = "e", ["É"] = "e", ["Ì"] = "i", ["Í"] = "i", ["Ò"] = "o", ["Ó"] = "o",
-    ["Ù"] = "u", ["Ú"] = "u" }
+-- Letters that are not an accented one (æ ð ø þ) only lose the capital.
+local ACCENTS = {}
+for base, list in pairs({ a = "ÀÁÂÃÄÅàáâãäå", c = "Çç", e = "ÈÉÊËèéêë", i = "ÌÍÎÏìíîï", n = "Ññ",
+    o = "ÒÓÔÕÖòóôõö", u = "ÙÚÛÜùúûü", y = "Ýýÿ", ["æ"] = "Æ", ["ð"] = "Ð", ["ø"] = "Ø", ["þ"] = "Þ" }) do
+    for ch in list:gmatch("\195[\128-\191]") do ACCENTS[ch] = base end
+end
 function Data.fold(s)
     return (tostring(s or ""):lower():gsub("\195[\128-\191]", ACCENTS)) -- all of them start with byte 195
 end
@@ -1200,9 +1224,12 @@ function Data.group(items, by, info_of)
     for _, it in ipairs(items or {}) do
         local label, key
         if by == "author" then
-            local au = it.ext and it.ext.item and it.ext.item.authors or (info_of(it.file) or {}).authors
+            local info = not (it.ext and it.ext.item and it.ext.item.authors) and info_of(it.file) or {}
+            local au = it.ext and it.ext.item and it.ext.item.authors or info.authors
             if type(au) == "string" then
-                local first = au:match("^([^,\n]+)")
+                -- a book: the name as written, comma included («King, Stephen» and «King,
+                -- Tabitha» are two authors); elsewhere the authors are a list with commas
+                local first = info.first_author or au:match("^([^,\n]+)")
                 if first and trim(first) ~= "" then label = trim(first) end
             end
             key = label and Data.fold(label)
@@ -1564,6 +1591,34 @@ end
 -- Reading Insights (statistics.sqlite3 of KOReader's Statistics plugin, read only)
 --------------------------------------------------------------------------
 
+-- The md5 written in a book's sidecar (nil without it), kept for the session while the
+-- sidecar has the same date and size: a tap on a day of the calendar opened again the
+-- sidecar of every book of the history. At most Data.FINISHED_MAX books.
+Data._md5_memo, Data._md5_count = {}, 0
+local function sidecarMd5(DS, fp)
+    local sidecar
+    if type(DS.findSidecarFile) == "function" then sidecar = DS:findSidecarFile(fp)
+    else sidecar = DS:hasSidecarFile(fp) end
+    if not sidecar then return nil end
+    local lfs = type(sidecar) == "string" and req("libs/libkoreader-lfs")
+    local a = lfs and type(lfs.attributes) == "function" and lfs.attributes(sidecar)
+    a = type(a) == "table" and a.modification and a or nil
+    local m = Data._md5_memo[fp]
+    if a and m and m.sidecar == sidecar and m.mtime == a.modification and m.size == a.size then return m.md5 end
+    local ok, ds = pcall(DS.open, DS, fp)
+    if not (ok and ds) then return nil end
+    local md5 = ds:readSetting("partial_md5_checksum")
+    md5 = type(md5) == "string" and md5 ~= "" and md5 or nil
+    if a then
+        if not m then
+            if Data._md5_count >= Data.FINISHED_MAX then Data._md5_memo, Data._md5_count = {}, 0 end
+            Data._md5_count = Data._md5_count + 1
+        end
+        Data._md5_memo[fp] = { sidecar = sidecar, mtime = a.modification, size = a.size, md5 = md5 }
+    end
+    return md5
+end
+
 --- Who a book of the statistics really is, for files of a content provider
 -- (online chapters of Tascabile: file names are codes, one file per chapter).
 -- Statistics keep the partial MD5 of each file (book.md5); KOReader writes the
@@ -1585,10 +1640,9 @@ function Data.scanHistory(want_files)
             local p = prov and prov.owner(fp)
             local d = p and Data.describe(fp)
             local series = d and d.series
-            if (series or want_files) and DS:hasSidecarFile(fp) then
-                local ok, ds = pcall(DS.open, DS, fp)
-                local md5 = ok and ds and ds:readSetting("partial_md5_checksum")
-                if type(md5) == "string" and md5 ~= "" then
+            if series or want_files then
+                local md5 = sidecarMd5(DS, fp)
+                if md5 then
                     if series then
                         aliases[md5] = { key = tostring(p.id) .. "\n" .. series .. "\n" .. (d.source or ""),
                             title = series, source = d.source, file = fp, chapter = d.chapter }
@@ -2058,10 +2112,10 @@ function Data.dayLabel(day)
     return string.format("%s %d %s %d", Data.WEEKDAYS[Data.weekday(day)], d, Data.MONTHS[m], y)
 end
 
---- Books finished in `year`: entries = { { status, modified = "YYYY-MM-DD", title } }
--- (KOReader writes summary.modified when the status changes). Returns count, titles.
---- Books finished in `year` and their titles, newest first. 4.10.21 (review LM-core
--- B10): the «Finiti» list's own filter, so the Statistics number and the list agree.
+--- Books finished in `year` and their titles, newest first: entries = { { status,
+-- modified = "YYYY-MM-DD", title } } (KOReader writes summary.modified when the status
+-- changes). 4.10.21 (review LM-core B10): the «Finiti» list's own filter, so the
+-- Statistics number and the list agree.
 function Data.countFinished(entries, year)
     local list = require("librimela/standalone/booklist_model").finishedList(entries, year)
     local titles = {}
@@ -2085,10 +2139,14 @@ function Data.historyStatuses()
         local ok, st = pcall(status, fp)
         return not ok or st == "complete"
     end
+    -- chapters of a provider are not books (as Data.recordClosedBook)
+    local okR, R = pcall(registry)
+    local owns = okR and R and type(R.owns) == "function" and R.owns or nil
     for i, item in ipairs(RH.hist) do
         if i > Data.FINISHED_MAX then break end
         local fp = type(item) == "table" and item.file
-        if type(fp) == "string" and not Data.isExt(fp) and maybeFinished(fp) and DS:hasSidecarFile(fp) then
+        if type(fp) == "string" and not Data.isExt(fp) and maybeFinished(fp) and not (owns and owns(fp))
+                and DS:hasSidecarFile(fp) then
             local ok, ds = pcall(DS.open, DS, fp)
             local summary = ok and ds and ds:readSetting("summary")
             if type(summary) == "table" and summary.status == "complete" then
@@ -2214,7 +2272,7 @@ end
 Data.NOT_CONTINUING = { complete = true, abandoned = true }
 
 --- "Continua a leggere": the first n entries that are neither finished nor set
--- aside; the others keep their order for the Recenti shelf. 4.10.17 (D87): a book
+-- aside; second value: the others, in order. 4.10.17 (D87): a book
 -- marked «Da leggere» (status "new") is in neither: it is on the «Da leggere» shelf
 -- (its entry stays in KOReader's history).
 function Data.continueSplit(entries, n, status_of)
@@ -2233,7 +2291,6 @@ function Data.continueSplit(entries, n, status_of)
     return cont, rest
 end
 
---- Calendar cell under (x, y), relative to the grid's top-left corner, or nil.
 --- 16/12/2026: the calendar keeps half a year; with «Più letti» at its side the
 -- screen shows the last 12 weeks, alone it fills the width with all of them.
 Data.HEAT_WEEKS_MAX = 26
@@ -2247,6 +2304,7 @@ function Data.heatTail(heat, n)
     return { weeks = n, cells = cells }
 end
 
+--- Calendar cell under (x, y), relative to the grid's top-left corner, or nil.
 function Data.heatCellAt(heat, x, y, c, gap)
     if x < 0 or y < 0 or c <= 0 then return nil end
     local col, row = math.floor(x / (c + gap)) + 1, math.floor(y / (c + gap)) + 1

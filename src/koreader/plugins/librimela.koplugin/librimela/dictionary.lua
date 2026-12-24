@@ -407,6 +407,8 @@ function Dict.install(classes)
     return true
 end
 
+function Dict.installed() return Dict._hooks ~= nil end
+
 function Dict.uninstall()
     if not Dict._hooks then return end
     require("librimela/hooks").unhook(Dict._hooks)

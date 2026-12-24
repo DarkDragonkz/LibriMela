@@ -3,7 +3,7 @@ LibriMela 4 - "Lettura" screen (Reading Insights), standalone.
 
 Read-only view of KOReader's statistics database (statistics.sqlite3, written
 by the Statistics plugin): today / last 7 days / streak, a 7-day bar chart, a
-12-week calendar, month and year totals with the number of books, the books
+calendar (12 weeks beside «Più letti», up to 26 alone), month and year totals with the number of books, the books
 read most in the last 7 days. Nothing is written; without the database (or
 with the Statistics plugin never used) an explanation replaces the charts.
 Opened from the Home header (minutes and streak) and from Altro.

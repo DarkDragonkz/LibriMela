@@ -445,6 +445,8 @@ function Sel.install(ReaderHighlight)
     return true
 end
 
+function Sel.installed() return Sel._hooks ~= nil end
+
 function Sel.uninstall()
     require("librimela/hooks").unhook(Sel._hooks)
     Sel._hooks = nil

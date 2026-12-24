@@ -101,6 +101,22 @@ function CP.currentItem(opt, configurable)
     return nil
 end
 
+--- Is the real value another one than the step shown as current (103 on a scale with
+-- 100 and 105, after a fine adjustment)? Tapping that step must then set it.
+function CP.between(opt, configurable)
+    if not (opt.name and type(opt.values) == "table") then return false end
+    local cur = CP.currentItem(opt, configurable)
+    if not cur then return #opt.values > 0 end
+    local val
+    if opt.current_func then val = opt.current_func() else val = (configurable or {})[opt.name] end
+    local shown = opt.values[cur]
+    if type(val) ~= "table" or type(shown) ~= "table" then return val ~= shown end
+    for i = 1, math.max(#val, #shown) do
+        if val[i] ~= shown[i] then return true end
+    end
+    return false
+end
+
 --- Index of the saved default (G_reader_settings "<prefix>_<name>"), or default_pos.
 function CP.defaultItem(opt, prefix, read)
     local item = opt.default_pos
@@ -410,7 +426,7 @@ function CP.optionRow(dialog, opt, width, compact)
         -- font sizes: slider with A− / A+ (one preset per step), long press = default
         local slider = UI.slider{
             width = ctrl_w, name = "cfg_" .. tostring(opt.name), min = 1, max = #opt.values, step = 1,
-            value = cur or opt.default_pos or 1, enabled = enabled,
+            value = cur or opt.default_pos or 1, enabled = enabled, between = CP.between(opt, cfg),
             left_text = "A−", left_size = 15, right_text = "A+", right_size = 21,
             on_change = function(v) choose(v)() end,
             hold_callback = enabled and function(v)
@@ -475,7 +491,7 @@ function CP.optionRow(dialog, opt, width, compact)
         local more_w = opt.more_options and UI.px(52) or 0
         local slider = UI.slider{
             width = ctrl_w - more_w, name = "cfg_" .. tostring(opt.name), min = 1, max = math.max(2, n), step = 1,
-            value = pos, enabled = enabled,
+            value = pos, enabled = enabled, between = CP.between(opt, cfg),
             on_change = function(v) choose(v)() end,
             hold_callback = enabled and function(v)
                 dialog:onMakeDefault(opt.name, name_text, opt.values, opt.labels or opt.args, v)

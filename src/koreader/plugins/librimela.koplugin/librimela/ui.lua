@@ -600,7 +600,8 @@ end
 -- value, or drag the knob (applied where the finger lifts).
 -- Options: on_change(v); on_less / on_more replace the − / + steps (fine tune);
 -- hold_callback(v) = long press on the track (the value under the finger),
--- hold_less / hold_more = long press on − / +; enabled = false greys it out.
+-- hold_less / hold_more = long press on − / +; enabled = false greys it out;
+-- between = the real value is not the step shown: a tap on that step counts too.
 --- x of the origin on a track `tw` wide, or nil (no origin, or at an end). Pure.
 function UI.sliderOriginX(tw, min, max, origin)
     if type(origin) ~= "number" or not (max > min) or origin <= min or origin >= max then return nil end -- luacheck: ignore 581 (also false for NaN)
@@ -661,10 +662,10 @@ function UI.slider(o)
     end
     track[#track].overlap_offset = { math.max(0, math.min(tw - knob_w, math.floor(tw * frac - knob_w / 2))), math.floor((h - knob_h) / 2) }
     local track_tap
-    local function set(nv)
+    local function set(nv, tapped)
         nv = math.floor((nv - min) / step + 0.5) * step + min
         nv = math.max(min, math.min(max, nv))
-        if nv ~= v and o.on_change and o.enabled ~= false then o.on_change(nv) end
+        if (nv ~= v or (tapped and o.between)) and o.on_change and o.enabled ~= false then o.on_change(nv) end
     end
     local function valueAt(abs_x)
         local x = (abs_x and track_tap and track_tap.dimen and track_tap.dimen.x)
@@ -674,7 +675,7 @@ function UI.slider(o)
     end
     local function setAt(abs_x)
         local x = (abs_x and track_tap.dimen and track_tap.dimen.x) and (abs_x - track_tap.dimen.x) or tw / 2
-        set(min + (max - min) * math.max(0, math.min(1, x / tw)))
+        set(min + (max - min) * math.max(0, math.min(1, x / tw)), true)
         return true
     end
     track_tap = Tap:new{ name = o.name, callback = function(ges) setAt(ges and ges.pos and ges.pos.x) end, track }

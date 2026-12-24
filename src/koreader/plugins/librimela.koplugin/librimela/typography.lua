@@ -182,6 +182,38 @@ function Typo.setMargins(ui, h, t, b)
     end
 end
 
+--- Several values, one layout. 4.10.19 (review LM-core M6): the settings go in one batch,
+-- as KOReader's Dispatcher does: ReaderRolling lays the book out once, at the end, instead
+-- of once per value, and KOReader's own per-value notifications stay quiet.
+-- fn receives b: b.send(event, value), or b.start() before events sent by itself. The batch
+-- opens at the first of them (nothing to send = no layout) and is closed also after an
+-- error. Returns ok, err.
+function Typo.batch(ui, fn)
+    local open = false
+    local silent = type(UIManager.setSilentMode) == "function"
+    local was_silent -- a gesture with several actions (KOReader's Dispatcher) is silent already
+    local b = {}
+    function b.start()
+        if open then return end
+        open = true
+        ui:handleEvent(Event:new("BatchedUpdate"))
+        if silent then
+            was_silent = UIManager.silent_mode
+            UIManager:setSilentMode(true)
+        end
+    end
+    function b.send(name, value)
+        b.start()
+        ui:handleEvent(Event:new(name, value))
+    end
+    local ok, err = pcall(fn, b)
+    if open then
+        if silent then UIManager:setSilentMode(was_silent) end
+        ui:handleEvent(Event:new("BatchedUpdateDone"))
+    end
+    return ok, err
+end
+
 --- Apply a profile to the open book (rolling documents only).
 -- as_default: also store it as KOReader's default for every new book.
 function Typo.applyProfile(plugin, profile, as_default)
@@ -191,25 +223,17 @@ function Typo.applyProfile(plugin, profile, as_default)
         return
     end
     local missing_font = profile.font and not Typo.fontAvailable(profile.font)
-    -- 4.10.19 (review LM-core M6): the settings go in one batch, as KOReader's
-    -- Dispatcher does: ReaderRolling lays the book out once, at the end, instead
-    -- of once per value, and KOReader's own per-value notifications stay quiet
-    ui:handleEvent(Event:new("BatchedUpdate"))
-    local silent = type(UIManager.setSilentMode) == "function"
-    if silent then UIManager:setSilentMode(true) end
-    local ok, err = pcall(function()
+    local ok, err = Typo.batch(ui, function(b)
         if profile.font and not missing_font then
-            ui:handleEvent(Event:new("SetFont", profile.font))
+            b.send("SetFont", profile.font)
         end
-        ui:handleEvent(Event:new("SetFontSize", profile.font_size))
-        ui:handleEvent(Event:new("SetLineSpace", profile.line_spacing))
+        b.send("SetFontSize", profile.font_size)
+        b.send("SetLineSpace", profile.line_spacing)
         Typo.setMargins(ui, profile.h_margins, profile.t_margin, profile.b_margin)
         if profile.word_spacing then
-            ui:handleEvent(Event:new("SetWordSpacing", profile.word_spacing))
+            b.send("SetWordSpacing", profile.word_spacing)
         end
     end)
-    if silent then UIManager:setSilentMode(false) end
-    ui:handleEvent(Event:new("BatchedUpdateDone"))
     if not ok then
         logger.warn("LibriMela: profile not applied:", err)
         UIManager:show(Notification:new{ text = "Profilo «" .. profile.name .. "» non applicato." })

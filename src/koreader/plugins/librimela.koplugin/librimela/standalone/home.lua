@@ -98,7 +98,7 @@ function Home:build()
     -- D4.10: every section only with real content. Continua a leggere: the most
     -- recent books not finished nor on hold (those stay out). D98: the first in the
     -- big card, the next ones as rows whose line is their progress bar.
-    local cont, rest = Data.continueSplit(recent, Home.CONTINUE_N)
+    local cont = Data.continueSplit(recent, Home.CONTINUE_N)
     if #cont > 0 then
         gap(W.px(8))
         add(W.sectionLabel("Continua a leggere", w), W.px(W.SECTION_LABEL_H))
@@ -114,7 +114,6 @@ function Home:build()
             add(self:row(cont[i], w), row_h)
         end
     end
-    rest = rest or {}
 
     -- one shelf, two views (Da leggere · Aggiunti, D98: no «Recenti»), as many rows
     -- as fit; empty views are not offered
@@ -128,11 +127,11 @@ function Home:build()
         local chosen = Router.state.home_shelf or "unread"
         for _, id in ipairs(Home.SHELVES) do
             -- of the other shelf only whether it has books
-            lists[id] = self:shelfFiles(id, rest, id == chosen and max_rows * cols or 1)
+            lists[id] = self:shelfFiles(id, id == chosen and max_rows * cols or 1)
             has[id] = #lists[id] > 0
         end
         local active = Home.pickShelf(chosen, has)
-        if active and active ~= chosen then lists[active] = self:shelfFiles(active, rest, max_rows * cols) end
+        if active and active ~= chosen then lists[active] = self:shelfFiles(active, max_rows * cols) end
         if active then
             shown_shelf = true
             gap(W.px(8))
@@ -282,12 +281,7 @@ function Home:shelfTabs(w, has, active)
 end
 
 --- Files of one shelf view (at most n).
-function Home:shelfFiles(id, recent_rest, n)
-    if id == "recent" then
-        local out = {}
-        for i = 1, math.min(n, #recent_rest) do out[i] = recent_rest[i] end
-        return out
-    end
+function Home:shelfFiles(id, n)
     -- books of the home folder (provider files left out) + one entry per provider item.
     -- The last scan, however old: the Home appears at once and rescanSoon looks again
     self._sorted = self._sorted
