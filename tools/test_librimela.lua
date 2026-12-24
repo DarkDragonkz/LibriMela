@@ -2656,6 +2656,18 @@ do
     check("comic (default): bar hidden for this reader + relayout (whole screen)",
         footer._log[1] == "mode 0" and footer._log[2] == "update true" and mui.view.footer_visible == false, table.concat(footer._log, ","))
     check("books keep their bar (reader_footer_mode not saved)", G_reader_settings:readSetting("reader_footer_mode") == 1)
+    -- KOReader's callback at the end of the opening: hidden before the first page is drawn
+    local rui = makeReader("/mnt/us/Tascabile/Berserk/Capitolo 4.cbz", "mupdf")
+    local rfooter = fakeFooter(rui)
+    rui.view.footer_visible = true
+    rui.postReaderReadyCallback = {}
+    rui.registerPostReaderReadyCallback = function(this, fn) table.insert(this.postReaderReadyCallback, fn) end
+    newPlugin(rui):onReaderReady()
+    for _, fn in ipairs(rui.postReaderReadyCallback) do fn() end
+    check("comic: bar hidden at the end of the opening, before the first drawing",
+        rui.view.footer_visible == false and #rfooter._log == 2, table.concat(rfooter._log, " "))
+    runTicks()
+    check("comic: nothing left to do a tick later (one drawing)", #rfooter._log == 2)
     -- Tascabile already hid it: nothing more to do (no extra relayout/refresh)
     local tui = makeReader("/mnt/us/Tascabile/Berserk/Capitolo 2.cbz", "mupdf")
     local tfooter = fakeFooter(tui)
