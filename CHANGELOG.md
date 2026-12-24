@@ -2,6 +2,17 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## 4.18.0 — 24/12/2026
+Schermate più pronte: la Home compare subito e si rileggono meno cose dalla memoria del Kindle.
+
+- Home: compare subito con gli ultimi libri conosciuti; la cartella si ricontrolla un secondo dopo e la pagina si ridisegna solo se un libro è arrivato o se n'è andato. Prima, ogni cinque minuti, si aspettava la rilettura.
+- Copertine dei libri: quelle già mostrate restano in memoria finché non apri un libro, così tornare a una schermata o a una pagina non le rilegge.
+- Cerca: aprire e chiudere la tastiera non rilegge più tutti i libri.
+- Libreria a gruppi (autore, serie): cambiando pagina i gruppi non si rifanno.
+- Statistiche e Completati: si aprono solo i dati dei libri completati, non quelli di tutta la cronologia. I minuti di oggi si rileggono solo quando KOReader li ha cambiati.
+- Molte copertine da preparare: compaiono man mano e il lavoro non riparte più da capo ogni trenta secondi.
+- L'aspetto non cambia.
+
 ## 4.17.1 — 23/12/2026
 Per chi installa da zero: Libreria senza file interni di KOReader, cartella «books» pronta e tastiera sullo schermo attiva.
 
