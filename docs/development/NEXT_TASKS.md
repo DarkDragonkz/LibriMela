@@ -39,10 +39,9 @@ rifinitura, codice più snello; niente funzioni nuove. Meno release, che accumul
    4.10.26). `stop` senza SEP usa `pkill -f` su «luajit…reader»: lanciarlo da solo, mai con un
    emulatore di Tascabile acceso; con SEP=1 ferma solo la propria istanza e, dal 13/12/2026,
    chiude KOReader prima dello schermo.
-4. **Matrice dei dispositivi unica**, condivisa con Tascabile: PW3 e PW4 (1072×1448), PW5
-   (1236×1648), PW 2024 e Colorsoft. Incoerenza da chiudere: Colorsoft 1272×1696 in LibriMela
-   (`tools/emulatore.sh`, dal `crash.log` del Kindle, e `docs/08-matrice-compatibilita.md`) contro
-   1264×1680 in Tascabile (`AGENTS.md`, `emulatore.sh`).
+4. **Matrice dei dispositivi unica, concordata con Tascabile: fatta il 24/12/2026.** Colorsoft
+   1272×1696 (letto da KOReader sul Kindle vero) nei test e negli emulatori dei due progetti; gli
+   altri dispositivi in `docs/TEST.md` di Tascabile, «Dispositivi».
 5. **Superato il 14/12/2026 (D91):** lo stile «Kindle» è scartato, resta solo Mela. ~~Modulo unico di colori e misure~~ (token di colori, spazi e raggi, da cui derivare
    `API.COLORS`): oggi le palette sono sparse in `UI.COLOR`, `W.C`, `TMR.COLOR` e `API.COLORS`.
    Arancio dell'accento dello stile Mela da scegliere (punto aperto in `docs/03-design-system.md`),
