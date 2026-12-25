@@ -6035,6 +6035,7 @@ do
     check("A-6: without a subprocess: the check of before, at once", got and got.version == "99.0.0")
     -- the plugin waits for the Home before checking
     local src = io.open(PLUGIN .. "/main.lua"):read("*a")
+        .. io.open(PLUGIN .. "/librimela/plugin/updates.lua"):read("*a")
     check("A-6: main.lua: the automatic check after the Home, in the background",
         src:find("UIManager:scheduleIn(LibriMela.AUTO_CHECK_DELAY, check)", 1, true) ~= nil
         and src:find("Updater.checkInBackground(self:updaterEnv(), VERSION", 1, true) ~= nil)

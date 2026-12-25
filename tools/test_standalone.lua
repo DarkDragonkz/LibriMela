@@ -73,6 +73,16 @@ package.loaded["ui/widget/buttondialog"] = { new = function(_, o) last_dialog = 
 local Settings = require("librimela/settings")
 local Router = require("librimela/standalone/router")
 local Glue = require("librimela/standalone/glue")
+--- The text of the data module: its file and its parts (librimela/standalone/data/).
+local function dataText()
+    local out = {}
+    for _, name in ipairs({ "data", "data/base", "data/covers", "data/books", "data/shelves", "data/stats", "data/history" }) do
+        local fh = assert(io.open(PLUGIN .. "/librimela/standalone/" .. name .. ".lua", "rb"))
+        out[#out + 1] = fh:read("*a")
+        fh:close()
+    end
+    return table.concat(out, "\n")
+end
 local Data = require("librimela/standalone/data")
 
 print("== Router: modes")
@@ -808,7 +818,7 @@ do
         local src = fh and fh:read("*a") or ""; if fh then fh:close() end
         return src
     end
-    for _, f in ipairs({ "standalone/widgets.lua", "standalone/data.lua", "reader_tab.lua", "comics.lua", "colorfix.lua" }) do
+    for _, f in ipairs({ "standalone/widgets.lua", "standalone/data/covers.lua", "reader_tab.lua", "comics.lua", "colorfix.lua" }) do
         check("B3: " .. f .. " asks UI.colorOn, no copy of the screen check", not read(f):find("isColorEnabled", 1, true))
     end
     check("B3: ui.lua's UI.colorOn is the check the test stub mirrors",
@@ -823,7 +833,7 @@ do
             and src:find('UI.refresh(self, "ui", { page_change = self._page_change })\n    self._page_change = nil', 1, true) ~= nil)
     end
     do -- 4.10.29: Data.cover and Data.coverFile share finishCover (grey screen, saturation)
-        local d = read("standalone/data.lua")
+        local d = dataText()
         check("colori: Data.cover and Data.coverFile saturate the covers",
             (d:match("local function finishCover%(.-\nend") or ""):find("CF.saturate(bb)", 1, true) ~= nil
             and (d:match("function Data%.cover%(.-\nend") or ""):find("finishCover(bb)", 1, true) ~= nil
@@ -4020,7 +4030,7 @@ do
         check("guard: statsMd5s: empty book table -> empty set (the statistics were reset)", type(k2) == "table" and next(k2) == nil)
         check("guard: statsMd5s: query fails (busy, no table) -> nil, nothing dropped",
             Data._statsMd5s({ exec = function() error("database is locked") end }) == nil and Data._statsMd5s(nil) == nil)
-        local src = io.open(PLUGIN_DIR .. "/librimela/standalone/data.lua"):read("*a")
+        local src = dataText()
         local n = 0
         for a in src:gmatch("Data%.statsAliases%((%w+), conn%)") do
             if a == "nil" or a == "true" then n = n + 1 end -- calls, not the definition
@@ -4046,7 +4056,7 @@ do
             not src:find("\nfunction %a+:open%(") or not src:find("\nfunction %a+%.open%("))
     end
     check("statistics stay read only (no write to statistics.sqlite3)",
-        not read("librimela/standalone/data.lua"):find("INSERT", 1, true) and not read("librimela/standalone/data.lua"):find("UPDATE ", 1, true))
+        not dataText():find("INSERT", 1, true) and not dataText():find("UPDATE ", 1, true))
 end
 print("== Colore spento: schermata ridisegnata subito (LM-111)")
 do
@@ -4415,7 +4425,7 @@ do
     check("Cronologia: rows use the provider name, aliases read once per screen",
         hist:find("local info = self:info(fp)", 1, true) and hist:find("Data.providerName(fp, self:aliasFiles())", 1, true)
         and hist:find("if not self._alias_files then", 1, true) and true or false)
-    local data = read("librimela/standalone/data.lua")
+    local data = dataText()
     check("scanHistory stores the file and the chapter", data:find("file = fp, chapter = d.chapter", 1, true) ~= nil)
 end
 
@@ -4488,7 +4498,7 @@ do
     check("guard: an alias found in the history now is not looked at again", f2.old.title == "Dal registro")
     R.unregister("tasc41029")
     check("provider not loaded: old alias kept as it is", next(Data.renewAliases(stored, {})) == nil)
-    local src = io.open(PLUGIN_DIR .. "/librimela/standalone/data.lua"):read("*a")
+    local src = dataText()
     check("statsAliases renews the stored aliases before merging",
         src:find("Data.renewAliases(stored, found)", 1, true) ~= nil)
     check("Più letti passes the series cover to its rows (asked when the row is drawn)",
@@ -4740,7 +4750,7 @@ do
     local function read(f) local h = io.open(PLUGIN_DIR .. "/" .. f, "r"); local t = h and h:read("*a") or ""; if h then h:close() end; return t end
     check("reader passes the md5; history reads it; merge gets exists()",
         read("main.lua"):find('ds:readSetting("partial_md5_checksum"))', 1, true)
-        and read("librimela/standalone/data.lua"):find("Data.mergeFinished(log, Data.historyStatuses(), Data._fileExists)", 1, true)
+        and dataText():find("Data.mergeFinished(log, Data.historyStatuses(), Data._fileExists)", 1, true)
         and true or false)
 end
 
@@ -4984,7 +4994,7 @@ do
             { n = 4, unread_only = true, last_read = { ["/b/a.epub"] = 10, ["/b/b.epub"] = 9 }, status_of = status_of })
         check("G4-6: the «Da leggere» shelf shows a book marked «Da leggere» even if it is in the history",
             #shelf == 1 and shelf[1] == "/b/b.epub")
-        local data_src = io.open(PLUGIN .. "/librimela/standalone/data.lua"):read("*a")
+        local data_src = dataText()
         local lib_src = io.open(PLUGIN .. "/librimela/standalone/library.lua"):read("*a")
         check("G4-6: no call to KOReader's Reset anywhere in the Libreria",
             data_src:find("genResetSettingsButton", 1, true) == nil and lib_src:find("genResetSettingsButton", 1, true) == nil)
@@ -5654,7 +5664,7 @@ if type(PLUGIN_FILES) == "table" then
         local h = io.open(PLUGIN .. "/" .. f, "r")
         local src = h and h:read("*a") or ""
         if h then h:close() end
-        if f == "main.lua" then main_src = src end
+        if f == "main.lua" or f == "librimela/plugin/diagnostics.lua" then main_src = (main_src or "") .. "\n" .. src end
         local found, dyn = scanRequires(src)
         for _, m in ipairs(found) do
             if not exists(m) then table.insert(missing, f .. ": " .. m) end
@@ -5665,7 +5675,8 @@ if type(PLUGIN_FILES) == "table" then
             table.insert(sui, f)
         end
     end
-    -- the dynamic ones: the hook lists of main.lua (installClassHooks, hookStatusLines)
+    -- the dynamic ones: the hook lists of the plugin class (installClassHooks in main.lua,
+    -- hookStatusLines in plugin/diagnostics.lua)
     local lists = {}
     if main_src then
         local code = strip(main_src)
@@ -5681,11 +5692,13 @@ if type(PLUGIN_FILES) == "table" then
         end
     end
     check("P5: every require/lazy of a librimela module has its file", #missing == 0, table.concat(missing, ", "))
-    check("P5: both hook lists of main.lua read (dynamic requires)", #lists == 2 and listed >= 8, #lists .. "/" .. listed)
-    -- main.lua: the two hook lists above, plus the preload before an update, whose names
-    -- come from the plugin's own folder (LibriMela.moduleNames) and so always exist
-    check("P5: the only concatenated requires are the three in main.lua (a new one needs this test)",
-        #dynamic_sites == 1 and dynamic_sites[1] == "main.lua×3", table.concat(dynamic_sites, ", "))
+    check("P5: both hook lists of the plugin class read (dynamic requires)", #lists == 2 and listed >= 8, #lists .. "/" .. listed)
+    -- the two hook lists above, plus the preload before an update (plugin/updates.lua), whose
+    -- names come from the plugin's own folder (LibriMela.moduleNames) and so always exist
+    table.sort(dynamic_sites)
+    check("P5: the only concatenated requires are the three of the plugin class (a new one needs this test)",
+        table.concat(dynamic_sites, ", ") == "librimela/plugin/diagnostics.lua×1, librimela/plugin/updates.lua×1, main.lua×1",
+        table.concat(dynamic_sites, ", "))
     check("4.10.26: no code looks for SimpleUI (comments aside)", #sui == 0, table.concat(sui, ", "))
 else
     check("PLUGIN_FILES given by run_tests.py", false)
@@ -5970,7 +5983,7 @@ do
     check("S-07: other names untouched", Data.chapterLabel and Data.chapterLabel("Capitolo 4") == "Capitolo 4"
         and Data.chapterLabel("Tissue 2") == "Tissue 2" and Data.chapterLabel(nil) == nil)
     local saved_d = Data.providerName
-    check("S-07: the Cronologia and the drawer use it", src("standalone/data.lua"):find("chapter = Data.chapterLabel(", 1, true) ~= nil
+    check("S-07: the Cronologia and the drawer use it", dataText():find("chapter = Data.chapterLabel(", 1, true) ~= nil
         and src("reader_tab.lua"):find("Data.chapterLabel(", 1, true) ~= nil)
     Data.providerName = saved_d
     -- «Statistiche» everywhere
@@ -6450,10 +6463,10 @@ do
         and not lib:find("function Library:showSort", 1, true) and select(2, lib:gsub("UI%.capsuleButton{", "")) == 1)
     check("L-2 «Ordina e filtra»: the collections open from the sheet (it closes first)",
         lib:find('label = "Raccolte", icon = "collections", chevron = true,\n            name = "collections", callback = function()\n                sheet:close()\n                require("librimela/standalone/nav").showCollections(self.plugin, self)', 1, true) ~= nil)
-    local main = read("main.lua")
+    local main = read("librimela/plugin/menu.lua")
     check("L-5: LibriMela's menu item is marked; its settings end with the rows towards the others",
         main:find("librimela_settings = true,", 1, true) ~= nil
-        and main:find('menu[#menu].separator = true\n    for _, it in ipairs(require("librimela/standalone/nav").otherSettingsItems(self.ui)) do add(it) end\n    return menu', 1, true) ~= nil)
+        and main:find('menu[#menu].separator = true\n        for _, it in ipairs(require("librimela/standalone/nav").otherSettingsItems(self.ui)) do add(it) end\n        return menu', 1, true) ~= nil)
     local bl = read("librimela/standalone/booklist.lua")
     check("L-1 Più letti / Finiti: one head «‹ Più letti» (no row «‹ Statistiche» above it)",
         bl:find('back = function() self:onClose() end, back_name = "booklist:back" })', 1, true) ~= nil
