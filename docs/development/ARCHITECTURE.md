@@ -10,8 +10,8 @@ manga/comics · SimpleUI = solo riferimento tecnico (nessuna dipendenza).
 | Modulo | Responsabilità | Dipende da |
 |---|---|---|
 | `router.lua` | modalità `ui_mode`, ritorno dal lettore, decisione all'avvio, guardia d'avvio, scheda e cronologia | `settings` |
-| `data.lua` | dati reali: ReadHistory, BookInfoManager, BookList/DocSettings, statistics.sqlite3 (sola lettura) | API KOReader (tutte opzionali) |
-| `widgets.lua` | componenti: titolo grande con riga nera, etichetta di sezione, numero grande, scheda e righe «in lettura», schede con sottolineatura, pulsante nero, tessera copertina, segnaposto, barra di stato, barra di navigazione (D98) | `librimela/ui`, `librimela/tokens` |
+| `data.lua` | un modulo solo per chi lo usa, scritto in parti in `standalone/data/`: `base` (tabella comune, voci dei fornitori), `covers`, `books` (scansione, categorie, ordine), `shelves` (stati, ricerca, filtri, raccolte, gruppi, scaffali), `stats`, `history`. Dati reali: ReadHistory, BookInfoManager, BookList/DocSettings, statistics.sqlite3 (sola lettura) | API KOReader (tutte opzionali) |
+| `widgets.lua` | cornice di ogni schermata (`W.page`), gesti delle schermate a pagine (`W.pagedScreen`), selettore di pagina (`W.pager`); componenti: titolo grande con riga nera, etichetta di sezione, numero grande, scheda e righe «in lettura», schede con sottolineatura, pulsante nero, tessera copertina, segnaposto, barra di stato, barra di navigazione (D98) | `librimela/ui`, `librimela/tokens` |
 | `nav.lua` | schede della barra, cambio scheda, voci di «Altro» (foglio per gli ospiti), apertura libro con ritorno, scheda di provenienza (`setParent`/`parentTab`) | router, glue |
 | `home.lua` | finestra Home a schermo intero sopra il FileManager | data, router, widgets, nav |
 | `home.lua` (scaffale) | Da leggere · Aggiunti (D98): `Data.shelf` + `Data.libraryItems` (scansione in cache 5 min + voci dei fornitori); vista in `Router.state.home_shelf` | data, router |
@@ -125,7 +125,8 @@ Le frecce vanno solo verso il basso; ogni modulo di un livello usa solo moduli d
 (o KOReader). I `require` di KOReader opzionali sono in `pcall`.
 
 ```
-main.lua ─────────────── avvio, menu, versione, scelta degli hook per modo
+main.lua ─────────────── avvio, versione, scelta degli hook per modo, eventi
+  ├─ plugin/ ───────────── le altre parti della classe: updates, actions, menu, diagnostics (common: `lazy`, avvisi)
   │
   ├─ standalone/glue.lua ── collega main.lua con l'interfaccia autonoma
   │     └─ home, library, search, more, insights, booklist, history, updates   (schermate)

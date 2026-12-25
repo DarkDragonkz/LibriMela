@@ -1,5 +1,9 @@
 --[[
 LibriMela - a part of the plugin class (main.lua): its menu in KOReader's menus.
+  reader:  Indice · Temi e impostazioni (Aa) · Configurazione consigliata
+           Tema · Tipografia · Barra di stato e intestazione · Evidenziazioni
+           Fumetti e manga · Schermo · Salvaschermo e libreria · Accortezze · Avanzate
+  library: Tema · Fumetti e manga · Schermo · Salvaschermo e libreria · Accortezze · Avanzate
 --]]
 local Device = require("device")
 local Event = require("ui/event")
