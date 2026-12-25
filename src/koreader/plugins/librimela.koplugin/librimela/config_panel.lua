@@ -117,15 +117,6 @@ function CP.between(opt, configurable)
     return false
 end
 
---- Index of the saved default (G_reader_settings "<prefix>_<name>"), or default_pos.
-function CP.defaultItem(opt, prefix, read)
-    local item = opt.default_pos
-    if not (opt.name and opt.values and #opt.values > 0 and read) then return item end
-    local val = read((prefix or "") .. "_" .. opt.name)
-    if val == nil then return item end
-    return nearest(val, opt.values) or item
-end
-
 --- "text" | "icons" | "toggle" | "progress" | nil (nothing we can draw).
 function CP.kind(opt, icons)
     if opt.buttonprogress then return "progress" end

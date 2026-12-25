@@ -40,10 +40,6 @@ function Updates:init()
 end
 
 function Updates:build()
-    local BottomContainer = require("ui/widget/container/bottomcontainer")
-    local FrameContainer = require("ui/widget/container/framecontainer")
-    local OverlapGroup = require("ui/widget/overlapgroup")
-    local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
     local Nav = require("librimela/standalone/nav")
@@ -82,15 +78,7 @@ function Updates:build()
     -- it scrolls above the tab bar instead of going under it
     local shown
     shown, self.cropping_widget = W.scrollIfTaller(content, w, sh - W.px(W.NAV_H), self)
-    self[1] = FrameContainer:new{
-        padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
-        OverlapGroup:new{
-            dimen = Geom:new{ w = sw, h = sh },
-            FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
-                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, shown } },
-            BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
-        },
-    }
+    self[1] = W.page(sw, sh, m, shown, bottom)
 end
 
 --- Re-reads the rows every second while a component checks on its own (Tascabile:

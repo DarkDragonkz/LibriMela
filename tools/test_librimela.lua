@@ -2392,7 +2392,7 @@ check("palette (v2026.07.1): in-memory Blitbuffer colours", Blitbuffer.HIGHLIGHT
 HL.restorePalette()
 check("palette (v2026.07.1): original colours back", Blitbuffer.HIGHLIGHT_COLORS.yellow == "#FFFF33" and Settings.read("runtime_palette") == nil)
 ReaderHighlightClass.custom_colors = {}
-plugin:assignGesture()
+plugin:assignGestures({ "panel" })
 check("gesture: bottom-right corner -> panel", ui.gestures.data.gesture_reader.tap_right_bottom_corner.abx_panel == true and called("gestures.flush"))
 ui.gestures.data.gesture_reader.tap_top_left_corner = { toggle_page_flipping = true }
 calls = {}
@@ -2773,8 +2773,7 @@ do
     v.state.drawn = false
     v:paintTo({}, 0, 0)
     check("normal colours: no extra flash", not called("setDirty full"))
-    require("librimela/comics").setFullColor(cui2, true)
-    check("'Colori pieni' = native hw_dithering config + event", cui2.document.configurable.hw_dithering == 1 and cui2.document.hw_dithering == true and called("event HWDitheringUpdate true"))
+    cui2.document.configurable.hw_dithering, cui2.document.hw_dithering = 1, true -- as KOReader's own panel does
     calls = {}
     v.state.drawn = false
     v:paintTo({}, 0, 0)
@@ -4181,12 +4180,29 @@ do
         and W.authorsText("\n  A  \n\nB\n") == "A e altri")
     check("authors: blank -> empty, not a string -> as is", W.authorsText("\n \n") == "" and W.authorsText(nil) == nil)
     local function upto(n) return function(t) return #t <= n end end
-    check("fitWords: fits -> unchanged", W.fitWords("Dune", upto(10)) == "Dune")
-    check("fitWords: whole words + …", W.fitWords("Gabriel García Márquez", upto(18)) == "Gabriel García…")
-    check("fitWords: trailing punctuation dropped", W.fitWords("Rossi, Bianchi, Verdi", upto(17)) == "Rossi, Bianchi…")
-    check("fitWords: one word left -> nil (William Shakesp… says more than William…)",
-        W.fitWords("William Shakespeare", upto(12)) == nil)
-    check("fitWords: first word too long -> nil (TextWidget cuts it)", W.fitWords("Supercalifragilistico espiralidoso", upto(8)) == nil)
+    -- the one pager of Libreria, Cronologia, Titoli and Annotazioni (W.pager)
+    do
+        local PW, PUI = W, require("librimela/ui")
+        local round, drawn, went = PUI.round, {}, {}
+        PUI.round = function(o) drawn[#drawn + 1] = o; return round(o) end
+        local screen = { pages = 3, goPage = function(_, n) went[#went + 1] = n end }
+        local function pager(page, opts)
+            drawn = {}
+            local bottom = {}
+            PW.pager(bottom, screen, page, 1000, 60, "x:", opts)
+            local names = {}
+            for i, o in ipairs(drawn) do names[i] = o.name .. "/" .. o.size end
+            return table.concat(names, " "), #bottom
+        end
+        local first, parts = pager(1)
+        check("S-11: page arrows of 44, first page: only the next one", first == "x:next/44" and parts == 2, first)
+        check("pager: last page: only the previous one", pager(3) == "x:prev/44")
+        check("pager: middle page: both, each goes to its page", pager(2) == "x:prev/44 x:next/44"
+            and (function() drawn[1].callback(); drawn[2].callback(); return went[1] == 1 and went[2] == 3 end)())
+        local small, only = pager(2, { arrow = 40, no_rule = true })
+        check("pager of the annotations: arrows of 40, no rule", small == "x:prev/40 x:next/40" and only == 1, small)
+        PUI.round = round
+    end
     check("fitParts: whole parts, no …", W.fitParts("1 nuovo · Cap. 180 · 25%", upto(20)) == "1 nuovo · Cap. 180")
     check("fitParts: fits -> unchanged; first part always stays",
         W.fitParts("Libro · 8%", upto(40)) == "Libro · 8%" and W.fitParts("Fumetto · 17%", upto(3)) == "Fumetto")

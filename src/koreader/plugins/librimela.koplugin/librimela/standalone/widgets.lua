@@ -59,6 +59,67 @@ local function text(t, size, opts)
 end
 W.text = text
 
+--- A whole screen of the interface: the content from the top between the side margins
+-- `m`, the `bottom` block (pager, tab bar) against the lower edge.
+function W.page(sw, sh, m, content, bottom)
+    local BottomContainer = require("ui/widget/container/bottomcontainer")
+    local TopContainer = require("ui/widget/container/topcontainer")
+    return FrameContainer:new{
+        padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
+        OverlapGroup:new{
+            dimen = Geom:new{ w = sw, h = sh },
+            FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
+                TopContainer:new{ dimen = Geom:new{ w = sw - 2 * m, h = sh }, content } },
+            BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
+        },
+    }
+end
+
+--- Size, swipe and keys of a screen with pages (onSwipe, onClose, onNextPage, onPrevPage).
+function W.pagedScreen(screen)
+    local GestureRange = require("ui/gesturerange")
+    screen.dimen = Geom:new{ x = 0, y = 0, w = Screen:getWidth(), h = Screen:getHeight() }
+    screen.ges_events = {
+        Swipe = { GestureRange:new{ ges = "swipe", range = function() return screen.dimen end } },
+    }
+    if Device:hasKeys() then
+        screen.key_events = {
+            Close = { { Device.input.group.Back } },
+            NextPage = { { Device.input.group.PgFwd } },
+            PrevPage = { { Device.input.group.PgBack } },
+        }
+    end
+end
+
+--- Adds the pager of `screen` (screen.pages, screen:goPage) to the `bottom` group: a thin
+-- rule, a round arrow at each edge, «2 / 5» between them. `prefix` of the tap names.
+-- opts.arrow = side of the arrows (44: S-11, at least 44), opts.no_rule.
+function W.pager(bottom, screen, page, w, h, prefix, opts)
+    local ab = opts and opts.arrow or 44
+    local function arrow(icon, enabled, to, name)
+        return CenterContainer:new{ dimen = Geom:new{ w = px(ab + 16), h = h },
+            enabled and UI.round{ icon = icon, size = ab, icon_size = 20,
+                    name = prefix .. name, callback = function() screen:goPage(to) end }
+                or HorizontalSpan:new{ width = px(ab) } }
+    end
+    if not (opts and opts.no_rule) then
+        table.insert(bottom, LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = w, h = px(1) } })
+    end
+    table.insert(bottom, HorizontalGroup:new{ align = "center",
+        arrow("chevron-left", page > 1, page - 1, "prev"),
+        CenterContainer:new{ dimen = Geom:new{ w = w - 2 * px(ab + 16), h = h }, W.pagerText(page, screen.pages) },
+        arrow("chevron-right", page < screen.pages, page + 1, "next"),
+    })
+end
+
+--- The link at the right end of a section line: { label, name, callback }.
+local function rightLink(right, w, h)
+    local link = W.capsText(right.label, T.FONT_SIZE.label)
+    return RightContainer:new{ dimen = Geom:new{ w = w, h = h },
+        UI.Tap:new{ name = right.name, callback = right.callback,
+            RightContainer:new{ dimen = Geom:new{ w = link:getSize().w + px(16), h = h }, link } } }
+end
+
 
 --------------------------------------------------------------------------
 -- Covers
@@ -146,21 +207,6 @@ function W.authorsText(authors)
     end
     if #list == 0 then return "" end
     return #list == 1 and list[1] or (list[1] .. " e altri")
-end
-
---- Pure: the text if fits(text); else whole words dropped from the end plus
--- «…» («Gabriel García…», never «Gabriel García Már…»). At least two words
--- stay: with one only («William…») nil, and TextWidget cuts the text as before
--- («William Shakesp…» says more).
-function W.fitWords(text, fits) -- luacheck: ignore 431 (the parameter is the text)
-    if type(text) ~= "string" or fits(text) then return text end
-    local words = {}
-    for w in text:gmatch("%S+") do words[#words + 1] = w end
-    for n = #words - 1, 2, -1 do
-        local t = table.concat(words, " ", 1, n):gsub("[%s,;:%-]+$", "") .. "…"
-        if fits(t) then return t end
-    end
-    return nil
 end
 
 --- Pure: a «a · b · c» line without the last parts that do not fit (whole
@@ -466,13 +512,7 @@ function W.sectionLabel(label, w, right)
         W.capsText(label, T.FONT_SIZE.label, { max_width = math.max(px(W.MIN_TEXT_W), w - px(120)) }) }
     local group = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, left } }
-    if right then
-        local link = W.capsText(right.label, T.FONT_SIZE.label)
-        local lw = link:getSize().w + px(16)
-        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = w, h = h },
-            UI.Tap:new{ name = right.name, callback = right.callback,
-                RightContainer:new{ dimen = Geom:new{ w = lw, h = h }, link } } })
-    end
+    if right then table.insert(group, rightLink(right, w, h)) end
     return group
 end
 
@@ -548,13 +588,7 @@ function W.tabs(items, active, on_tap, w, right)
     end
     local group = OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, row } }
-    if right then
-        local link = W.capsText(right.label, T.FONT_SIZE.label)
-        local lw = link:getSize().w + px(16)
-        table.insert(group, RightContainer:new{ dimen = Geom:new{ w = w, h = h },
-            UI.Tap:new{ name = right.name, callback = right.callback,
-                RightContainer:new{ dimen = Geom:new{ w = lw, h = h }, link } } })
-    end
+    if right then table.insert(group, rightLink(right, w, h)) end
     return group
 end
 

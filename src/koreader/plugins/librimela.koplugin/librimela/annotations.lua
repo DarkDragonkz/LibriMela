@@ -22,7 +22,6 @@ local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Event = require("ui/event")
 local Geom = require("ui/geometry")
-local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local UIManager = require("ui/uimanager")
 local WidgetContainer = require("ui/widget/container/widgetcontainer")
@@ -141,18 +140,7 @@ end
 -- Screen
 --------------------------------------------------------------------------
 function AN:init()
-    local sw, sh = Screen:getWidth(), Screen:getHeight()
-    self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
-    self.ges_events = {
-        Swipe = { GestureRange:new{ ges = "swipe", range = function() return self.dimen end } },
-    }
-    if Device:hasKeys() then
-        self.key_events = {
-            Close = { { Device.input.group.Back } },
-            NextPage = { { Device.input.group.PgFwd } },
-            PrevPage = { { Device.input.group.PgBack } },
-        }
-    end
+    W.pagedScreen(self)
     self:build()
 end
 
@@ -178,16 +166,13 @@ function AN.slotHeight(a, m)
 end
 
 function AN:build()
-    local BottomContainer = require("ui/widget/container/bottomcontainer")
     local CenterContainer = require("ui/widget/container/centercontainer")
-    local FrameContainer = require("ui/widget/container/framecontainer")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
     local LeftContainer = require("ui/widget/container/leftcontainer")
     local LineWidget = require("ui/widget/linewidget")
     local OverlapGroup = require("ui/widget/overlapgroup")
     local RightContainer = require("ui/widget/container/rightcontainer")
-    local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
     local px = W.px
@@ -320,20 +305,7 @@ function AN:build()
     end
 
     local bottom = VerticalGroup:new{ align = "center" }
-    if self.pages > 1 then
-        local ab = 40
-        local function arrow(icon, enabled, cb, name)
-            return CenterContainer:new{ dimen = Geom:new{ w = px(ab + 16), h = pager_h },
-                enabled and UI.round{ icon = icon, size = ab, icon_size = 20, name = name, callback = cb }
-                    or HorizontalSpan:new{ width = px(ab) } }
-        end
-        table.insert(bottom, HorizontalGroup:new{ align = "center",
-            arrow("chevron-left", st.page > 1, function() self:goPage(st.page - 1) end, "annot:prev"),
-            CenterContainer:new{ dimen = Geom:new{ w = w - 2 * px(ab + 16), h = pager_h },
-                W.pagerText(st.page, self.pages) },
-            arrow("chevron-right", st.page < self.pages, function() self:goPage(st.page + 1) end, "annot:next"),
-        })
-    end
+    if self.pages > 1 then W.pager(bottom, self, st.page, w, pager_h, "annot:", { arrow = 40, no_rule = true }) end
     if show_export then
         table.insert(bottom, CenterContainer:new{ dimen = Geom:new{ w = sw, h = export_h },
             UI.capsuleButton{ text = "Esporta annotazioni", width = w, height = 50, size = 16,
@@ -345,15 +317,7 @@ function AN:build()
     table.insert(bottom, UI.Tap:new{ name = "annot:read", callback = function() self:onClose() end,
         CenterContainer:new{ dimen = Geom:new{ w = sw, h = back_h - px(1) }, back_row } })
 
-    self[1] = FrameContainer:new{
-        padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
-        OverlapGroup:new{
-            dimen = Geom:new{ w = sw, h = sh },
-            FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
-                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, content } },
-            BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
-        },
-    }
+    self[1] = W.page(sw, sh, m, content, bottom)
 end
 
 --- One chapter of the table of contents: indented by depth, page on the right,

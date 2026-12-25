@@ -199,10 +199,6 @@ function C.isFullColor(ui)
     return ui.document and ui.document.hw_dithering == true
 end
 
-function C.setFullColor(ui, on)
-    config(ui, "hw_dithering", on and 1 or 0, "HWDitheringUpdate", on and true or false)
-end
-
 function C.contrast(ui)
     return tonumber(cfg(ui).contrast) or 1.0
 end

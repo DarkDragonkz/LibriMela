@@ -964,10 +964,6 @@ function LibriMela:assignGestures(keys, confirmed)
     end
 end
 
-function LibriMela:assignGesture()
-    self:assignGestures({ "panel" })
-end
-
 --- «Ripristina tutto»: the corners still holding LibriMela's action get back what they
 -- did before (a corner the user changed again afterwards is left alone).
 --- true = given back; nil = LibriMela changed no corner (nothing to give back); false =

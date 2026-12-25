@@ -11,10 +11,6 @@ List rows as in the Cronologia; a tap opens the book (for a series, the last
 chapter read) when its file is known. Pages with arrows and swipes (E-Ink).
 The pure part is booklist_model.lua.
 --]]
-local Blitbuffer = require("ffi/blitbuffer")
-local Device = require("device")
-local Geom = require("ui/geometry")
-local GestureRange = require("ui/gesturerange")
 local InputContainer = require("ui/widget/container/inputcontainer")
 local UIManager = require("ui/uimanager")
 local logger = require("logger")
@@ -23,7 +19,6 @@ local Data = require("librimela/standalone/data")
 local Router = require("librimela/standalone/router")
 local UI = require("librimela/ui")
 local W = require("librimela/standalone/widgets")
-local Screen = Device.screen
 
 local BookList = InputContainer:extend{
     name = "librimela_booklist",
@@ -56,18 +51,7 @@ end
 
 function BookList:init()
     Data.newScreen() -- 4.10.30 (N3): the provider is asked again for this screen
-    local sw, sh = Screen:getWidth(), Screen:getHeight()
-    self.dimen = Geom:new{ x = 0, y = 0, w = sw, h = sh }
-    self.ges_events = {
-        Swipe = { GestureRange:new{ ges = "swipe", range = function() return self.dimen end } },
-    }
-    if Device:hasKeys() then
-        self.key_events = {
-            Close = { { Device.input.group.Back } },
-            NextPage = { { Device.input.group.PgFwd } },
-            PrevPage = { { Device.input.group.PgBack } },
-        }
-    end
+    W.pagedScreen(self)
     self:loadData()
     self:build()
 end
@@ -174,14 +158,6 @@ end
 
 function BookList:build()
     self.has_images = false -- 4.10.19 (review LM-ui M2): only the covers of this build count
-    local BottomContainer = require("ui/widget/container/bottomcontainer")
-    local CenterContainer = require("ui/widget/container/centercontainer")
-    local FrameContainer = require("ui/widget/container/framecontainer")
-    local HorizontalGroup = require("ui/widget/horizontalgroup")
-    local HorizontalSpan = require("ui/widget/horizontalspan")
-    local LineWidget = require("ui/widget/linewidget")
-    local OverlapGroup = require("ui/widget/overlapgroup")
-    local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
     local Nav = require("librimela/standalone/nav")
@@ -235,34 +211,11 @@ function BookList:build()
     end
 
     local bottom = VerticalGroup:new{ align = "center" }
-    if self.pages > 1 then
-        local ab = 44 -- S-11: at least 44
-        local function arrow(icon, enabled, cb, name)
-            return CenterContainer:new{ dimen = Geom:new{ w = W.px(ab + 16), h = pager_h },
-                enabled and UI.round{ icon = icon, size = ab, icon_size = 20, name = name, callback = cb }
-                    or HorizontalSpan:new{ width = W.px(ab) } }
-        end
-        table.insert(bottom, LineWidget:new{ background = Blitbuffer.colorFromString(W.C.rule),
-            dimen = Geom:new{ w = w, h = W.px(1) } })
-        table.insert(bottom, HorizontalGroup:new{ align = "center",
-            arrow("chevron-left", st.page > 1, function() self:goPage(st.page - 1) end, "booklist:prev"),
-            CenterContainer:new{ dimen = Geom:new{ w = w - 2 * W.px(ab + 16), h = pager_h },
-                W.pagerText(st.page, self.pages) },
-            arrow("chevron-right", st.page < self.pages, function() self:goPage(st.page + 1) end, "booklist:next"),
-        })
-    end
+    if self.pages > 1 then W.pager(bottom, self, st.page, w, pager_h, "booklist:") end
     table.insert(bottom, W.navBar(sw, Nav.tabs(), Nav.parentTab("insights", "home"),
         function(id) Nav.go(self.plugin, id, self, "booklist") end))
 
-    self[1] = FrameContainer:new{
-        padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
-        OverlapGroup:new{
-            dimen = Geom:new{ w = sw, h = sh },
-            FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
-                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, content } },
-            BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
-        },
-    }
+    self[1] = W.page(sw, sh, m, content, bottom)
 end
 
 --------------------------------------------------------------------------

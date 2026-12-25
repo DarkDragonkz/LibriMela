@@ -107,21 +107,6 @@ end
 -- Recent books
 --------------------------------------------------------------------------
 
---- Up to n existing files from the reading history, most recent first.
-function Data.recentFiles(n)
-    local RH = req("readhistory")
-    local out = {}
-    if not (RH and type(RH.hist) == "table") then return out end
-    for _, item in ipairs(RH.hist) do
-        if #out >= n then break end
-        local fp = type(item) == "table" and item.file
-        if type(fp) == "string" and not item.dim and fileExists(fp) then
-            table.insert(out, fp)
-        end
-    end
-    return out
-end
-
 local function bim()
     -- the Cover Browser plugin folder is on package.path once it is loaded
     return req("bookinfomanager")
@@ -1150,16 +1135,6 @@ function Data.toggleCollection(fp, name)
 end
 
 function Data.toggleFavorite(fp) return Data.toggleCollection(fp, "favorites") end
-
---- Number of books in one of KOReader's collections (0 when it does not exist).
-function Data.collectionCount(name)
-    local RC = req("readcollection")
-    local c = RC and type(RC.coll) == "table" and RC.coll[name]
-    if type(c) ~= "table" then return 0 end
-    local n = 0
-    for _ in pairs(c) do n = n + 1 end
-    return n
-end
 
 
 --------------------------------------------------------------------------

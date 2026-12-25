@@ -214,12 +214,6 @@ check("kind cbz", Data.kind("/a/b/One Piece 01.cbz") == "Fumetto")
 check("kind pdf", Data.kind("/a/x.PDF") == "PDF")
 check("kind epub", Data.kind("/a/x.epub") == "Libro")
 check("file title", Data.fileTitle("/mnt/us/Books/Il nome della rosa.epub") == "Il nome della rosa")
-check("recentFiles without ReadHistory: empty", #Data.recentFiles(5) == 0)
-package.loaded["readhistory"] = { hist = {
-    { file = "/nope/a.epub" }, { file = PLUGIN .. "/main.lua" }, { file = PLUGIN .. "/_meta.lua", dim = true },
-} }
-local rf = Data.recentFiles(5)
-check("recentFiles skips missing and dimmed (deleted) files", #rf == 1 and rf[1] == PLUGIN .. "/main.lua", #rf)
 check("readingStats without statistics db: nil (Home hides it)", Data.readingStats() == nil)
 do -- 4.10.6: the statistics connection is closed even when a query fails
     local saved = { ds = package.loaded["datastorage"], lfs = package.loaded["libs/libkoreader-lfs"],
@@ -1689,11 +1683,6 @@ do
     check("current: args, no match -> nil", CP.currentItem({ name = "a", args = { "x" } }, { a = "z" }) == nil)
     check("current: no name / empty values -> nil", CP.currentItem({ values = { 1 } }, {}) == nil
         and CP.currentItem({ name = "e", values = {} }, {}) == nil)
-    local asked
-    local read = function(k) asked = k; return k == "copt_font_size" and 20 or nil end
-    check("default: saved value, KOReader key", CP.defaultItem(fs, "copt", read) == 3 and asked == "copt_font_size")
-    check("default: nothing saved -> default_pos", CP.defaultItem({ name = "x", values = { 1, 2 }, default_pos = 2 }, "copt", read) == 2)
-    check("default: no reader -> default_pos", CP.defaultItem({ name = "x", values = { 1 }, default_pos = 1 }) == 1)
     check("kind: progress", CP.kind({ buttonprogress = true, toggle = { "a" } }) == "progress")
     check("kind: toggle", CP.kind({ toggle = { "a" }, item_text = { "a" } }) == "toggle")
     check("kind: icons", CP.kind({ item_icons = { "i" } }) == "icons" and CP.kind({}, { "i" }) == "icons")
@@ -3478,11 +3467,6 @@ do
         check("pickShelf: no history -> first view with books", Home.pickShelf("recent", { unread = true, added = true }) == "unread")
         check("pickShelf: nothing -> no shelf", Home.pickShelf("recent", {}) == nil)
     end
-    local saved_rc = package.loaded["readcollection"]
-    package.loaded["readcollection"] = { coll = { favorites = { a = {}, b = {} }, Manga = {}, Zeta = { c = {} } } }
-    check("collectionCount", Data.collectionCount("favorites") == 2 and Data.collectionCount("Manga") == 0
-        and Data.collectionCount("nope") == 0)
-    package.loaded["readcollection"] = saved_rc
 end
 
 
@@ -5962,8 +5946,9 @@ do
     -- (the tap growth itself is tested in test_librimela: UI.Tap grow_y / grow_bottom)
     check("S-11: the status bar answers on 44 (draws 30)",
         src("widgets.lua"):find("grow_bottom = below and px(14)", 1, true) ~= nil)
+    -- (the arrows themselves are tested in test_librimela: W.pager)
     for _, name in ipairs({ "library.lua", "history.lua", "booklist.lua" }) do
-        check("S-11: page arrows of 44 in " .. name, src(name):find("local ab = 44", 1, true) ~= nil)
+        check("S-11: the shared pager in " .. name, src(name):find("W.pager(bottom, self, st.page, w, pager_h, ", 1, true) ~= nil)
     end
     check("S-11: «Azzera» 44 high", src("library.lua"):find("local lh = W.px(44)", 1, true) ~= nil)
 end

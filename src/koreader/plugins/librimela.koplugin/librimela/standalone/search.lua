@@ -8,7 +8,6 @@ Libreria: title, authors, file name) and the other places to search (KOReader's
 file search, the online sources of the content providers). The keyboard stays
 KOReader's (documented exception).
 --]]
-local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Geom = require("ui/geometry")
 local InputContainer = require("ui/widget/container/inputcontainer")
@@ -233,10 +232,6 @@ end
 
 function Search:build()
     self.has_images = false -- 4.10.19 (review LM-ui M2): only the covers of this build count
-    local BottomContainer = require("ui/widget/container/bottomcontainer")
-    local FrameContainer = require("ui/widget/container/framecontainer")
-    local OverlapGroup = require("ui/widget/overlapgroup")
-    local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
     local Nav = require("librimela/standalone/nav")
@@ -311,15 +306,7 @@ function Search:build()
 
     local bottom = W.navBar(sw, Nav.tabs(), "search",
         function(id) Nav.go(self.plugin, id, self, "search") end)
-    self[1] = FrameContainer:new{
-        padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
-        OverlapGroup:new{
-            dimen = Geom:new{ w = sw, h = sh },
-            FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
-                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, content } },
-            BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
-        },
-    }
+    self[1] = W.page(sw, sh, m, content, bottom)
 end
 
 --- The whole result list: the Libreria on every kind of book, with this query.

@@ -8,7 +8,6 @@ iOS settings), the two versions at the bottom. The actions are the same items
 as the sheet (Nav.moreItems, which plugin windows still get as a sheet), here
 grouped by their `group`.
 --]]
-local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Geom = require("ui/geometry")
 local InputContainer = require("ui/widget/container/inputcontainer")
@@ -39,11 +38,7 @@ function More:init()
 end
 
 function More:build()
-    local BottomContainer = require("ui/widget/container/bottomcontainer")
     local CenterContainer = require("ui/widget/container/centercontainer")
-    local FrameContainer = require("ui/widget/container/framecontainer")
-    local OverlapGroup = require("ui/widget/overlapgroup")
-    local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
     local Nav = require("librimela/standalone/nav")
@@ -100,15 +95,7 @@ function More:build()
     end
     local bottom = W.navBar(sw, Nav.tabs(), "more",
         function(id) Nav.go(self.plugin, id, self, "more") end)
-    self[1] = FrameContainer:new{
-        padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
-        OverlapGroup:new{
-            dimen = Geom:new{ w = sw, h = sh },
-            FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
-                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, content } },
-            BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
-        },
-    }
+    self[1] = W.page(sw, sh, m, content, bottom)
 end
 
 --- { gap between groups, gap above the version line, row height (nil = UI.row's

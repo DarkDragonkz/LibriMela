@@ -8,7 +8,6 @@ read most in the last 7 days. Nothing is written; without the database (or
 with the Statistics plugin never used) an explanation replaces the charts.
 Opened from the Home header (minutes and streak) and from Altro.
 --]]
-local Blitbuffer = require("ffi/blitbuffer")
 local Device = require("device")
 local Geom = require("ui/geometry")
 local InputContainer = require("ui/widget/container/inputcontainer")
@@ -63,14 +62,10 @@ end
 local function plural(n, one, many) return n .. " " .. (n == 1 and one or many) end
 
 function Insights:build()
-    local BottomContainer = require("ui/widget/container/bottomcontainer")
-    local FrameContainer = require("ui/widget/container/framecontainer")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
     local LeftContainer = require("ui/widget/container/leftcontainer")
     local LineWidget = require("ui/widget/linewidget")
-    local OverlapGroup = require("ui/widget/overlapgroup")
-    local TopContainer = require("ui/widget/container/topcontainer")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
     local Nav = require("librimela/standalone/nav")
@@ -213,15 +208,7 @@ function Insights:build()
     -- 4.10.16 (group 4, item 1): in landscape the content went under the tab bar
     local body
     body, self.cropping_widget = W.scrollIfTaller(content, w, sh - nav_h, self)
-    self[1] = FrameContainer:new{
-        padding = 0, margin = 0, bordersize = 0, background = Blitbuffer.COLOR_WHITE,
-        OverlapGroup:new{
-            dimen = Geom:new{ w = sw, h = sh },
-            FrameContainer:new{ padding = 0, padding_left = m, padding_right = m, margin = 0, bordersize = 0,
-                TopContainer:new{ dimen = Geom:new{ w = w, h = sh }, body } },
-            BottomContainer:new{ dimen = Geom:new{ w = sw, h = sh }, bottom },
-        },
-    }
+    self[1] = W.page(sw, sh, m, body, bottom)
 end
 
 --------------------------------------------------------------------------
