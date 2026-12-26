@@ -57,7 +57,7 @@ local HL = lazy("librimela/highlights")
 local Ribbon = lazy("librimela/ribbon")
 local Typo = lazy("librimela/typography")
 
-local VERSION = "4.18.1"
+local VERSION = "4.19.0"
 
 local LibriMela = WidgetContainer:extend{
     name = "librimela",
