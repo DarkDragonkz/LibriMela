@@ -4728,6 +4728,57 @@ do
         end
         check("status bar: the screens with «‹» (or a guest) right under it say so", ok)
     end
+    -- 26/12/2026 (user): the bar says in words if the Wi-Fi is off, on, or on a network
+    do
+        local W = require("librimela/standalone/widgets")
+        local UIM = require("ui/uimanager")
+        local savedNet, savedDirty = package.loaded["ui/network/manager"], UIM.setDirty
+        local nm = { on = true, connected = true }
+        function nm:isWifiOn() return self.on end
+        function nm:isConnected() return self.connected end
+        package.loaded["ui/network/manager"] = nm
+        local function wifi() local _, right = W.statusText(); return right:match("^(Wi%-Fi[^·]-)%s*·") or right end
+        check("Wi-Fi on and on a network: «Wi-Fi connesso»", wifi() == "Wi-Fi connesso", wifi())
+        nm.connected = nil -- ifHasAnAddress (Kindle): nil while the interface has no address
+        check("Wi-Fi on without a network: «Wi-Fi non connesso»", wifi() == "Wi-Fi non connesso", wifi())
+        nm.on, nm.connected = false, true
+        check("Wi-Fi off: «Wi-Fi spento», whatever isConnected says", wifi() == "Wi-Fi spento", wifi())
+        nm.on, nm.isConnected = true, function() error("no interface") end
+        check("connection unknown: «Wi-Fi acceso», no guess", wifi() == "Wi-Fi acceso", wifi())
+        nm.isConnected = nil
+        check("no isConnected: «Wi-Fi acceso»", wifi() == "Wi-Fi acceso", wifi())
+        nm.isWifiOn = function() error("no Wi-Fi") end
+        check("guard: Wi-Fi state unreadable: nothing about it", wifi():find("Wi-Fi", 1, true) == nil, wifi())
+        -- the bar on screen follows the connection by itself, redrawing only its own strip
+        nm.isWifiOn = function(self) return self.on end
+        nm.isConnected = function(self) return self.connected end
+        nm.on, nm.connected = true, false
+        for name, tap in pairs({ plain = false, tappable = function() end }) do
+            nm.connected = false
+            local w = W.statusBar(400, tap or nil)
+            local bar = tap and w[1] or w
+            local label, dirty = bar[2][1], {}
+            label.setText = function(self, s) self.text = s end
+            UIM.setDirty = function(_, what, fn) dirty[#dirty + 1] = { what = what, fn = fn } end
+            bar.dimen.x, bar.dimen.y = 30, 12 -- as painted
+            bar:onNetworkConnected()
+            check(name .. ": unchanged state -> no redraw", #dirty == 0)
+            nm.connected = true
+            local handled = bar:onNetworkConnected()
+            local kind, region
+            if dirty[1] then kind, region = dirty[1].fn() end
+            check(name .. ": connected -> the text changes", label.text:find("Wi-Fi connesso", 1, true) == 1, label.text)
+            check(name .. ": one «ui» refresh of the strip alone", #dirty == 1 and kind == "ui"
+                and region.x == 30 and region.y == 12 and region.w == 400 and region.h == W.px(30))
+            check(name .. ": the event goes on to the others", not handled)
+            nm.on = false
+            bar:onNetworkDisconnected()
+            check(name .. ": Wi-Fi turned off -> «Wi-Fi spento»", label.text:find("Wi-Fi spento", 1, true) == 1 and #dirty == 2, label.text)
+            nm.on = true
+        end
+        UIM.setDirty = savedDirty
+        package.loaded["ui/network/manager"] = savedNet
+    end
     local lb = UI.labelledButton{ icon = "restart", label = "Nome", name = "lbx", callback = function() end }
     check("S-11: the name under a round button answers too", findTap(lb, "lbx:label") ~= nil)
     local rui = makeReader("/mnt/us/books/Uno, nessuno e centomila.epub", "crengine")

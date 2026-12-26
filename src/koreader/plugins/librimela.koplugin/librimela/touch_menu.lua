@@ -604,7 +604,7 @@ function TMR.footerSlot(menu)
 end
 
 --- D4.10: the clock at the bottom right of the menu with the text of the Home and
--- Library status bar ("22:35  ·  Wi-Fi  ·  80%"); the time_info button (tap =
+-- Library status bar ("22:35  ·  Wi-Fi connesso  ·  80%"); the time_info button (tap =
 -- date, hold = battery statistics) stays KOReader's.
 function TMR.statusFooter(menu)
     local ti = menu and menu.time_info

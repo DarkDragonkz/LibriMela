@@ -2,6 +2,11 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+La riga in alto dice com'è il Wi-Fi.
+
+- Accanto alla batteria: «Wi-Fi spento», «Wi-Fi non connesso» o «Wi-Fi connesso», al posto del solo «Wi-Fi». Si aggiorna da sola quando la connessione arriva o cade.
+
 ## 4.19.0 — 26/12/2026
 Libreria più ordinata: gruppi che si usano davvero, filtri che non si spostano sotto il dito.
 

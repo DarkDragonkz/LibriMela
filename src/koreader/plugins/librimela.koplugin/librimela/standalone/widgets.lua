@@ -876,13 +876,23 @@ end
 --------------------------------------------------------------------------
 -- Status bar: time left, Wi-Fi and battery right (text only)
 --------------------------------------------------------------------------
-function W.statusText()
-    local right = {}
+--- The Wi-Fi in words (user, 26/12/2026: «Wi-Fi» alone did not say if it was only on
+-- or on a network). «connesso» = the interface has an address (KOReader's isConnected),
+-- not that the internet answers. nil when KOReader cannot tell if it is on.
+function W.wifiText()
     local okN, NetworkMgr = pcall(require, "ui/network/manager")
-    if okN and type(NetworkMgr) == "table" and type(NetworkMgr.isWifiOn) == "function" then
-        local ok, on = pcall(NetworkMgr.isWifiOn, NetworkMgr)
-        if ok and on then table.insert(right, "Wi-Fi") end
-    end
+    if not (okN and type(NetworkMgr) == "table" and type(NetworkMgr.isWifiOn) == "function") then return nil end
+    local ok, on = pcall(NetworkMgr.isWifiOn, NetworkMgr)
+    if not ok then return nil end
+    if not on then return "Wi-Fi spento" end
+    if type(NetworkMgr.isConnected) ~= "function" then return "Wi-Fi acceso" end
+    local okC, connected = pcall(NetworkMgr.isConnected, NetworkMgr)
+    if not okC then return "Wi-Fi acceso" end
+    return connected and "Wi-Fi connesso" or "Wi-Fi non connesso"
+end
+
+function W.statusText()
+    local right = { W.wifiText() }
     if Device.hasBattery and Device:hasBattery() then
         local ok, cap = pcall(function() return Device:getPowerDevice():getCapacity() end)
         if ok and tonumber(cap) then table.insert(right, tostring(cap) .. "%") end
@@ -908,11 +918,27 @@ end
 function W.statusBar(w, on_tap, o)
     local h = px(30)
     local left, right = W.statusText()
+    local label = text(right, 13, { color = W.C.text2 })
     local bar = OverlapGroup:new{
         dimen = Geom:new{ w = w, h = h },
         LeftContainer:new{ dimen = Geom:new{ w = w, h = h }, text(left, 13, { bold = true }) },
-        RightContainer:new{ dimen = Geom:new{ w = w, h = h }, text(right, 13, { color = W.C.text2 }) },
+        RightContainer:new{ dimen = Geom:new{ w = w, h = h }, label },
     }
+    -- OverlapGroup does not keep where it was painted: the strip to refresh needs it
+    function bar:paintTo(bb, x, y)
+        self.dimen.x, self.dimen.y = x, y
+        OverlapGroup.paintTo(self, bb, x, y)
+    end
+    -- KOReader broadcasts these to every window: the Wi-Fi in the bar stays true without
+    -- a redraw of the screen. No return value: the event goes on to the others.
+    function bar:onNetworkConnected()
+        local _, now = W.statusText()
+        if now == right then return end
+        right = now
+        label:setText(now)
+        require("ui/uimanager"):setDirty("all", function() return "ui", self.dimen end)
+    end
+    bar.onNetworkDisconnected = bar.onNetworkConnected
     if not on_tap then return bar end
     -- S-11: it draws 30 and answers on 44: 6 above (the margin of the screen) and 14 under it,
     -- but only when that space is empty; else «‹» wins (review 4.10.37 + 0.43.2, 15/12/2026)
