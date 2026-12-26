@@ -4215,7 +4215,7 @@ do
         and src:find("local inner_h = math.max(ch, info:getSize().h)", 1, true) and true or false)
     check("card: authors via authorsText; tile caption via fitParts",
         src:find("W.authorsText(o.authors)", 1, true)
-        and src:find("W.fitParts(W.withNew(o.caption or", 1, true) and true or false)
+        and src:find("W.fitParts(o.caption or", 1, true) and true or false)
 end
 
 do -- backup: a copy counts only if it really happened (S-11)
@@ -6144,6 +6144,246 @@ do -- 4.17.1 (L-6, L-7): what a first start sets in KOReader
     set, v = start({}, false)
     check("L-6: an update changes nothing, and marks it done", not set and v == nil and S.read("keyboard_checked") == true)
     S.save("keyboard_checked", saved)
+end
+
+print("== Libreria: controllo del 26/12/2026 (gruppi, griglia, foglio, bollino, pagina)")
+do
+    local W, UI, Data = require("librimela/standalone/widgets"), require("librimela/ui"), require("librimela/standalone/data")
+    local Router = require("librimela/standalone/router")
+    local okL, Lib = pcall(require, "librimela/standalone/library")
+    check("library.lua loads", okL and type(Lib) == "table", Lib)
+    local function texts(w)
+        local out, seen = {}, {}
+        local function walk(x)
+            if type(x) ~= "table" or seen[x] then return end
+            seen[x] = true
+            if type(x.text) == "string" then out[#out + 1] = x.text end
+            for _, c in ipairs(x) do walk(c) end
+        end
+        walk(w)
+        return table.concat(out, "|")
+    end
+
+    -- 2. groups of one title: together, before «Autore sconosciuto»
+    local function g(label, n, unknown)
+        local t = { label = label, items = {}, unknown = unknown }
+        for i = 1, n do t.items[i] = { file = label .. i } end
+        return t
+    end
+    local function names(list)
+        local t = {}
+        for _, x in ipairs(list) do t[#t + 1] = x.label .. ":" .. #x.items end
+        return table.concat(t, "|")
+    end
+    local m = Data.mergeSingles({ g("Asimov", 1), g("Herbert", 3), g("King", 1), g("Autore sconosciuto", 1, true) }, "author")
+    check("groups: the authors with one title share one group, the unknown ones stay last",
+        names(m) == "Herbert:3|Autori con un solo titolo:2|Autore sconosciuto:1", names(m))
+    check("groups: the titles keep the order of their authors", m[2].items[1].file == "Asimov1" and m[2].items[2].file == "King1")
+    check("groups: series have their own words", names(Data.mergeSingles({ g("A", 1), g("B", 1) }, "series"))
+        == "Serie con un solo titolo:2")
+    check("groups: a lone author keeps the name", names(Data.mergeSingles({ g("Asimov", 1), g("Herbert", 3) }, "author"))
+        == "Asimov:1|Herbert:3")
+    local by = Data.group({ { file = "/a" }, { file = "/b" } }, "author",
+        function(f) return { authors = f == "/a" and "Asimov" or nil } end)
+    check("groups: Data.group marks the unknown one", by[1].unknown == nil and by[2].unknown == true)
+
+    -- 2, 5, 6. size of the covers. Logical units: 600 wide, 797 to 811 high (every Paperwhite and Colorsoft)
+    local function th(w) return math.floor(w * 3 / 2) + 50 end
+    local HEAD, GAP = 58, 18
+    for _, sh in ipairs({ 797, 800, 811 }) do
+        for _, filtered in ipairs({ false, true }) do
+            local avail = sh - 76 - 54 - (6 + 30 + 49 + 46) - (filtered and 44 or 16) - Lib.BOTTOM_ROOM
+            for cols = 3, 5 do
+                local gap = cols == 5 and 14 or GAP
+                local where = cols .. " columns, " .. sh .. (filtered and ", filter on" or "")
+                local tw, tile_h, cg = Lib.gridFit(544, cols, avail, gap, th)
+                check("grid: two rows, " .. where, 2 * tile_h + gap <= avail, tw .. " " .. tile_h .. " in " .. avail)
+                check("grid: the row keeps the full width, " .. where, cols * tw + (cols - 1) * cg <= 544
+                    and cols * tw + (cols - 1) * cg > 544 - cols)
+                if cols > 3 then
+                    local gtw, gth = Lib.gridFit(544, cols, avail, gap, th, HEAD)
+                    check("groups: two of them on a page, " .. where, 2 * (gth + HEAD) + gap <= avail, gtw .. " " .. gth)
+                end
+            end
+        end
+    end
+    -- landscape: title of the group and its covers on the same page
+    for cols = 3, 5 do
+        local avail = 600 - 76 - 54 - 131 - 16 - Lib.BOTTOM_ROOM
+        local _, gth = Lib.gridFit(744, cols, avail, GAP, th, HEAD)
+        check("groups: landscape, " .. cols .. " columns: the title never alone", gth + HEAD <= avail, gth .. " in " .. avail)
+    end
+
+    -- the whole screen, with the widgets of the tests
+    local saved = { items = Data.libraryItems, info = Data.bookInfo, home = Data.homeDir, prefs = Lib.savePrefs,
+        tile = W.coverTile, row = W.listRow, head = W.groupHeader, st = Router.state.library, coll = Data.collections }
+    local books = {}
+    for i = 1, 40 do books[i] = { file = "/b/" .. i .. ".epub", text = "Libro " .. i } end
+    Data.libraryItems = function() return books end
+    Data.homeDir = function() return "/b" end
+    Data.bookInfo = function(f)
+        local i = tonumber(f:match("(%d+)%.epub$")) or 0
+        return { title = "Libro " .. i, authors = i <= 4 and "Asimov" or ("Autore " .. i), kind = "Libro", status = "new",
+            percent = 0.1, indexed = true }
+    end
+    Lib.savePrefs = function() end
+    local tiles, heads, rows = 0, {}, 0
+    W.coverTile = function(o) tiles = tiles + 1; return saved.tile(o) end
+    W.listRow = function(o) rows = rows + 1; return saved.row(o) end
+    W.groupHeader = function(l, n, w) heads[#heads + 1] = l .. ":" .. n; return saved.head(l, n, w) end
+    local s_top = package.loaded["ui/widget/container/topcontainer"]
+    package.loaded["ui/widget/container/topcontainer"] = s_top or widget()
+    local function open(st)
+        st._restored, st.filter = true, st.filter or "all"
+        st.sort = st.sort or "title"
+        Router.state.library = st
+        tiles, heads, rows = 0, {}, 0
+        local ok, scr = pcall(function()
+            local s = Lib:new{}
+            if not s.all then Lib.init(s) end
+            return s
+        end)
+        check("Libreria builds", ok, scr)
+        return ok and scr or { page_ranges = {}, items = {} }
+    end
+    local scr = open({ group = "author", cols = 4 })
+    check("groups, grid: the authors with one title together", table.concat(heads, "|"):find("Asimov:4", 1, true) ~= nil
+        and scr.pages and scr.pages <= 7, tostring(scr.pages) .. " " .. table.concat(heads, "|"))
+    open({ group = "author", view = "list" })
+    check("groups, list: every author keeps the name", heads[2] == "Autore 10:1", table.concat(heads, "|"))
+
+    -- 4. an empty tab says so
+    local e = Data.emptyLibraryText(true, nil, "/x", "comics")
+    check("empty Comics: its own words, no filter to blame", e.title == "Nessun comic in Libreria"
+        and e.text == "Quelli che aggiungi compariranno qui.")
+    check("empty Libri, Manga", Data.emptyLibraryText(true, nil, "/x", "books").title == "Nessun libro in Libreria"
+        and Data.emptyLibraryText(true, nil, "/x", "manga").title == "Nessun manga in Libreria")
+    check("a search in a tab keeps its words", Data.emptyLibraryText(true, "dune", "/x", "comics").title == "Nessun risultato")
+    check("Comics without comics", texts(open({ filter = "comics" })):find("Nessun comic in Libreria", 1, true) ~= nil)
+    check("Comics with a filter on: the filter is named",
+        texts(open({ filter = "comics", format = "pdf" })):find("Nessun libro con questi filtri", 1, true) ~= nil)
+
+    -- 6. «⋯» and «Azzera» end at the right margin
+    local RC = require("ui/widget/container/rightcontainer")
+    local tile = W.coverTile{ name = "t", title = "Dune", kind = "Libro", width = 300, more_callback = function() end,
+        cover = function() return {} end }
+    local function has(w, class)
+        if type(w) ~= "table" then return false end
+        for _, c in ipairs(w) do if getmetatable(c) == class or has(c, class) then return true end end
+        return false
+    end
+    local more = findTap(tile, "t:more")
+    check("grid: ⋯ flush with the right edge of the cover", more ~= nil and has(more, RC))
+    local filtered = open({ status = "new" })
+    local reset = findTap(filtered[1], "filters:reset")
+    check("«Azzera» flush with the right margin, 44 high", reset ~= nil and getmetatable(reset[1]) == RC
+        and reset[1].dimen.h == W.px(44))
+    -- 7. the search term once
+    local found = texts(open({ query = "Libro 1" }))
+    check("search: the term once, in the count", select(2, found:gsub("«Libro 1»", "")) == 1, found)
+    check("search: «Azzera» stays", found:find("Azzera", 1, true) ~= nil)
+
+    -- 7. new chapters on the cover; «In libreria» only elsewhere
+    local function tileText(n, compact)
+        return texts(saved.tile{ title = "One Piece", kind = "Manga", caption = "Cap. 181 · 5%", new_count = n, width = 300,
+            compact = compact, cover = function() return {} end })
+    end
+    check("grid: the number of new chapters on the cover, not in the caption", tileText(3) == "3|One Piece|Cap. 181 · 5%", tileText(3))
+    check("grid: no number without news", tileText(0) == "One Piece|Cap. 181 · 5%" and tileText(nil) == tileText(0))
+    check("Home's shelf: as before", tileText(3, true) == "One Piece", tileText(3, true))
+    local row_o
+    W.listRow = function(o) row_o = o; return {} end
+    local function rowFor(storage, label, offline)
+        local info = Data.bookInfo
+        Data.bookInfo = function() return { title = "One Piece", ext = true, caption = "Cap. 1", kind = "Manga", status = "reading",
+            storage = storage, storage_label = label, offline = offline } end
+        Lib.row(setmetatable({ missing = {} }, { __index = Lib }), { file = "x" }, 500)
+        Data.bookInfo = info
+        return W.listMeta(row_o)
+    end
+    check("list: «In libreria» is not said in the Libreria, nor «Solo online» in its place",
+        rowFor("saved", "In libreria", false) == "Cap. 1", W.listMeta(row_o or {}))
+    check("list: «Scaricato» stays", rowFor("downloaded", "Scaricato", true) == "Cap. 1 · Scaricato")
+    W.listRow = saved.row
+
+    -- 8. «Pagina 1 di 14» chooses the page
+    check("page: a number inside the pages", Lib.pageFrom("7", 14) == 7 and Lib.pageFrom(" 7 ", 14) == 7)
+    check("page: out of range = the nearest one", Lib.pageFrom("99", 14) == 14 and Lib.pageFrom("0", 14) == 1)
+    check("page: not a number = nothing", Lib.pageFrom("", 14) == nil and Lib.pageFrom("abc", 14) == nil
+        and Lib.pageFrom("2.5", 14) == nil)
+    local paged = open({ cols = 4 })
+    local jump = findTap(paged[1], "page:choose")
+    check("page: «Pagina 1 di N» answers to a tap", jump ~= nil and texts(jump):find("Pagina 1 di " .. tostring(paged.pages), 1, true) ~= nil,
+        jump and texts(jump))
+    check("page: the finger is still said", texts(jump or {}):find("scorri col dito", 1, true) ~= nil)
+    local dialog
+    local s_id = package.loaded["ui/widget/inputdialog"]
+    package.loaded["ui/widget/inputdialog"] = { new = function(_, o)
+        dialog = o
+        o.typed = "3"
+        o.getInputText = function(d) return d.typed end
+        o.onShowKeyboard = function() end
+        return o
+    end }
+    local went = {}
+    paged.goPage = function(_, p) went[#went + 1] = p end
+    if jump then jump.callback() end
+    local byText = {}
+    for _, r in ipairs(dialog and dialog.buttons or {}) do for _, b in ipairs(r) do byText[b.text] = b end end
+    check("page: the window asks for a number", dialog ~= nil and dialog.input_type == "number")
+    check("page: Prima, Ultima, Vai", byText["Prima"] ~= nil and byText["Ultima"] ~= nil and byText["Vai"] ~= nil
+        and byText["Annulla"] ~= nil)
+    if byText["Vai"] then
+        byText["Vai"].callback(); byText["Ultima"].callback(); byText["Prima"].callback()
+        check("page: each goes to its page", went[1] == 3 and went[2] == paged.pages and went[3] == 1, table.concat(went, ","))
+        dialog.typed = "abc"; byText["Vai"].callback()
+        check("page: «Vai» without a number changes nothing", #went == 3)
+    end
+    package.loaded["ui/widget/inputdialog"] = s_id
+    local other = {}
+    W.pager(other, { pages = 3, goPage = function() end }, 1, 1000, 60, "history:")
+    check("page: the other screens keep their words, no tap", findTap(other, "page:choose") == nil
+        and texts(other):find("Pagina 1 di 3 · scorri col dito", 1, true) ~= nil, texts(other))
+
+    -- 3. the sheet «Ordina e filtra»
+    local Sheet = require("librimela/sheet")
+    local s_new, sheet_o = Sheet.new, nil
+    Sheet.new = function(_, o) sheet_o = o; o.rebuild = function() end; o.close = function() end; return o end
+    Data.collections = function() return { { id = "favorites", label = "Preferiti" } } end
+    local function sheetFor(st)
+        local s = open(st)
+        s.refresh = function() end
+        s:showFilters()
+        return sheet_o.build(sheet_o, 500)
+    end
+    local function place(vg, name) -- what comes before the row with that tap, as a list of heights
+        for i, c in ipairs(vg) do if findTap(c, name) or texts(c):upper():find("FILTRI", 1, true) then return i end end
+    end
+    local off, on = sheetFor({}), sheetFor({ status = "new" })
+    check("sheet: «Azzera» only with a filter on, 44 high", findTap(off, "filters:reset") == nil
+        and findTap(on, "filters:reset") ~= nil and texts(off):find("Nessuno attivo", 1, true) ~= nil)
+    check("sheet: choosing a filter moves nothing", #off == #on and place(off, "filters:reset") == place(on, "filters:reset"),
+        #off .. " " .. #on)
+    local t = texts(on)
+    check("sheet: order, view and groups first, then the filters",
+        (t:find("Ordina per", 1, true) or 1e9) < (t:find("Vista", 1, true) or 0)
+        and (t:find("Raggruppa per", 1, true) or 1e9) < (t:upper():find("FILTRI", 1, true) or 0)
+        and (t:upper():find("FILTRI", 1, true) or 1e9) < (t:find("|Stato|", 1, true) or 0), t)
+    check("sheet: the collections once, with the way to manage them", findTap(on, "collections") == nil
+        and findTap(on, "coll:favorites") ~= nil and findTap(on, "collections:manage") ~= nil)
+    Data.collections = function() return {} end
+    check("sheet: no collection yet: the way to create them stays", findTap(sheetFor({}), "collections:manage") ~= nil)
+    Sheet.new = s_new
+
+    Data.libraryItems, Data.bookInfo, Data.homeDir, Data.collections = saved.items, saved.info, saved.home, saved.coll
+    package.loaded["ui/widget/container/topcontainer"] = s_top
+    Lib.savePrefs, Router.state.library = saved.prefs, saved.st
+    W.coverTile, W.listRow, W.groupHeader = saved.tile, saved.row, saved.head
+    -- tabs level with the button beside them
+    local seg = UI.segmented{ width = 400, height = 46, level = true, items = { { text = "Tutti", selected = true } } }
+    local cell = seg[1][1][1][1]
+    check("tabs: the words in the middle of the whole height", cell and cell[1] and cell[1].width == UI.px(UI.len("accent_bar")) + UI.px(W.T.LENGTH.rule),
+        cell and cell[1] and tostring(cell[1].width))
 end
 
 print(string.format("\n%d passati, %d falliti", passed, failed))

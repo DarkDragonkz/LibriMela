@@ -93,7 +93,8 @@ end
 
 --- Adds the pager of `screen` (screen.pages, screen:goPage) to the `bottom` group: a thin
 -- rule, a round arrow at each edge, «2 / 5» between them. `prefix` of the tap names.
--- opts.arrow = side of the arrows (44: S-11, at least 44), opts.no_rule.
+-- opts.arrow = side of the arrows (44: S-11, at least 44), opts.no_rule, opts.on_choose =
+-- tap on «Pagina 2 di 5».
 function W.pager(bottom, screen, page, w, h, prefix, opts)
     local ab = opts and opts.arrow or 44
     local function arrow(icon, enabled, to, name)
@@ -105,9 +106,14 @@ function W.pager(bottom, screen, page, w, h, prefix, opts)
     if not (opts and opts.no_rule) then
         table.insert(bottom, LineWidget:new{ background = hex(W.C.rule), dimen = Geom:new{ w = w, h = px(1) } })
     end
+    local words = CenterContainer:new{ dimen = Geom:new{ w = w - 2 * px(ab + 16), h = h },
+        W.pagerText(page, screen.pages, opts and opts.on_choose ~= nil) }
+    if opts and opts.on_choose then
+        words = UI.Tap:new{ name = prefix .. "page:choose", callback = opts.on_choose, words }
+    end
     table.insert(bottom, HorizontalGroup:new{ align = "center",
         arrow("chevron-left", page > 1, page - 1, "prev"),
-        CenterContainer:new{ dimen = Geom:new{ w = w - 2 * px(ab + 16), h = h }, W.pagerText(page, screen.pages) },
+        words,
         arrow("chevron-right", page < screen.pages, page + 1, "next"),
     })
 end
@@ -256,8 +262,12 @@ function W.fitsLine(face, bold, max_w)
 end
 
 --- X-6 (4.17.0): the words of a page bar; the finger turns the page too, and it says so.
-function W.pagerText(page, pages)
-    return W.text("Pagina " .. page .. " di " .. pages .. " · scorri col dito", 15, { color = W.C.text2 })
+-- `button`: the page can be tapped too, in black and bold as the other words to tap.
+function W.pagerText(page, pages, button)
+    local where, finger = "Pagina " .. page .. " di " .. pages, " · scorri col dito"
+    if not button then return W.text(where .. finger, 15, { color = W.C.text2 }) end
+    return HorizontalGroup:new{ align = "center",
+        W.text(where, 15, { bold = true }), W.text(finger, 15, { color = W.C.text2 }) }
 end
 
 --- T-1 (4.17.0, UX interview 18/12/2026): the cover opens the series, the rest the
@@ -274,6 +284,21 @@ end
 local function moreTap(o, w, h, size)
     return UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
         CenterContainer:new{ dimen = Geom:new{ w = w, h = h }, UI.icon("more", size or 20) } }
+end
+
+--- New chapters on the top-right corner of a cover, as on Esplora's (Tascabile
+-- Grid.cell, C.round_badge): black disc, white number. The cover as it is without them.
+local function withNewBadge(cover, n, w, h)
+    local label = UI.badgeText(n)
+    if not label then return cover end
+    local num = TextWidget:new{ text = label, face = UI.face(14), bold = true, fgcolor = hex(W.C.surface), padding = 0 }
+    local bh = math.max(px(26), num:getSize().h + px(4))
+    local bw = math.max(bh, num:getSize().w + px(10))
+    local badge = FrameContainer:new{ padding = 0, margin = 0, bordersize = 0, radius = math.floor(bh / 2),
+        width = bw, height = bh, background = hex(W.C.ink),
+        CenterContainer:new{ dimen = Geom:new{ w = bw, h = bh }, num } }
+    badge.overlap_offset = { w - bw - px(10), px(6) }
+    return OverlapGroup:new{ dimen = Geom:new{ w = w, h = h }, cover, badge }
 end
 
 --------------------------------------------------------------------------
@@ -305,9 +330,12 @@ function W.coverTile(o)
     }
     -- D98: the Home's shelf shows the title only (o.compact), as the mockup
     if not o.compact then
-        table.insert(texts, TextWidget:new{ text = W.fitParts(W.withNew(o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")),
-                o.new_count), W.fitsLine(UI.face(12), false, text_w)), face = UI.face(12),
-            fgcolor = hex(W.C.text2), max_width = text_w, padding = 0 })
+        -- up to ⋯ (drawn at the edge, 20 wide), over the left part of its touch area
+        local cap_w = math.max(px(W.MIN_TEXT_W), o.width - (o.more_callback and px(24) or 0))
+        table.insert(texts, TextWidget:new{ text = W.fitParts(o.caption or (o.kind .. (pct and (" · " .. pct .. "%") or "")),
+                W.fitsLine(UI.face(12), false, cap_w)), face = UI.face(12),
+            fgcolor = hex(W.C.text2), max_width = cap_w, padding = 0 })
+        cover_w = withNewBadge(cover_w, o.new_count, o.width, cover_h)
     end
     local cover = UI.Tap:new{ name = o.name, callback = o.cover_callback or o.callback, hold_callback = o.hold_callback,
         cover_w }
@@ -342,7 +370,7 @@ function W.coverTile(o)
                 LeftContainer:new{ dimen = Geom:new{ w = text_w, h = th }, texts } },
             UI.Tap:new{ name = o.name and (o.name .. ":more") or nil, callback = o.more_callback,
                 VerticalGroup:new{ align = "center", VerticalSpan:new{ width = icon_top },
-                    CenterContainer:new{ dimen = Geom:new{ w = more_w, h = ih }, icon },
+                    RightContainer:new{ dimen = Geom:new{ w = more_w, h = ih }, icon },
                     VerticalSpan:new{ width = math.max(0, th - icon_top - ih) } } } }
     else
         under = UI.Tap:new{ name = o.name and (o.name .. ":text") or nil, callback = o.callback, hold_callback = o.hold_callback, texts }

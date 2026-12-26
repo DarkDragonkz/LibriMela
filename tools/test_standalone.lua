@@ -5030,10 +5030,11 @@ do
     do
         local lib = io.open(PLUGIN .. "/librimela/standalone/library.lua"):read("*a")
         local a = lib:find('sheet = Sheet:new{ title = "Ordina e filtra"', 1, true)
-        local reset_at = a and lib:find('name = "filters:reset"', a, true)
-        local order_at = a and lib:find('sec("Ordina per", items)', a, true)
-        check("G4-5: «Azzera i filtri» comes first in the sheet (it was below the fold)",
-            reset_at ~= nil and order_at ~= nil and reset_at < order_at)
+        -- 26/12/2026: no more first (its row pushed the others down): in the head of the filters
+        local head_at = a and lib:find("self:filtersHead(w, n_active", a, true)
+        check("G4-5: «Azzera» in the head of the filters, before the first one",
+            head_at ~= nil and (lib:find('sec("Raggruppa per", items)', a, true) or 1e9) < head_at
+            and head_at < (lib:find('sec("Stato", items)', a, true) or 0))
         check("G4-5: «Disponibilità» on one row (the second row had no label)",
             lib:find('}, 4)', lib:find('sec("Disponibilità"', 1, true) or 1, true) ~= nil
             and lib:find('}, 4)', lib:find('sec("Disponibilità"', 1, true) or 1, true) < (lib:find('sec("Fonte"', 1, true) or 0))
@@ -6461,8 +6462,10 @@ do
     check("L-2 Libreria: no second row of capsules (Recenti, Filtri, Raccolte), no full-width tabs",
         not lib:find('name = "sort"', 1, true) and not lib:find("UI.segmented{ width = w,", 1, true)
         and not lib:find("function Library:showSort", 1, true) and select(2, lib:gsub("UI%.capsuleButton{", "")) == 1)
-    check("L-2 «Ordina e filtra»: the collections open from the sheet (it closes first)",
-        lib:find('label = "Raccolte", icon = "collections", chevron = true,\n            name = "collections", callback = function()\n                sheet:close()\n                require("librimela/standalone/nav").showCollections(self.plugin, self)', 1, true) ~= nil)
+    -- 26/12/2026: once, among the filters; KOReader's screen to manage them (it was «Raccolte ›» too)
+    check("L-2 «Ordina e filtra»: the sheet closes before KOReader's collections open",
+        lib:find('name = "collections:manage", callback = function()\n                sheet:close()\n                require("librimela/standalone/nav").nativeCollections()', 1, true) ~= nil
+        and not lib:find('label = "Raccolte"', 1, true))
     local main = read("librimela/plugin/menu.lua")
     check("L-5: LibriMela's menu item is marked; its settings end with the rows towards the others",
         main:find("librimela_settings = true,", 1, true) ~= nil

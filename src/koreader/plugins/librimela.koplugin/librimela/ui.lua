@@ -727,6 +727,8 @@ end
 --- Segmented choice: { {text= | icon=, selected=, callback=, name=}, ... }.
 -- D98 «Mela × giornale»: tabs of equal width over a thin rule, the chosen one in
 -- ink with the orange line under it (ink in black and white), the others grey.
+-- `level`: the words in the middle of the whole height, lines included (Libreria: level
+-- with the button beside them).
 function UI.segmented(o)
     local w, h = o.width, UI.px(o.height or 50)
     local n = #o.items
@@ -741,7 +743,8 @@ function UI.segmented(o)
             or UI.text(it.text, it.size or 18, { bold = true, color = it.selected and UI.COLOR.ink or UI.COLOR.text2,
                 max_width = cw - UI.px(8) })
         local cell = VerticalGroup:new{ align = "center",
-            CenterContainer:new{ dimen = Geom:new{ w = cw, h = ih - bar_h }, content } }
+            CenterContainer:new{ dimen = Geom:new{ w = cw, h = ih - bar_h - (o.level and bar_h + rule_h or 0) }, content } }
+        if o.level then table.insert(cell, 1, VerticalSpan:new{ width = bar_h + rule_h }) end
         local lw = math.min(cw - UI.px(8), content:getSize().w + UI.px(12))
         table.insert(cell, it.selected and UI.Block:new{ width = lw, height = bar_h, color = "accent" }
             or VerticalSpan:new{ width = bar_h })

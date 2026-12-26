@@ -30,37 +30,38 @@ local Library = InputContainer:extend{
 Library.MARGIN = 28
 Library.COLS = 4
 
+-- Free height under the last row of covers (its captions touched the line of the pager).
+Library.BOTTOM_ROOM = 10
+-- How much the covers may shrink so that two rows fit: 70 % (75 is enough for 3 columns on
+-- every Kindle, 71 with a filter on); 65 % when each row has the title of its group above.
+Library.MIN_SHRINK, Library.MIN_SHRINK_GROUPS = 0.7, 0.65
+
 --- Size of the covers in the grid: `w` wide, `cols` columns, `avail` px of height for the
--- rows, `gap` between them; `tileHeight(width)` gives the height of a tile.
+-- rows, `gap` between them; `tileHeight(width)` gives the height of a tile; `head` = height
+-- of a group title with its space (nil when the books are not grouped).
 -- Returns tile width, tile height, gap between columns.
--- One full row would waste half the page: the covers shrink a little (never below 80 %)
--- so that a second row fits, widening the column gap. 4.10.10 (Tascabile report 14): when
--- not even one row fits (landscape, 4–5 columns) the covers shrink until it does, so the
--- titles never run under the page bar.
-function Library.gridFit(w, cols, avail, gap, tileHeight)
-    local tw = math.floor((w - (cols - 1) * gap) / cols)
-    local tile_h = tileHeight(tw)
-    local col_gap = gap
-    local function widen()
-        if cols > 1 then col_gap = math.floor((w - cols * tw) / (cols - 1)) end
+-- One full row would waste half the page: the covers shrink a little so that a second row
+-- fits, widening the column gap; with groups, two titles with a row each, else two rows.
+-- 4.10.10 (Tascabile report 14): when not even one row fits (landscape, 4-5 columns) the
+-- covers shrink until it does, below the title of its group too.
+function Library.gridFit(w, cols, avail, gap, tileHeight, head)
+    head = head or 0
+    local natural = math.floor((w - (cols - 1) * gap) / cols)
+    -- the size for a row of `room` px, or nil below `min` of the natural width
+    local function fit(room, min)
+        local tw = natural
+        if tileHeight(tw) > room then tw = math.floor((room - tileHeight(0)) * 2 / 3) end
+        if tw < math.max(1, math.floor(natural * min)) then return nil end
+        local col_gap = gap
+        if tw < natural and cols > 1 then col_gap = math.floor((w - cols * tw) / (cols - 1)) end
+        return tw, tileHeight(tw), col_gap
     end
-    local rows = math.floor((avail + gap) / (tile_h + gap))
-    if rows < 2 then
-        local fit_w = math.floor((math.floor((avail - gap) / 2) - tileHeight(0)) * 2 / 3)
-        if fit_w >= math.floor(tw * 0.8) then
-            tw = fit_w
-            tile_h = tileHeight(tw)
-            widen()
-        end
-    end
-    if tile_h > avail then
-        local fit_w = math.floor((avail - tileHeight(0)) * 2 / 3)
-        if fit_w > 0 and fit_w < tw then
-            tw = fit_w
-            tile_h = tileHeight(tw)
-            widen()
-        end
-    end
+    local half = math.floor((avail - gap) / 2)
+    local tw, tile_h, col_gap
+    if head > 0 then tw, tile_h, col_gap = fit(half - head, Library.MIN_SHRINK_GROUPS) end
+    if not tw then tw, tile_h, col_gap = fit(half, Library.MIN_SHRINK) end
+    if not tw then tw, tile_h, col_gap = fit(avail - head, 0) end
+    if not tw then return natural, tileHeight(natural), gap end
     return tw, tile_h, col_gap
 end
 
@@ -154,6 +155,12 @@ local function collectionLabel(id)
     return id
 end
 
+--- Page number typed by the reader: the nearest one of `pages`, nil when it is no number. Pure.
+function Library.pageFrom(typed, pages)
+    local n = tonumber((tostring(typed or ""):match("^%s*(%d+)%s*$")))
+    return n and math.max(1, math.min(pages, n)) or nil
+end
+
 --- The items in groups, kept until the list or the grouping changes (every book is
 -- looked at: not at every page).
 function Library:grouped(by)
@@ -188,7 +195,6 @@ end
 
 function Library:build()
     self.has_images = false -- 4.10.19 (review LM-ui M2): only the covers of this build count
-    local CenterContainer = require("ui/widget/container/centercontainer")
     local HorizontalGroup = require("ui/widget/horizontalgroup")
     local HorizontalSpan = require("ui/widget/horizontalspan")
     local LeftContainer = require("ui/widget/container/leftcontainer")
@@ -241,7 +247,7 @@ function Library:build()
             name = "filter:" .. f, callback = function() self:setFilter(f) end })
     end
     add(HorizontalGroup:new{ align = "center",
-        UI.segmented{ width = seg_w, height = bsz, items = seg },
+        UI.segmented{ width = seg_w, height = bsz, items = seg, level = true },
         HorizontalSpan:new{ width = cgap + W.px(6) },
         UI.capsuleButton{ text = filt_text, width = filt_w, height = bsz, active = n_sec > 0,
             name = "filters", callback = function() self:showFilters() end },
@@ -251,16 +257,16 @@ function Library:build()
     }, bw)
 
     -- active secondary filters and search: one line, with "Azzera"
-    if summary or st.query then
-        local text = summary or ""
-        if st.query then text = (summary and (summary .. " · ") or "") .. "«" .. st.query .. "»" end
+    -- (the words of the search are in the count beside the title)
+    local reset_line = summary ~= nil or st.query ~= nil
+    if reset_line then
         local lh = W.px(44) -- S-11: «Azzera» at least 44 high
         add(OverlapGroup:new{ dimen = Geom:new{ w = w, h = lh },
             LeftContainer:new{ dimen = Geom:new{ w = w, h = lh },
-                W.text(text, 14, { color = W.C.text2, max_width = w - W.px(120) }) },
+                W.text(summary or "", 14, { color = W.C.text2, max_width = w - W.px(120) }) },
             RightContainer:new{ dimen = Geom:new{ w = w, h = lh },
                 UI.Tap:new{ name = "filters:reset", callback = function() self:resetFilters() end,
-                    CenterContainer:new{ dimen = Geom:new{ w = W.px(110), h = lh }, W.text("Azzera", 14, { bold = true }) } } },
+                    RightContainer:new{ dimen = Geom:new{ w = W.px(110), h = lh }, W.text("Azzera", 14, { bold = true }) } } },
         }, lh)
     else
         add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
@@ -270,22 +276,25 @@ function Library:build()
         add(LeftContainer:new{ dimen = Geom:new{ w = w, h = nh },
             W.text(self.scan_notice, 13, { color = W.C.text2, max_width = w }) }, nh)
     end
-    add(VerticalSpan:new{ width = W.px(8) }, W.px(8))
+    if self.scan_notice or not reset_line then add(VerticalSpan:new{ width = W.px(8) }, W.px(8)) end
 
     -- grid
     local cols = st.cols or Library.COLS
     local gap = W.px(cols >= 5 and 14 or 18)
     local pager_h = W.px(54)
     local avail = sh - nav_h - pager_h - used
-    local tw, tile_h, col_gap = Library.gridFit(w, cols, avail, gap, W.tileHeight)
     local list_h = W.px(W.LIST_ROW_H)
     local list_view = st.view == "list"
+    local by = st.group and st.group ~= "none" and st.group or nil
+    local group_h, group_gap = W.px(W.GROUP_H), W.px(8)
+    if not list_view then avail = avail - W.px(Library.BOTTOM_ROOM) end
+    local tw, tile_h, col_gap = Library.gridFit(w, cols, avail, gap, W.tileHeight, by and group_h + group_gap)
 
     -- D4.10: blocks (rows of covers or list rows, and group titles when grouped)
     -- laid out on pages; a group title is never the last line of a page
     local blocks = {}
     local groups = self:grouped(st.group)
-    local group_h = W.px(W.GROUP_H)
+    if by and not list_view then groups = Data.mergeSingles(groups, by) end
     for _, g in ipairs(groups) do
         if g.label then table.insert(blocks, { header = g.label, count = #g.items }) end
         local step = list_view and 1 or cols
@@ -299,10 +308,10 @@ function Library:build()
     for b, blk in ipairs(blocks) do
         if blk.header then
             heights[b], keep[b] = group_h, true
-            gaps[b] = list_view and 0 or W.px(8)
+            gaps[b] = list_view and 0 or group_gap
         else
             heights[b] = list_view and list_h or tile_h
-            gaps[b] = (list_view or (blocks[b - 1] and blocks[b - 1].header)) and 0 or gap
+            gaps[b] = list_view and 0 or ((blocks[b - 1] and blocks[b - 1].header) and group_gap or gap)
         end
     end
     self.page_ranges = Data.paginate(heights, avail, gaps, keep)
@@ -312,7 +321,7 @@ function Library:build()
     if #self.items == 0 then
         add(VerticalSpan:new{ width = W.px(30) }, W.px(30))
         -- LM-026: an empty state with words, not the raw path of the folder
-        local e = Data.emptyLibraryText(narrowed and #self.all > 0, st.query, self.root)
+        local e = Data.emptyLibraryText(narrowed and #self.all > 0, st.query, self.root, n_sec == 0 and st.filter or nil)
         add(UI.emptyState{ width = w, height = W.px(280), icon = e.icon, title = e.title, text = e.text }, W.px(280))
     else
         local range = self.page_ranges[st.page]
@@ -336,7 +345,7 @@ function Library:build()
 
     -- pager (only with more than one page), D7: round arrows at the edges
     local bottom = VerticalGroup:new{ align = "center" }
-    if self.pages > 1 then W.pager(bottom, self, st.page, w, pager_h, "") end
+    if self.pages > 1 then W.pager(bottom, self, st.page, w, pager_h, "", { on_choose = function() self:choosePage() end }) end
     table.insert(bottom, W.navBar(sw, require("librimela/standalone/nav").tabs(), "library",
         function(id) require("librimela/standalone/nav").go(self.plugin, id, self, "library") end))
 
@@ -366,10 +375,13 @@ function Library:row(it, w)
     local status = Data.statusText(info)
     -- provider items: only the statuses that say something beyond the caption
     if info.ext and info.status ~= "complete" and info.status ~= "abandoned" then status = nil end
+    -- «In libreria» (kept there, nothing downloaded) says nothing here
+    local saved = info.storage == "saved"
     return W.listRow{
         name = "book:" .. fp, title = info.title, authors = info.authors, kind = info.kind,
         percent = info.percent, caption = info.caption, status_label = status, ext = info.ext,
-        source = info.source, offline = info.offline, storage_label = info.storage_label, new_count = info.new_count,
+        source = info.source, offline = not saved and info.offline or nil,
+        storage_label = not saved and info.storage_label or nil, new_count = info.new_count,
         width = w, cover = self:coverFn(fp, info),
         callback = function() require("librimela/standalone/nav").openBook(fp, self, "library") end,
         cover_callback = require("librimela/standalone/nav").coverCallback(fp, self, "library"), -- T-1
@@ -474,15 +486,40 @@ Library.collectionChoices = BA.collectionChoices
 Library.categoryChoices = BA.categoryChoices
 Library.CATEGORY_LABELS = BA.CATEGORY_LABELS
 
+--- Head of the filters in the sheet: «Filtri» and at its right «Azzera (2)», or the words
+-- that none is on; 44 high in both cases (S-11), over a black rule.
+function Library:filtersHead(w, n_active, on_reset) -- luacheck: ignore 212 (self)
+    local LeftContainer = require("ui/widget/container/leftcontainer")
+    local OverlapGroup = require("ui/widget/overlapgroup")
+    local RightContainer = require("ui/widget/container/rightcontainer")
+    local VerticalGroup = require("ui/widget/verticalgroup")
+    local h = W.px(44)
+    local right
+    if n_active > 0 then
+        right = UI.Tap:new{ name = "filters:reset", callback = on_reset,
+            RightContainer:new{ dimen = Geom:new{ w = W.px(130), h = h },
+                W.text("Azzera (" .. n_active .. ")", 15, { bold = true }) } }
+    else
+        right = W.text("Nessuno attivo", 14, { color = W.C.text2 })
+    end
+    return VerticalGroup:new{ align = "left",
+        OverlapGroup:new{ dimen = Geom:new{ w = w, h = h },
+            LeftContainer:new{ dimen = Geom:new{ w = w, h = h },
+                W.text("Filtri", nil, { face = W.serifFace(W.T.FONT_SIZE.heading, true), bold = true }) },
+            RightContainer:new{ dimen = Geom:new{ w = w, h = h }, right } },
+        W.heavyRule(w) }
+end
+
 --- "Ordina e filtra" sheet: order, view, reading status, format, collection, offline.
 -- Every choice applies at once (the Libreria below is redrawn) and is saved.
 -- L-2 (4.16.0): the only button for them (the capsules «Recenti», «Filtri» and
--- «Raccolte» are gone): the collections are opened from here too (Libreria.openCollections).
+-- «Raccolte» are gone). First how the books are shown, then «Filtri» with «Azzera» always
+-- in the same place: a choice never moves the rows under the finger. The collections are
+-- one of the filters, with KOReader's screen to manage them under it.
 function Library:showFilters()
     local Sheet = require("librimela/sheet")
     local VerticalGroup = require("ui/widget/verticalgroup")
     local VerticalSpan = require("ui/widget/verticalspan")
-    local CenterContainer = require("ui/widget/container/centercontainer")
     local sheet
     local function apply(fn)
         return function()
@@ -502,31 +539,12 @@ function Library:showFilters()
             table.insert(vg, Sheet.choices{ width = w, items = items, max = max })
             table.insert(vg, VerticalSpan:new{ width = W.px(8) })
         end
-        -- 4.10.16 (group 4, item 5): «Azzera i filtri» first, always in view (with
-        -- Tascabile's sections it was below the fold)
-        local _, n_active = Library.summary(st)
-        if n_active > 0 then
-            table.insert(vg, UI.Tap:new{ name = "filters:reset", callback = function()
-                    self:resetFilters()
-                    sheet:rebuild()
-                end,
-                CenterContainer:new{ dimen = Geom:new{ w = w, h = W.px(48) },
-                    W.text("Azzera i filtri (" .. n_active .. ")", 16, { bold = true }) } })
-        end
         local items = {}
         for _, k in ipairs(Data.SORTS) do
             table.insert(items, { text = Data.SORT_LABELS[k], size = 15, selected = st.sort == k, name = "sort:" .. k,
                 callback = apply(function() st.sort = k end) })
         end
         sec("Ordina per", items)
-        -- L-2: KOReader's collections (and Tascabile's), one tap from the Libreria as
-        -- the «Raccolte» capsule was: the sheet closes and the collections open
-        table.insert(vg, UI.row{ width = w, label = "Raccolte", icon = "collections", chevron = true,
-            name = "collections", callback = function()
-                sheet:close()
-                require("librimela/standalone/nav").showCollections(self.plugin, self)
-            end })
-        table.insert(vg, VerticalSpan:new{ width = W.px(8) })
         items = {}
         for _, c in ipairs(Data.COLS) do
             table.insert(items, { text = "Griglia " .. c, size = 15, selected = st.view ~= "list" and (st.cols or Library.COLS) == c,
@@ -541,6 +559,12 @@ function Library:showFilters()
                 name = "group:" .. g, callback = apply(function() st.group = g ~= "none" and g or nil end) })
         end
         sec("Raggruppa per", items)
+        local _, n_active = Library.summary(st)
+        table.insert(vg, VerticalSpan:new{ width = W.px(6) })
+        table.insert(vg, self:filtersHead(w, n_active, function()
+            self:resetFilters()
+            sheet:rebuild()
+        end))
         items = {}
         for _, k in ipairs(Data.STATUSES) do
             table.insert(items, { text = k == "any" and "Tutti" or Data.STATUS_LABELS[k], size = 15,
@@ -566,6 +590,12 @@ function Library:showFilters()
             end
             sec(from_providers and "Raccolta" or "Raccolta di KOReader", items, 4)
         end
+        table.insert(vg, UI.row{ width = w, label = "Gestisci le raccolte (KOReader)", icon = "collections", chevron = true,
+            name = "collections:manage", callback = function()
+                sheet:close()
+                require("librimela/standalone/nav").nativeCollections()
+            end })
+        table.insert(vg, VerticalSpan:new{ width = W.px(8) })
         if require("librimela/content/registry").hasProviders() then
             sec("Disponibilità", {
                 -- one choice at a time (the row looks like a radio button)
@@ -611,6 +641,31 @@ function Library:goPage(p)
     self._same_list = true
     self._page_change = true -- 4.10.29: the only refresh that may flash at Forte
     self:refresh()
+end
+
+--- Tap on «Pagina 1 di 14»: the number of the page, or the first and the last one.
+function Library:choosePage()
+    local InputDialog = require("ui/widget/inputdialog")
+    local dialog
+    local function go(p)
+        UIManager:close(dialog)
+        self:goPage(p)
+    end
+    dialog = InputDialog:new{
+        title = "Vai a pagina (1–" .. self.pages .. ")",
+        input = "", input_hint = tostring(self:state().page), input_type = "number",
+        buttons = {
+            { { text = "Prima", callback = function() go(1) end },
+              { text = "Ultima", callback = function() go(self.pages) end } },
+            { { text = "Annulla", id = "close", callback = function() UIManager:close(dialog) end },
+              { text = "Vai", is_enter_default = true, callback = function()
+                  local p = Library.pageFrom(dialog:getInputText(), self.pages)
+                  if p then go(p) end
+              end } },
+        },
+    }
+    UIManager:show(dialog)
+    dialog:onShowKeyboard()
 end
 
 function Library:onSwipe(_, ges)

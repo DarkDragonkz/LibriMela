@@ -321,6 +321,8 @@ end
 
 Data.GROUPS = { "none", "author", "series" }
 Data.GROUP_LABELS = { none = "Nessuno", author = "Autore", series = "Serie" }
+-- the groups of one title, together in the grid (one cover per page before)
+Data.GROUP_SINGLES = { author = "Autori con un solo titolo", series = "Serie con un solo titolo" }
 Data.GROUP_UNKNOWN = { author = "Autore sconosciuto", series = "Senza serie" }
 
 local function trim(s) return (tostring(s):gsub("^%s+", ""):gsub("%s+$", "")) end
@@ -329,7 +331,7 @@ local function trim(s) return (tostring(s):gsub("^%s+", ""):gsub("%s+$", "")) en
 -- author) | "series" (local: the book's series; provider item: a group of its
 -- own, titled with its source when the provider gives it). Groups sorted by name,
 -- the unknown one last. info_of(file) (default Data.bookInfo).
--- Returns { { label, items = { ... } }, ... }.
+-- Returns { { label, items = { ... }, unknown = true for the last one }, ... }.
 function Data.group(items, by, info_of)
     info_of = info_of or Data.bookInfo
     local groups, index, unknown = {}, {}, nil
@@ -369,7 +371,7 @@ function Data.group(items, by, info_of)
                 table.insert(groups, g)
             end
         else
-            unknown = unknown or { label = Data.GROUP_UNKNOWN[by] or "Altro", items = {} }
+            unknown = unknown or { label = Data.GROUP_UNKNOWN[by] or "Altro", items = {}, unknown = true }
             g = unknown
         end
         table.insert(g.items, it)
@@ -378,6 +380,21 @@ function Data.group(items, by, info_of)
     for _, g in ipairs(groups) do g._key = nil end
     if unknown then table.insert(groups, unknown) end
     return groups
+end
+
+--- Groups with the ones of a single title joined in one, after the others and before the
+-- unknown one; a lone one keeps its name. Pure: the groups given stay as they are.
+function Data.mergeSingles(groups, by)
+    local out, singles, unknown = {}, {}, nil
+    for _, g in ipairs(groups) do
+        if g.unknown then unknown = g
+        elseif #g.items == 1 then singles[#singles + 1] = g.items[1]
+        else out[#out + 1] = g end
+    end
+    if #singles < 2 then return groups end
+    out[#out + 1] = { label = Data.GROUP_SINGLES[by], items = singles }
+    if unknown then out[#out + 1] = unknown end
+    return out
 end
 
 --- Blocks (rows, group titles) on pages of height `avail`. heights[i] = block
@@ -601,11 +618,17 @@ function Data.folderName(path)
 end
 
 --- LM-026: texts of the empty Libreria (pure). filtered = there are books, but
--- not with these filters / this search.
-function Data.emptyLibraryText(filtered, query, root)
+-- not with these filters / this search. tab = "books" | "manga" | "comics" when only
+-- the tab narrows the list (no filter to take away).
+Data.EMPTY_TAB = { books = "Nessun libro in Libreria", manga = "Nessun manga in Libreria",
+    comics = "Nessun comic in Libreria" }
+function Data.emptyLibraryText(filtered, query, root, tab)
     if filtered then
         if query then
             return { icon = "search", title = "Nessun risultato", text = "Nessun libro corrisponde a «" .. query .. "»." }
+        end
+        if Data.EMPTY_TAB[tab] then
+            return { icon = "library", title = Data.EMPTY_TAB[tab], text = "Quelli che aggiungi compariranno qui." }
         end
         return { icon = "filter", title = "Nessun libro con questi filtri", text = "Cambia o togli i filtri per vedere gli altri libri." }
     end

@@ -2,6 +2,17 @@
 
 Ogni sezione `## X.Y.Z` diventa le note della release su GitHub; le prime righe compaiono sul Kindle prima di aggiornare.
 
+## Non rilasciato
+Libreria più ordinata: gruppi che si usano davvero, filtri che non si spostano sotto il dito.
+
+- «Raggruppa per» in griglia: gli autori (o le serie) con un solo titolo stanno insieme in un gruppo solo, e le copertine sono un po' più piccole. Le pagine diventano molte meno; in orizzontale il nome non resta più senza libri.
+- «Ordina e filtra»: prima ordine, vista e gruppi, poi «Filtri» con «Azzera» sempre nello stesso posto. Le raccolte ci sono una volta sola, con sotto «Gestisci le raccolte».
+- Griglia da 3: due righe di copertine, sei libri per pagina invece di tre.
+- «Pagina 1 di 14» si tocca: scegli il numero della pagina, la prima o l'ultima. Il dito e le frecce restano.
+- Griglia: il numero dei capitoli nuovi sta sulla copertina, come in Esplora. Elenco: non dice più «In libreria» accanto ai manga.
+- Una scheda vuota lo dice («Nessun comic in Libreria») invece di dare la colpa ai filtri.
+- «⋯» e «Azzera» arrivano al bordo destro, e le scritte dell'ultima riga non toccano più la linea in basso.
+
 ## 4.18.1 — 24/12/2026
 Correzioni dopo una rilettura di tutto il codice: i tuoi colori, margini e scelte restano tuoi.
 
